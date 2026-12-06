@@ -1,29 +1,18 @@
-# Pushes this repository to GitHub, making sure the GitHub repository is private first.
+# Pushes this repository to GitHub (the owner is fine with the repository being public).
 #
+# Run it from the project folder (the "app" folder, where package.json is):
+#   cd app
 #   npm run push
 #
-# Needs the GitHub CLI (gh) signed in to the owner's account.
+# Needs git, and access to the GitHub repository (the GitHub CLI "gh auth login" sets that up).
 param([string]$Repo = 'qfertig/tenfoot-launcher')
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
-if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-    Write-Host 'MISSING: the GitHub CLI (gh). Install it from https://cli.github.com/ and run "gh auth login".' -ForegroundColor Yellow
-    exit 1
-}
-
-$info = gh repo view $Repo --json visibility,isEmpty | ConvertFrom-Json
-Write-Host "GitHub repository $Repo is $($info.visibility.ToLower())."
-if ($info.visibility -ne 'PRIVATE') {
-    $answer = Read-Host 'Make it private before pushing? (y/n)'
-    if ($answer -match '^(y|yes)$') {
-        gh repo edit $Repo --visibility private --accept-visibility-change-consequences
-        Write-Host 'It is private now.'
-    } else {
-        $sure = Read-Host 'Push while it is PUBLIC, so everyone can see the code? (y/n)'
-        if ($sure -notmatch '^(y|yes)$') { Write-Host 'Nothing pushed.'; exit 0 }
-    }
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    $info = gh repo view $Repo --json visibility | ConvertFrom-Json
+    Write-Host "GitHub repository $Repo is $($info.visibility.ToLower())."
 }
 
 if (-not (git remote | Select-String -SimpleMatch 'origin')) {

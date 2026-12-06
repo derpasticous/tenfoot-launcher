@@ -16,9 +16,9 @@
 
 ## Left for the owner, in order
 
-1. **Publish the repository:** run `npm run push` in the project folder. It offers to make the GitHub
-   repository private (it is public now), then pushes. Craft Anything's approvals stop the builder from
-   doing this itself unless "publish" is allowed there.
+1. **Publish the repository** (public is fine): in a terminal, go into the `app` folder (where
+   `package.json` is) and run `npm run push`. Craft Anything's approvals stop the builder from pushing
+   itself unless "publish" is allowed there.
 2. **Prepare the Wyse:** copy `dist\` to it. Install what the spikes report as missing, most likely the
    WebView2 Runtime, a browser (Brave or Chrome if Edge is gone), and the AMD graphics driver if Windows
    shows "Microsoft Basic Display Adapter".
