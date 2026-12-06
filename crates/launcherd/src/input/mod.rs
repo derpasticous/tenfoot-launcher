@@ -9,24 +9,24 @@
 //!   polling, the low-level hook); everything they see goes through
 //!   [`InputRouter`], which is pure and tested here.
 //!
-//! # The seam for the daemon's run loop (`supervisor.rs`)
+//! # In the daemon
 //!
-//! ```text
-//! let (map, problems) = map::load_input_map(&map::input_file_path(&paths));   // log problems
-//! let mut router = InputRouter::new(map);
-//! let (tx, rx) = std::sync::mpsc::channel();
-//! let readers = windows::InputReaders::start(tx)?;   readers.set_kiosk_lock(config.kiosk_lock);
-//! loop { match rx.recv_timeout(..) { Ok(ev) => for r in router.handle(ev, context, now) { … } } }
-//! ```
-//! where `context` is `Home` while the launcher is in front, `Game` while an
-//! app with `fullscreen: off` runs, `App` otherwise; and for each [`Routed`]:
-//! `Action { action: Home, .. }` → `state::Event::HomePressed` (and `input`
-//! to the UI when at home); other actions with `forward` → `input {action}` to
-//! the UI; `AdminMenu` → raise the UI and send `adminMenu`.
+//! [`daemon_hook`] is `supervisor::Hooks::start_input`: it loads `input.json`,
+//! starts the readers (and the kiosk lock when `config.kioskLock` is on) and a
+//! thread that routes every event and hands it to the run loop with
+//! `supervisor::send_action` ([`deliver`]). The run loop knows who is in front,
+//! so the router runs with [`Context::Home`] and `Daemon::input` applies the
+//! app rule (only Home counts). Until the run loop can tell the router its
+//! context and accept `adminMenu`, the game rule (only the chord) and the
+//! admin combination are tested here but not yet live.
+
+use std::sync::mpsc::Sender;
 
 use launcher_core::protocol::Action;
 
+use crate::ipc::Incoming;
 use crate::state::Millis;
+use crate::supervisor::send_action;
 
 pub mod admin;
 pub mod gamepad;
@@ -166,6 +166,58 @@ pub fn hid_report_events(page: u16, report: &[u8]) -> Vec<RawEvent> {
     }
 }
 
+/// Hands one routed event to the run loop: Home always, other actions only
+/// when the UI does not read that key itself. False when the run loop is gone.
+pub fn deliver(routed: Routed, incoming: &Sender<Incoming>) -> bool {
+    match routed {
+        Routed::Action { action, forward } if forward || action == Action::Home => send_action(incoming, action),
+        // No `Incoming` carries the admin menu yet (see the module docs).
+        Routed::Action { .. } | Routed::AdminMenu => true,
+    }
+}
+
+/// `supervisor::Hooks::start_input` on Windows.
+#[cfg(windows)]
+pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>)> {
+    Box::new(|incoming| {
+        let paths = launcher_core::config::ConfigPaths::from_env();
+        let (map, problems) = paths.as_ref().map(|p| map::load_input_map(&map::input_file_path(p))).unwrap_or_default();
+        for problem in problems {
+            eprintln!("launcherd: input.json not used: {problem}");
+        }
+        let kiosk_lock = paths.as_ref().and_then(|p| p.load_config().ok()).is_some_and(|c| c.kiosk_lock);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let readers = match windows::InputReaders::start(tx) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("launcherd: no remote or keyboard input: {e}");
+                return;
+            }
+        };
+        if !readers.gamepads_readable() {
+            println!(
+                "{}",
+                crate::supervisor::missing_line("XInput (gamepads)", "Install the DirectX runtime or use the remote.")
+            );
+        }
+        readers.set_kiosk_lock(kiosk_lock);
+        let started = std::time::Instant::now();
+        let spawned = std::thread::Builder::new().name("input-router".into()).spawn(move || {
+            let _readers = readers; // the readers stop when this thread ends
+            let mut router = InputRouter::new(map);
+            for event in rx {
+                let now = Millis::try_from(started.elapsed().as_millis()).unwrap_or(Millis::MAX);
+                if !router.handle(event, Context::Home, now).into_iter().all(|r| deliver(r, &incoming)) {
+                    return;
+                }
+            }
+        });
+        if let Err(e) = spawned {
+            eprintln!("launcherd: could not start the input thread: {e}");
+        }
+    })
+}
+
 fn modifier_bit(code: u16) -> Option<u8> {
     match code {
         vk::CONTROL | vk::LCONTROL | vk::RCONTROL => Some(map::CTRL),
@@ -216,6 +268,26 @@ mod tests {
         assert!(hid_report_events(map::PAGE_MCE, &[0x02]).is_empty());
         assert!(hid_report_events(0x01, &[0x01, 0x02, 0x03]).is_empty());
         assert!(hid_report_events(map::PAGE_CONSUMER, &[]).is_empty());
+    }
+
+    #[test]
+    fn delivery_sends_home_and_what_the_ui_cannot_read() {
+        use launcher_core::protocol::CtlRequest;
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert!(deliver(Routed::Action { action: Action::Home, forward: false }, &tx));
+        assert!(deliver(Routed::Action { action: Action::Down, forward: false }, &tx));
+        assert!(deliver(Routed::Action { action: Action::RowNext, forward: true }, &tx));
+        assert!(deliver(Routed::AdminMenu, &tx));
+        let sent: Vec<Action> = rx
+            .try_iter()
+            .map(|m| match m {
+                Incoming::Ctl { request: CtlRequest::Inject { action }, .. } => action,
+                _ => panic!("not an inject"),
+            })
+            .collect();
+        assert_eq!(sent, [Action::Home, Action::RowNext]);
+        drop(rx);
+        assert!(!deliver(Routed::Action { action: Action::Home, forward: true }, &tx));
     }
 
     #[test]

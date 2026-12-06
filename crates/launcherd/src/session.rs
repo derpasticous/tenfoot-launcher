@@ -3,21 +3,12 @@
 //! mode. Everything the system does goes through [`SessionControl`]; tests use
 //! `platform::fake::session` and a fake clock.
 //!
-//! # The seam for the daemon's run loop (`supervisor.rs`)
+//! # In the daemon
 //!
-//! ```text
-//! at start:   let record = load_record(&paths);            // session.json
-//!             let mut s = SessionManager::new(daemon_exe, record);
-//!             out = s.startup(&mut ctl, now, unix_now, started_with_shell_flag);
-//! per request (UI `autolaunch`/`shellMode`, or CtlRequest::Autolaunch/ShellMode):
-//!             out = s.handle(request.into(), &mut ctl, now);
-//! every tick (at least once a second while `s.pending()`):
-//!             out = s.tick(&mut ctl, now);
-//! after each: send out.messages to the UI; reply to launcherctl with out.error;
-//!             if out.start_explorer { start explorer.exe };
-//!             if let Some(r) = s.take_record() { save_record(&paths, &r) };
-//!             if s.sync_config(&ctl, now, &mut config) { save config.json }.
-//! ```
+//! [`DaemonSession`] is the run loop's `supervisor::SessionHandler`
+//! ([`daemon_handler`] builds the Windows one): it wraps [`SessionManager`],
+//! saves `session.json` after each change, starts Explorer when a sign-in
+//! trial runs out, and does the startup check on its first tick.
 //!
 //! Crash restart is the daemon's job: the state machine restarts the UI
 //! (`state.rs`); restarting `launcherd` itself is done by the scheduled task's
@@ -33,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use launcher_core::config::{Config, ConfigPaths, read_json, write_json};
 use launcher_core::protocol::{
-    AutolaunchRequest, CheckItem, DaemonMessage, ShellMethod, ShellModeRequest, ShellModeStatus,
+    AutolaunchRequest, AutolaunchStatus, CheckItem, DaemonMessage, ShellMethod, ShellModeRequest, ShellModeStatus,
 };
 use serde::{Deserialize, Serialize};
 
@@ -44,8 +35,6 @@ use crate::state::Millis;
 pub const CONFIRM_WINDOW: Millis = 30_000;
 /// Settings offers shell mode after a week of normal use (owner, 6 December 2026).
 pub const OFFER_AFTER_SECONDS: u64 = 7 * 24 * 60 * 60;
-/// The argument the shell value starts `launcherd` with.
-pub const SHELL_FLAG: &str = "--shell";
 
 /// `session.json` in the config folder: what the session rules must remember
 /// between sign-ins.
@@ -86,9 +75,10 @@ pub fn save_record(paths: &ConfigPaths, record: &SessionRecord) -> std::io::Resu
     write_json(&record_path(paths), record)
 }
 
-/// The value Windows starts instead of Explorer.
+/// The value Windows starts instead of Explorer. No arguments: the daemon
+/// knows it is the shell when this value is set and Explorer is not running.
 pub fn shell_command(daemon: &Path) -> String {
-    format!("\"{}\" {SHELL_FLAG}", daemon.display())
+    format!("\"{}\"", daemon.display())
 }
 
 /// True for a shell value that starts the launcher (the path may have moved).
@@ -175,7 +165,8 @@ impl SessionManager {
         self.pending.is_some()
     }
 
-    /// At daemon start. `as_shell`: Windows started `launcherd` as the shell ([`SHELL_FLAG`]).
+    /// At daemon start. `as_shell`: Windows started `launcherd` as the shell
+    /// (our shell value is set and Explorer is not running).
     pub fn startup(&mut self, ctl: &mut dyn SessionControl, now: Millis, unix_now: u64, as_shell: bool) -> Outcome {
         if self.record.first_use.is_none() {
             self.record.first_use = Some(unix_now);
@@ -329,6 +320,104 @@ impl SessionManager {
         config.shell_mode = shell_mode;
         changed
     }
+}
+
+/// The run loop's handler for features B and D (`supervisor::SessionHandler`).
+pub struct DaemonSession<C: SessionControl> {
+    ctl: C,
+    manager: SessionManager,
+    paths: Option<ConfigPaths>,
+    /// Windows started the daemon as the shell; checked on the first tick.
+    as_shell: bool,
+    started: bool,
+    now: Millis,
+    start_explorer: Box<dyn FnMut()>,
+}
+
+impl<C: SessionControl> DaemonSession<C> {
+    pub fn new(
+        ctl: C,
+        daemon: PathBuf,
+        paths: Option<ConfigPaths>,
+        as_shell: bool,
+        start_explorer: Box<dyn FnMut()>,
+    ) -> DaemonSession<C> {
+        let record = paths.as_ref().map(load_record).unwrap_or_default();
+        DaemonSession {
+            ctl,
+            manager: SessionManager::new(daemon, record),
+            paths,
+            as_shell,
+            started: false,
+            now: 0,
+            start_explorer,
+        }
+    }
+
+    /// Carries out the outcome's side effects; returns its messages and error.
+    fn finish(&mut self, out: Outcome) -> (Vec<DaemonMessage>, Option<String>) {
+        if out.start_explorer {
+            (self.start_explorer)();
+        }
+        let mut error = out.error;
+        if let (Some(paths), Some(record)) = (&self.paths, self.manager.take_record())
+            && let Err(e) = save_record(paths, &record)
+        {
+            error.get_or_insert(format!("session.json was not saved: {e}"));
+        }
+        (out.messages, error)
+    }
+
+    fn answer(&mut self, request: Request, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+        self.now = now;
+        let out = self.manager.handle(request, &mut self.ctl, now);
+        match self.finish(out) {
+            (messages, None) => Ok(messages),
+            (_, Some(e)) => Err(e),
+        }
+    }
+}
+
+impl<C: SessionControl> crate::supervisor::SessionHandler for DaemonSession<C> {
+    fn autolaunch(&mut self, request: AutolaunchRequest, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+        self.answer(request.into(), now)
+    }
+
+    fn shell_mode(&mut self, request: ShellModeRequest, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+        self.answer(request.into(), now)
+    }
+
+    fn tick(&mut self, now: Millis) -> Vec<DaemonMessage> {
+        self.now = now;
+        let out = if self.started {
+            self.manager.tick(&mut self.ctl, now)
+        } else {
+            self.started = true;
+            let unix_now =
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            self.manager.startup(&mut self.ctl, now, unix_now, self.as_shell)
+        };
+        // A failed revert still sends the new status; the run loop has no error path here.
+        self.finish(out).0
+    }
+
+    fn autolaunch_status(&self) -> AutolaunchStatus {
+        self.ctl.autolaunch()
+    }
+
+    fn shell_mode_status(&self) -> ShellModeStatus {
+        self.manager.status(&self.ctl, self.now)
+    }
+}
+
+/// The Windows handler for `supervisor::Hooks::session`.
+#[cfg(windows)]
+pub fn daemon_handler() -> Box<dyn crate::supervisor::SessionHandler> {
+    use crate::platform::windows::session::{WindowsSession, explorer_running, start_explorer};
+    let ctl = WindowsSession::default();
+    let daemon = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("launcherd.exe"));
+    let as_shell = !matches!(current_shell(&ctl), ShellModeStatus::Off) && !explorer_running();
+    Box::new(DaemonSession::new(ctl, daemon, ConfigPaths::from_env(), as_shell, Box::new(start_explorer)))
 }
 
 fn seconds_left(deadline: Millis, now: Millis) -> u32 {
@@ -509,7 +598,7 @@ mod tests {
             shell_status(&out),
             Some(ShellModeStatus::PendingConfirm { seconds_left: 30, method: ShellMethod::WinlogonUser })
         );
-        assert_eq!(ctl.winlogon_shell.as_deref(), Some(r#""C:\TV\launcherd.exe" --shell"#));
+        assert_eq!(ctl.winlogon_shell.as_deref(), Some(r#""C:\TV\launcherd.exe""#));
 
         // One countdown message per second, none in between.
         assert!(m.tick(&mut ctl, 1_500).messages.is_empty());
@@ -658,6 +747,55 @@ mod tests {
         assert_eq!(load_record(&paths), record);
         std::fs::write(record_path(&paths), "{ broken").unwrap();
         assert_eq!(load_record(&paths), SessionRecord::default());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn daemon_handler_saves_the_record_and_starts_explorer_when_a_sign_in_trial_runs_out() {
+        use crate::supervisor::SessionHandler;
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        let dir = std::env::temp_dir().join(format!("tvl-session-handler-{}", std::process::id()));
+        let paths = ConfigPaths::new(&dir);
+        let started = Rc::new(Cell::new(0));
+        let handler = |ctl: FakeSession, as_shell: bool| {
+            let started = started.clone();
+            DaemonSession::new(
+                ctl,
+                PathBuf::from(DAEMON),
+                Some(paths.clone()),
+                as_shell,
+                Box::new(move || started.set(started.get() + 1)),
+            )
+        };
+
+        // Settings: turn on and keep. The record says "ask again at sign-in".
+        let mut h = handler(ready_session(), false);
+        h.tick(0);
+        assert!(load_record(&paths).first_use.is_some());
+        let messages = h.shell_mode(ShellModeRequest::Enable, 500).unwrap();
+        assert!(matches!(messages[0], DaemonMessage::ShellMode { status: ShellModeStatus::PendingConfirm { .. } }));
+        h.shell_mode(ShellModeRequest::Confirm, 1_000).unwrap();
+        assert!(load_record(&paths).shell_trial);
+        assert_eq!(h.shell_mode_status(), ShellModeStatus::On { method: ShellMethod::WinlogonUser });
+        assert!(h.autolaunch_status().enabled);
+        assert!(h.shell_mode(ShellModeRequest::Confirm, 2_000).is_err());
+
+        // The sign-in as the shell, unanswered: Explorer is put back and started.
+        let mut ctl = ready_session();
+        ctl.winlogon_shell = Some(shell_command(Path::new(DAEMON)));
+        let mut h = handler(ctl, true);
+        assert!(matches!(
+            h.tick(0)[..],
+            [DaemonMessage::ShellMode { status: ShellModeStatus::PendingConfirm { seconds_left: 30, .. } }]
+        ));
+        assert!(h.tick(500).is_empty());
+        assert_eq!(started.get(), 0);
+        let messages = h.tick(CONFIRM_WINDOW);
+        assert_eq!(messages, [DaemonMessage::ShellMode { status: ShellModeStatus::Off }]);
+        assert_eq!(started.get(), 1);
+        assert!(!load_record(&paths).shell_trial);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

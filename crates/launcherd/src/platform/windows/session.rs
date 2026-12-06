@@ -22,7 +22,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use launcher_core::protocol::{AutolaunchMethod, AutolaunchStatus, ShellMethod};
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::NetworkManagement::NetManagement::{
     LOCALGROUP_MEMBERS_INFO_2, MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree, NetLocalGroupGetMembers,
     NetUserGetInfo, UF_ACCOUNTDISABLE, USER_INFO_1,
@@ -31,6 +31,9 @@ use windows_sys::Win32::Security::{
     CheckTokenMembership, CreateWellKnownSid, EqualSid, GetTokenInformation, LookupAccountSidW, PSID,
     SECURITY_MAX_SID_SIZE, SidTypeUser, TOKEN_QUERY, TOKEN_USER, TokenElevationType, TokenElevationTypeDefault,
     TokenUser, WinBuiltinAdministratorsSid,
+};
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
@@ -196,6 +199,35 @@ impl SessionControl for WindowsSession {
             (ShellMethod::ShellLauncher, None) => run_shell_launcher("remove", "").map(|_| ()),
         }
     }
+}
+
+/// True when an `explorer.exe` runs (the desktop is up); false in shell mode.
+pub fn explorer_running() -> bool {
+    // SAFETY: the snapshot handle is closed at the end; PROCESSENTRY32W is plain
+    // data with dwSize set as the API requires.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE || snap.is_null() {
+            // Unknown: assume the desktop is there, so no sign-in trial starts by mistake.
+            return true;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = false;
+        let mut more = Process32FirstW(snap, &mut entry) != 0;
+        while more && !found {
+            found = from_wide(&entry.szExeFile).eq_ignore_ascii_case("explorer.exe");
+            more = Process32NextW(snap, &mut entry) != 0;
+        }
+        CloseHandle(snap);
+        found
+    }
+}
+
+/// Puts the desktop on the screen after a sign-in trial ran out.
+pub fn start_explorer() {
+    let windir = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
+    let _ = Command::new(Path::new(&windir).join("explorer.exe")).spawn();
 }
 
 fn run_hidden(program: &str, args: &[&str]) -> Result<Output, String> {
@@ -605,6 +637,7 @@ mod tests {
         let facts = s.facts();
         assert!(facts.shell_methods.contains(&ShellMethod::WinlogonUser));
         assert!(s.shell(ShellMethod::WinlogonUser).is_ok());
+        assert!(explorer_running(), "this laptop has its desktop");
         assert!(reg_get(HKEY_CURRENT_USER, r"Software\TV Launcher Test\Missing", "Nothing").unwrap().is_none());
     }
 }
