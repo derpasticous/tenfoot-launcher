@@ -1,6 +1,98 @@
-/* living-room structural sizes (docs/contracts.md §6). A skin may override them
-   through shellTokens; they never hold colours. */
+/*
+ * Living Room tokens (docs/contracts.md §6): structural sizes and the few
+ * colours only this shell uses. A skin may override any name listed in
+ * shell.json through shellTokens (--shell-living-room-<name>).
+ * 1 rem is 20 px on a 1920-pixel-wide screen.
+ */
 
 :root {
-  --shell-living-room-tile-height: 9rem;
+  /* Page frame: the clock and weather sit this far from the screen edges. */
+  --shell-living-room-edge: 4rem;
+  --shell-living-room-edge-top: 3.2rem;
+
+  /* The floating dock: one per row. The first row's top sits at dockTop;
+     rowGap leaves the next row's rim and title peeking in at the bottom. */
+  --shell-living-room-dock-top: 28rem;
+  --shell-living-room-dock-inset: 3.6rem;
+  --shell-living-room-dock-pad-top: 1.3rem;
+  --shell-living-room-dock-pad-side: 1.6rem;
+  --shell-living-room-dock-pad-bottom: 1.8rem;
+  --shell-living-room-row-gap: 2.4rem;
+
+  /* Tiles: exactly four across the dock's inner width (more slide sideways). */
+  --shell-living-room-tile-gap: 1.6rem;
+  --shell-living-room-tile-width: calc(
+    (
+        100vw - 2 * var(--shell-living-room-dock-inset) - 2 * var(--shell-living-room-dock-pad-side) - 2 *
+          var(--hairline) - 3 * var(--shell-living-room-tile-gap)
+      ) / 4
+  );
+  --shell-living-room-tile-height: 11rem;
+  --shell-living-room-tile-pad: 1.2rem;
+  --shell-living-room-icon-size: 5.6rem;
+  --shell-living-room-icon-radius: 1.1rem;
+  --shell-living-room-symbol-size: 4.4rem;
+  --shell-living-room-badge-ring: 0.15rem;
+  /* How far the focus shadow picture reaches beyond the tile: mostly below,
+     and never wider than the dock's side padding (it would be cut there). */
+  --shell-living-room-shadow-side: 1.3rem;
+  --shell-living-room-shadow-top: 0.4rem;
+  --shell-living-room-shadow-bottom: 2.6rem;
+  --shell-living-room-notice-icon: 2.4rem;
+
+  /* Header */
+  --shell-living-room-clock-gap: 0.8rem;
+  --shell-living-room-clock-tracking: -0.02em;
+  /* The clock and temperature are already huge; at large text they stop
+     growing here so the dock keeps its room. */
+  --shell-living-room-clock-max: 8.8rem;
+  --shell-living-room-temperature-max: 3.8rem;
+  --shell-living-room-weather-width: 30rem;
+  --shell-living-room-weather-icon: 4rem;
+  --shell-living-room-forecast-icon: 2.4rem;
+  --shell-living-room-status-icon: 2.2rem;
+  --shell-living-room-status-button: 3.4rem;
+  --shell-living-room-stroke: 1.6;
+  --shell-living-room-running-dot: 0.7rem;
+
+  /* Colours */
+  --shell-living-room-hairline: #ffffff2e;
+  /* A static edge on every tile face, so a dark app colour never melts
+     into the dock. */
+  --shell-living-room-tile-edge: #ffffff38;
+  --shell-living-room-sun: #ffd98a;
+  --shell-living-room-rain: #a8d8ff;
+  --shell-living-room-badge-fill: color-mix(in srgb, currentColor 16%, transparent);
+  --shell-living-room-badge-edge: color-mix(in srgb, currentColor 40%, transparent);
+  --shell-living-room-running: #8ef0b0;
+
+  /* Wallpaper: the skin's picture (theme system, --wallpaper-image), else the
+     bundled Dusk picture, else this gradient. Two scrims: a soft dark corner
+     behind the clock, date and status line (white stays at 7:1 even on a
+     white photo), and a light top-and-bottom fade. */
+  --shell-living-room-wallpaper-default: url("../../../../../../themes/default/wallpapers/dusk.jpg");
+  --shell-living-room-wallpaper-gradient: linear-gradient(160deg, #1d2446 0%, #12162e 55%, #2a2140 100%);
+  --shell-living-room-scrim-corner: radial-gradient(
+    ellipse 62% 66% at 0% 0%,
+    #000000b3 0%,
+    #000000b3 72%,
+    #00000000 100%
+  );
+  --shell-living-room-scrim: linear-gradient(
+    180deg,
+    #00000066 0%,
+    #00000026 32%,
+    #00000000 48%,
+    #00000059 100%
+  );
+}
+
+/* Large text (data-large, setup screen 1.25x and up): icons give up a little
+   room so the grown names, the clock and the first row all fit on screen. */
+.lr[data-large="true"] {
+  --shell-living-room-icon-size: 4.4rem;
+  --shell-living-room-symbol-size: 3.6rem;
+  --shell-living-room-tile-pad: 1rem;
+  --shell-living-room-forecast-icon: 2rem;
+  --shell-living-room-weather-icon: 3.4rem;
 }

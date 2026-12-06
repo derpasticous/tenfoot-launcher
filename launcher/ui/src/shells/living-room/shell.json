@@ -1,5 +1,18 @@
 {
   "id": "living-room",
   "name": "Living Room",
-  "tokens": ["tileHeight", "dockTop"]
+  "tokens": [
+    "tileWidth",
+    "tileHeight",
+    "tileGap",
+    "iconSize",
+    "dockTop",
+    "dockInset",
+    "rowGap",
+    "weatherWidth",
+    "hairline",
+    "sun",
+    "rain",
+    "running"
+  ]
 }
