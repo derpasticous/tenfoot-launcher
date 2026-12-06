@@ -183,6 +183,17 @@ as a `.deb` from its own apt repository.
     tiles. Expect: apps that need Play certification or Widevine L1 (Netflix-type HD) will not play or
     will play at low quality; Spotify's TV app usually works with microG. Needs a device test on the
     Latitude 7420 first; on the Wyse only if the GPU and CPU keep up.
+  - **Gap research (6 December 2026):** the parts exist (KDE Plasma Bigscreen in Plasma 6.7, Flex
+    Launcher, Bazzite's HTPC image, LibreELEC 13 beta, WayDroid-ATV Android TV 16 builds, VacuumTube,
+    Jellyfin), but nothing ships them as an appliance for non-technical older viewers: one launcher as the
+    whole interface, a browser profile per streaming site, quiet Debian updates with snapshot rollback, a
+    plain-words driver and video check, and support for weak old graphics. The gap is narrow; watch
+    Plasma Bigscreen, which could grow into it. Stream quality: Linux browsers are capped at 1080p (720p on
+    some services), and Android TV on x86 has only Widevine L3 (often SD), so Android TV's advantage is its
+    interface, not picture quality. Spotify on a TV: a Spotify Connect receiver (librespot/spotifyd) with
+    the phone as the remote is the dependable route; the Android TV app through Waydroid is unconfirmed.
+    Punktfunk (unom, open source, Rust, QUIC) runs on Linux as host and client (Flatpak
+    `io.unom.Punktfunk`), so it fits as an ordinary tile.
   - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with a "punktfunk"
     client (to be identified); strong enough for Waydroid, which brings Android TV apps such as Spotify's
     10-foot interface.
