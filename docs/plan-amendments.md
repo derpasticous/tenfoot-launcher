@@ -145,6 +145,56 @@ and an option to optimise resources.
 - **Tested early:** spike 0.5's `background` ending measures returning home with an app still running and
   bringing the app back; spike 0.3 records each browser's memory, which sets the limit.
 
+## More apps and features (owner's ideas, 6 December 2026)
+
+**Owner's decision (6 December 2026): build all of these in Phase 1, as Wave 2b after the Wave 2 merges.**
+Waydroid and the music visualiser are optional (off by default); the visualiser must be well designed,
+not a test pattern. Waydroid is recorded only: it runs on Linux, and Linux versions are not written now.
+
+- **VacuumTube kept open (owner).** The owner uses VacuumTube like an Android TV home app: it starts with
+  Windows, fullscreen and hidden, and is never really closed, so opening it is instant. This is the
+  per-app "Keep open in the background" setting above, plus "start hidden at sign-in". The daemon
+  already tracks a running app (`running` message, "In use" marker); what is missing is the `Background`
+  set in the state machine and Home hiding instead of closing. Lead's suggestion: bring this setting
+  into Phase 1 for one app (VacuumTube) after Wave 2, because spike 0.5's `background` ending already
+  measures it. VacuumTube updates itself when it closes, so a kept-open app also needs a quiet moment to
+  restart (for example at night).
+- **Playback controls (owner).** Play, pause and seek from the remote while VacuumTube is open come
+  from Windows media sessions (spike 0.12). Electron apps usually register one; needs device test.
+- **Android TV apps.** Waydroid runs only on Linux, and Microsoft ended the Windows Subsystem for Android
+  in March 2025, so Windows has no light way to run Android apps; an emulator is too heavy for a
+  GX-415 with 6 GB. Recorded for the Linux platform module (plan's later phase), where Waydroid could
+  be one more app type, tested first for video decoding on the Radeon HD 8330E.
+- **Jellyfin.** The Jellyfin desktop player as a program tile (it has a TV-style fullscreen mode; exact
+  options to be checked), or the Jellyfin web page as a website tile. Server address and sign-in go
+  in the setup wizard's sign-in step. Its playback would show in media sessions like VacuumTube.
+- **Music visualiser.** A full-screen visualiser while music plays, as a test of the GPU and of Lite
+  mode: drawn with transform and opacity only (or a small canvas), reacting to the playing audio
+  through Windows loopback capture. Off by default; a good Phase 0-style trial before any design work.
+- **Owner's additions (6 December 2026):**
+  - **An easy place to close an app:** a spot reachable with the D-pad or controller to end playback and
+    close an app, for apps kept in the background too (for example a "Close" choice on a running app's
+    tile and in the Home overlay). No long press needed to find it.
+  - **One sound at a time:** when an app starts or comes back to the front, any other app that is
+    playing sound is paused first (Windows media sessions, spike 0.12), so two streams never play at once.
+  - **Downloads without a signature:** the owner accepts GitHub's published SHA-256 over HTTPS (from the
+    allow-listed hosts) for VacuumTube, Stremio Service and mpv.
+  - **"Call for help" opens a GitHub issue:** the daemon creates an issue in a repository the
+    maintainer chooses, with a fine-grained token limited to that repository's issues. Off until set up.
+    The issue holds the daemon state and recent log lines, never sign-ins or personal details, and setup
+    warns that issues in a public repository are public.
+  - **Tenfoot is for anyone:** the owner wants other people to be able to use it, not only this family.
+    Settings, wording and defaults must not assume this family; PRODUCT.md is to be made general before the
+    repository is ever made public.
+- **Lead's suggestions** (helpful for the family, small, each optional):
+  - Turning the TV on and switching its input with HDMI-CEC through a USB adapter (the Wyse has no
+    CEC of its own).
+  - A photo slideshow after some idle time at home, from a folder or USB stick; it also protects the
+    TV from a still picture.
+  - An on-screen volume bar when the remote's volume keys are pressed.
+  - A "Call for help" tile that sends the owner a message (fits Phase 2 remote help).
+  - Going home and closing apps after a long idle time at night, to save power.
+
 ## App types (owner's request, 6 December 2026)
 
 The plan's providers are website, program and player (§4.13). The request adds:
