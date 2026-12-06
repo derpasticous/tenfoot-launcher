@@ -13,6 +13,12 @@
   autolaunch and shell mode (with input), theme system, app shell and IPC, setup wizard and installer,
   spike 0.12.
 - **Needs device test:** everything in Phase 1 so far. Nothing has run on the Wyse.
+- **Fullscreen takeover, laptop baseline (6 December 2026, Windows 11 Pro, 1920x1200):**
+  `cargo test -p launcherd --test real_fullscreen -- --ignored --nocapture --test-threads=1` passed for
+  Notepad (3.0 s), Edge app window (1.7 s), Edge kiosk (1.8 s), Firefox kiosk (8.2 s, its first window
+  closed and the second was found), VacuumTube 2.1.1 (1.6 s) and the splash-then-main test program for
+  T23 (5.3 s). Every window covered the whole monitor and was in front; every process tree closed cleanly
+  and the taskbar came back. Brave, Chrome, Tiny10 and the Wyse not tried: needs device test.
 - **Owner:** make the GitHub repository private (this session was not allowed to change visibility).
 
 ## Done
