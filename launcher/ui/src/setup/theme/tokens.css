@@ -1,0 +1,32 @@
+/*
+ * Setup wizard sizes (the only file in setup/ with sizes of its own;
+ * scripts/check_tokens.py). Colours come from the skin roles in
+ * theme/tokens.css, so every shell's skin and Lite mode apply here too.
+ * One rem is 20 px on a 1920-pixel-wide screen.
+ */
+
+:root {
+  --setup-page-width: 78rem;
+  --setup-pad-x: 4rem;
+  --setup-pad-y: 2.4rem;
+  --setup-gap: 1.2rem;
+  --setup-gap-large: 2rem;
+  --setup-button-min-height: 3.6rem;
+  --setup-button-pad-x: 1.8rem;
+  --setup-button-min-width: 10rem;
+  --setup-choice-min-width: 17rem;
+  --setup-choice-wide-min-width: 22rem;
+  --setup-pad-key-size: 6.6rem;
+  --setup-code-dot: 1.6rem;
+  --setup-border: 0.15rem;
+  --setup-preview-height: 7rem;
+  --setup-preview-tile: 2.6rem;
+  --setup-preview-clock: 1.8rem;
+  --setup-text-measure: 52rem;
+  --setup-prompt-size: calc(2.6rem * var(--text-scale-total));
+  --setup-row-gap: 0.8rem;
+  /* Focus ring width + offset + inner ring, with a margin. */
+  --setup-ring-room: 0.9rem;
+  /* Width of the core's on-screen Home button plus a gap. */
+  --setup-pointer-clearance: 9rem;
+}
