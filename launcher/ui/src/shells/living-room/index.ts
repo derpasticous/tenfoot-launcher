@@ -1,5 +1,5 @@
-// Living Room shell manifest. PLACEHOLDER from Wave 1: the living-room agent replaces
-// Home.tsx and the styles, and may change everything in this folder.
+// Living Room shell manifest: the default home screen (themes brief §2;
+// design direction in DESIGN.md).
 
 import type { SkinV1 } from "../../core/skin";
 import type { ShellManifest } from "../types";
@@ -14,7 +14,7 @@ const manifest: ShellManifest = {
   Home,
   defaultSkin: skin as SkinV1,
   tokens: shell.tokens,
-  liteFallback: "No shadow under the focused tile; movement only by position and fade.",
+  liteFallback: "The focused tile loses its shadow picture; rows and tiles still move only by position and fade.",
 };
 
 export default manifest;

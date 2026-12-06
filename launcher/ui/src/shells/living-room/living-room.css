@@ -1,37 +1,512 @@
-/* PLACEHOLDER styles (Wave 1). Tokens only (CLAUDE.md rule 4). */
+/*
+ * Living Room shell. Tokens only (CLAUDE.md rule 4): skin roles (--color-*,
+ * --font-*, --radius-*, --motion-*), the shared scale (--space-*,
+ * --font-size-*), and this shell's own --shell-living-room-* in
+ * theme/tokens.css. Movement is transform and opacity only (plan §6.4).
+ */
 
-.living_room {
-  min-height: var(--screen-height);
-  box-sizing: border-box;
-  padding: var(--space-xl);
-  background: var(--color-background);
+.lr {
+  --lr-edge: var(--shell-living-room-edge);
+  --lr-pad-side: var(--shell-living-room-dock-pad-side);
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--shell-living-room-edge-top);
+  overflow: hidden;
   color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: var(--line-height);
 }
 
-.living_room-clock {
-  margin: 0 0 var(--space-l);
-  font: var(--font-weight-strong) var(--font-size-display) / 1 var(--font-display);
+:where(.lr) p {
+  margin: 0;
 }
 
-.living_room-row-title {
-  margin: var(--space-l) 0 var(--space-m);
-  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+/* One background: the wallpaper with its legibility scrim, never animated. */
+.lr-wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--color-background);
+  background-image:
+    var(--shell-living-room-scrim-corner),
+    var(--shell-living-room-scrim),
+    var(--wallpaper-image, var(--shell-living-room-wallpaper-default)),
+    var(--shell-living-room-wallpaper-gradient);
+  background-size: cover;
+  background-position: center;
 }
 
-.living_room-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* ---------- Header: clock, status, weather ---------- */
+
+/* First on screen, last in the document (Home lands on the first tile). It
+   keeps the dock at dockTop, and pushes it down when large text needs room. */
+.lr-header {
+  position: relative;
+  order: -1;
+  flex: none;
+  box-sizing: border-box;
+  min-height: calc(var(--shell-living-room-dock-top) - var(--shell-living-room-edge-top));
+  margin-inline: var(--lr-edge);
+  padding-bottom: var(--shell-living-room-row-gap);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-xl);
+  pointer-events: none;
+  transition: opacity var(--motion-screen) var(--motion-ease);
+}
+
+.lr-header[data-hidden="true"] {
+  opacity: 0;
+}
+
+.lr-header[data-hidden="true"] * {
+  pointer-events: none !important;
+}
+
+.lr-time {
+  display: flex;
+  align-items: baseline;
+  gap: var(--shell-living-room-clock-gap);
+  font-family: var(--font-display);
+  font-size: min(var(--font-size-clock), var(--shell-living-room-clock-max));
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  letter-spacing: var(--shell-living-room-clock-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-period {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+}
+
+.lr-date {
+  margin-top: var(--space-m);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-regular);
+}
+
+.lr-status {
+  margin-top: var(--space-l);
+  display: flex;
+  align-items: center;
+  gap: var(--space-l);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+}
+
+.lr-status-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--shell-living-room-status-button);
+  box-sizing: border-box;
+  padding: 0 var(--space-m);
+  border: var(--hairline) solid var(--shell-living-room-hairline);
+  border-radius: var(--shell-living-room-status-button);
+  background: var(--color-surface);
+}
+
+.lr-status-item[data-warning="true"] {
+  color: var(--color-warning);
+}
+
+.lr-status .lr-icon {
+  width: var(--shell-living-room-status-icon);
+  height: var(--shell-living-room-status-icon);
+}
+
+.lr-status-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--shell-living-room-status-button);
+  box-sizing: border-box;
+  padding: 0 var(--space-m);
+  border: var(--hairline) solid var(--shell-living-room-hairline);
+  border-radius: var(--shell-living-room-status-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.lr-weather {
+  box-sizing: border-box;
+  min-width: var(--shell-living-room-weather-width);
+  padding: var(--space-m) var(--space-l) var(--space-l);
+  border: var(--hairline) solid var(--shell-living-room-hairline);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.lr-weather-empty {
+  max-width: var(--shell-living-room-weather-width);
+  font-size: var(--font-size-body);
+}
+
+.lr-weather-now {
+  display: flex;
+  align-items: center;
   gap: var(--space-l);
 }
 
-.living_room-tile {
-  min-height: var(--shell-living-room-tile-height);
-  border: none;
-  border-radius: var(--radius-tile);
-  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+.lr-weather-now-icon {
+  flex: none;
+  width: var(--shell-living-room-weather-icon);
+  height: var(--shell-living-room-weather-icon);
+}
+
+.lr-temperature {
+  font-family: var(--font-display);
+  font-size: min(var(--font-size-display), var(--shell-living-room-temperature-max));
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-weather-text {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+}
+
+.lr-days {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(max-content, 1fr));
+  gap: var(--space-s);
+  margin: var(--space-m) 0 0;
+  padding: var(--space-m) 0 0;
+  border-top: var(--hairline) solid var(--shell-living-room-hairline);
+  list-style: none;
+}
+
+.lr-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-day-name {
+  font-weight: var(--font-weight-strong);
+}
+
+/* Large text: the day's name and picture share a line. */
+.lr[data-large="true"] .lr-day {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: center;
+  align-items: center;
+  column-gap: var(--space-xs);
+}
+
+.lr[data-large="true"] .lr-day-temps {
+  grid-column: 1 / -1;
+}
+
+.lr[data-large="true"] .lr-header {
+  padding-bottom: var(--space-l);
+}
+
+.lr-day-icon {
+  width: var(--shell-living-room-forecast-icon);
+  height: var(--shell-living-room-forecast-icon);
+}
+
+.lr-day-high {
+  font-weight: var(--font-weight-strong);
+}
+
+.lr-day-low {
+  color: var(--color-text-muted);
+}
+
+.lr-credit {
+  margin-top: var(--space-m);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Icons ---------- */
+
+.lr-icon {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--shell-living-room-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lr-sun,
+.lr-bolt {
+  stroke: var(--shell-living-room-sun);
+}
+
+.lr-rain {
+  stroke: var(--shell-living-room-rain);
+}
+
+.lr-snow,
+.lr-dot {
+  stroke-width: calc(var(--shell-living-room-stroke) * 2);
+}
+
+/* ---------- Rows: one floating dock per row ---------- */
+
+.lr-rows {
+  position: relative;
+  flex: none;
+  margin-inline: var(--shell-living-room-dock-inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-living-room-row-gap);
+  transition: transform var(--motion-screen) var(--motion-ease);
+}
+
+.lr-dock {
+  padding: var(--shell-living-room-dock-pad-top) var(--lr-pad-side) var(--shell-living-room-dock-pad-bottom);
+  border: var(--hairline) solid var(--shell-living-room-hairline);
+  border-radius: var(--radius-dock);
+  background: var(--color-surface);
+}
+
+.lr-row-title {
+  margin: 0 0 var(--space-m);
+  font-family: var(--font-display);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height);
+}
+
+/* Tiles past the dock's edge are cut at the dock's rim, which says "more
+   this way"; vertically the focus ring and shadow may spill. */
+.lr-track-view {
+  margin-inline: calc(var(--lr-pad-side) * -1);
+  padding-inline: var(--lr-pad-side);
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.lr-track {
+  position: relative;
+  display: flex;
+  gap: var(--shell-living-room-tile-gap);
   transition: transform var(--motion-focus) var(--motion-ease);
 }
 
-.living_room-tile[data-focused="true"] {
+/* ---------- Tile ---------- */
+
+/* The slot grows on focus and holds the shadow picture behind the tile. */
+.lr-slot {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 var(--shell-living-room-tile-width);
+  display: flex;
+  transition: transform var(--motion-focus) var(--motion-ease);
+}
+
+.lr-slot[data-active="true"] {
   transform: scale(var(--focus-scale));
+}
+
+/* The focus shadow is a prepared picture (plan §6.4 rule 4), faded in. */
+.lr-slot::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--shell-living-room-shadow-top) * -1) calc(var(--shell-living-room-shadow-side) * -1)
+    calc(var(--shell-living-room-shadow-bottom) * -1);
+  z-index: -1;
+  background: url("./assets/focus-shadow.png") center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity var(--motion-focus) var(--motion-ease);
+}
+
+.lr-slot[data-active="true"]::before {
+  opacity: var(--shadow-opacity-focused);
+}
+
+.lr-tile {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  box-sizing: border-box;
+  min-height: var(--shell-living-room-tile-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-s);
+  padding: var(--shell-living-room-tile-pad);
+  border: none;
+  border-radius: var(--radius-tile);
+  background: transparent;
+  font-family: var(--font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The tile's face: its own colour (style: --lr-tile-bg) on an opaque base,
+   so a translucent colour never takes on the wallpaper or the focus shadow,
+   and a static edge so a dark colour never melts into the dock. */
+.lr-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border: var(--hairline) solid var(--shell-living-room-tile-edge);
+  border-radius: inherit;
+  background: linear-gradient(var(--lr-tile-bg), var(--lr-tile-bg)), var(--color-surface-strong);
+}
+
+/* Every kind of icon sits in the same square, so icons and names line up
+   across a row whatever the icon or the length of the name. */
+.lr-tile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--shell-living-room-icon-size);
+  height: var(--shell-living-room-icon-size);
+}
+
+.lr-tile-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--shell-living-room-icon-radius);
+}
+
+/* The monogram is shaped like an app icon, so it sits in the same place and
+   size as a real icon and never reads as a person's avatar. */
+.lr-tile-monogram {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: var(--shell-living-room-badge-ring) solid var(--shell-living-room-badge-edge);
+  border-radius: var(--shell-living-room-icon-radius);
+  background: var(--shell-living-room-badge-fill);
+  font-family: var(--font-display);
+  /* An icon, not text: it keeps its size when the text grows. */
+  font-size: calc(var(--shell-living-room-icon-size) * 0.4);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+}
+
+.lr-tile-icon .lr-icon {
+  width: var(--shell-living-room-symbol-size);
+  height: var(--shell-living-room-symbol-size);
+}
+
+.lr-tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height);
+}
+
+.lr-running {
+  position: absolute;
+  top: var(--space-s);
+  right: var(--space-s);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+}
+
+.lr-running::before {
+  content: "";
+  width: var(--shell-living-room-running-dot);
+  height: var(--shell-living-room-running-dot);
+  border-radius: 50%;
+  background: var(--shell-living-room-running);
+}
+
+/* ---------- Messages over the screen ---------- */
+
+/* Sits just above the first dock, where the eye already is. */
+.lr-notice {
+  position: absolute;
+  top: var(--shell-living-room-dock-top);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  max-width: calc(var(--shell-living-room-weather-width) * 1.6);
+  padding: var(--space-m) var(--space-l);
+  border: var(--focus-ring-width) solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - var(--space-m)));
+  pointer-events: none;
+  transition: opacity var(--motion-screen) var(--motion-ease);
+}
+
+.lr-notice[data-open="true"] {
+  opacity: 1;
+}
+
+.lr-opening {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-l);
+  background: var(--color-surface-strong);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-screen) var(--motion-ease);
+}
+
+.lr-opening[data-open="true"] {
+  opacity: 1;
+}
+
+.lr-opening-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-strong);
+}
+
+.lr-notice .lr-icon {
+  flex: none;
+  width: var(--shell-living-room-notice-icon);
+  height: var(--shell-living-room-notice-icon);
+  color: var(--color-warning);
+}
+
+.lr-opening-hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  font-size: var(--font-size-label);
+  color: var(--color-text-muted);
 }
