@@ -137,8 +137,19 @@ function Assert-Sha256([string]$Path, [string]$Expected) {
 }
 
 # The newest release asset whose name matches, with GitHub's own SHA-256.
-function Get-GitHubAsset([string]$Repo, [string]$NamePattern) {
-    $release = Invoke-RestMethod -UseBasicParsing -Uri ("https://api.github.com/repos/{0}/releases/latest" -f $Repo) -Headers @{ Accept = 'application/vnd.github+json' }
+# -TagPattern: for repositories with several products (BackWhenTV has Android and
+# Windows releases), the newest published, non-draft, non-prerelease release whose
+# tag matches, instead of releases/latest.
+function Get-GitHubAsset([string]$Repo, [string]$NamePattern, [string]$TagPattern = '') {
+    $headers = @{ Accept = 'application/vnd.github+json' }
+    if ($TagPattern) {
+        $all = Invoke-RestMethod -UseBasicParsing -Uri ("https://api.github.com/repos/{0}/releases?per_page=50" -f $Repo) -Headers $headers
+        $release = @($all) | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match $TagPattern } |
+            Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+        if (-not $release) { throw ("{0} has no release whose tag matches {1}." -f $Repo, $TagPattern) }
+    } else {
+        $release = Invoke-RestMethod -UseBasicParsing -Uri ("https://api.github.com/repos/{0}/releases/latest" -f $Repo) -Headers $headers
+    }
     $asset = $release.assets | Where-Object { $_.name -match $NamePattern } | Select-Object -First 1
     if (-not $asset) { throw ("The latest {0} release ({1}) has no file matching {2}." -f $Repo, $release.tag_name, $NamePattern) }
     $digest = ''
@@ -193,6 +204,7 @@ function Install-ZipToFolder([string]$Zip, [string]$Target) {
     if (Test-Path ($Target + '.new')) { Remove-Item -Recurse -Force ($Target + '.new') }
 }
 
+# -DisplayName may hold wildcards ("BackWhenTV *": its entry carries the version).
 function Get-UninstallEntry([string]$DisplayName) {
     $keys = @(
         'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
@@ -201,7 +213,7 @@ function Get-UninstallEntry([string]$DisplayName) {
     )
     foreach ($k in $keys) {
         $hit = Get-ItemProperty $k -ErrorAction SilentlyContinue |
-            Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq $DisplayName } |
+            Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like $DisplayName } |
             Select-Object -First 1
         if ($hit) { return $hit }
     }
@@ -261,6 +273,19 @@ function Find-VacuumTube {
     $entry = Get-UninstallEntry 'VacuumTube'
     if ($entry -and $entry.PSObject.Properties['InstallLocation'] -and $entry.InstallLocation) {
         $exe = Join-Path $entry.InstallLocation 'VacuumTube.exe'
+        if (Test-Path $exe) { return $exe }
+    }
+    if (Test-Path $default) { return $default }
+    return $null
+}
+
+# BackWhenTV's per-user NSIS install. Its uninstall entry has no InstallLocation;
+# the program is named in DisplayIcon ("...\BackWhenTV.exe,0"). Verified 6 Dec 2026, v1.1.0.
+function Find-BackWhenTV {
+    $default = "$env:LOCALAPPDATA\Programs\backwhentv-windows\BackWhenTV.exe"
+    $entry = Get-UninstallEntry 'BackWhenTV*'
+    if ($entry -and $entry.PSObject.Properties['DisplayIcon'] -and $entry.DisplayIcon) {
+        $exe = ($entry.DisplayIcon -replace ',\d+$', '').Trim('"')
         if (Test-Path $exe) { return $exe }
     }
     if (Test-Path $default) { return $default }

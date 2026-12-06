@@ -12,6 +12,7 @@ const ABOUT: Record<ComponentId, { name: string; what: string }> = {
   stremioService: { name: "Stremio Service", what: "Lets the Stremio app play films. Only needed for Stremio." },
   mpv: { name: "mpv player", what: "Plays films and music from a USB stick." },
   vacuumTube: { name: "VacuumTube", what: "YouTube made for the remote, without ads. Only needed for YouTube for TV." },
+  backWhenTv: { name: "BackWhenTV", what: "Free classic TV channels. Only needed for the BackWhenTV app." },
   graphicsDriver: { name: "Graphics driver", what: "Makes video smooth. Without it, films may stutter." },
 };
 
@@ -22,6 +23,7 @@ const INSTALLER_NAME: Record<InstallChoice, string> = {
   stremioService: "Stremio Service",
   mpv: "mpv",
   vacuumTube: "VacuumTube",
+  backWhenTv: "BackWhenTV",
 };
 
 const STAGE_TEXT: Record<InstallStage, string> = {

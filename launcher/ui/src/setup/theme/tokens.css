@@ -25,6 +25,9 @@
   --setup-text-measure: 52rem;
   --setup-prompt-size: calc(2.6rem * var(--text-scale-total));
   --setup-row-gap: 0.8rem;
+  --setup-key-size: 4.2rem;
+  /* Width of each button column in the sign-in rows. */
+  --setup-row-action-width: 21rem;
   /* Focus ring width + offset + inner ring, with a margin. */
   --setup-ring-room: 0.9rem;
   /* Width of the core's on-screen Home button plus a gap. */

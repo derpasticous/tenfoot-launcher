@@ -13,9 +13,16 @@
 import type { Action } from "../core/protocol";
 
 /** What the system check looks for. The daemon runs scripts/setup/ to install. */
-export type ComponentId = "webview2" | "browser" | "stremioService" | "mpv" | "vacuumTube" | "graphicsDriver";
+export type ComponentId =
+  | "webview2"
+  | "browser"
+  | "stremioService"
+  | "mpv"
+  | "vacuumTube"
+  | "backWhenTv"
+  | "graphicsDriver";
 /** Which installer the daemon runs for a component (browser has two). */
-export type InstallChoice = "webview2" | "brave" | "chrome" | "stremioService" | "mpv" | "vacuumTube";
+export type InstallChoice = "webview2" | "brave" | "chrome" | "stremioService" | "mpv" | "vacuumTube" | "backWhenTv";
 
 export interface ComponentStatus {
   id: ComponentId;
@@ -75,6 +82,13 @@ export interface SelfTestResult {
 
 export type TvAccountStatus = { exists: boolean; name?: string };
 
+/** A Jellyfin server: found on the network (UDP 7359 discovery) or typed in. */
+export interface JellyfinServer {
+  name: string;
+  /** Base address, e.g. http://192.168.1.20:8096 (no trailing slash). */
+  address: string;
+}
+
 export type SetupRequest =
   | { kind: "loadProgress" }
   | { kind: "saveProgress"; progress: unknown }
@@ -97,7 +111,15 @@ export type SetupRequest =
   | { kind: "setLook"; shell: string; textScale: number }
   | { kind: "tvAccount"; action: "status" | "openSettings" }
   /** Launch the app, wait for its window, press Home, check the launcher is back. */
-  | { kind: "selfTest"; appId: string };
+  | { kind: "selfTest"; appId: string }
+  /**
+   * Jellyfin servers on the home network: the daemon broadcasts
+   * "who is JellyfinServer?" to UDP 7359 and collects the JSON answers
+   * ({Address, Id, Name}) for about two seconds.
+   */
+  | { kind: "jellyfinDiscover" }
+  /** The daemon fetches <address>/System/Info/Public to check a typed address. */
+  | { kind: "jellyfinCheck"; address: string };
 
 /** The result type for each request kind. */
 export interface SetupResults {
@@ -116,6 +138,8 @@ export interface SetupResults {
   setLook: null;
   tvAccount: TvAccountStatus;
   selfTest: SelfTestResult;
+  jellyfinDiscover: JellyfinServer[];
+  jellyfinCheck: { ok: true; server: JellyfinServer } | { ok: false; message: string };
 }
 
 export type InstallStage = "downloading" | "checking" | "installing" | "done" | "failed";
