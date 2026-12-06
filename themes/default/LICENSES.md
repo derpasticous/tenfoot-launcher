@@ -25,12 +25,15 @@ Licence: the same as this repository's code; the owner may relicense them freely
 Original. Drawn by the same script (a blurred rounded rectangle, black at 55 % opacity). The Living Room
 shell shows it under the focused tile, because plan §6.4 allows shadows only as prepared pictures.
 
-## Font (`fonts/`)
+## Fonts (`launcher/ui/src/theme/fonts/`)
+
+The launcher's one set of faces, shared by every shell and screen (declared in
+`launcher/ui/src/theme/fonts.css`).
 
 | File | Family | Licence |
 |---|---|---|
-| `atkinson-hyperlegible-next-latin.woff2`, `atkinson-hyperlegible-next-latin-ext.woff2` | Atkinson Hyperlegible Next (variable, weights 200–800), body text | SIL Open Font License 1.1, text in `fonts/OFL-atkinson-hyperlegible-next.txt` |
-| `lexend-latin.woff2`, `lexend-latin-ext.woff2` | Lexend (variable, weights 100–900), display text | SIL Open Font License 1.1, text in `fonts/OFL-lexend.txt` |
+| `atkinson-hyperlegible-next-latin.woff2`, `atkinson-hyperlegible-next-latin-ext.woff2` | Atkinson Hyperlegible Next (variable, weights 200–800), body text | SIL Open Font License 1.1, text in `OFL-atkinson-hyperlegible-next.txt` |
+| `lexend-latin.woff2`, `lexend-latin-ext.woff2` | Lexend (variable, weights 100–900), display text | SIL Open Font License 1.1, text in `OFL-lexend.txt` |
 
 - Atkinson Hyperlegible Next: Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
   (https://github.com/googlefonts/atkinson-hyperlegible-next), designed for the Braille Institute of America.

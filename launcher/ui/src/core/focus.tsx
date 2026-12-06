@@ -12,6 +12,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -28,6 +29,13 @@ class FocusRegistry {
   entries = new Map<string, Entry>();
   focused: string | null = null;
   listeners = new Set<() => void>();
+  /** Back handlers of sub-screens, keyed by mount order (useBackHandler). */
+  backHandlers = new Map<number, () => void>();
+
+  constructor() {
+    // Known from creation: children's effects (focusItem) run before the provider's.
+    registries.add(this);
+  }
 
   subscribe = (l: () => void) => {
     this.listeners.add(l);
@@ -81,6 +89,32 @@ class FocusRegistry {
     const next = nextIndex(boxes, current, direction);
     this.focus(list[next][0]);
   }
+
+  /** Back goes to the most deeply nested, most recently mounted sub-screen first. */
+  back(fallback?: () => void) {
+    if (this.backHandlers.size === 0) {
+      fallback?.();
+      return;
+    }
+    this.backHandlers.get(Math.max(...this.backHandlers.keys()))?.();
+  }
+}
+
+/** Every provider's registry that is (or is about to be) on screen. */
+const registries = new Set<FocusRegistry>();
+
+/**
+ * Moves the focus to the item registered as `id` (a new view taking the focus
+ * to its first choice). Returns false when there is no such item on screen.
+ */
+export function focusItem(id: string): boolean {
+  for (const registry of [...registries].reverse()) {
+    if (registry.entries.get(id)?.el.isConnected) {
+      registry.focus(id);
+      return true;
+    }
+  }
+  return false;
 }
 
 interface FocusApi {
@@ -106,6 +140,13 @@ export function FocusProvider({ children, onBack, onHome, onAction }: FocusProvi
     handlers.current = { onBack, onHome, onAction };
   });
   const api = useMemo(() => ({ registry }), [registry]);
+
+  useEffect(() => {
+    registries.add(registry);
+    return () => {
+      registries.delete(registry);
+    };
+  }, [registry]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -159,7 +200,7 @@ function handle(
       return;
     }
     case "back":
-      h.onBack?.();
+      registry.back(h.onBack);
       return;
     case "home": {
       const first = registry.ordered()[0];
@@ -172,7 +213,8 @@ function handle(
   }
 }
 
-const ACTION_EVENT = "tvl-action";
+/** The window event that carries remote buttons the daemon forwards (and setup/gate.ts listens to). */
+export const ACTION_EVENT = "tvl-action";
 
 function listen<K extends keyof WindowEventMap>(
   type: K | string,
@@ -308,4 +350,31 @@ export function useFocusable(id: string, onSelect?: () => void, autoFocus = fals
       onMouseEnter: () => registry.focus(id),
     },
   };
+}
+
+let backOrder = 0;
+
+/**
+ * Lets a sub-screen (a list inside a settings section, a picker) take Back
+ * while `active`: Back runs `handler` instead of leaving the screen. The most
+ * deeply nested handler goes first (order of first render, which React does
+ * parent before child). Home is never affected: it always goes home.
+ * Keep a visible Back button as well, for mouse users.
+ */
+export function useBackHandler(handler: () => void, active = true): void {
+  const api = useContext(FocusContext);
+  if (!api) throw new Error("useBackHandler needs a FocusProvider");
+  const { registry } = api;
+  const [order] = useState(() => ++backOrder);
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  useEffect(() => {
+    if (!active) return;
+    registry.backHandlers.set(order, () => latest.current());
+    return () => {
+      registry.backHandlers.delete(order);
+    };
+  }, [registry, order, active]);
 }

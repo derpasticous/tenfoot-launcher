@@ -9,23 +9,7 @@
  * look is decided by /impeccable init at the start of Wave 2.
  */
 
-/* Bundled open-licensed fonts (SIL OFL 1.1, fonts/OFL.txt). Latin subset,
-   regular and bold only, to stay small on the Wyse's flash drive. */
-@font-face {
-  font-family: "Atkinson Hyperlegible";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./fonts/atkinson-hyperlegible-400.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("./fonts/atkinson-hyperlegible-700.woff2") format("woff2");
-}
+/* The bundled faces are declared in fonts.css. */
 
 :root {
   /* One rem is 20 px on a 1920-pixel-wide screen and scales with the screen. */
@@ -45,8 +29,8 @@
   --color-scrim: #00000080;
   --color-warning: #ffb4a8;
 
-  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Lexend", "Segoe UI", system-ui, sans-serif;
 
   /* Text: skin scale times the owner's text size (setup screen). */
   --text-scale: 1;
@@ -133,6 +117,24 @@
   --swatch-23: #a8e05f;
   --swatch-24: #ffb4a8;
   --swatch-count: 24;
+
+  /* Tile colours the owner can pick (Settings -> Icons -> Change the tile
+     colour). Opaque, and each passes 4.5:1 with one of the two label colours
+     (white on 1-10, near-black on 11-12; lowest 6.2:1). */
+  --tile-label-light: #ffffff;
+  --tile-label-dark: #111111;
+  --tile-swatch-1: #1c1f2e;
+  --tile-swatch-2: #37474f;
+  --tile-swatch-3: #005a9c;
+  --tile-swatch-4: #3949ab;
+  --tile-swatch-5: #6a1b9a;
+  --tile-swatch-6: #ad1457;
+  --tile-swatch-7: #b3261e;
+  --tile-swatch-8: #a34400;
+  --tile-swatch-9: #2e6b1f;
+  --tile-swatch-10: #00695c;
+  --tile-swatch-11: #f2c14e;
+  --tile-swatch-12: #f4f4f4;
 
   /* Sample data for the browser preview and the picture check only. */
   --sample-tile-1: #1d1838;

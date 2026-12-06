@@ -34,6 +34,8 @@ export const stores = {
   nowPlaying: createStore<NowPlaying | null>(null),
   session: createStore<SessionState>({ name: "booting" }),
   display: createStore<DisplaySettings>({ lite: false, reduceMotion: false, textScale: 1 }),
+  /** The active skin's textScale (theme/apply.ts); useDisplay() multiplies it in. */
+  skinTextScale: createStore<number>(1),
   /** A message for the home screen, such as "The app did not open". */
   notice: createStore<string | null>(null),
 };

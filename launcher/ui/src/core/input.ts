@@ -24,9 +24,28 @@ const KEYS: Record<string, Action> = {
   MediaRewind: "rewind",
 };
 
+/**
+ * Windows virtual-key codes the daemon remaps through input.json. The daemon
+ * sends the remapped action as an `input` message, so the UI must not also
+ * give the key its own meaning.
+ */
+let remapped = new Set<number>();
+
+/**
+ * For the daemon bridge: the keys input.json remaps (Windows VK codes, which
+ * WebView2 reports as KeyboardEvent.keyCode).
+ * TODO(protocol): the source is a daemon message carrying input.json's
+ * keyboard entries; until it exists nothing calls this and no key is skipped.
+ */
+export function setRemappedKeys(vks: readonly number[]): void {
+  remapped = new Set(vks);
+}
+
 /** The action for a key press, or null if the key is not one of ours. */
 export function actionForKey(event: KeyboardEvent): Action | null {
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
+  // keyCode is deprecated but is the only field that carries the VK code.
+  if (remapped.size > 0 && remapped.has(event.keyCode)) return null;
   const target = event.target as HTMLElement | null;
   // Typing in a text field keeps Space and Backspace.
   if (target?.closest("input, textarea") && (event.key === " " || event.key === "Backspace")) return null;

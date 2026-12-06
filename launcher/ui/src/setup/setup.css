@@ -311,14 +311,15 @@
 .setup-pad {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(4, var(--setup-pad-key-size));
+  /* Square keys; a column grows when a word ("Delete") needs more at large text. */
+  grid-template-columns: repeat(4, minmax(var(--setup-pad-key-size), auto));
   gap: var(--setup-gap);
 }
 
 .setup-pad__key {
   min-width: var(--setup-pad-key-size);
   min-height: var(--setup-pad-key-size);
-  padding: 0;
+  padding: 0 var(--space-s);
   text-align: center;
 }
 

@@ -12,7 +12,6 @@ import type { Row, Tile } from "../../core/data/types";
 import { Header } from "./Header";
 import { WarningIcon } from "./icons";
 import { TileButton } from "./TileButton";
-import "./fonts.css";
 import "./theme/tokens.css";
 import "./living-room.css";
 
@@ -28,7 +27,7 @@ const ADD_APP: Tile = {
   running: false,
 };
 
-/** The owner's text size from which the compact large-text layout applies. */
+/** The text size on screen from which the compact large-text layout applies. */
 const LARGE_TEXT = 1.25;
 
 const isSettingsTile = (t: Tile) => t.action.kind === "screen" && t.action.screen === "settings";
@@ -74,9 +73,9 @@ export function Home() {
   // The clock and weather step back while a lower row, or an oversized first
   // row, needs their space.
   const browsing = activeRow > 0 || slide.fitted;
-  // Large text (setup screen 1.25x and up) uses a more compact layout so the
-  // first row still fits under the clock and weather.
-  const large = useDisplay().textScale >= LARGE_TEXT;
+  // Large text (1.25x and up, the skin's scale times the owner's) uses a more
+  // compact layout so the first row still fits under the clock and weather.
+  const large = useDisplay().textScaleTotal >= LARGE_TEXT;
   return (
     <main className="lr" data-browsing={browsing} data-large={large}>
       <h1 className="visually-hidden">Home</h1>

@@ -9,6 +9,7 @@ import { stores } from "../core/data/store";
 import { defaultShell } from "../shells/registry";
 import { applyDisplay, applySkin } from "../theme/apply";
 import { SetupWizard } from "./index";
+import "../theme/fonts.css";
 import "../theme/tokens.css";
 import "../core/core.css";
 

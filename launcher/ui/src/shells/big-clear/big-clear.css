@@ -4,7 +4,9 @@
  */
 
 .big_clear {
-  /* The core draws the ring from this variable; Big and Clear makes it thicker. */
+  /* The core draws the ring from this variable. Allowed exception: a shell may
+     set it on its own root to make the ring thicker, never thinner (the
+     shell's token is 0.45rem against the core's 0.3rem). */
   --focus-ring-width: var(--shell-big-clear-focus-ring-width);
 
   display: flex;

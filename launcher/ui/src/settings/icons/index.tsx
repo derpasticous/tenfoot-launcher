@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRows } from "../../core/data/hooks";
 import type { Tile } from "../../core/data/types";
-import { useFocusable } from "../../core/focus";
+import { focusItem, useBackHandler, useFocusable } from "../../core/focus";
 import { BUNDLED } from "./bundled";
 import { checkColour, ratioText, swatches, type Swatch } from "./contrast";
 import {
@@ -106,6 +106,17 @@ export function IconsSection() {
     ask({ action: "preview", appId: tile.id, pick, crop: nextCrop });
     go({ name: "crop", pick, want });
   };
+
+  // Back goes up one view, the same place as the view's own Back button.
+  const parent: View | null =
+    !tile || view.name === "tiles"
+      ? null
+      : view.name === "menu"
+        ? { name: "tiles" }
+        : view.name === "crop"
+          ? { name: "browse", want: view.want }
+          : { name: "menu" };
+  useBackHandler(() => parent && go(parent), parent !== null);
 
   if (!tile || view.name === "tiles") {
     return (
@@ -248,19 +259,18 @@ function Choice({
 }) {
   const f = useFocusable(id, onSelect);
   const el = useRef<HTMLButtonElement | null>(null);
-  const latest = useRef({ focusHere: f.props.onMouseEnter, onFocused });
+  const latest = useRef(onFocused);
   useLayoutEffect(() => {
-    latest.current = { focusHere: f.props.onMouseEnter, onFocused };
+    latest.current = onFocused;
   });
-  // A new view takes the focus to its first choice (the core has no call for
-  // that yet; moving the pointer over an item is the public way to focus it).
+  // A new view takes the focus to its first choice.
   useLayoutEffect(() => {
-    if (takeFocus) latest.current.focusHere();
-  }, [takeFocus]);
+    if (takeFocus) focusItem(id);
+  }, [takeFocus, id]);
   useEffect(() => {
     if (!f.focused) return;
     el.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    latest.current.onFocused?.();
+    latest.current?.();
   }, [f.focused]);
   return (
     <button

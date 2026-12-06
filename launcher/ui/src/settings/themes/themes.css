@@ -11,11 +11,6 @@
   font: var(--font-weight-regular) var(--font-size-body) / var(--line-height) var(--font-body);
 }
 
-.themes-title {
-  margin: 0 0 var(--space-m);
-  font: var(--font-weight-strong) var(--font-size-display) / var(--line-height) var(--font-display);
-}
-
 .themes-heading {
   margin: var(--space-xl) 0 var(--space-m);
   font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);

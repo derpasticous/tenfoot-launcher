@@ -5,17 +5,8 @@
 /** The smallest label contrast on a tile. */
 export const LABEL_CONTRAST = 4.5;
 
-/** Tile colours the owner can pick: theme tokens, first the ones that exist. */
+/** Tile colours the owner can pick: the `--tile-swatch-*` theme tokens. */
 const SWATCH_TOKENS = Array.from({ length: 12 }, (_, i) => `--tile-swatch-${i + 1}`);
-/** Used until the theme adds `--tile-swatch-*` tokens (requested in the Wave 2 report). */
-const FALLBACK_SWATCH_TOKENS = [
-  "--color-background",
-  "--color-surface-strong",
-  "--sample-tile-1",
-  "--sample-tile-2",
-  "--color-accent",
-  "--sample-tile-3",
-];
 const LIGHT_LABEL_TOKENS = ["--tile-label-light", "--color-text"];
 const DARK_LABEL_TOKENS = ["--tile-label-dark", "--sample-tile-3-text", "--color-on-accent"];
 
@@ -76,11 +67,8 @@ export function checkColour(background: string, token = ""): Swatch {
 
 /** Every swatch the colour picker offers, read from the current theme. */
 export function swatches(): Swatch[] {
-  const style = getComputedStyle(document.documentElement);
-  const defined = SWATCH_TOKENS.filter((t) => parseHex(style.getPropertyValue(t).trim()));
-  const tokens = defined.length > 0 ? defined : FALLBACK_SWATCH_TOKENS;
   const seen = new Set<string>();
-  return tokens.flatMap((token) => {
+  return SWATCH_TOKENS.flatMap((token) => {
     const value = readToken([token]);
     if (!value || seen.has(value)) return [];
     seen.add(value);
