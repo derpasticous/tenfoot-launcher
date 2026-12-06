@@ -13,6 +13,8 @@ pub struct FakeSession {
     pub facts: SystemFacts,
     pub winlogon_shell: Option<String>,
     pub shell_launcher: Option<String>,
+    /// Shell Launcher refuses changes (no administrator rights).
+    pub shell_launcher_denied: bool,
     pub opened_sign_in_settings: u32,
 }
 
@@ -29,6 +31,7 @@ impl Default for FakeSession {
             },
             winlogon_shell: None,
             shell_launcher: None,
+            shell_launcher_denied: false,
             opened_sign_in_settings: 0,
         }
     }
@@ -71,6 +74,9 @@ impl SessionControl for FakeSession {
     fn set_shell(&mut self, method: ShellMethod, command: Option<&str>) -> Result<(), String> {
         if !self.facts.shell_methods.contains(&method) {
             return Err("this Windows edition does not have that shell method".into());
+        }
+        if method == ShellMethod::ShellLauncher && self.shell_launcher_denied {
+            return Err("Shell Launcher needs administrator rights".into());
         }
         let slot = match method {
             ShellMethod::WinlogonUser => &mut self.winlogon_shell,
