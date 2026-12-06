@@ -1,5 +1,5 @@
-// Big and Clear shell manifest. PLACEHOLDER from Wave 1: the big-clear agent replaces
-// Home.tsx and the styles, and may change everything in this folder.
+// Big and Clear shell manifest (themes brief §3): one line of very large tiles,
+// high contrast, no movement.
 
 import type { SkinV1 } from "../../core/skin";
 import type { ShellManifest } from "../types";
@@ -10,7 +10,7 @@ import skin from "./skin.json";
 const manifest: ShellManifest = {
   id: shell.id,
   name: shell.name,
-  description: "Very large tiles and text, strong colours and no movement.",
+  description: "Very large tiles and text, strong contrast, and nothing moves.",
   Home,
   defaultSkin: skin as SkinV1,
   tokens: shell.tokens,
