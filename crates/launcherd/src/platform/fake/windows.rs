@@ -16,6 +16,9 @@ pub struct FakeWindow {
     pub fullscreen: bool,
     /// The window refuses to come to the front (foreground rules).
     pub refuses_raise: bool,
+    /// The window puts its own frame back at once (some Electron apps): the
+    /// borderless style does not stick, but F11 works.
+    pub rejects_borderless: bool,
 }
 
 /// Every call the daemon made, in order.
@@ -43,7 +46,17 @@ pub struct FakeDesktop {
     pub trees: BTreeMap<String, BTreeSet<u32>>,
     pub exit_codes: BTreeMap<String, i32>,
     pub calls: Vec<Call>,
+    /// Every successful spawn: app, program and arguments.
+    pub spawned: Vec<Spawned>,
     next_pid: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spawned {
+    pub app: String,
+    pub program: std::path::PathBuf,
+    pub args: Vec<String>,
+    pub pid: u32,
 }
 
 impl FakeDesktop {
@@ -66,6 +79,7 @@ impl FakeDesktop {
                 minimized: false,
                 fullscreen: false,
                 refuses_raise: false,
+                rejects_borderless: false,
             },
         );
         self.foreground = Some(id);
@@ -74,6 +88,39 @@ impl FakeDesktop {
 
     pub fn window_mut(&mut self, id: WindowId) -> Option<&mut FakeWindow> {
         self.windows.iter_mut().find(|w| w.window.id == id)
+    }
+
+    /// Adds a window of the given size in front and gives it the focus.
+    pub fn open_sized(&mut self, id: WindowId, pid: u32, process: &str, width: i32, height: i32) -> &mut FakeWindow {
+        let w = self.open(id, pid, process);
+        w.rect = Rect { left: 40, top: 40, width, height };
+        w
+    }
+
+    /// Adds a window behind the front one (it does not take the focus).
+    pub fn open_behind(&mut self, id: WindowId, pid: u32, process: &str, width: i32, height: i32) -> &mut FakeWindow {
+        let foreground = self.foreground;
+        self.open_sized(id, pid, process, width, height);
+        self.foreground = foreground;
+        let w = self.windows.remove(0);
+        let at = self.windows.len().min(1);
+        self.windows.insert(at, w);
+        &mut self.windows[at]
+    }
+
+    /// The process `pid` of `app` ends on its own; its windows close.
+    pub fn end_process(&mut self, app: &str, pid: u32) {
+        if let Some(tree) = self.trees.get_mut(app) {
+            tree.remove(&pid);
+        }
+        self.windows.retain(|w| w.window.pid != pid);
+        if self.foreground.is_some_and(|f| !self.windows.iter().any(|w| w.window.id == f)) {
+            self.foreground = None;
+        }
+        let main = self.spawned.iter().rev().find(|s| s.app == app).map(|s| s.pid);
+        if main == Some(pid) {
+            self.exit_codes.insert(app.into(), 0);
+        }
     }
 
     /// The app's tree ends (all processes gone, windows closed).
@@ -151,8 +198,10 @@ impl FullscreenControl for FakeDesktop {
     fn make_borderless_fullscreen(&mut self, id: WindowId, monitor: Rect) -> Result<(), String> {
         self.calls.push(Call::Borderless(id));
         let w = self.window_mut(id).ok_or("no such window")?;
-        w.rect = monitor;
-        w.fullscreen = true;
+        if !w.rejects_borderless {
+            w.rect = monitor;
+            w.fullscreen = true;
+        }
         Ok(())
     }
 
@@ -183,7 +232,7 @@ impl AppProcesses for FakeDesktop {
         &mut self,
         app: &str,
         program: &Path,
-        _args: &[String],
+        args: &[String],
         _working_dir: Option<&Path>,
     ) -> Result<u32, String> {
         self.calls.push(Call::Spawn(app.into()));
@@ -194,6 +243,7 @@ impl AppProcesses for FakeDesktop {
         let pid = self.next_pid;
         self.trees.entry(app.into()).or_default().insert(pid);
         self.exit_codes.remove(app);
+        self.spawned.push(Spawned { app: app.into(), program: program.to_path_buf(), args: args.to_vec(), pid });
         Ok(pid)
     }
 
