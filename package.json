@@ -1,0 +1,32 @@
+{
+  "name": "tv-launcher",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "TV launcher for the Dell Wyse 5020. Phase 0: spikes only.",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit -p spikes/0.1-home-screen/ui/tsconfig.json",
+    "tokens": "python scripts/check_tokens.py spikes/0.1-home-screen/ui/src launcher/ui/src",
+    "build:spike01-ui": "vite build --config spikes/0.1-home-screen/ui/vite.config.ts",
+    "shots": "node scripts/shots.mjs",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-dist.ps1",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

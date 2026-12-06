@@ -1,0 +1,77 @@
+# Decisions and deviations from the plan
+
+The plan is `TV-launcher-build-plan.md`; the kickoff prompt wins where they disagree, and the owner's later
+answers (6 December 2026) win over both. Each entry says what changed and why.
+
+## Owner's answers, 6 December 2026
+
+1. **Stack:** the plan's stack (Tauri 2 + React + TypeScript for screens, plain Rust for the daemon),
+   eleven separate spikes, built with a plain coding agent. A Playwright picture check (`npm run shots`)
+   replaces any screenshot mode inside the programs.
+2. **Builds:** made natively on the Windows laptop, never on the Wyse. Every spike is a portable `.exe`
+   and/or a run script, collected in `dist\` by `npm run dist`, copied to the Wyse by USB or network.
+   Each spike has a cleanup step because the flash drive is small.
+3. **No CI for now:** all checks run locally with `npm run check`.
+4. **Platform:** the Wyse runs **Tiny10** (an unofficial, stripped-down Windows 10 build) and may move to
+   Windows 10 IoT Enterprise LTSC. **Windows is the Phase 0 target.** The Windows versions of spikes 0.2,
+   0.5, 0.6, 0.7 and 0.10 are written; Linux versions are not. Each Rust spike keeps a `platform` module
+   with a trait or function set, so a Linux implementation can be added without touching the test logic.
+5. **Stripped Windows:** every spike checks at startup for what it needs (WebView2, Edge, Chrome, Brave,
+   Firefox, Media Foundation, the graphics driver, XInput, mpv, Stremio Service, PowerShell, Store apps,
+   osk.exe) and prints `MISSING: ... How to fix: ...`. A missing Edge is never a failure: Brave or
+   Chrome stand in.
+6. **Shell replacement:** spike 0.10 uses the per-user registry `Shell` value (HKCU Winlogon) with a
+   30-second "Keep these changes?" confirmation. Shell Launcher is used only if the edition has it
+   (`run.cmd shell-launcher -Enable`).
+7. **Repository:** commit to a private GitHub repository. The URL in the message was a placeholder
+   (`[repo URL]`), so commits are local until the real URL is given.
+
+## Kickoff fixes, as applied
+
+1. **YouTube H.264** (spike 0.4) tests what can work in late 2026: Firefox with
+   `media.mediasource.vp9.enabled=false`, `media.av1.enabled=false` and `media.mediasource.webm.enabled=false`
+   in `user.js`; Brave with an MV3 port of h264ify if a trustworthy one exists (the spike asks the tester
+   to check, it does not assume one); YouTube's TV interface with a TV user agent; and a baseline.
+2. **Token check** lives in `scripts/check_tokens.py`. It was **extended**, not reworded: it now catches
+   hex and functional colours (including `color-mix(`), named CSS colours such as `white` (in CSS only,
+   to avoid false hits on words in TypeScript), sizes (`px`, `rem`, `em`, `vw`, `vh`, `vmin`, `vmax`,
+   `pt`, `ch`) and durations (`ms`, `s`), ignores comments, and accepts several folders.
+3. **Oxlint:** `.oxlintrc.json` is the delivered config plus the `jsx-a11y` plugin with explicit
+   accessibility rules, and `react/rules-of-hooks` and `react/exhaustive-deps`, all confirmed in
+   `oxlint --rules` of Oxlint 1.96.0. One addition: `import/no-unassigned-import` allows `*.css`, because
+   importing a style sheet for its effect is intended.
+4. **Linux session:** the choice for later is **Debian stable (13) with Xorg and Openbox, LightDM
+   autologin**. It is recorded here but not built in Phase 0 (owner's answer 4).
+5. **Windows licence:** superseded by the owner's answer: the device runs Tiny10 now. Tiny10 is
+   unofficial, so its security updates and legal status differ from Microsoft's own editions; Windows 10
+   IoT Enterprise LTSC remains the clean option.
+6. **Remote help:** an optional screen-sharing tool (for example RustDesk) is added to the Phase 2
+   maintenance list, next to SSH and `launcherctl` (see `plan-amendments.md`).
+
+## Technical decisions
+
+- **`launcher-core`, not `core`:** a package named `core` clashes with Rust's built-in `core` crate. The
+  folder stays `crates/core` as in plan §9.1; the package is `launcher-core` (library `launcher_core`).
+- **`spikes/` folder:** not in plan §9.1, added so Phase 0 code stays out of the Phase 1 crates.
+  `crates/core`, `crates/launcherd` and `launcher/` hold documented placeholders only.
+- **Spike 0.1 builds with its page embedded** (`custom-protocol` feature on by default), so plain
+  `cargo build` gives a working program; there is no development server.
+- **Apostrophe in the folder path:** the Windows resource compiler cannot read a path containing `'`
+  (tauri-winres escapes it as `\'`). The spike 0.1 build script copies the icon to
+  `%TEMP%\tv-launcher-build\` when the repository path contains an apostrophe.
+- **Gamepads in spike 0.6** are read with XInput directly (the same API the plan names through `gilrs`'
+  `xinput` backend), to keep the spike small. `gilrs` is evaluated in Phase 1.
+- **Spike 0.5 home window** runs in its own process, as the launcher UI will, so the cross-process
+  foreground rules of Windows (S28) are tested for real. The return ladder is: the home window raises
+  itself after `AllowSetForegroundWindow`; the daemon raises it; the window in front is minimized; the
+  window in front is closed. Console, terminal, taskbar and Task Manager windows are never touched.
+- **Spike 0.5 "background" ending** was added after the owner asked for apps kept open in the background:
+  it minimizes the app, returns home, resumes the app and measures both.
+- **Spike 0.5 Store apps and shortcuts:** their windows belong to processes the launcher did not start;
+  the spike accepts such windows when everything it started has exited, and records `window_in_tree=no`.
+- **Unsafe code** is denied in the workspace; only the Windows platform modules allow it, each block with
+  a `SAFETY` comment.
+- **The spikes' accessibility** (kickoff: blocking for elderly users) is built in rather than reviewed
+  with skills, because plan §6.6 runs Phase 0 without design skills: text contrast at least 7:1 on the
+  background, tile labels at least 4.5:1, a two-tone focus ring, the focused name repeated in large text.
+  `better-accessibility` reviews every screen from Phase 1.

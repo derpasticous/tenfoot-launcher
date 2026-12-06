@@ -1,0 +1,210 @@
+# Phase 0 results: Dell Wyse 5020
+
+Fill in one section per spike after running it on the Wyse with the remote and gamepad the family will use.
+Set **Status** to `pass`, `partial`, `fail` or leave `not run`. The spikes also write CSV files to `results\`; attach or paste the important lines.
+
+**Device:** Dell Wyse 5020, AMD GX-415GA, Radeon HD 8330E, 6 GB
+**Windows build (from `spike-0.10\run.cmd check`):**
+**Graphics driver (Microsoft Basic Display Adapter = no hardware video):**
+**Remote / gamepad / keyboard used:**
+**Date:**
+
+---
+
+## Spike 0.1 Home screen in WebView2
+
+Pass: focus moves under 300 ms without visible stutter; idle CPU under 5 %; memory under 150 MB.
+Command: `run-spike.cmd 0.1` (writes `results\spike-0.1\`)
+
+**Status:** not run
+
+| | Full mode | Lite mode |
+|---|---|---|
+| p95 focus move (ms) | | |
+| Worst frame (ms) | | |
+| Stutter seen by eye? | | |
+
+Idle CPU: ____ %   Memory (private): ____ MB   WebView2 version: ____
+
+**Notes:**
+
+---
+
+## Spike 0.2 Browser matrix
+
+Pass: still signed in after ten close-and-reopen cycles; each mode fills the screen without borders; command lines written down.
+Command: `run-spike.cmd 0.2` (writes `results\spike-0.2\`)
+
+**Status:** not run
+
+| Browser | App mode OK | Fullscreen OK | Kiosk OK | Signed in x/10 |
+|---|---|---|---|---|
+| Edge (if installed) | | | | |
+| Chrome | | | | |
+| Brave | | | | |
+
+**Notes:**
+
+---
+
+## Spike 0.3 Streaming services
+
+Pass: each plays 15 minutes at 1080p without dropped frames; Stremio shows the service as online; browser memory written down.
+Command: `run-spike.cmd 0.3` (writes `results\spike-0.3\`)
+
+**Status:** not run
+
+| Service | Browser | Played 15 min OK | Resolution | Peak memory (MB) |
+|---|---|---|---|---|
+| The Roku Channel | | | | |
+| YouTube | | | | |
+| Stremio Web + Service (online?) | | | | |
+
+Does any service work only in one browser, or not at all on this Windows build? ____
+
+**Notes:**
+
+---
+
+## Spike 0.4 YouTube on a weak processor
+
+Pass: a 1080p video plays as H.264 (avc1) with hardware decoding and low CPU use.
+Command: `run-spike.cmd 0.4` (writes `results\spike-0.4\`)
+
+**Status:** not run
+
+| Candidate | Codec | Resolution | Dropped frames | CPU % | Smooth |
+|---|---|---|---|---|---|
+| Baseline (nothing forced) | | | | | |
+| Firefox, VP9/AV1 off | | | | | |
+| Brave + MV3 h264ify port (or "none found") | | | | | |
+| YouTube TV interface | | | | | |
+
+**Which one works on this device:**
+
+**Notes:**
+
+---
+
+## Spike 0.5 Launch and return
+
+Pass: twenty runs of each ending for three apps; home in front within two seconds every time.
+Command: `run-spike.cmd 0.5` (add `-IncludeStoreApp` and `-Shortcut <file.lnk>` to cover those app types)
+
+**Status:** not run
+
+| App | close | crash | kill | background + resume |
+|---|---|---|---|---|
+| dummy | /20 | /20 | /20 | /20 |
+| | /20 | /20 | /20 | /20 |
+| | /20 | /20 | /20 | /20 |
+
+Which ladder step brought home back most often (`return_step` column)? ____
+Any windows outside the process tree (`window_in_tree` = no)? ____
+
+**Notes:**
+
+---
+
+## Spike 0.6 Background input
+
+Pass: Home works in every app; ordinary keys still reach the app.
+Command: `run-spike.cmd 0.6`
+
+**Status:** not run
+
+| Input | Seen while browser in front | Home recognised |
+|---|---|---|
+| Keyboard | | |
+| Remote (name it) | | |
+| Gamepad Back+Start chord | | |
+
+Key codes of buttons that were not recognised as Home (from the CSV): ____
+
+**Notes:**
+
+---
+
+## Spike 0.7 USB drives
+
+Pass: files open; after "safe to remove" the stick unplugs without warnings.
+Command: `run-spike.cmd 0.7` on the desktop, and again from the test shell of spike 0.10.
+
+**Status:** not run
+
+| | With Explorer | Without Explorer |
+|---|---|---|
+| Stick noticed | | |
+| Media files listed and read | | |
+| Safe to remove worked | | |
+| Unplugged without warning | | |
+
+Deny-write setting tried? ____
+
+**Notes:**
+
+---
+
+## Spike 0.8 Existing launchers
+
+Pass: a written list of which requirements each one meets.
+Fill in `spike-0.8\checklist.md` (desk study, on the laptop).
+
+**Status:** not run
+
+**Verdict (build / extend):**
+
+**Notes:**
+
+---
+
+## Spike 0.9 Typing without a keyboard
+
+Pass: at least one working method written down.
+Command: `run-spike.cmd 0.9`, then fill in `spike-0.9\checklist.md`.
+
+**Status:** not run
+
+**Working method:**
+
+**Notes:**
+
+---
+
+## Spike 0.10 Life without the desktop
+
+Pass: a written list of what fails, with the launcher's answer for each item.
+Command: `run-spike.cmd 0.10 check`, `run-spike.cmd 0.10 shell-on`, then fill in `spike-0.10\checklist.md`.
+
+**Status:** not run
+
+Shell Launcher available: ____   Registry shell value worked: ____
+
+**Notes:**
+
+---
+
+## Spike 0.11 Local playback
+
+Pass: both results written down, so the file browser can warn about formats that stutter.
+Command: `run-spike.cmd 0.11` (needs mpv in `spike-0.11\tools\mpv\` and test files in `spike-0.11\media\`)
+
+**Status:** not run
+
+| File | Codec | Decoder (hwdec_current) | Dropped frames | CPU % | Watchable |
+|---|---|---|---|---|---|
+| H.264 1080p | | | | | |
+| VP9 1080p | | | | | |
+| HEVC 1080p | | | | | |
+
+**Notes:**
+
+---
+
+## Decisions for Phase 1 (fill in after all spikes)
+
+- Windows build to use (Tiny10 / Windows 10 IoT Enterprise LTSC):
+- Default browser for apps:
+- Home-screen engine (Tauri/WebView2 holds, or the runner-up in plan §2.3):
+- YouTube H.264 method:
+- Build or extend an existing launcher:

@@ -1,0 +1,27 @@
+[package]
+name = "spike-home-screen"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Spike 0.1: a Tauri home screen with 20 tiles, a clock and a weather card, in full and Lite mode"
+
+[[bin]]
+name = "spike-home-screen"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+
+[features]
+# Always embed the built page (ui/dist) so a plain `cargo build` gives a working
+# program; there is no development server in this project.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

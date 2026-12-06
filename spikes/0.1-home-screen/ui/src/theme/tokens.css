@@ -1,0 +1,93 @@
+/*
+ * Spike 0.1 design tokens: the only front-end file with colours, sizes and
+ * durations of its own (plan §4.8, §9.4). Every other file uses these variables;
+ * scripts/check_tokens.py fails the check otherwise.
+ *
+ * Accessibility is blocking for this project (kickoff): text contrast is at
+ * least 7:1 on the background, tile labels at least 4.5:1 on every tile
+ * colour, and the focus ring is a light outline with a dark inner ring so it
+ * shows on any tile.
+ *
+ * This is a spike, not the design direction: /impeccable init sets that in Phase 1.
+ */
+
+:root {
+  /* One rem is 20 px on a 1920-pixel-wide screen and scales with the screen. */
+  --root-font-size: calc(100vw / 96);
+
+  --color-bg: #0f1720;
+  --color-bg-raised: #18222e;
+  --color-text: #f4f6f8;
+  --color-text-muted: #c3ccd8;
+  --color-focus: #ffd25e;
+  --color-focus-inner: #0f1720;
+  --color-overlay-bg: #000000cc;
+  --color-weather-accent: #8fd3ff;
+  --wallpaper: linear-gradient(160deg, #13202c 0%, #0f1720 55%, #141a26 100%);
+  /* "rows" layout: one prepared image at screen size (plan §6.4 rule 6). */
+  --wallpaper-image: url("/wallpaper-material.png");
+  --color-dock: #0b1220b3;
+  --color-text-on-wallpaper-shadow: #000000a6;
+
+  --tile-1: #2b5d8a;
+  --tile-2: #7a3e64;
+  --tile-3: #2f6b4f;
+  --tile-4: #8a4b22;
+  --tile-5: #4b4a8f;
+  --tile-6: #1f6670;
+  --tile-7: #6b5b1f;
+  --tile-8: #7d2f2f;
+  --tile-highlight: linear-gradient(180deg, #ffffff1f 0%, #ffffff00 60%);
+
+  --font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
+  --font-size-hint: 1.2rem;
+  --font-size-body: 1.4rem;
+  --font-size-tile: 1.5rem;
+  --font-size-tile-large: 2rem;
+  --font-size-caption: 2.6rem;
+  --font-size-clock: 3.6rem;
+  --font-weight-strong: 650;
+  --line-height: 1.25;
+
+  --space-xs: 0.4rem;
+  --space-s: 0.8rem;
+  --space-m: 1.2rem;
+  --space-l: 2rem;
+  --space-xl: 3rem;
+
+  --radius-tile: 0.9rem;
+  --radius-card: 1.1rem;
+  --focus-ring-width: 0.3rem;
+  --focus-inner-width: 0.2rem;
+  --focus-ring-offset: 0.25rem;
+  --shadow-spread: 1.6rem;
+  --text-shadow-on-wallpaper: 0 0.1rem 0.4rem var(--color-text-on-wallpaper-shadow);
+
+  /* "rows" layout: one row of tiles, the next one peeking in below. */
+  --row-tile-height: 9rem;
+  --row-step: 13.5rem;
+  --rows-viewport-height: 17rem;
+  --radius-dock: 1.4rem;
+
+  /* Plan §6.4: focused tile grows at most 6 %, focus moves take 150 ms. */
+  --focus-scale: 1.06;
+  --motion-focus: 150ms;
+  --motion-screen: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --shadow-opacity-focused: 1;
+}
+
+/* Lite mode (plan §4.8): no shadows, movement limited to 150 ms. */
+:root[data-mode="lite"] {
+  --shadow-opacity-focused: 0;
+  --motion-screen: 150ms;
+  --tile-highlight: none;
+}
+
+/* People who ask for no movement get none (plan §6.4 rule 8). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-focus: 0ms;
+    --motion-screen: 0ms;
+  }
+}

@@ -1,0 +1,40 @@
+# TV launcher workspace (plan §9.1).
+#
+# Phase 0: `crates/` hold placeholders for Phase 1; `spikes/` hold the Phase 0
+# trials. The launcher itself (launcher/src-tauri) joins the workspace in Phase 1.
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/launcherd",
+    "spikes/common",
+    "spikes/0.1-home-screen/src-tauri",
+    "spikes/0.5-launch-return",
+    "spikes/0.6-background-input",
+    "spikes/0.7-usb",
+]
+
+[workspace.package]
+edition = "2024"
+publish = false
+license = "UNLICENSED"
+
+[workspace.dependencies]
+phase0-common = { path = "spikes/common" }
+windows-sys = { version = "0.101" }
+
+[workspace.lints.rust]
+# Only the Windows platform layers of the spikes may opt out, with a reason.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+# The Wyse has a small flash drive: keep every spike binary small.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

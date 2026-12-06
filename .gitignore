@@ -1,0 +1,10 @@
+/target/
+/node_modules/
+/dist/
+/dist-phase0.zip
+/shots/
+/results/
+spikes/0.1-home-screen/ui/dist/
+spikes/0.1-home-screen/src-tauri/gen/
+.claude/settings.local.json
+*.log
