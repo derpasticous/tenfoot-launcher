@@ -199,6 +199,23 @@ not a test pattern. Waydroid is recorded only: it runs on Linux, and Linux versi
   - **Internet radio:** a built-in radio screen using the open Radio Browser directory
     (api.radio-browser.info), played by mpv, with big station tiles, favourites and the music visualiser.
     Playback follows "one sound at a time".
+- **Find and add apps from inside Tenfoot (owner, 6 December 2026; Wave 2b):** one "Add an app" screen,
+  part of the launcher itself and the same in every shell (no separate store program), where the viewer
+  or helper searches for popular apps and adds them in one step:
+  - **Tenfoot's own list** (`resources/catalog.json`, in the repository, reviewed by hand): TV-friendly
+    websites and web apps (for example Pluto TV, Tubi, BackWhenTV's web player, Local Now, Internet
+    Archive, radio) and Windows apps with an install recipe (winget package id, or a GitHub repository,
+    asset pattern and the checksum rule). Each entry says if it works with a remote, needs a sign-in, or
+    is US only.
+  - **Websites and web apps (PWAs):** added as website tiles in their own browser profile; a site's web
+    app manifest gives its name and icon. No browser extension store, no unknown downloads.
+  - **Windows apps:** searched with winget when it exists (its manifests carry SHA-256 checksums);
+    Tiny10 may lack winget, so the catalog's own recipes come first. Only the daemon installs, with the
+    same download rules as the setup scripts (HTTPS, allow-listed hosts, signature or published
+    checksum, free-space check). Installs are per user where the installer allows it.
+  - **Search with the remote:** the on-screen keyboard (spike 0.9), plus categories (Films and TV,
+    News, Music and radio, Games, Family) so most people never type.
+  - **The result is an ordinary tile** in a chosen row, with its icon found by feature A.
 - **Repository public (owner, 6 December 2026):** the repository stays public; PRODUCT.md was made
   general, and no personal details go into the repository.
 - **Lead's suggestions** (small, each optional):
