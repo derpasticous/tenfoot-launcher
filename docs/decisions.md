@@ -54,6 +54,10 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
   folder stays `crates/core` as in plan §9.1; the package is `launcher-core` (library `launcher_core`).
 - **`spikes/` folder:** not in plan §9.1, added so Phase 0 code stays out of the Phase 1 crates.
   `crates/core`, `crates/launcherd` and `launcher/` hold documented placeholders only.
+- **Spike 0.1 `--screenshot <file.png>`:** the Craft Anything workspace this repository was started in checks
+  a build by running its program with this option. The spike opens behind other windows without focus,
+  the page signals after about 120 drawn frames, and the window is captured with `PrintWindow`
+  (`PW_RENDERFULLCONTENT`). It is a check aid on the laptop; the owner's picture check stays `npm run shots`.
 - **Spike 0.1 builds with its page embedded** (`custom-protocol` feature on by default), so plain
   `cargo build` gives a working program; there is no development server.
 - **Apostrophe in the folder path:** the Windows resource compiler cannot read a path containing `'`

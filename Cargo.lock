@@ -2871,9 +2871,11 @@ dependencies = [
 name = "spike-home-screen"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde",
  "tauri",
  "tauri-build",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

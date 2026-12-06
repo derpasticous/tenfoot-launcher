@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadConfig, record } from "./bridge";
+import { loadConfig, record, signalScreenshotReady } from "./bridge";
 import { durationVar, measureMove, percentile, type MoveSample } from "./metrics";
 import { directionForKey, nextIndex, type Box } from "./navigation";
 import { ROW_LENGTH, ROW_ORDER, ROW_TITLES, TILES, type Tile } from "./tiles";
@@ -153,6 +153,7 @@ export function App() {
         if (config.lite) setMode("lite");
         if (config.layout === "rows") setLayout("rows");
         if (config.autotour) void tour();
+        if (config.screenshot) signalScreenshotReady();
       })
       .catch((error: unknown) => console.error("spike config", error));
   }, [tour]);

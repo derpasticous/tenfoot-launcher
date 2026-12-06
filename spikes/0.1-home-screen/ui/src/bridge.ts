@@ -9,6 +9,23 @@ export interface SpikeConfig {
   lite: boolean;
   overlay: boolean;
   layout: "grid" | "rows";
+  screenshot: boolean;
+}
+
+const SCREENSHOT_FRAMES = 120;
+
+/** In screenshot mode: waits for about 120 drawn frames, then tells the window to take its picture. */
+export function signalScreenshotReady(): void {
+  let frames = 0;
+  const tick = () => {
+    frames += 1;
+    if (frames < SCREENSHOT_FRAMES) {
+      requestAnimationFrame(tick);
+    } else if (inTauri) {
+      void invoke("screenshot_ready");
+    }
+  };
+  requestAnimationFrame(tick);
 }
 
 interface BrowserLog {
@@ -21,14 +38,21 @@ export async function loadConfig(): Promise<SpikeConfig> {
   const params = new URLSearchParams(window.location.search);
   const overlay = params.get("overlay") !== "0";
   if (inTauri) {
-    const fromApp = await invoke<{ autotour: boolean; lite: boolean; rows: boolean }>("config");
-    return { autotour: fromApp.autotour, lite: fromApp.lite, overlay, layout: fromApp.rows ? "rows" : "grid" };
+    const fromApp = await invoke<{ autotour: boolean; lite: boolean; rows: boolean; screenshot: boolean }>("config");
+    return {
+      autotour: fromApp.autotour,
+      lite: fromApp.lite,
+      overlay: overlay && !fromApp.screenshot,
+      layout: fromApp.rows ? "rows" : "grid",
+      screenshot: fromApp.screenshot,
+    };
   }
   return {
     autotour: params.get("tour") === "1",
     lite: params.get("lite") === "1",
     overlay,
     layout: params.get("layout") === "rows" ? "rows" : "grid",
+    screenshot: false,
   };
 }
 
