@@ -1,0 +1,366 @@
+/*
+ * Setup wizard. Sizes from ./theme/tokens.css, colours from the skin roles.
+ * Nothing moves except the core's focus ring: the wizard has no animation,
+ * so Lite mode and "no movement" need nothing extra.
+ */
+
+/* Header and footer stay put; only the step's body scrolls, so Next is
+   always on screen. */
+.setup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: var(--screen-height);
+  overflow: hidden;
+  padding: var(--setup-pad-y) var(--setup-pad-x) var(--space-l);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-body) / var(--line-height) var(--font-body);
+}
+
+.setup__page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  max-width: var(--setup-page-width);
+}
+
+.setup-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--setup-gap);
+  min-height: 0;
+}
+
+.setup-status {
+  display: block;
+}
+
+.setup-step__count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.setup-step__title {
+  margin: 0;
+  font: var(--font-weight-strong) var(--font-size-display) / var(--line-height) var(--font-display);
+}
+
+.setup-step__intro p,
+.setup-text {
+  max-width: var(--setup-text-measure);
+  margin: var(--space-xs) 0;
+}
+
+.setup-text--strong {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Room around the items so the focus ring is never cut off by the scroll box. */
+.setup-step__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--setup-gap);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--setup-ring-room);
+  margin: 0 calc(-1 * var(--setup-ring-room));
+}
+
+.setup-step__body > * {
+  flex-shrink: 0;
+}
+
+.setup-step__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--setup-gap);
+  padding-top: var(--setup-gap);
+  border-top: var(--setup-border) solid var(--color-surface);
+}
+
+/* Clear the core's on-screen Home button (bottom left) while a mouse is in use. */
+:root[data-pointer="mouse"] .setup-step__foot {
+  padding-left: var(--setup-pointer-clearance);
+}
+
+.setup-heading {
+  margin: var(--space-s) 0 0;
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+}
+
+/* Buttons: big targets, plain words. The focus ring is the core's. */
+.setup-button {
+  box-sizing: border-box;
+  min-width: var(--setup-button-min-width);
+  min-height: var(--setup-button-min-height);
+  padding: var(--space-s) var(--setup-button-pad-x);
+  border: var(--setup-border) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  /* Scrolled into view with room for the focus ring. */
+  scroll-margin: var(--setup-ring-room);
+}
+
+.setup-button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.setup-button[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+/* Choices (countries, apps, looks, sizes): a card that says whether it is chosen. */
+.setup-button--choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: var(--setup-choice-min-width);
+}
+
+.setup-button--choice[aria-pressed="true"] {
+  border-color: var(--color-accent);
+}
+
+.setup-choice__name {
+  font-size: var(--font-size-label);
+}
+
+.setup-choice__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+}
+
+.setup-choice__detail--warning {
+  color: var(--color-warning);
+}
+
+.setup-choice__mark {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.setup-button--choice[aria-pressed="true"] .setup-choice__mark {
+  color: var(--color-accent);
+}
+
+.setup-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--setup-gap);
+}
+
+.setup-grid--wide .setup-button--choice {
+  width: var(--setup-choice-wide-min-width);
+}
+
+/* Rows (system check, devices, sign-in, start-up). */
+.setup-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--setup-row-gap);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--setup-gap);
+  padding: var(--space-m) var(--space-l);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.setup-row__text {
+  flex: 1 1 var(--setup-choice-wide-min-width);
+}
+
+.setup-row__name {
+  margin: 0;
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+}
+
+.setup-row__about,
+.setup-row__state {
+  margin: var(--space-xs) 0 0;
+}
+
+.setup-row__about {
+  color: var(--color-text-muted);
+}
+
+.setup-row[data-state="missing"] .setup-row__state {
+  color: var(--color-warning);
+  font-weight: var(--font-weight-strong);
+}
+
+.setup-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--setup-gap);
+}
+
+.setup-status {
+  margin: 0;
+  font-size: var(--font-size-label);
+}
+
+.setup-status--good {
+  color: var(--color-accent);
+}
+
+.setup-status--warning {
+  color: var(--color-warning);
+}
+
+/* Admin code: what was typed on the left, the number pad on the right. */
+.setup-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--setup-gap-large);
+}
+
+.setup-columns__side {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--setup-gap);
+  min-width: var(--setup-choice-wide-min-width);
+}
+
+.setup-code {
+  display: flex;
+  gap: var(--setup-gap);
+}
+
+.setup-code__dot {
+  width: var(--setup-code-dot);
+  height: var(--setup-code-dot);
+  border: var(--setup-border) solid var(--color-text);
+  border-radius: 50%;
+}
+
+.setup-code__dot[data-filled="true"] {
+  background: var(--color-text);
+}
+
+.setup-pad {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, var(--setup-pad-key-size));
+  gap: var(--setup-gap);
+}
+
+.setup-pad__key {
+  min-width: var(--setup-pad-key-size);
+  min-height: var(--setup-pad-key-size);
+  padding: 0;
+  text-align: center;
+}
+
+/* Input test. */
+.setup-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--setup-gap);
+  padding: var(--space-l);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.setup-test__prompt {
+  margin: 0;
+  font: var(--font-weight-strong) var(--setup-prompt-size) / var(--line-height) var(--font-display);
+}
+
+/* Look previews: drawn with each shell's own skin variables (set inline). */
+.setup-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--setup-preview-height);
+  padding: var(--space-s);
+  border-radius: var(--radius-tile);
+  background: var(--color-background);
+  color: var(--color-text);
+  overflow: hidden;
+}
+
+.setup-preview__picture {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.setup-preview__clock {
+  font: var(--font-weight-strong) var(--setup-preview-clock) / 1 var(--font-display);
+}
+
+.setup-preview__tiles {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.setup-preview__tile {
+  width: var(--setup-preview-tile);
+  height: var(--setup-preview-tile);
+  border-radius: var(--radius-tile);
+  background: var(--color-surface-strong);
+}
+
+.setup-preview__tile--accent {
+  background: var(--color-accent);
+}
+
+/* Overview (the wizard's home) and the summary. */
+.setup-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--setup-gap);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-overview .setup-button--choice {
+  width: 100%;
+}
+
+.setup-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--setup-gap-large);
+  width: 100%;
+}
+
+.setup-summary__list {
+  margin: var(--space-s) 0;
+  padding-left: var(--space-l);
+}
+
+.setup-summary__list li {
+  margin-bottom: var(--space-xs);
+}
