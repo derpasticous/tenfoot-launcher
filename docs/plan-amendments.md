@@ -138,6 +138,24 @@ as a `.deb` from its own apt repository.
   add-on, often at reduced quality (LibreELEC has the same limit). Tauri uses WebKitGTK on Linux, usually
   slower than WebView2 on old GPUs, so spike 0.1 is repeated there first.
 - **Image:** built with `live-build` or `mkosi`; installs to a small drive.
+- **"Set it and forget it" (owner, 6 December 2026):** an automatic fixer, not boot flags typed by hand.
+  - **First-boot video self-test:** short clips (H.264, VP9, HEVC) decoded by the GPU (VA-API) and by the
+    processor; frames compared. Formats the GPU decodes wrongly (green lines, scrambled blocks) go to
+    the processor, and the browser and mpv settings follow. If the processor is too slow, a lower
+    resolution is chosen, with a plain message.
+  - **Driver options, like Linux Mint's Driver Manager:** for each device, the choices that exist (for
+    example `amdgpu` or `radeon` for older AMD chips, firmware packages, a backports kernel and Mesa) are
+    shown with the one that passed the self-test marked. A quirks list keyed by PCI/USB ID lives in the
+    repository.
+  - **Safe tries:** a new driver or boot option is tried once from a second boot entry and kept only if
+    the display and the self-test pass; otherwise the next boot goes back by itself.
+  - **Snapshots instead of an atomic system:** a btrfs root (zstd compression, which also saves space on
+    a small drive) with automatic snapshots before every update and every driver change (Timeshift or
+    snapper), and older snapshots bootable from the boot menu (grub-btrfs). Updates still come from
+    Debian main.
+  - **Reference points:** the owner's brother found Linux Mint and Bliss OS the best of those tried on this
+    device (apart from the scrambled live streams). Mint's Driver Manager and Timeshift are the model;
+    LMDE (Linux Mint Debian Edition) shows the same tools on a Debian base.
 
 ## Phase 2 maintenance: remote help (kickoff fix 6)
 
