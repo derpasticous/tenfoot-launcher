@@ -1692,12 +1692,19 @@ dependencies = [
 [[package]]
 name = "launcher-core"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "launcherd"
 version = "0.1.0"
 dependencies = [
  "launcher-core",
+ "serde",
+ "serde_json",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

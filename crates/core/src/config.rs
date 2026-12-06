@@ -1,3 +1,266 @@
-//! Reading and writing the JSON files of plan §3.8.
+//! `config.json` and the layout of the config folder (plan §3.8, extended).
 //!
-//! Phase 1. Empty during Phase 0.
+//! Frozen contract: `docs/contracts.md` §3. Everything is plain JSON so it can
+//! be read and edited remotely. Writes are atomic (temporary file + rename).
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+use crate::apps::{AppEntry, RowsFile};
+use crate::browsers::{BrowserKind, H264Method};
+
+pub const CONFIG_SCHEMA_VERSION: u32 = 1;
+
+/// `config.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Config {
+    pub schema: u32,
+    pub language: String,
+    /// Browser for website tiles set to `Auto`. `None`: the first one installed
+    /// of Edge, Brave, Chrome (the trials settle the real default).
+    pub default_browser: Option<BrowserKind>,
+    /// How YouTube is kept on H.264 (spike 0.4 decides).
+    pub youtube_h264: H264Method,
+    /// Plan §4.8: a property of the device, not of the skin.
+    pub lite: bool,
+    /// Plan §6.4 rule 8: no movement at all.
+    pub reduce_motion: bool,
+    pub active_shell: String,
+    /// File name in `skins/` without `.json`; `default` is the shell's own skin.
+    pub active_skin: String,
+    pub weather: Option<WeatherPlace>,
+    pub temperature_unit: TemperatureUnit,
+    /// Feature B: the owner wants the launcher to start at sign-in.
+    pub autolaunch: bool,
+    /// Feature D: the owner wants shell mode (only after the self-check passes).
+    pub shell_mode: bool,
+    /// Salted hash of the 4-digit admin code; `None` until first start sets it.
+    pub admin_code_hash: Option<String>,
+    /// Plan §4.6 lock: swallow keys that leave TV mode.
+    pub kiosk_lock: bool,
+}
+
+impl Default for Config {
+    fn default() -> Config {
+        Config {
+            schema: CONFIG_SCHEMA_VERSION,
+            language: "en".into(),
+            default_browser: None,
+            youtube_h264: H264Method::None,
+            lite: false,
+            reduce_motion: false,
+            active_shell: "living-room".into(),
+            active_skin: "default".into(),
+            weather: None,
+            temperature_unit: TemperatureUnit::Fahrenheit,
+            autolaunch: false,
+            shell_mode: false,
+            admin_code_hash: None,
+            kiosk_lock: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeatherPlace {
+    pub name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TemperatureUnit {
+    Celsius,
+    Fahrenheit,
+}
+
+/// Where everything lives. Windows: `%APPDATA%\tv-launcher`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigPaths {
+    pub root: PathBuf,
+}
+
+impl ConfigPaths {
+    pub fn new(root: impl Into<PathBuf>) -> ConfigPaths {
+        ConfigPaths { root: root.into() }
+    }
+
+    /// `%APPDATA%\tv-launcher` on Windows, `~/.config/tv-launcher` elsewhere.
+    /// `TV_LAUNCHER_CONFIG` overrides it (tests, a second test profile).
+    pub fn from_env() -> Option<ConfigPaths> {
+        if let Some(dir) = std::env::var_os("TV_LAUNCHER_CONFIG") {
+            return Some(ConfigPaths::new(dir));
+        }
+        if cfg!(windows) {
+            std::env::var_os("APPDATA").map(|d| ConfigPaths::new(Path::new(&d).join("tv-launcher")))
+        } else {
+            std::env::var_os("HOME").map(|d| ConfigPaths::new(Path::new(&d).join(".config").join("tv-launcher")))
+        }
+    }
+
+    pub fn config_file(&self) -> PathBuf {
+        self.root.join("config.json")
+    }
+    pub fn apps_dir(&self) -> PathBuf {
+        self.root.join("apps")
+    }
+    pub fn app_file(&self, id: &str) -> PathBuf {
+        self.apps_dir().join(format!("{id}.json"))
+    }
+    pub fn rows_file(&self) -> PathBuf {
+        self.root.join("rows.json")
+    }
+    /// Saved skins (`<name>.json`, each a `SkinV1`).
+    pub fn skins_dir(&self) -> PathBuf {
+        self.root.join("skins")
+    }
+    /// Installed theme packs, one folder each (plan §3.8).
+    pub fn themes_dir(&self) -> PathBuf {
+        self.root.join("themes")
+    }
+    /// Feature A: icon cache. `auto/` for discovered icons, `custom/` for the owner's.
+    pub fn icons_dir(&self) -> PathBuf {
+        self.root.join("icons")
+    }
+    /// Wallpapers the owner chose, prepared at screen size.
+    pub fn wallpapers_dir(&self) -> PathBuf {
+        self.root.join("wallpapers")
+    }
+    pub fn state_file(&self) -> PathBuf {
+        self.root.join("state.json")
+    }
+    pub fn weather_file(&self) -> PathBuf {
+        self.root.join("weather.json")
+    }
+    pub fn logs_dir(&self) -> PathBuf {
+        self.root.join("logs")
+    }
+}
+
+/// Reads a JSON file. A missing file is `Ok(None)`.
+pub fn read_json<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{}: {e}", path.display()))),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Writes JSON atomically: a crash mid-write never leaves half a file.
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut text = serde_json::to_vec_pretty(value).map_err(io::Error::other)?;
+    text.push(b'\n');
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, path)
+}
+
+impl ConfigPaths {
+    pub fn load_config(&self) -> io::Result<Config> {
+        Ok(read_json(&self.config_file())?.unwrap_or_default())
+    }
+
+    pub fn save_config(&self, config: &Config) -> io::Result<()> {
+        write_json(&self.config_file(), config)
+    }
+
+    /// Every readable app file, sorted by ID. Broken files are returned
+    /// separately so one bad file never hides the others.
+    pub fn load_apps(&self) -> io::Result<(Vec<AppEntry>, Vec<String>)> {
+        let mut apps = Vec::new();
+        let mut broken = Vec::new();
+        let entries = match fs::read_dir(self.apps_dir()) {
+            Ok(e) => e,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((apps, broken)),
+            Err(e) => return Err(e),
+        };
+        for entry in entries {
+            let path = entry?.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            match read_json::<AppEntry>(&path) {
+                Ok(Some(app)) => match app.validate() {
+                    Ok(()) => apps.push(app),
+                    Err(p) => broken.push(format!("{}: {}", path.display(), p.join("; "))),
+                },
+                Ok(None) => {}
+                Err(e) => broken.push(e.to_string()),
+            }
+        }
+        apps.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok((apps, broken))
+    }
+
+    pub fn save_app(&self, app: &AppEntry) -> Result<(), String> {
+        app.validate().map_err(|p| p.join("; "))?;
+        write_json(&self.app_file(&app.id), app).map_err(|e| e.to_string())
+    }
+
+    /// The rows file, or one row with every app when there is none yet.
+    pub fn load_rows(&self, apps: &[AppEntry]) -> io::Result<RowsFile> {
+        Ok(read_json(&self.rows_file())?
+            .unwrap_or_else(|| RowsFile::single_row(apps.iter().map(|a| a.id.clone()).collect())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::apps::{FullscreenMode, Launch};
+
+    fn temp_root(name: &str) -> ConfigPaths {
+        let dir = std::env::temp_dir().join(format!("tvl-test-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        ConfigPaths::new(dir)
+    }
+
+    #[test]
+    fn empty_folder_gives_defaults() {
+        let paths = temp_root("empty");
+        assert_eq!(paths.load_config().unwrap(), Config::default());
+        let (apps, broken) = paths.load_apps().unwrap();
+        assert!(apps.is_empty() && broken.is_empty());
+        assert_eq!(paths.load_rows(&apps).unwrap().rows[0].apps.len(), 0);
+    }
+
+    #[test]
+    fn partial_config_keeps_defaults() {
+        let c: Config = serde_json::from_str(r#"{"lite":true}"#).unwrap();
+        assert!(c.lite);
+        assert_eq!(c.active_shell, "living-room");
+    }
+
+    #[test]
+    fn apps_save_load_and_bad_files_are_reported() {
+        let paths = temp_root("apps");
+        let app = AppEntry {
+            schema: 1,
+            id: "notepad".into(),
+            name: "Notepad".into(),
+            launch: Launch::Program { command: "notepad.exe".into(), args: vec![], working_dir: None },
+            icon: Default::default(),
+            tile: Default::default(),
+            fullscreen: FullscreenMode::MaximiseOnly,
+        };
+        paths.save_app(&app).unwrap();
+        fs::write(paths.app_file("broken"), "{ not json").unwrap();
+        let (apps, broken) = paths.load_apps().unwrap();
+        assert_eq!(apps, vec![app]);
+        assert_eq!(broken.len(), 1);
+        let rows = paths.load_rows(&apps).unwrap();
+        assert_eq!(rows.rows[0].apps, vec!["notepad".to_string()]);
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+}

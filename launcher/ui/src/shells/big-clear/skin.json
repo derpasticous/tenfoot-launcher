@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Big and Clear",
+  "shell": "big-clear",
+  "colors": {
+    "background": "#171b38",
+    "surface": "#080c1c8c",
+    "surfaceStrong": "#0d1226",
+    "text": "#ffffff",
+    "textMuted": "#d6dcf0",
+    "accent": "#e9b872",
+    "onAccent": "#1a1206",
+    "focus": "#ffd23f",
+    "focusInner": "#0d1226",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Inter", "display": "Outfit" },
+  "textScale": 1.5,
+  "radii": { "tile": 1.2, "card": 1.4, "dock": 1.8 },
+  "wallpaper": { "ref": "bundled:dusk", "accent": "auto" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 0, "screenMs": 0, "focusScale": 1, "shadows": false },
+  "shellTokens": {}
+}

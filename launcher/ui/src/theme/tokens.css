@@ -1,0 +1,83 @@
+/*
+ * Launcher design tokens: the only front-end file with colours, sizes and
+ * durations of its own (plan §4.8, §9.4; scripts/check_tokens.py).
+ *
+ * The values here are the base the skin overrides: theme/apply.ts writes the
+ * active SkinV1 (docs/contracts.md §2) on top as inline variables. Shells may
+ * add structural sizes in shells/<id>/theme/tokens.css, namespaced
+ * --shell-<id>-*. The theme agent owns this file from Wave 2; the default
+ * look is decided by /impeccable init at the start of Wave 2.
+ */
+
+:root {
+  /* One rem is 20 px on a 1920-pixel-wide screen and scales with the screen. */
+  --root-font-size: calc(100vw / 96);
+  --screen-height: 100vh;
+
+  /* Skin colour roles (overridden by the active skin). */
+  --color-background: #171b38;
+  --color-surface: #080c1c8c;
+  --color-surface-strong: #0d1226;
+  --color-text: #ffffff;
+  --color-text-muted: #d6dcf0;
+  --color-accent: #e9b872;
+  --color-on-accent: #1a1206;
+  --color-focus: #ffd23f;
+  --color-focus-inner: #0d1226;
+  --color-scrim: #00000080;
+  --color-warning: #ffb4a8;
+
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Outfit", "Segoe UI", system-ui, sans-serif;
+
+  /* Text: skin scale times the owner's text size (setup screen). */
+  --text-scale: 1;
+  --user-text-scale: 1;
+  --text-scale-total: calc(var(--text-scale) * var(--user-text-scale));
+  --font-size-small: calc(1.2rem * var(--text-scale-total));
+  --font-size-body: calc(1.5rem * var(--text-scale-total));
+  --font-size-label: calc(1.7rem * var(--text-scale-total));
+  --font-size-title: calc(2.2rem * var(--text-scale-total));
+  --font-size-display: calc(3.2rem * var(--text-scale-total));
+  --font-size-clock: calc(7.4rem * var(--text-scale-total));
+  --font-weight-regular: 450;
+  --font-weight-strong: 650;
+  --line-height: 1.25;
+
+  --space-xs: 0.4rem;
+  --space-s: 0.8rem;
+  --space-m: 1.2rem;
+  --space-l: 2rem;
+  --space-xl: 3rem;
+  --space-xxl: 4rem;
+
+  --radius-tile: 1.2rem;
+  --radius-card: 1.4rem;
+  --radius-dock: 1.8rem;
+  --hairline: 0.05rem;
+
+  /* Focus ring: thick outline, dark inner ring (CLAUDE.md rule 8). */
+  --focus-ring-width: 0.3rem;
+  --focus-inner-width: 0.2rem;
+  --focus-ring-offset: 0.25rem;
+
+  /* Plan §6.4: 150 ms focus moves, 200 ms screens, at most 6 % growth. */
+  --motion-focus: 150ms;
+  --motion-screen: 200ms;
+  --motion-none: 0ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-scale: 1.06;
+  --shadow-opacity-focused: 1;
+
+  /* Sample data for the browser preview and the picture check only. */
+  --sample-tile-1: #1d1838;
+  --sample-tile-2: #6a2bb5;
+  --sample-tile-3: #ffffff;
+  --sample-tile-3-text: #111111;
+  --sample-tile-action: #ffffff29;
+  --sample-tile-text: #ffffff;
+}
+
+:root[data-mode="lite"] {
+  --shadow-opacity-focused: 0;
+}

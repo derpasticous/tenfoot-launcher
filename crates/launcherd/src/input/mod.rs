@@ -1,3 +1,6 @@
-//! Device readers and the mapping to actions (plan §4.6). Spike 0.6 tests the Linux route first.
+//! Device readers and the mapping to actions (plan §4.6): Raw Input with
+//! `RIDEV_INPUTSINK`, the gamepad Back+Start chord, the hidden admin
+//! combination and the kiosk lock. Spike 0.6 is the starting point.
 //!
-//! Phase 1. Empty during Phase 0.
+//! Owned by the autolaunch-and-shell-mode agent in Wave 2 (the admin
+//! combination is part of feature D).

@@ -1,7 +1,107 @@
 # Amendments to the plan's later phases
 
-These are recorded now and built only in the phase named. Nothing here is Phase 0 work, except where a
-spike tests the risky part early.
+These are recorded now and built only in the phase named. Since the owner's Phase 1 handoff
+(6 December 2026, `docs/handoff/phase1-handoff.md`) Phase 1 runs alongside the Phase 0 trials; the
+first section below lists what that handoff changed, and wins over the older sections where they differ.
+
+## Phase 1 handoff (owner, 6 December 2026)
+
+### Scope and answers
+- **Phase 1 starts now, alongside Phase 0.** Anything a trial may overturn (browser choice, the YouTube
+  H.264 method, the window/focus strategy, the Windows edition) sits behind an interface with one
+  implementation per option where cheap (`docs/contracts.md` §5, §8), settled when the results arrive.
+  Nothing is called working until it has run on the Wyse; such items are marked "needs device test" in
+  `STATUS.md`.
+- **Big & Clear** is the second Phase 1 shell (confirmed).
+- **Spike 0.12 (now playing)** is approved, low priority: list the media sessions Windows reports
+  (Brave, Edge, Stremio Web, Spotify, mpv) on Tiny10.
+- The repository is pushed to GitHub after every wave.
+- **Moved into Phase 1** from the later phases by the handoff: the colour editor, theme codes (`TVL1-`),
+  theme packs and safe theme mode (theme agent), shell mode (feature D), the admin code (shell mode's
+  admin menu and the setup wizard need it).
+
+### New features (each in the plan, the settings screen and `launcherctl`)
+- **A. Custom tile icons.** Order: the owner's choice > web app manifest (largest square, `maskable`/`any`)
+  > `apple-touch-icon` > favicon > bundled set > monogram; programs use the .exe instead of the web
+  sources. "Change icon": bundled set, a picture from a folder or USB stick (PNG/JPG/SVG/ICO, crop-and-fit
+  preview on the TV), extract from a program's .exe, reset to automatic. Icons cached in the config folder;
+  a theme pack's icon pack overrides the automatic icons (never the owner's choice). Tile background: the
+  icon's dominant colour with a contrast check, or the owner's colour.
+- **B. Autolaunch.** Task Scheduler "at log on" task for the TV account (restart on failure, no window
+  flash), HKCU Run key as fallback; `launcherd` starts first and starts the UI; no Explorer needed.
+  Settings: a toggle and an automatic sign-in helper that explains and opens the right Windows screen (no
+  stored passwords).
+- **C. Automatic fullscreen.** Per app `auto` (browsers `--app --start-fullscreen`; programs: the daemon
+  finds the main window in the process tree for up to 15 s, brings it to the front, borderless fullscreen
+  on the TV's monitor) / `sendF11` / `maximiseOnly` / `off`. Taskbar hidden while an app is open. Restores
+  fullscreen and focus, rate-limited, never fighting the user. Home always wins.
+- **D. Shell mode.** Per-user Winlogon `Shell` value (Shell Launcher where the edition has it); 30-second
+  "keep these changes?" revert; crash restart by `launcherd`; Ctrl+Alt+Del → Task Manager; a hidden admin
+  combination opening an admin menu behind the 4-digit code; one-click "turn off shell mode" and
+  `launcherctl shell off`. Off by default; enabled only after a self-check (autolaunch works, WebView2
+  present, an admin account exists).
+
+### First-time setup wizard (owner, 6 December 2026)
+Runs on first launch, re-runnable from settings; remote-friendly and usable with a mouse; every step
+skippable and resumable (progress saved after each step):
+1. Welcome; set the 4-digit admin code.
+2. System check: WebView2, Edge/Brave/Chrome, Stremio Service, mpv, graphics driver. For anything missing:
+   what it is, and one-click install (official installer or winget, downloaded from the official source,
+   signature verified) or "skip". Installing is done by the daemon (rule 1), never by the UI.
+3. Input test: detect the connected devices and test each ("press OK on your remote", "press A on your
+   controller", "move the mouse"): arrows, OK, Back, Home, with remapping when a button does not register.
+4. Weather location from a list, no typing.
+5. Apps from a starter list (Stremio, The Roku Channel, YouTube, "Add your own"), icons fetched
+   automatically.
+6. Sign in once per service: open each app's window for the login, then confirm the login sticks
+   (reopen and check, as spike 0.2 does).
+7. Look: shell and theme picker with live previews (only the highlighted shell live, the others as
+   pictures), plus text size.
+8. Start-up: autolaunch toggle, the automatic sign-in helper, an optional TV account. **Shell mode is not
+   offered here**; settings offers it after a week of normal use.
+9. Final check: the acceptance self-test (launch and return for each app), then a plain summary of what is
+   ready and what was skipped.
+
+### Installer (owner, 6 December 2026)
+One signed NSIS installer for the launcher and the daemon that starts the wizard when it finishes, and a
+matching uninstaller that turns shell mode and autolaunch off before removing anything. Signing needs a
+code-signing certificate from the owner; until then the build produces an unsigned installer and says so.
+
+### Input rule for every screen and shell (owner, 6 December 2026)
+Home, settings, the setup wizard, the file browser and the theme editor, in every shell:
+- **Remote / keyboard:** arrows move, Enter/OK opens, Esc/Back goes back, Home goes home.
+- **Gamepad:** D-pad and left stick move (with a repeat delay), A = OK, B = Back, Guide or the Back+Start
+  chord = Home, bumpers jump rows (`rowPrev`/`rowNext`). Read by the daemon (XInput) and sent as `input`.
+- **Mouse / air mouse:** hover moves focus, click opens, the wheel moves between rows, right-click = Back,
+  and an on-screen Home button appears while a mouse is in use.
+- **Touch:** tap opens, swipe scrolls.
+- One item is always focused; switching devices mid-use needs no mode toggle. Built into the UI core
+  (`launcher/ui/src/core/focus.tsx`), so shells cannot break it; checked by the shell contract test.
+- The Wave 3 accessibility audit includes these input checks on every screen.
+
+### Acceptance tests added (to plan §8.6)
+| ID | What the user does | Passes when |
+|---|---|---|
+| T17 | Uses only the remote on every screen (home, settings, setup, file browser, theme editor) | Every item is reachable, one item is always focused, Back and Home always work |
+| T18 | Uses only the gamepad on every screen, holding the stick and tapping the bumpers | Movement repeats at a steady pace, bumpers jump rows, A/B/Guide or Back+Start work |
+| T19 | Uses only a mouse or air mouse | Hover focuses, click opens, wheel moves rows, right-click goes back, the on-screen Home button works |
+| T20 | Switches remote → mouse → gamepad → remote mid-screen | Nothing needs switching; focus stays where it was |
+| T21 | Installs with the installer on a fresh account, runs the wizard, skips two steps, restarts halfway | The wizard resumes; the summary lists the skipped steps; the launcher works |
+| T22 | Uninstalls with shell mode and autolaunch on | Explorer comes back at the next sign-in and nothing starts the launcher |
+| T23 | Launches a program that opens a splash window first, then its main window | The main window ends up fullscreen and in front within 15 s; Home still closes it |
+
+### Wave 2 assignments (lead, Wave 1)
+The handoff's six agents, plus three with their own folders so no file is shared:
+- **App shell and IPC** (added): the Tauri app `launcher/src-tauri/`, the pipe servers
+  (`crates/launcherd/src/ipc/pipe.rs`), `launcher/ui/src/settings/Settings.tsx` and `settings/general/`
+  (autolaunch, shell mode and per-app fullscreen screens), weather (`crates/core/src/weather.rs`) and
+  `launcherctl status/inject/launch/weather/doctor`.
+- **Setup wizard and installer** (owner's request): `launcher/ui/src/setup/`, `scripts/setup/`,
+  `installer/`.
+- **Spike 0.12** (owner's answer): `spikes/0.12-now-playing/`.
+- The input layer (`crates/launcherd/src/input/`, including the gamepad and the admin combination) goes
+  to the autolaunch-and-shell-mode agent.
+
 
 ## Phase 2 maintenance: remote help (kickoff fix 6)
 
@@ -134,8 +234,7 @@ Glow and orb effects become static images in Lite mode.
   checking its current developer terms and sign-in requirements.
 - **Display:** an optional card or row with the artwork, title, play/pause and "open app". Each source can
   be switched on or off in settings.
-- **Proposed early check (needs the owner's approval, because it is outside plan §8.1):** a small
-  spike 0.12 that lists the media sessions Windows reports while Brave, Edge, Stremio Web, Spotify and mpv
+- **Early check (approved by the owner in the Phase 1 handoff):** spike 0.12 that lists the media sessions Windows reports while Brave, Edge, Stremio Web, Spotify and mpv
   play. It answers the Tiny10 question before Phase 3 depends on it.
 
 ### 6. The first-run "wow"

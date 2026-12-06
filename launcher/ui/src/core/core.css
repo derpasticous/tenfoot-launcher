@@ -1,0 +1,76 @@
+/*
+ * Behaviour every shell shares (plan-amendments "Phase 1 design" item 2).
+ * Imported after the shells' styles; the !important rules are what make the
+ * focus ring and the Lite-mode limits impossible for a shell to switch off.
+ */
+
+html {
+  font-size: var(--root-font-size);
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+[data-focusable] {
+  outline: none;
+}
+
+/* The thick focus outline with a dark inner ring: visible on every tile colour. */
+[data-focusable][data-focused="true"] {
+  outline: var(--focus-ring-width) solid var(--color-focus) !important;
+  outline-offset: var(--focus-ring-offset) !important;
+  box-shadow: 0 0 0 var(--focus-inner-width) var(--color-focus-inner) !important;
+}
+
+/* Lite mode (plan §4.8, §6.4): only transform and opacity may move, no
+   keyframe animations, no filters. */
+:root[data-mode="lite"] *,
+:root[data-mode="lite"] *::before,
+:root[data-mode="lite"] *::after {
+  transition-property: transform, opacity !important;
+  animation: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* No movement at all (plan §6.4 rule 8). */
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  transition-duration: var(--motion-none) !important;
+  animation: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: var(--hairline);
+  height: var(--hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On-screen Home button for mouse and air-mouse users (input rule). */
+.core-pointer-home {
+  position: fixed;
+  z-index: 100;
+  left: var(--space-l);
+  bottom: var(--space-l);
+  display: none;
+  padding: var(--space-s) var(--space-l);
+  border: var(--focus-inner-width) solid var(--color-focus);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  cursor: pointer;
+}
+
+:root[data-pointer="mouse"] .core-pointer-home {
+  display: block;
+}

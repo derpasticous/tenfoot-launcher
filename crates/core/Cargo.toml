@@ -10,5 +10,9 @@ description = "Shared logic for the TV launcher (plan §3.2). Named launcher-cor
 name = "launcher_core"
 path = "src/lib.rs"
 
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
 [lints]
 workspace = true

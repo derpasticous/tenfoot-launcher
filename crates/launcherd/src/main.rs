@@ -1,18 +1,7 @@
-//! `launcherd`: the background program that owns input, app processes and the
-//! watchdog, and also the entry point of `launcherctl` (plan §3.2, §4.9).
-//!
-//! Phase 0 placeholder. The modules match plan §9.1 and get their code in Phase 1.
-
-mod cli;
-mod input;
-mod ipc;
-mod platform;
-mod state;
-mod supervisor;
-mod usb;
-mod watchdog;
+//! `launcherd` entry point. The run loop (snapshot every 500 ms, state machine,
+//! watchdog, IPC) is built in Wave 2 by the launch-and-fullscreen agent in
+//! `supervisor.rs`.
 
 fn main() {
-    println!("launcherd is not built yet: Phase 1 starts after the Phase 0 results are in.");
-    println!("Run a Phase 0 spike with ./spikes/run.sh <spike>, for example ./spikes/run.sh 0.5");
+    std::process::exit(launcherd::supervisor::run_daemon(std::env::args().skip(1).collect()));
 }

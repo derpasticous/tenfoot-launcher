@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Picture check for the UI: builds the spike 0.1 page, serves it locally,
-// opens it in a browser with Playwright and saves screenshots to shots/.
+// Picture check for the UI: builds the launcher UI and the spike 0.1 page,
+// serves them locally, opens them in a browser with Playwright, saves
+// screenshots to shots/ and runs the shell contract test on every shell in
+// full and Lite mode (scripts/shell-contract.mjs).
 // Run it after every UI change (CLAUDE.md) and look at the pictures.
 //
 // Usage: node scripts/shots.mjs [--no-tour]
@@ -13,9 +15,11 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { runShellContract, shellIds } from "./shell-contract.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dist = join(root, "spikes", "0.1-home-screen", "ui", "dist");
+const launcherDist = join(root, "launcher", "ui", "dist");
 const shots = join(root, "shots");
 const runTour = !process.argv.includes("--no-tour");
 
@@ -63,6 +67,17 @@ async function main() {
   const base = `http://127.0.0.1:${port}/`;
   const browser = await launch();
   const failures = [];
+
+  console.log("Building the launcher UI...");
+  execSync("npx vite build --config launcher/ui/vite.config.ts --logLevel warn", { cwd: root, stdio: "inherit" });
+  const launcherServer = await serve(launcherDist);
+  try {
+    console.log("Shell contract test (every shell, full and Lite mode):");
+    const url = `http://127.0.0.1:${launcherServer.address().port}/`;
+    await runShellContract(browser, { url, shells: shellIds(root) }, shots, failures);
+  } finally {
+    launcherServer.close();
+  }
 
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

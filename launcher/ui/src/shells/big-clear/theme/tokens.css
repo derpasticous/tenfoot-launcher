@@ -1,0 +1,6 @@
+/* big-clear structural sizes (docs/contracts.md §6). A skin may override them
+   through shellTokens; they never hold colours. */
+
+:root {
+  --shell-big-clear-tile-height: 14rem;
+}

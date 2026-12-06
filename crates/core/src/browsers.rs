@@ -1,3 +1,206 @@
-//! Command lines for each browser engine (plan §4.3). Spike 0.2 decides the switches.
+//! Command lines for each browser engine (plan §4.3, §4.4).
 //!
-//! Phase 1. Empty during Phase 0.
+//! Frozen contract: `docs/contracts.md` §5. The browser choice and the YouTube
+//! H.264 method wait for the spike 0.2–0.4 results (handoff §1), so both sit
+//! behind [`BrowserBackend`] and [`H264Method`]; each option has its own
+//! implementation and the owner's results pick the default in `config.json`.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::apps::{FullscreenMode, ProfileMode, UserAgent, WindowMode};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BrowserKind {
+    Edge,
+    Chrome,
+    Brave,
+    Firefox,
+}
+
+/// How YouTube is kept on H.264 on the Wyse (spike 0.4 candidates).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum H264Method {
+    /// Nothing forced (baseline).
+    #[default]
+    None,
+    /// Firefox with VP9/AV1/WebM off in the profile's `user.js`.
+    FirefoxPrefs,
+    /// Brave with an MV3 h264ify port preinstalled in the profile.
+    BraveExtension,
+    /// YouTube's TV interface with a TV user agent.
+    TvUserAgent,
+}
+
+/// User agent sent when an app asks for "Television" (plan §4.4).
+pub const TV_USER_AGENT: &str =
+    "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.0 TV Safari/537.36";
+
+/// Everything needed to build one website's command line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WebLaunch<'a> {
+    pub app_id: &'a str,
+    pub url: &'a str,
+    pub window_mode: WindowMode,
+    pub fullscreen: FullscreenMode,
+    pub user_agent: &'a UserAgent,
+    pub profile: &'a ProfileMode,
+    pub installed_app_id: Option<&'a str>,
+    /// `%LOCALAPPDATA%\tv-launcher\profiles` (plan §3.8).
+    pub profiles_root: &'a Path,
+    pub screen: (u32, u32),
+}
+
+/// One browser engine's command line rules.
+pub trait BrowserBackend {
+    fn kind(&self) -> BrowserKind;
+    /// The profile folder for this app; one per app unless shared (plan §4.3).
+    fn profile_dir(&self, launch: &WebLaunch<'_>) -> PathBuf {
+        let name = match launch.profile {
+            ProfileMode::Separate => launch.app_id,
+            ProfileMode::Shared(name) => name.as_str(),
+        };
+        launch.profiles_root.join(format!("{name}-{}", kind_name(self.kind())))
+    }
+    /// The arguments after the browser's executable.
+    fn args(&self, launch: &WebLaunch<'_>) -> Vec<String>;
+}
+
+pub fn kind_name(kind: BrowserKind) -> &'static str {
+    match kind {
+        BrowserKind::Edge => "edge",
+        BrowserKind::Chrome => "chrome",
+        BrowserKind::Brave => "brave",
+        BrowserKind::Firefox => "firefox",
+    }
+}
+
+/// Edge, Chrome and Brave share Chromium's switches (plan §4.3).
+pub struct Chromium(pub BrowserKind);
+
+impl BrowserBackend for Chromium {
+    fn kind(&self) -> BrowserKind {
+        self.0
+    }
+
+    fn args(&self, l: &WebLaunch<'_>) -> Vec<String> {
+        let mut a = Vec::new();
+        match (l.window_mode, l.installed_app_id) {
+            (WindowMode::Kiosk, _) => a.push("--kiosk".into()),
+            (_, Some(app)) => a.push(format!("--app-id={app}")),
+            _ => a.push(format!("--app={}", l.url)),
+        }
+        if l.window_mode == WindowMode::Kiosk {
+            a.push(l.url.to_string());
+        }
+        a.push(format!("--user-data-dir={}", self.profile_dir(l).display()));
+        a.push("--no-first-run".into());
+        a.push("--no-default-browser-check".into());
+        a.push(format!("--window-size={},{}", l.screen.0, l.screen.1));
+        a.push("--window-position=0,0".into());
+        // Feature C, Auto: browsers start fullscreen themselves.
+        let fullscreen = l.window_mode == WindowMode::Fullscreen
+            || (l.window_mode == WindowMode::App && l.fullscreen == FullscreenMode::Auto);
+        if fullscreen {
+            a.push("--start-fullscreen".into());
+        }
+        match l.user_agent {
+            UserAgent::Default => {}
+            UserAgent::Television => a.push(format!("--user-agent={TV_USER_AGENT}")),
+            UserAgent::Custom(text) => a.push(format!("--user-agent={text}")),
+        }
+        a
+    }
+}
+
+/// Firefox keeps instances apart by profile folder, not by a switch (plan §4.3).
+pub struct Firefox;
+
+impl BrowserBackend for Firefox {
+    fn kind(&self) -> BrowserKind {
+        BrowserKind::Firefox
+    }
+
+    fn args(&self, l: &WebLaunch<'_>) -> Vec<String> {
+        let mut a = vec!["-profile".to_string(), self.profile_dir(l).display().to_string()];
+        if l.window_mode == WindowMode::Kiosk
+            || l.window_mode == WindowMode::Fullscreen
+            || l.fullscreen == FullscreenMode::Auto
+        {
+            a.push("--kiosk".into());
+        }
+        a.push(l.url.to_string());
+        a
+    }
+}
+
+pub fn backend(kind: BrowserKind) -> Box<dyn BrowserBackend> {
+    match kind {
+        BrowserKind::Firefox => Box::new(Firefox),
+        other => Box::new(Chromium(other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn launch<'a>(ua: &'a UserAgent, profile: &'a ProfileMode, root: &'a Path) -> WebLaunch<'a> {
+        WebLaunch {
+            app_id: "youtube",
+            url: "https://www.youtube.com/tv",
+            window_mode: WindowMode::Fullscreen,
+            fullscreen: FullscreenMode::Auto,
+            user_agent: ua,
+            profile,
+            installed_app_id: None,
+            profiles_root: root,
+            screen: (1920, 1080),
+        }
+    }
+
+    #[test]
+    fn chromium_fullscreen_app() {
+        let root = Path::new("P");
+        let ua = UserAgent::Television;
+        let profile = ProfileMode::Separate;
+        let args = Chromium(BrowserKind::Edge).args(&launch(&ua, &profile, root));
+        assert_eq!(args[0], "--app=https://www.youtube.com/tv");
+        assert!(args.contains(&"--start-fullscreen".to_string()));
+        assert!(args.contains(&"--no-first-run".to_string()));
+        assert!(args.iter().any(|a| a.starts_with("--user-agent=") && a.contains("TV")));
+        let dir = args.iter().find(|a| a.starts_with("--user-data-dir=")).unwrap();
+        assert!(dir.ends_with("youtube-edge"), "{dir}");
+    }
+
+    #[test]
+    fn app_mode_respects_fullscreen_off() {
+        let root = Path::new("P");
+        let ua = UserAgent::Default;
+        let profile = ProfileMode::Shared("family".into());
+        let mut l = launch(&ua, &profile, root);
+        l.window_mode = WindowMode::App;
+        l.fullscreen = FullscreenMode::Off;
+        let args = Chromium(BrowserKind::Brave).args(&l);
+        assert!(!args.contains(&"--start-fullscreen".to_string()));
+        let dir = args.iter().find(|a| a.starts_with("--user-data-dir=")).unwrap();
+        assert!(dir.ends_with("family-brave"), "{dir}");
+    }
+
+    #[test]
+    fn kiosk_and_firefox() {
+        let root = Path::new("P");
+        let ua = UserAgent::Default;
+        let profile = ProfileMode::Separate;
+        let mut l = launch(&ua, &profile, root);
+        l.window_mode = WindowMode::Kiosk;
+        let args = Chromium(BrowserKind::Chrome).args(&l);
+        assert_eq!(&args[..2], ["--kiosk", "https://www.youtube.com/tv"]);
+        let ff = backend(BrowserKind::Firefox).args(&l);
+        assert_eq!(ff[0], "-profile");
+        assert!(ff.contains(&"--kiosk".to_string()));
+    }
+}

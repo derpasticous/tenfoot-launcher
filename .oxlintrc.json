@@ -55,7 +55,7 @@
   "overrides": [
     {
       "files": ["scripts/**/*", "*.config.ts", "*.config.js", "**/vite.config.ts"],
-      "rules": { "no-console": "off" }
+      "rules": { "no-console": "off", "no-await-in-loop": "off" }
     }
   ],
   "ignorePatterns": [

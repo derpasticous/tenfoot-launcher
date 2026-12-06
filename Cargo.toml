@@ -1,7 +1,8 @@
 # TV launcher workspace (plan §9.1).
 #
-# Phase 0: `crates/` hold placeholders for Phase 1; `spikes/` hold the Phase 0
-# trials. The launcher itself (launcher/src-tauri) joins the workspace in Phase 1.
+# Phase 1 runs alongside the Phase 0 trials (owner's handoff, 6 December 2026):
+# `crates/` hold the shared library and the daemon; `spikes/` hold the Phase 0
+# trials. The launcher's Tauri side (launcher/src-tauri) joins in Wave 2.
 
 [workspace]
 resolver = "3"
@@ -23,6 +24,8 @@ license = "UNLICENSED"
 [workspace.dependencies]
 phase0-common = { path = "spikes/common" }
 windows-sys = { version = "0.101" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [workspace.lints.rust]
 # Only the Windows platform layers of the spikes may opt out, with a reason.

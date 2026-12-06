@@ -1,0 +1,8 @@
+//! Windows implementations of the platform traits. One file per Wave 2 owner
+//! (see `platform/mod.rs`). Unsafe code is allowed only in these files, each
+//! block with a `SAFETY` comment (CLAUDE.md rule 9).
+
+pub mod fullscreen;
+pub mod processes;
+pub mod session;
+pub mod window_list;

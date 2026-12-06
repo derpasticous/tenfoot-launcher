@@ -1,4 +1,9 @@
-# Tests (Phase 1)
+# Tests
 
-State machine and watchdog tests with made-up window lists (plan ยง3.4, ยง3.5, ยง9.5). Phase 0 unit tests
-live next to the spike code (`cargo test --workspace`).
+- Rust: unit tests next to the code (`cargo test --workspace`). The state machine and the six watchdog
+  rules (`crates/launcherd/src/state.rs`, `watchdog.rs`) are tested with made-up window lists; the fakes
+  in `crates/launcherd/src/platform/fake/` record every call for tests of the supervisor, fullscreen and
+  session rules.
+- UI: `npm run shots` runs the shell contract test (`scripts/shell-contract.mjs`) on every shell.
+- Device: the acceptance tests of plan ง8.6 plus T17–T23 (`docs/plan-amendments.md`); Wave 4 turns them
+  into the project's verification skill driven through `launcherctl`.

@@ -79,3 +79,28 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
   with skills, because plan §6.6 runs Phase 0 without design skills: text contrast at least 7:1 on the
   background, tile labels at least 4.5:1, a two-tone focus ring, the focused name repeated in large text.
   `better-accessibility` reviews every screen from Phase 1.
+
+## Phase 1 Wave 1 (lead, 6 December 2026)
+
+- **Inspiration images** were not in `docs/handoff/` as the handoff said; they were found in the original
+  Craft Anything attachments and copied to `docs/handoff/inspiration-1-weather-launcher.png` and
+  `inspiration-2-floating-dock.png`. They show third-party logos and are direction only.
+- **The plan** is not in the repository; a copy reassembled from the original session is in `.plan/`
+  (gitignored) so agents can read it.
+- **Contracts** are frozen in `docs/contracts.md`. The daemon is the only writer of config files (the UI
+  sends `saveApp`/`saveRows`), so there is one writer and no races.
+- **Watchdog snapshots include minimized windows**, so rule 3 can recognise a window it minimized when it
+  comes back (found by the first test run).
+- **Safe-theme counting** lives in the state machine only: boot timeouts and watchdog failures (missing UI,
+  missing heartbeat) both arrive as `UiFailed`; the count resets after 60 s of a ready UI, so a theme that
+  becomes ready and then freezes still reaches safe mode.
+- **Focus ring and Lite limits are enforced by the core** (`!important` in `core/core.css`), not trusted to
+  shells; the shell contract test was checked against a deliberately broken shell (hidden ring, clipped
+  text) and fails it.
+- **Oxlint `no-await-in-loop` is off for `scripts/`**: the picture check presses keys one after another on
+  purpose; running them in parallel would test nothing.
+- **Extra Wave 2 agents** beyond the handoff's six: app shell and IPC (Tauri app, pipes, settings frame,
+  weather), setup wizard and installer, spike 0.12. Input goes to the autolaunch-and-shell agent.
+- **GitHub visibility:** the repository is public; the handoff asks for private. Changing visibility was
+  refused by this session's permission check, so the owner switches it (Settings > General > Danger Zone, or
+  `gh repo edit qfertig/tenfoot-launcher --visibility private --accept-visibility-change-consequences`).

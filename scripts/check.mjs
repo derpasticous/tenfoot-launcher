@@ -36,7 +36,8 @@ const steps = [
   ["Clippy, warnings as errors", "cargo clippy --workspace --all-targets -- -D warnings"],
   ["Rust tests", "cargo test --workspace --quiet"],
   ["Oxlint", "npx oxlint --deny-warnings"],
-  ["TypeScript type check", "npx tsc --noEmit -p spikes/0.1-home-screen/ui/tsconfig.json"],
+  ["TypeScript type check (spike 0.1)", "npx tsc --noEmit -p spikes/0.1-home-screen/ui/tsconfig.json"],
+  ["TypeScript type check (launcher UI)", "npx tsc --noEmit -p launcher/ui/tsconfig.json"],
   ["Token check (colours, sizes, durations)", "python -I scripts/check_tokens.py spikes/0.1-home-screen/ui/src launcher/ui/src"],
   ["PowerShell syntax (Windows PowerShell 5.1)", ["powershell", ["-NoProfile", "-Command", psCheck]]],
 ];

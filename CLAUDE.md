@@ -5,19 +5,24 @@ elderly people. The plan is `TV-launcher-build-plan.md` (kept by the owner); `do
 where the kickoff prompt and the owner's answers changed it, and `docs/plan-amendments.md` records
 requests for later phases. Read both before changing anything.
 
-## Current phase: Phase 0 only
+## Current phase: Phase 1, alongside the Phase 0 trials
 
-- Phase 0 = the eleven spikes of plan §8.1, in `spikes/`, plus their run scripts, cleanup steps and the
-  results template (`docs/phase0-results.md`). **Stop after Phase 0** and wait for the owner's results
-  from the real device before writing any Phase 1 feature code.
-- `crates/core`, `crates/launcherd` and `launcher/` are placeholders until Phase 1.
+- The owner runs the Phase 0 spikes on the Wyse while Phase 1 is built (`docs/handoff/phase1-handoff.md`,
+  which wins over the plan). Phase 0 = the spikes in `spikes/` (0.1–0.12) with their run and cleanup steps.
+- Phase 1 is built in waves of parallel agents (handoff §3). The shared interfaces are **frozen** in
+  `docs/contracts.md`: an agent that needs a change reports it; only the lead edits contracts between
+  waves. Each agent edits only the folders it was given.
+- Anything a trial may overturn (browser, YouTube H.264 method, window/focus strategy, Windows edition)
+  stays behind an interface until the owner's results settle it. Mark untested behaviour
+  "needs device test" in `docs/STATUS.md`.
+- The owner's build plan is not in the repository; a local copy for agents is in `.plan/` (gitignored).
 - **Target platform: Windows** (Tiny10 now, maybe Windows 10 IoT Enterprise LTSC later). Keep each
-  spike's `platform` module so Linux can slot in later, but do not write Linux versions now.
-- Every spike checks what it needs at startup and prints `MISSING: <what>  How to fix: <how>`. Tiny10 may
+  `platform` module so Linux can slot in later, but do not write Linux versions now.
+- Every program checks what it needs at startup and prints `MISSING: <what>  How to fix: <how>`. Tiny10 may
   lack WebView2, Edge, the Store, Media Foundation, XInput and services. A missing Edge is never a
   failure: Brave or Chrome stand in.
-- Builds happen on the Windows laptop (`npm run dist`), never on the Wyse. Keep every spike small and
-  give it a cleanup step.
+- Builds happen on the Windows laptop (`npm run dist`), never on the Wyse. Keep it small: the Wyse has a
+  small flash drive.
 
 ## Rules (plan §9.7, as amended)
 
@@ -38,6 +43,8 @@ requests for later phases. Read both before changing anything.
    screen (text at least 7:1 on the background, labels at least 4.5:1, a focus ring visible on every tile
    colour, large text readable from across the room).
 9. Unsafe Rust only in Windows platform modules, each block with a `SAFETY` comment.
+10. Input works the same on every screen and shell (remote, gamepad, mouse, touch; one item always
+   focused): it lives in `launcher/ui/src/core/`, and `npm run shots` runs the shell contract test.
 
 ## Checks
 
@@ -46,7 +53,9 @@ requests for later phases. Read both before changing anything.
   `oxlint --deny-warnings`, the TypeScript type check, `scripts/check_tokens.py`, and a syntax check of
   every PowerShell script with Windows PowerShell 5.1.
 - **After every UI change run `npm run shots`** (Playwright picture check) and look at the screenshots in
-  `shots/`. It fails on page errors and on a focused tile without a visible focus ring.
+  `shots/`. It fails on page errors and on any break of the shell contract test
+  (`scripts/shell-contract.mjs`): unreachable items, lost focus, a missing focus ring, Home not working,
+  clipped large text, Lite mode animating more than transform and opacity, mouse rules.
 - There is no CI for now.
 
 ## Skills: order of work (plan §6.6)
@@ -72,5 +81,6 @@ once, when the daemon reports its state (Phase 1).
 
 ## Repository
 
-- Commit only when asked; the owner wants a private GitHub repository (URL still to be given).
+- Repository: `https://github.com/qfertig/tenfoot-launcher` (should be private). The owner asked for a
+  push after every wave; otherwise commit only when asked.
 - Never commit `.claude/settings.local.json`, `dist/`, `shots/`, `target/` or `node_modules/`.

@@ -1,5 +1,20 @@
 # Status: what has been done and what is left (6 December 2026)
 
+## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
+
+- **Wave 1 (foundation) done:** contracts frozen in `docs/contracts.md`: app registry with icon,
+  background and fullscreen fields; `SkinV1` with CSS-variable naming and theme-code types; config folder;
+  browser command lines behind a trait; UI–daemon and `launcherctl` messages. The session state machine
+  and the six watchdog rules are pure code with 37 tests on fake window lists (the test count was zero).
+  Platform traits with fakes; Windows code split into one file per Wave 2 owner. The launcher UI scaffold
+  (`launcher/ui`): core focus and input for remote, gamepad, mouse and touch; data hooks; the shell
+  registry with placeholder Living Room and Big & Clear shells; the shell contract test in `npm run shots`.
+- **Wave 2 (parallel features) next:** Living Room, Big & Clear, icons, launch and fullscreen,
+  autolaunch and shell mode (with input), theme system, app shell and IPC, setup wizard and installer,
+  spike 0.12.
+- **Needs device test:** everything in Phase 1 so far. Nothing has run on the Wyse.
+- **Owner:** make the GitHub repository private (this session was not allowed to change visibility).
+
 ## Done
 
 - Phase 0 is built: eleven spikes, one-command run and cleanup files, the results template and the runbook,
@@ -11,15 +26,11 @@
 - Plans recorded for later phases in `plan-amendments.md`: background apps, more app types, remote help,
   and the full themes-and-shells brief (Living Room default shell, five later shells, theme codes and
   packs, now playing, first-run setup) with the Phase 1 design that makes it fit.
-- Everything is committed locally. The remote is set to `https://github.com/qfertig/tenfoot-launcher.git` but
-  nothing is pushed yet.
+- Pushed to `https://github.com/qfertig/tenfoot-launcher` (`origin`); the old local remote is `craft`.
 
 ## Left for the owner, in order
 
-1. **Publish the repository** (public is fine): in a terminal, go into the `app` folder (where
-   `package.json` is) and run `npm run push`. Craft Anything's approvals stop the builder from pushing
-   itself unless "publish" is allowed there.
-2. **Prepare the Wyse:** copy `dist\` to it. Install what the spikes report as missing, most likely the
+1. **Prepare the Wyse:** copy `dist\` to it. Install what the spikes report as missing, most likely the
    WebView2 Runtime, a browser (Brave or Chrome if Edge is gone), and the AMD graphics driver if Windows
    shows "Microsoft Basic Display Adapter".
 3. **Run the spikes** (`run-spike.cmd 0.1` ... `0.11`, see `RUNBOOK.md`). Start with 0.10 `check` and 0.1:
@@ -57,5 +68,4 @@
 - **Phase 3:** keep-in-background apps with per-app settings and a resource limit, now playing through the
   system media session (off by default), the Aero Glass and Cinema shells, CEC, the on-screen keyboard in
   web apps, game libraries, Firefox, network media.
-- **Waiting for the owner:** approve or skip the proposed spike 0.12 (media sessions on Tiny10), and
-  confirm Big & Clear as the second Phase 1 shell. Details: "Themes and shells" in `plan-amendments.md`.
+- The owner approved spike 0.12 and confirmed Big & Clear (Phase 1 handoff).

@@ -1,6 +1,7 @@
-# launcher (Phase 1)
+# launcher
 
-The Tauri application of plan ยง9.1: `src-tauri/` (window control, message bridge, heartbeat) and
-`ui/src/` (`main.tsx`, `App.tsx`, `ipc.ts`, `input.ts`, `home/`, `settings/`, `filebrowser/`, `components/`,
-`theme/tokens.css`, `theme/apply.ts`). Empty during Phase 0; spike 0.1 in `spikes/0.1-home-screen` is the
-throwaway test of the same stack.
+The Tauri application (plan ง9.1). `ui/` is the React front end: `src/core/` (focus, input, data stores,
+the daemon link, the shared CSS), `src/shells/<id>/` (one folder per shell), `src/theme/` (tokens and
+skin application), `src/settings/`, `src/setup/` (first-run wizard). `src-tauri/` (window, IPC bridge,
+heartbeat) is added in Phase 1 Wave 2. Preview in a browser with `npm run dev:ui`
+(`?shell=big-clear&lite=1&text=1.5`). Contracts: `docs/contracts.md`.

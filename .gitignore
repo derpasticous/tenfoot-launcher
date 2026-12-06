@@ -5,6 +5,13 @@
 /shots/
 /results/
 spikes/0.1-home-screen/ui/dist/
+launcher/ui/dist/
 spikes/0.1-home-screen/src-tauri/gen/
 .claude/settings.local.json
 *.log
+
+# Owner-kept build plan (local copy for agents, not committed)
+.plan/
+
+# Third-party screenshots (direction only): commit once the repository is private
+docs/handoff/inspiration-*.png

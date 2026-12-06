@@ -1,0 +1,37 @@
+/* PLACEHOLDER styles (Wave 1). Tokens only (CLAUDE.md rule 4). */
+
+.living_room {
+  min-height: var(--screen-height);
+  box-sizing: border-box;
+  padding: var(--space-xl);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.living_room-clock {
+  margin: 0 0 var(--space-l);
+  font: var(--font-weight-strong) var(--font-size-display) / 1 var(--font-display);
+}
+
+.living_room-row-title {
+  margin: var(--space-l) 0 var(--space-m);
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+}
+
+.living_room-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-l);
+}
+
+.living_room-tile {
+  min-height: var(--shell-living-room-tile-height);
+  border: none;
+  border-radius: var(--radius-tile);
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  transition: transform var(--motion-focus) var(--motion-ease);
+}
+
+.living_room-tile[data-focused="true"] {
+  transform: scale(var(--focus-scale));
+}
