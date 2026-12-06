@@ -18,3 +18,4 @@ docs/handoff/inspiration-*.png
 
 # Agent worktrees (Wave 2+)
 .claude/worktrees/
+launcher/src-tauri/gen/

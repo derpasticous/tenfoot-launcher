@@ -33,6 +33,7 @@ const psCheck = `$bad = 0; foreach ($f in @(${psList})) { $t = $null; $e = $null
 const steps = [
   ["Rust formatting", "cargo fmt --all --check"],
   ["Spike 0.1 page build (needed by the Tauri build)", "npm run --silent build:spike01-ui"],
+  ["Launcher UI build (embedded by tv-launcher)", "npm run --silent build:ui"],
   ["Clippy, warnings as errors", "cargo clippy --workspace --all-targets -- -D warnings"],
   ["Rust tests", "cargo test --workspace --quiet"],
   ["Oxlint", "npx oxlint --deny-warnings"],

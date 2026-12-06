@@ -31,10 +31,13 @@ const ADD_APP: Tile = {
 /** The owner's text size from which the compact large-text layout applies. */
 const LARGE_TEXT = 1.25;
 
+const isSettingsTile = (t: Tile) => t.action.kind === "screen" && t.action.screen === "settings";
+
 const FALLBACK_ROWS: Row[] = [{ id: "living-room-empty", title: "Your apps", tiles: [ADD_APP] }];
 
 export function Home() {
-  const stored = useRows();
+  // The header has its own Settings button, so the Settings tile the rows carry is left out here.
+  const stored = useRows().map((r) => ({ ...r, tiles: r.tiles.filter((t) => !isSettingsTile(t)) }));
   const rows = stored.some((r) => r.tiles.length > 0) ? stored.filter((r) => r.tiles.length > 0) : FALLBACK_ROWS;
   /** The row holding the focus; -1 while the settings button in the header has it. */
   const [activeRow, setActiveRow] = useState(0);

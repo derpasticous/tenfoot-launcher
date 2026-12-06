@@ -27,19 +27,5 @@ serde_json = { workspace = true }
 tokio = { version = "1.54", default-features = false, features = ["net", "io-util", "sync", "time", "macros"] }
 sha2 = "0.11"
 
-[target.'cfg(windows)'.dependencies]
-# Not used by this crate's code. Listed so the workspace build turns these
-# windows-sys features on for launcherd's pipe servers (ipc/pipe.rs) and its
-# console attach (main.rs) until crates/launcherd/Cargo.toml lists them
-# itself (Wave 2 report).
-windows-sys = { workspace = true, features = [
-    "Win32_Foundation",
-    "Win32_Security",
-    "Win32_Storage_FileSystem",
-    "Win32_System_Console",
-    "Win32_System_IO",
-    "Win32_System_Pipes",
-] }
-
 [lints]
 workspace = true

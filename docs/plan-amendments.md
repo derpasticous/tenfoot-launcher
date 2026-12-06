@@ -186,7 +186,22 @@ not a test pattern. Waydroid is recorded only: it runs on Linux, and Linux versi
   - **Tenfoot is for anyone:** the owner wants other people to be able to use it, not only this family.
     Settings, wording and defaults must not assume this family; PRODUCT.md is to be made general before the
     repository is ever made public.
-- **Lead's suggestions** (helpful for the family, small, each optional):
+- **Classic TV and radio (owner, 6 December 2026):**
+  - **BackWhenTV** (backwhentv.com): free, no account. It has a browser player at `/tv/` with remote-style
+    keys (arrows change channel, Enter opens the guide, digits go to a channel, F fullscreen) and a direct
+    Windows download. Its live Pluto TV channels are only in the apps. Offer it as a starter app: the web
+    player as a website tile first, the Windows app after a device test.
+  - **Local Now** (localnow.com): free, US only, live classic-TV channels (for example Johnny Carson,
+    Carol Burnett, Dick Van Dyke). No Windows app was found, and it is not known whether the website plays
+    without signing in or works with a remote. Trial it as a website tile before offering it.
+  - **MeTV:** left out. There is no free official stream; the legal routes are an antenna or paid live-TV
+    services.
+  - **Internet radio:** a built-in radio screen using the open Radio Browser directory
+    (api.radio-browser.info), played by mpv, with big station tiles, favourites and the music visualiser.
+    Playback follows "one sound at a time".
+- **Repository public (owner, 6 December 2026):** the repository stays public; PRODUCT.md was made
+  general, and no personal details go into the repository.
+- **Lead's suggestions** (small, each optional):
   - Turning the TV on and switching its input with HDMI-CEC through a USB adapter (the Wyse has no
     CEC of its own).
   - A photo slideshow after some idle time at home, from a folder or USB stick; it also protects the

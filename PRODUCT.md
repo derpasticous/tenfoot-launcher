@@ -11,24 +11,25 @@ mouse or touch. It is not a website: there is no browser chrome and no pointer b
 
 ## Users
 
-- **Primary:** two elderly parents who use it daily from the sofa, about three metres from the TV, with a
-  remote (sometimes a gamepad or an air mouse). They want to start a programme or a streaming service and
-  get back home without help. General age-related vision; no other known needs.
-- **Carer:** a carer or relative who sometimes adds apps or helps with a sign-in on the TV itself.
-- **Maintainer:** the owner (the parents' technical child), who installs and maintains it, mostly
-  remotely through `launcherctl` and the config files.
+- **Primary:** older people, and anyone who wants a TV that cannot get lost, using it daily from the
+  sofa, about three metres from the TV, with a remote (sometimes a gamepad or an air mouse). They want to
+  start a programme or a streaming service and get back home without help. Assume general age-related
+  vision.
+- **Helper:** a carer, relative or friend who sometimes adds apps or helps with a sign-in on the TV itself.
+- **Maintainer:** the person who installs and maintains it (often a relative), mostly remotely through
+  `launcherctl` and the config files.
 
 ## Product Purpose
 
-Tenfoot turns a small, old Windows PC (Dell Wyse 5020) under the TV into a simple television home screen:
+Tenfoot turns a small, old Windows PC (the reference device is a Dell Wyse 5020) under the TV into a simple television home screen:
 big tiles for each service or program, the time and the weather, and a Home button that always works.
-Success is plan test T16: a relative who has never seen it finds and starts a programme and returns home
-without help for an hour.
+Success is plan test T16: someone who has never seen it finds and starts a programme and returns home
+without help for an hour. Tenfoot is open source and meant for anyone to install, not one household.
 
 ## Positioning
 
 A home screen that cannot be lost: only the launcher's background daemon starts, watches and closes apps,
-so Home always brings the family back, even when an app crashes or a window misbehaves. Streaming sites run
+so Home always brings the viewer back, even when an app crashes or a window misbehaves. Streaming sites run
 in real browsers with one profile each, so logins stay put.
 
 ## Operating Context
@@ -36,7 +37,8 @@ in real browsers with one profile each, so logins stay put.
 - A living-room TV at 1080p, viewed from across the room, often in the evening.
 - A weak device: AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash drive; Tiny10 now, maybe Windows 10 IoT
   Enterprise LTSC later. Smooth movement must hold on that GPU (plan §6.4; Lite mode).
-- Apps: Stremio, The Roku Channel, YouTube and others the family adds; programs and games.
+- Apps: Stremio, The Roku Channel, YouTube (VacuumTube), Jellyfin and others the household adds; programs
+  and games.
 - Set up once with a first-run wizard; maintained remotely.
 
 ## Capabilities and Constraints
@@ -55,7 +57,7 @@ in real browsers with one profile each, so logins stay put.
 - **Name:** "Tenfoot" (on the installer, the setup wizard and settings). The home screen itself shows no
   product name.
 - **Voice:** short, plain, kind sentences for elderly people; no jargon, no technical terms on the TV.
-- **Focus:** the thick yellow focus outline stays in the default shell (owner's brief).
+- **Focus:** the thick yellow focus outline stays in the default shell (the original brief).
 - **Originality:** all shells are original designs; no logos, wallpapers, sounds or fonts copied from
   Microsoft or anyone else. Fonts are open-licensed and bundled.
 - **Reference:** `docs/handoff/design-reference-living-room.dc.html` is the owner-approved layout and
@@ -69,7 +71,7 @@ in real browsers with one profile each, so logins stay put.
 
 ## Product Principles
 
-1. Home always wins: whatever happens, one press brings the family back.
+1. Home always wins: whatever happens, one press brings the viewer back.
 2. Readable from the sofa: large text, high contrast, one obvious focus.
 3. Nothing to learn: the same keys do the same things on every screen and in every shell.
 4. Light on the hardware: nothing moves or runs that does not need to.

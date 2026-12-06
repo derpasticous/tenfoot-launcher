@@ -81,6 +81,6 @@ once, when the daemon reports its state (Phase 1).
 
 ## Repository
 
-- Repository: `https://github.com/qfertig/tenfoot-launcher` (should be private). The owner asked for a
+- Repository: `https://github.com/qfertig/tenfoot-launcher` (public: Tenfoot is open source and for anyone; no personal details in the repository). The owner asked for a
   push after every wave; otherwise commit only when asked.
 - Never commit `.claude/settings.local.json`, `dist/`, `shots/`, `target/` or `node_modules/`.

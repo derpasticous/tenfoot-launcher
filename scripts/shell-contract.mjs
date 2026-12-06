@@ -19,7 +19,11 @@ export function shellIds(root) {
 const focusedId = (page) =>
   page.evaluate(() => {
     const all = document.querySelectorAll('[data-focused="true"]');
-    return all.length === 1 ? (all[0].id || all[0].getAttribute("aria-label") || all[0].textContent) : `#${all.length}`;
+    if (all.length !== 1) return `#${all.length}`;
+    // Name plus position among the focusable items, so two items with the same name stay apart.
+    const el = all[0];
+    const index = [...document.querySelectorAll("[data-focusable]")].indexOf(el);
+    return `${el.id || el.getAttribute("aria-label") || el.textContent} (${index})`;
   });
 
 async function sweep(page, problems, label) {

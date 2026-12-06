@@ -69,11 +69,6 @@ pub fn main(args: Vec<String>) -> i32 {
     }
 }
 
-/// For command files not built yet.
-pub(crate) fn not_built(what: &str) -> Result<(), String> {
-    Err(format!("{what} is not built yet (Phase 1 Wave 2)"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
