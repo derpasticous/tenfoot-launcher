@@ -119,6 +119,26 @@ The handoff's six agents, plus three with their own folders so no file is shared
   to the autolaunch-and-shell-mode agent.
 
 
+## Later: a Debian appliance (owner's idea, 6 December 2026; not scheduled)
+
+Tenfoot as the whole interface of a minimal Debian system for old hardware, like LibreELEC but plain
+Debian: every package and security update from Debian main (stable, with `unattended-upgrades`), Tenfoot
+as a `.deb` from its own apt repository.
+- **Fits the design:** only the `platform` modules change; the UI and the core stay. Start-up is an
+  automatic sign-in into a single-app Wayland compositor (for example `cage`) under systemd; the compositor
+  keeps apps fullscreen; input through evdev/libinput; HDMI-CEC through libcec; media sessions and
+  "one sound at a time" through MPRIS and PipeWire; Waydroid for Android apps.
+- **Drivers (the lesson from LibreELEC):** LibreELEC ships one fixed kernel and driver set with no package
+  manager, so hardware it did not include stays broken. Debian has the stable kernel plus backports and
+  `non-free-firmware`, so most Wi-Fi, Bluetooth and GPU firmware installs as packages. Some USB Wi-Fi chips
+  still need drivers outside the kernel (DKMS). The appliance's first-run check lists every device
+  (`lspci`, `lsusb`), missing firmware (kernel log) and video acceleration (`vainfo`), with a plain fix
+  or "not supported"; a tested-hardware list is kept in the repository.
+- **Known limits:** Debian's Chromium has no Widevine, so paid DRM services need Google Chrome or a Widevine
+  add-on, often at reduced quality (LibreELEC has the same limit). Tauri uses WebKitGTK on Linux, usually
+  slower than WebView2 on old GPUs, so spike 0.1 is repeated there first.
+- **Image:** built with `live-build` or `mkosi`; installs to a small drive.
+
 ## Phase 2 maintenance: remote help (kickoff fix 6)
 
 Add an optional screen-sharing tool, for example RustDesk, to the maintenance list alongside SSH and
