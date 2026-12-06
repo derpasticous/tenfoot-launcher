@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "settings". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#3d4452"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="256" cy="256" r="96"/>
+<circle cx="256" cy="256" r="36"/>
+<path d="M352 256 H392 M324 324 L352 352 M256 352 V392 M188 324 L160 352 M160 256 H120 M188 188 L160 160 M256 160 V120 M324 188 L352 160" stroke-width="36"/>
+</g>
+</svg>

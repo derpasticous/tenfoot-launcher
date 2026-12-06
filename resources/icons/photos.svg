@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "photos". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#7a420d"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<rect x="112" y="142" width="288" height="228" rx="24"/>
+<path d="M146 336 L222 252 L276 308 L312 272 L366 336"/>
+<circle cx="322" cy="206" r="26" fill="#ffffff" stroke="none"/>
+</g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "chat". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#1e6470"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<path d="M156 132 H356 A44 44 0 0 1 400 176 V292 A44 44 0 0 1 356 336 H244 L170 394 V336 H156 A44 44 0 0 1 112 292 V176 A44 44 0 0 1 156 132 Z"/>
+<path d="M180 214 H332 M180 262 H284"/>
+</g>
+</svg>

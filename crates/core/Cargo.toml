@@ -17,8 +17,27 @@ serde_json = { workspace = true }
 base64 = "0.23"
 crc32fast = "1.5"
 flate2 = "1.1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# Pictures for theme packs and tile icons (plan §4.2).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "ico", "bmp"] }
+# Feature A (custom tile icons, plan §4.2): page and manifest download, HTML
+# parsing and the 512 x 512 PNG cache. TLS is rustls with the ring provider and
+# the Windows certificate store (no aws-lc build, no bundled roots).
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+url = "2"
+scraper = { version = "0.29", default-features = false }
+resvg = { version = "0.50", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [lints]
 workspace = true
