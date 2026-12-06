@@ -156,6 +156,28 @@ as a `.deb` from its own apt repository.
   - **Reference points:** the owner's brother found Linux Mint and Bliss OS the best of those tried on this
     device (apart from the scrambled live streams). Mint's Driver Manager and Timeshift are the model;
     LMDE (Linux Mint Debian Edition) shows the same tools on a Debian base.
+- **Choice of base (owner's next project; discussed 6 December 2026):**
+  | | Debian 13 + backports | Fedora | Arch / CachyOS |
+  |---|---|---|---|
+  | Kernel and Mesa | older; newer via backports | new, about two releases a year | newest (rolling) |
+  | Set and forget | best: 5-year support, `unattended-upgrades` | major upgrade every 6–12 months | weakest: rolling updates sometimes need a person |
+  | Video decoding | H.264/HEVC hardware decoding in Mesa | removed for patents; needs RPM Fusion `mesa-freeworld` | full |
+  | Snapshots | btrfs + Timeshift/snapper + grub-btrfs, set up by us | btrfs default; Atomic has rollback | CachyOS ships btrfs + snapper |
+  | Old CPUs | fine | fine | CachyOS's optimised repos need x86-64-v3 (AVX2); the Wyse's Jaguar falls back to plain Arch |
+  - **Decision for now:** Debian 13 with backports as the base (Mint's driver freshness without Ubuntu,
+    full codecs, longest support), with snapshots. Arch/CachyOS as a possible second image for people who
+    want the newest drivers. Fedora only with RPM Fusion.
+  - Regular Linux Mint (XFCE) worked best on the Wyse for the owner's brother. It is Ubuntu LTS based, with
+    Ubuntu's HWE kernels and Mesa, which explains much of that; Debian backports play the same role.
+  - **Package manager on the TV:** none. Viewers see only Tenfoot's own app finder. A graphical package
+    manager (CachyOS now ships Shelly, which may itself be replaced by CachyOS Package Installer 2.0) is a
+    maintainer tool, not part of the living-room interface.
+  - **Session:** an X11 kiosk (Openbox) as a fallback on old GPUs where Wayland misbehaves. Waydroid needs
+    Wayland (nested in Weston under X11 at a cost), so the default is a Wayland kiosk compositor (cage or
+    labwc), chosen per device by the same self-test.
+  - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with a "punktfunk"
+    client (to be identified); strong enough for Waydroid, which brings Android TV apps such as Spotify's
+    10-foot interface.
 
 ## Phase 2 maintenance: remote help (kickoff fix 6)
 
