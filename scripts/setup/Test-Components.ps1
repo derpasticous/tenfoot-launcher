@@ -37,6 +37,8 @@ $items += New-Status 'stremioService' (Find-StremioService) '' @('stremioService
 $items += New-Status 'mpv' (Find-Mpv) '' @('mpv')
 # Size of VacuumTube-Setup.exe v2.1.1; the installer script reads the real size.
 $items += New-Status 'vacuumTube' (Find-VacuumTube) '' @('vacuumTube') 241
+# Size of BackWhenTV-Setup-1.1.0.exe.
+$items += New-Status 'backWhenTv' (Find-BackWhenTV) '' @('backWhenTv') 74
 
 $gpu = Get-GraphicsStatus
 $items += New-Status 'graphicsDriver' $gpu.Present $gpu.Name @()

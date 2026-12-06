@@ -2,7 +2,7 @@
 // the config folder) after every step and after every answer inside a step,
 // so a restart halfway resumes where it stopped (acceptance test T21).
 
-import type { InputMap, Place, SelfTestResult, TestAction } from "./protocol";
+import type { InputMap, JellyfinServer, Place, SelfTestResult, TestAction } from "./protocol";
 
 export const STEPS = [
   "welcome",
@@ -48,6 +48,8 @@ export interface SetupProgress {
   /** App ids of the starter apps that were added. */
   apps: string[];
   addOwn: boolean;
+  /** The Jellyfin server picked in step 6 (its tile is saved then). */
+  jellyfin: JellyfinServer | null;
   signIn: Record<string, SignInOutcome>;
   look: { shell: string; textScale: number } | null;
   startup: { autolaunch: boolean | null; signInHelperOpened: boolean; tvAccountOpened: boolean };
@@ -67,6 +69,7 @@ export function emptyProgress(): SetupProgress {
     weather: null,
     apps: [],
     addOwn: false,
+    jellyfin: null,
     signIn: {},
     look: null,
     startup: { autolaunch: null, signInHelperOpened: false, tvAccountOpened: false },

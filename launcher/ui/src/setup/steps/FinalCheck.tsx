@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
 import { STEPS, STEP_TITLES, type SetupProgress } from "../progress";
-import { starterName } from "../starters";
+import { findStarter, starterName } from "../starters";
 
 const COMPONENT_NAMES: Record<string, string> = {
   webview2: "WebView2",
@@ -12,6 +12,7 @@ const COMPONENT_NAMES: Record<string, string> = {
   stremioService: "Stremio Service",
   mpv: "mpv player",
   vacuumTube: "VacuumTube",
+  backWhenTv: "BackWhenTV",
   graphicsDriver: "Graphics driver",
 };
 
@@ -35,9 +36,11 @@ export function summarise(p: SetupProgress): { ready: string[]; skipped: string[
   for (const id of p.apps) {
     const test = p.selfTest[id];
     const signIn = p.signIn[id];
-    if (test && !test.ok) skipped.push(`${starterName(id)}: did not pass the check`);
-    else if (signIn === "notKept") skipped.push(`${starterName(id)}: the sign-in does not stay`);
-    else if (signIn === "skipped" || !signIn) skipped.push(`${starterName(id)}: not signed in`);
+    const needsSignIn = findStarter(id)?.signIn ?? false;
+    if (id === "jellyfin" && !p.jellyfin) skipped.push("Jellyfin: no server chosen yet");
+    else if (test && !test.ok) skipped.push(`${starterName(id)}: did not pass the check`);
+    else if (needsSignIn && signIn === "notKept") skipped.push(`${starterName(id)}: the sign-in does not stay`);
+    else if (needsSignIn && (signIn === "skipped" || !signIn)) skipped.push(`${starterName(id)}: not signed in`);
     else ready.push(`${starterName(id)} is ready.`);
   }
   for (const [device, buttons] of Object.entries(p.input)) {
@@ -53,7 +56,8 @@ export function summarise(p: SetupProgress): { ready: string[]; skipped: string[
 export function FinalCheck({ onFinish }: { onFinish: () => void }) {
   const w = useWizard();
   const [running, setRunning] = useState<string | null>(null);
-  const apps = w.progress.apps;
+  // Jellyfin has no tile until its server is chosen.
+  const apps = w.progress.apps.filter((id) => id !== "jellyfin" || w.progress.jellyfin !== null);
 
   const runAll = () =>
     apps.reduce<Promise<void>>(

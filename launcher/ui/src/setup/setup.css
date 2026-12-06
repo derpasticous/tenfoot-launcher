@@ -219,6 +219,14 @@
   gap: var(--setup-gap);
 }
 
+/* Rows of the same list keep their buttons in the same two columns, so Left and
+   Right stay on the row and Up and Down stay in the column (core/navigation.ts
+   picks by centre). */
+.setup-row__actions--columns {
+  display: grid;
+  grid-template-columns: repeat(2, var(--setup-row-action-width));
+}
+
 .setup-status {
   margin: 0;
   font-size: var(--font-size-label);
@@ -230,6 +238,42 @@
 
 .setup-status--warning {
   color: var(--color-warning);
+}
+
+/* A warning with its actions (a program a chosen app needs). */
+.setup-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--setup-gap);
+}
+
+/* On-screen keyboard (the Jellyfin address). */
+.setup-typed {
+  min-width: var(--setup-choice-wide-min-width);
+  margin: 0;
+  padding: var(--space-s) var(--space-m);
+  border: var(--setup-border) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.setup-keys {
+  display: grid;
+  grid-template-columns: repeat(10, var(--setup-key-size));
+  gap: var(--space-xs);
+}
+
+.setup-keys__key {
+  min-width: var(--setup-key-size);
+  min-height: var(--setup-key-size);
+  padding: 0;
+  text-align: center;
+}
+
+.setup-keys__wide {
+  grid-column: span 2;
 }
 
 /* Admin code: what was typed on the left, the number pad on the right. */

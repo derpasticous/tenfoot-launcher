@@ -88,6 +88,13 @@ export function createMockSetupApi(): SetupApi {
       installers: ["vacuumTube"],
     },
     {
+      id: "backWhenTv",
+      present: installed.has("backWhenTv"),
+      path: installed.has("backWhenTv") ? "C:/Users/tv/AppData/Local/Programs/backwhentv-windows/BackWhenTV.exe" : undefined,
+      downloadMb: 74,
+      installers: ["backWhenTv"],
+    },
+    {
       id: "graphicsDriver",
       present: !missing,
       detail: missing ? "Microsoft Basic Display Adapter" : "AMD Radeon HD 8330E",
@@ -142,6 +149,16 @@ export function createMockSetupApi(): SetupApi {
     setWeatherPlace: () => null,
     setLook: () => null,
     tvAccount: () => ({ exists: false }),
+    jellyfinDiscover: async () => {
+      await wait(STEP_MS * 2);
+      return [{ name: "Living room server", address: "http://192.168.1.20:8096" }];
+    },
+    jellyfinCheck: async (r) => {
+      await wait(STEP_MS);
+      return /^https?:\/\/[\w.-]+(:\d+)?$/.test(r.address)
+        ? { ok: true as const, server: { name: "Jellyfin", address: r.address } }
+        : { ok: false as const, message: "No Jellyfin server answered at that address." };
+    },
     selfTest: async (r) => {
       await wait(STEP_MS * 2);
       return { appId: r.appId, ok: true, message: "Opened and came back." };
