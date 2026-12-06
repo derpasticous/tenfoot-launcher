@@ -175,6 +175,14 @@ as a `.deb` from its own apt repository.
   - **Session:** an X11 kiosk (Openbox) as a fallback on old GPUs where Wayland misbehaves. Waydroid needs
     Wayland (nested in Weston under X11 at a cost), so the default is a Wayland kiosk compositor (cage or
     labwc), chosen per device by the same self-test.
+  - **Android apps through Waydroid (owner):** an optional "Android apps" step in setup that installs
+    Waydroid and lets the helper add, each optional: F-Droid (open-source app store), Aurora Store
+    (anonymous client for Google Play apps) and microG (open replacement for Google Play services, which
+    needs an image with signature spoofing; the community `waydroid_script` can add microG, ARM
+    translation (libndk on AMD, libhoudini on Intel) and Widevine L3). Android apps become ordinary
+    tiles. Expect: apps that need Play certification or Widevine L1 (Netflix-type HD) will not play or
+    will play at low quality; Spotify's TV app usually works with microG. Needs a device test on the
+    Latitude 7420 first; on the Wyse only if the GPU and CPU keep up.
   - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with a "punktfunk"
     client (to be identified); strong enough for Waydroid, which brings Android TV apps such as Spotify's
     10-foot interface.
