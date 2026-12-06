@@ -15,3 +15,6 @@ spikes/0.1-home-screen/src-tauri/gen/
 
 # Third-party screenshots (direction only): commit once the repository is private
 docs/handoff/inspiration-*.png
+
+# Agent worktrees (Wave 2+)
+.claude/worktrees/

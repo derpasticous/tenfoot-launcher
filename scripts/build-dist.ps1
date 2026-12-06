@@ -33,7 +33,8 @@ $spikes = @(
     @{ Id = '0.8'; Folder = 'spikes\0.8-existing-launchers'; Exe = @(); Extra = @('checklist.md') },
     @{ Id = '0.9'; Folder = 'spikes\0.9-typing'; Exe = @(); Extra = @('checklist.md') },
     @{ Id = '0.10'; Folder = 'spikes\0.10-without-desktop'; Exe = @(); Extra = @('shell-session.ps1', 'shell-session.cmd', 'checklist.md') },
-    @{ Id = '0.11'; Folder = 'spikes\0.11-local-playback'; Exe = @(); Extra = @() }
+    @{ Id = '0.11'; Folder = 'spikes\0.11-local-playback'; Exe = @(); Extra = @() },
+    @{ Id = '0.12'; Folder = 'spikes\0.12-now-playing'; Exe = @(); Extra = @('checklist.md') }
 )
 
 function Invoke-Step([string]$Title, [scriptblock]$Block) {

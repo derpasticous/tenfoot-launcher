@@ -31,6 +31,7 @@ Brave or Chrome stand in when Edge is missing.
 | 0.9 Typing | `run-spike.cmd 0.9` | ~10 min | a browser |
 | 0.10 Without desktop | `run-spike.cmd 0.10 check`, then `shell-on` | ~20 min | sign out and in once |
 | 0.11 Local playback | `run-spike.cmd 0.11` | ~5 min | mpv in `spike-0.11\tools\mpv\`, videos in `spike-0.11\media\` |
+| 0.12 Now playing (low priority) | `run-spike.cmd 0.12` (`-CheckOnly` for the interface check only) | ~15 min | Brave, Edge, the Spotify app, mpv (any missing one is skipped) |
 
 Results go to `results\spike-0.N\`. Copy the `results` folder back to the laptop together with the
 filled-in `RESULTS-TEMPLATE.md`.
@@ -47,4 +48,5 @@ program too. `npm run dist` prints the size of every spike folder.
   30 seconds. Way out at any time: **Ctrl+Alt+Del > Task Manager > File > Run new task > explorer.exe**, then
   `run-spike.cmd 0.10 shell-off`. `spike-0.10\cleanup.cmd` also puts Explorer back.
 - Spike 0.7 never writes to a USB stick unless you pass `-TestWrite`.
+- Spike 0.12 opens browsers with test profiles: run its `cleanup.cmd` afterwards.
 - Spikes 0.2, 0.3 and 0.9 keep your logins in their test profiles: run their `cleanup.cmd` afterwards.

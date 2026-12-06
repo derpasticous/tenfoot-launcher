@@ -201,6 +201,28 @@ Command: `run-spike.cmd 0.11` (needs mpv in `spike-0.11\tools\mpv\` and test fil
 
 ---
 
+## Spike 0.12 Now playing (media sessions)
+
+Pass: a written list of what Windows' media sessions report for each source on this build, or the
+finding that this Windows build has no usable media session interface.
+Command: `run-spike.cmd 0.12 -CheckOnly`, then `run-spike.cmd 0.12`, then fill in `spike-0.12\checklist.md`.
+
+**Status:** not run
+
+Media session interface usable: ____   (if not, the MISSING line it printed: ____ )
+
+| Source | Session listed | App id | Title / artist right | Artwork | Play/pause worked |
+|---|---|---|---|---|---|
+| Brave (YouTube) | | | | | |
+| Edge (YouTube) | | | | | |
+| Stremio Web | | | | | |
+| Spotify app | | | | | |
+| mpv | | | | | |
+
+**Notes:**
+
+---
+
 ## Decisions for Phase 1 (fill in after all spikes)
 
 - Windows build to use (Tiny10 / Windows 10 IoT Enterprise LTSC):
