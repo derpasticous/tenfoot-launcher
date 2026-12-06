@@ -98,7 +98,8 @@ shows YouTube's TV interface (made for a remote) with ad blocking.
   browser YouTube. One-click install from the official GitHub releases only; the download is checked
   against the digest GitHub publishes. If the release has no code signature the script says so, and
   the owner decides whether to accept that.
-- **Tile:** a `program` tile, `fullscreen: "auto"`. The daemon makes it fullscreen and brings it to the
+- **Tile:** a `program` tile started with VacuumTube's own `--fullscreen` option (owner's decision), and
+  `fullscreen: "auto"`. The daemon makes it fullscreen and brings it to the
   front, and Home closes the whole Electron process tree (test T23 covers a late main window).
 - **Icon:** taken from the .exe like any program.
 - **Spike 0.4:** added as a candidate (`vacuumtube`), because smooth playback on the Wyse decides
