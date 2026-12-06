@@ -1,37 +1,243 @@
-/* PLACEHOLDER styles (Wave 1). Tokens only (CLAUDE.md rule 4). */
+/*
+ * Big and Clear. Tokens only (CLAUDE.md rule 4). No transitions and no
+ * animations anywhere: focus is shown by colour and the core's ring, at once.
+ */
 
 .big_clear {
-  min-height: var(--screen-height);
+  /* The core draws the ring from this variable; Big and Clear makes it thicker. */
+  --focus-ring-width: var(--shell-big-clear-focus-ring-width);
+
+  display: flex;
+  flex-direction: column;
+  height: var(--screen-height);
   box-sizing: border-box;
-  padding: var(--space-xl);
+  padding: var(--space-l) var(--shell-big-clear-gutter);
   background: var(--color-background);
   color: var(--color-text);
+  font-family: var(--font-body);
+  line-height: var(--line-height);
 }
 
+.big_clear :where(p) {
+  margin: 0;
+}
+
+/* Top: the time on the left, today's weather on the right. */
+
+.big_clear-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-xl);
+}
+
+.big_clear-when {
+  flex: none;
+}
+
+/* The clock stops growing at the cap, so larger text leaves room for the tiles. */
 .big_clear-clock {
-  margin: 0 0 var(--space-l);
-  font: var(--font-weight-strong) var(--font-size-display) / 1 var(--font-display);
+  font: var(--font-weight-strong) min(var(--font-size-clock), var(--shell-big-clear-clock-max)) / 1 var(--font-display);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.big_clear-row-title {
-  margin: var(--space-l) 0 var(--space-m);
+.big_clear-date {
+  margin-top: var(--space-s);
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-strong);
+}
+
+.big_clear-weather-now {
   font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
 }
 
-.big_clear-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.big_clear-weather-day {
+  font-size: var(--font-size-label);
+}
+
+.big_clear-small {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+/* Top right: the weather, or a message such as "The app did not open". */
+
+.big_clear-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* Spaced by margin, not gap: the empty message regions take no room. */
+.big_clear-status > :not(:empty) ~ :not(:empty) {
+  margin-top: var(--space-s);
+}
+
+.big_clear-notice {
+  display: block;
+  text-wrap: balance;
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  color: var(--color-warning);
+}
+
+/* The middle: one line of tiles and the focused name under it. */
+
+.big_clear-middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-height: 0;
+}
+
+.big_clear-line {
+  position: relative;
+  margin: 0 calc(var(--shell-big-clear-gutter) * -1);
+}
+
+.big_clear-track {
+  position: relative;
+  display: flex;
   gap: var(--space-l);
+  padding: var(--shell-big-clear-ring-room) var(--shell-big-clear-gutter);
+  overflow: hidden;
+  scroll-behavior: auto;
 }
 
 .big_clear-tile {
-  min-height: var(--shell-big-clear-tile-height);
-  border: none;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-m);
+  width: calc(var(--shell-big-clear-tile-width) * var(--user-text-scale));
+  box-sizing: border-box;
+  padding: var(--space-m);
+  border: var(--shell-big-clear-tile-border) solid var(--shell-big-clear-edge);
   border-radius: var(--radius-tile);
-  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
-  transition: transform var(--motion-focus) var(--motion-ease);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
 }
 
+.big_clear-tile[data-group-start] {
+  margin-left: var(--shell-big-clear-group-gap);
+}
+
+/* Focused: the whole tile turns yellow with dark text (12.5:1), inside the core's ring. */
 .big_clear-tile[data-focused="true"] {
-  transform: scale(var(--focus-scale));
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.big_clear-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--shell-big-clear-plate-size);
+  height: var(--shell-big-clear-plate-size);
+  border-radius: var(--shell-big-clear-plate-radius);
+  overflow: hidden;
+  /* Under the tile's own colour, so a see-through colour never mixes with the focus yellow. */
+  background: var(--color-surface);
+}
+
+.big_clear-fill {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.big_clear-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.big_clear-monogram {
+  font: var(--font-weight-strong) var(--font-size-display) / 1 var(--font-display);
+}
+
+.big_clear-symbol {
+  width: var(--shell-big-clear-symbol-size);
+  height: var(--shell-big-clear-symbol-size);
+}
+
+.big_clear-label {
+  max-width: 100%;
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.big_clear-in-use {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-label);
+}
+
+.big_clear-in-use::before {
+  content: "";
+  width: var(--shell-big-clear-marker-size);
+  height: var(--shell-big-clear-marker-size);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* "More this way" arrows in the side margins. */
+
+.big_clear-more {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  width: var(--shell-big-clear-gutter);
+  background: var(--color-background);
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+.big_clear-more[data-side="before"] {
+  left: 0;
+}
+
+.big_clear-more[data-side="after"] {
+  right: 0;
+}
+
+.big_clear-more[data-shown="false"] {
+  visibility: hidden;
+}
+
+.big_clear-arrow {
+  width: var(--shell-big-clear-arrow-size);
+  height: var(--shell-big-clear-arrow-size);
+}
+
+/* The focused tile's name, repeated large. */
+
+.big_clear-caption {
+  margin-top: var(--space-s);
+  text-align: center;
+}
+
+.big_clear-name {
+  font: var(--font-weight-strong) var(--font-size-display) / var(--line-height) var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.big_clear-hint {
+  font-size: var(--font-size-label);
+  color: var(--color-text-muted);
 }

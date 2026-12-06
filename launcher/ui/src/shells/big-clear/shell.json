@@ -1,5 +1,5 @@
 {
   "id": "big-clear",
   "name": "Big and Clear",
-  "tokens": ["tileHeight"]
+  "tokens": ["tileWidth", "plateSize", "edge", "focusRingWidth"]
 }
