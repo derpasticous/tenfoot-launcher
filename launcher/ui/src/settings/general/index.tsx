@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { useDisplay } from "../../core/data/hooks";
 import { stores } from "../../core/data/store";
+import type { DisplaySettings } from "../../core/data/types";
 import { link } from "../../core/link";
 import type { AppEntry, AutolaunchStatus, CheckItem, FullscreenMode, ShellModeStatus } from "../../core/protocol";
 import { loadApps } from "../../core/tauriLink";
@@ -89,7 +90,9 @@ function StartupPanel({ status }: { status: AutolaunchStatus | null }) {
 
 function DisplayPanel() {
   const display = useDisplay();
-  const update = (next: typeof display) => {
+  // From the store, not from useDisplay(), which adds the skin's part of the text size.
+  const update = (change: Partial<DisplaySettings>) => {
+    const next = { ...stores.display.get(), ...change };
     stores.display.set(next);
     saveDisplayPrefs({ reduceMotion: next.reduceMotion, textScale: next.textScale });
   };
@@ -100,7 +103,7 @@ function DisplayPanel() {
         label="Text size"
         choices={TEXT_SIZES}
         value={display.textScale}
-        onChange={(textScale) => update({ ...display, textScale })}
+        onChange={(textScale) => update({ textScale })}
       />
       <Switch
         id="general-lite"
@@ -108,7 +111,7 @@ function DisplayPanel() {
         hint="Simpler pictures and fewer effects. Use it if the screen feels slow."
         on={display.lite}
         onChange={(lite) => {
-          update({ ...display, lite });
+          update({ lite });
           link().send({ type: "theme", action: "lite", on: lite });
         }}
       />
@@ -117,7 +120,7 @@ function DisplayPanel() {
         label="No movement"
         hint="Nothing slides or grows. The highlight jumps straight to the next item."
         on={display.reduceMotion}
-        onChange={(reduceMotion) => update({ ...display, reduceMotion })}
+        onChange={(reduceMotion) => update({ reduceMotion })}
       />
     </Panel>
   );

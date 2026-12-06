@@ -80,7 +80,8 @@ export function ThemesSection() {
   return (
     <section className="themes" aria-labelledby="themes-title">
       <div className="themes-controls">
-        <h2 id="themes-title" className="themes-title">
+        {/* Settings shows the same words as the page title above; this one is for screen readers. */}
+        <h2 id="themes-title" className="visually-hidden">
           Look and colours
         </h2>
         {state.safe && (

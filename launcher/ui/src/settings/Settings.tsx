@@ -1,11 +1,12 @@
 // The settings frame (plan §4.9): opens behind the 4-digit admin code, typed
 // with the remote's number keys or the on-screen number pad, then lists the
-// sections. Back leaves a section for the list, and the list for home.
-// Each section is its owner's: general/ (this frame's agent), icons/
+// sections. Back leaves a section for the list (useBackHandler), and the list
+// for home. Each section is its owner's: general/ (this frame's agent), icons/
 // (feature A), themes/ (theme system). "Run setup again" opens the wizard.
 
 import { useCallback, useEffect, useState } from "react";
 import { screen } from "../core/actions";
+import { useBackHandler } from "../core/focus";
 import type { Action } from "../core/protocol";
 import { checkAdminCode } from "../core/tauriLink";
 import { GeneralSection } from "./general";
@@ -13,44 +14,31 @@ import { SettingsButton, useSettingsItem } from "./general/controls";
 import { IconsSection } from "./icons";
 import { ThemesSection } from "./themes";
 
-type View = "locked" | "list" | "general" | "icons" | "themes";
+export type SettingsSection = "general" | "icons" | "themes";
+type View = "locked" | "list" | SettingsSection;
 
 const SECTIONS = [
   { view: "general", title: "General", hint: "Starting up, text size, movement, how apps fill the screen", Section: GeneralSection },
   { view: "icons", title: "Icons", hint: "Change the picture on a tile", Section: IconsSection },
-  { view: "themes", title: "Themes", hint: "Colours, pictures and layouts", Section: ThemesSection },
+  { view: "themes", title: "Look and colours", hint: "Colours, pictures and layouts", Section: ThemesSection },
 ] as const;
 
 const CODE_LENGTH = 4;
 
-// App.tsx forwards Back and the number keys while settings is open.
-let backHandler: (() => boolean) | null = null;
+// App.tsx forwards the number keys while settings is open.
 let actionHandler: ((action: Action) => void) | null = null;
-
-/** Back inside settings. Returns false when settings should close. */
-export function settingsBack(): boolean {
-  return backHandler?.() ?? false;
-}
 
 /** Number keys from the remote or keyboard (`digit0`–`digit9`). */
 export function settingsAction(action: Action): void {
   actionHandler?.(action);
 }
 
-export function Settings({ onClose }: { onClose: () => void }) {
+/** `start`: the section to open once the code is typed (the Themes tile opens Look and colours). */
+export function Settings({ start = null, onClose }: { start?: SettingsSection | null; onClose: () => void }) {
   const [view, setView] = useState<View>("locked");
-  const unlock = useCallback(() => setView("list"), []);
-
-  useEffect(() => {
-    backHandler = () => {
-      if (view === "locked" || view === "list") return false;
-      setView("list");
-      return true;
-    };
-    return () => {
-      backHandler = null;
-    };
-  }, [view]);
+  const unlock = useCallback(() => setView(start ?? "list"), [start]);
+  // In a section, Back goes to the list; from the list or the code, App closes settings.
+  useBackHandler(() => setView("list"), view !== "locked" && view !== "list");
 
   if (view === "locked") return <CodeEntry onOpen={unlock} onCancel={onClose} />;
 

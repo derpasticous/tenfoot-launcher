@@ -95,4 +95,9 @@
   --shell-living-room-tile-pad: 1rem;
   --shell-living-room-forecast-icon: 2rem;
   --shell-living-room-weather-icon: 3.4rem;
+  /* The dock starts a little higher and the rows sit closer, so the next
+     row's title still peeks in at the bottom at 1.5x text. */
+  --shell-living-room-dock-top: 26.5rem;
+  --shell-living-room-row-gap: 1.2rem;
+  --shell-living-room-dock-pad-bottom: 1.2rem;
 }

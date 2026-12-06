@@ -1,7 +1,8 @@
 // The only way shells read data (plan-amendments, "Phase 1 design" item 1).
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { stores, type Store } from "./store";
+import type { DisplayView } from "./types";
 
 function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -12,7 +13,14 @@ export const useWeather = () => useStore(stores.weather);
 export const useStatus = () => useStore(stores.status);
 export const useNowPlaying = () => useStore(stores.nowPlaying);
 export const useSession = () => useStore(stores.session);
-export const useDisplay = () => useStore(stores.display);
+
+/** Lite mode, movement and text size; `textScaleTotal` includes the skin's own scale. */
+export function useDisplay(): DisplayView {
+  const display = useStore(stores.display);
+  const skinScale = useStore(stores.skinTextScale);
+  return useMemo(() => ({ ...display, textScaleTotal: display.textScale * skinScale }), [display, skinScale]);
+}
+
 export const useNotice = () => useStore(stores.notice);
 
 /**

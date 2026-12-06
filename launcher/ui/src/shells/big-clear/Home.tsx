@@ -13,19 +13,39 @@ import { LineSymbol } from "./LineSymbol";
 import "./theme/tokens.css";
 import "./big-clear.css";
 
-/** Every row's tiles in one line, each app once; `groupStart` marks where a new row began. */
+/**
+ * Big and Clear is the accessibility shell: only the apps, plus Settings. The
+ * other launcher tiles ("Add an app", "Wallpaper", "Themes" ...) are left out
+ * here; they stay in settings.
+ */
+const belongsInLine = (tile: Tile) => tile.action.kind === "app" || tile.action.screen === "settings";
+
+/** Added at the end when the rows carry no Settings tile, so settings can always be reached. */
+const SETTINGS_TILE: Tile = {
+  id: "big-clear-settings",
+  name: "Settings",
+  icon: { kind: "symbol", name: "settings" },
+  background: "var(--color-surface-strong)",
+  foreground: "var(--color-text)",
+  size: "normal",
+  action: { kind: "screen", screen: "settings" },
+  running: false,
+};
+
+/** Every row's apps in one line, each once; `groupStart` marks where a new row began. */
 function oneLine(rows: Row[]): { tile: Tile; groupStart: boolean }[] {
   const seen = new Set<string>();
   const line: { tile: Tile; groupStart: boolean }[] = [];
   for (const row of rows) {
     let first = true;
     for (const tile of row.tiles) {
-      if (seen.has(tile.id)) continue;
+      if (seen.has(tile.id) || !belongsInLine(tile)) continue;
       seen.add(tile.id);
       line.push({ tile, groupStart: first && line.length > 0 });
       first = false;
     }
   }
+  if (!line.some(({ tile }) => tile.action.kind === "screen")) line.push({ tile: SETTINGS_TILE, groupStart: line.length > 0 });
   return line;
 }
 

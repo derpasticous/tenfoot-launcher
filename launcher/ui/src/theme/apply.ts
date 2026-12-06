@@ -9,7 +9,7 @@
 // 4. the shell's own skin, which App passes to applySkin().
 
 import type { DisplaySettings } from "../core/data/types";
-import { createStore } from "../core/data/store";
+import { createStore, stores } from "../core/data/store";
 import { link } from "../core/link";
 import { skinToCssVariables, type SkinV1 } from "../core/skin";
 import { themeAdapter } from "./adapter";
@@ -62,6 +62,7 @@ function write(skin: SkinV1): void {
   for (const [name, value] of vars) root.style.setProperty(name, value);
   applied = vars.map(([name]) => name);
   root.dataset.shell = skin.shell;
+  stores.skinTextScale.set(skin.textScale);
 
   if (appliedSkin?.wallpaper.ref !== skin.wallpaper.ref) {
     cancelWallpaper();
@@ -110,10 +111,18 @@ export function setUserSkin(skin: SkinV1 | null): void {
   update({ userSkin: skin, safe: false });
 }
 
+/** Windows' "Show animations" switch (and any OS reduced-motion setting) counts as "No movement". */
+const osReducedMotion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+let lastDisplay: DisplaySettings | null = null;
+osReducedMotion?.addEventListener("change", () => {
+  if (lastDisplay) applyDisplay(lastDisplay);
+});
+
 export function applyDisplay(display: DisplaySettings): void {
+  lastDisplay = display;
   const root = document.documentElement;
   root.dataset.mode = display.lite ? "lite" : "full";
-  root.dataset.motion = display.reduceMotion ? "reduce" : "normal";
+  root.dataset.motion = display.reduceMotion || osReducedMotion?.matches ? "reduce" : "normal";
   root.style.setProperty("--user-text-scale", String(display.textScale));
 }
 

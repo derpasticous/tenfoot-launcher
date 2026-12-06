@@ -75,3 +75,9 @@ export interface DisplaySettings {
   /** 1, 1.25 or 1.5 from the setup screen; the skin's scale multiplies it. */
   textScale: number;
 }
+
+/** What useDisplay() gives shells: the settings plus the text size on screen. */
+export interface DisplayView extends DisplaySettings {
+  /** The skin's textScale times the owner's `textScale` (what --text-scale-total holds). */
+  textScaleTotal: number;
+}

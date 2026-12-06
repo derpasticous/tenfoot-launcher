@@ -7,6 +7,7 @@
 // answers in the browser with the same rules and messages as the Rust code,
 // and still sends the existing `theme` messages so tests can see them.
 
+import { setActiveShell } from "../core/activeShell";
 import { link } from "../core/link";
 import type { SkinV1 } from "../core/skin";
 import { decodeThemeCode, encodeThemeCode } from "./code";
@@ -68,11 +69,12 @@ export function createMockThemeAdapter(): ThemeAdapter {
     },
     async setShell(shellId) {
       if (read()?.shell !== shellId) localStorage.removeItem(STORE_KEY);
-      // Today App takes the shell from the address; the daemon will restart the UI instead.
+      // App switches at once; the address keeps the choice for a reload of the preview.
       const q = new URLSearchParams(location.search);
       q.set("shell", shellId);
-      location.replace(`${location.pathname}?${q}`);
-      return { ok: true, message: "Changing the look..." };
+      history.replaceState(null, "", `${location.pathname}?${q}`);
+      setActiveShell(shellId);
+      return { ok: true, message: "The new look is in use." };
     },
     async exportCode(skin) {
       return encodeThemeCode(skin);

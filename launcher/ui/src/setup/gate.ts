@@ -4,12 +4,10 @@
 // listeners: SetupWizard calls it in a layout effect, which runs before the
 // provider's passive effect, so this listener is first on window.
 
+import { ACTION_EVENT } from "../core/focus";
 import { actionForKey } from "../core/input";
 import type { Action } from "../core/protocol";
 import type { RawPress } from "./protocol";
-
-/** The custom event core/focus.tsx uses for daemon `input` messages (not exported there). */
-const ACTION_EVENT = "tvl-action";
 
 type Catcher = (press: RawPress) => void;
 let catcher: Catcher | null = null;

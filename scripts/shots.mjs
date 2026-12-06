@@ -2,7 +2,8 @@
 // Picture check for the UI: builds the launcher UI and the spike 0.1 page,
 // serves them locally, opens them in a browser with Playwright, saves
 // screenshots to shots/ and runs the shell contract test on every shell in
-// full and Lite mode (scripts/shell-contract.mjs).
+// full and Lite mode, and the same checks on settings and every setup step
+// (scripts/shell-contract.mjs).
 // Run it after every UI change (CLAUDE.md) and look at the pictures.
 //
 // Usage: node scripts/shots.mjs [--no-tour]
@@ -15,7 +16,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { runShellContract, shellIds } from "./shell-contract.mjs";
+import { checkNavigation, runShellContract, runSharedScreens, shellIds, shootLivingRoomExtras } from "./shell-contract.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dist = join(root, "spikes", "0.1-home-screen", "ui", "dist");
@@ -28,7 +29,9 @@ const types = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
 };
 
 function serve(folder) {
@@ -74,7 +77,11 @@ async function main() {
   try {
     console.log("Shell contract test (every shell, full and Lite mode):");
     const url = `http://127.0.0.1:${launcherServer.address().port}/`;
+    await checkNavigation(root, failures);
     await runShellContract(browser, { url, shells: shellIds(root) }, shots, failures);
+    await shootLivingRoomExtras(browser, { url }, shots, failures);
+    console.log("Shared screens (settings, setup wizard), full and Lite mode:");
+    await runSharedScreens(browser, { url }, shots, failures);
   } finally {
     launcherServer.close();
   }

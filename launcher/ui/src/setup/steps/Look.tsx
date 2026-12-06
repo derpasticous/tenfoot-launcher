@@ -5,12 +5,12 @@
 // register focusable items of their own (see the report for a preview mode).
 
 import type { CSSProperties } from "react";
+import { setActiveShell } from "../../core/activeShell";
 import { stores } from "../../core/data/store";
 import { useDisplay } from "../../core/data/hooks";
 import { skinToCssVariables } from "../../core/skin";
 import { shells } from "../../shells/registry";
 import type { ShellManifest } from "../../shells/types";
-import { applySkin } from "../../theme/apply";
 import { Button, StepFrame, useWizard } from "../frame";
 
 const SIZES = [
@@ -50,12 +50,13 @@ export function Look() {
   };
 
   const chooseShell = (shell: ShellManifest) => {
-    applySkin(shell.defaultSkin);
+    // App switches the shell and its skin at once; the wizard shows the new colours.
+    setActiveShell(shell.id);
     save({ ...look, shell: shell.id });
   };
 
   const chooseSize = (textScale: number) => {
-    stores.display.set({ ...display, textScale });
+    stores.display.set({ ...stores.display.get(), textScale });
     save({ ...look, textScale });
   };
 

@@ -19,6 +19,12 @@
   closed and the second was found), VacuumTube 2.1.1 (1.6 s) and the splash-then-main test program for
   T23 (5.3 s). Every window covered the whole monitor and was in front; every process tree closed cleanly
   and the taskbar came back. Brave, Chrome, Tiny10 and the Wyse not tried: needs device test.
+- **UI integration (after Wave 2), needs device test:** setup wizard on first start (until setup has
+  finished), switching looks without a reload, Back inside settings sub-screens, Windows "Show
+  animations: off" read as "No movement" through WebView2's `prefers-reduced-motion`, keys remapped in
+  `input.json` skipped by the UI (WebView2's `keyCode` as the VK code; nothing sends the list yet), one
+  shared font set (Atkinson Hyperlegible Next and Lexend, 127 KB). Laptop baseline: `npm run shots`
+  checks settings and every setup step with the shell contract rules.
 - **Owner:** make the GitHub repository private (this session was not allowed to change visibility).
 
 ## Done

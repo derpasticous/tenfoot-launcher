@@ -2,7 +2,7 @@
 // button, and the step frame with Back / Skip / Next.
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useFocusable } from "../core/focus";
+import { focusItem, useFocusable } from "../core/focus";
 import type { SetupApi } from "./api";
 import { STEPS, STEP_TITLES, stepNumber, type SetupProgress, type StepId } from "./progress";
 
@@ -81,16 +81,15 @@ export function Button({
   }, [f.focused]);
   // Content that arrives late (a list from the daemon) takes the focus from
   // the footer once, so OK acts on the step and not on "Skip".
-  const take = f.props.onMouseEnter;
   const took = useRef(false);
   useEffect(() => {
     if (!initialFocus || took.current) return;
     took.current = true;
     const active = document.activeElement;
     if (initialFocus === "always" || !active || active === document.body || active.closest(".setup-step__foot, [data-yield]")) {
-      take();
+      focusItem(id);
     }
-  }, [initialFocus, take]);
+  }, [initialFocus, id]);
   return (
     <button
       type="button"
