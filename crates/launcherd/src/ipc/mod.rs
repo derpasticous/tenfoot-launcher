@@ -2,6 +2,8 @@
 //! which both pipes use; the pipe servers themselves (`ipc/pipe.rs`) are built
 //! in Wave 2 by the app-shell agent. Messages: `launcher_core::protocol`.
 
+pub mod pipe;
+
 use std::sync::mpsc::Sender;
 
 use launcher_core::protocol::{CtlRequest, CtlResponse, DaemonMessage, MAX_LINE_BYTES, UiMessage};

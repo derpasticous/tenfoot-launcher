@@ -1,0 +1,251 @@
+/*
+ * The settings frame and the general section. Tokens only (theme/tokens.css);
+ * one plain background, no blur, no shadows; nothing moves except the focus
+ * ring the core draws.
+ */
+
+.settings {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  height: var(--screen-height);
+  box-sizing: border-box;
+  padding: var(--space-xxl) 12%;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-body) / var(--line-height) var(--font-body);
+  scrollbar-width: none;
+}
+
+.settings-title {
+  margin: 0 0 var(--space-l);
+  font: var(--font-weight-strong) var(--font-size-display) / var(--line-height) var(--font-display);
+}
+
+.settings-lead {
+  margin: 0 0 var(--space-l);
+  color: var(--color-text-muted);
+}
+
+.settings-list,
+.settings-section,
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.settings-section {
+  gap: var(--space-xl);
+}
+
+.settings-panel-title {
+  margin: 0;
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+}
+
+.settings-button,
+.settings-option {
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.settings-button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-self: flex-start;
+  min-width: 40%;
+  padding: var(--space-m) var(--space-l);
+}
+
+.settings-button.is-wide {
+  align-self: stretch;
+}
+
+.settings-button-label {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+}
+
+.settings-switch {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-l);
+}
+
+.settings-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.settings-switch-state {
+  flex: none;
+  padding: var(--space-xs) var(--space-l);
+  border: var(--focus-inner-width) solid var(--color-text-muted);
+  border-radius: var(--radius-dock);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-switch-state.is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.settings-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-choice-label {
+  padding: 0;
+  margin-bottom: var(--space-s);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+}
+
+.settings-option {
+  padding: var(--space-s) var(--space-l);
+  font-size: var(--font-size-label);
+  border: var(--focus-inner-width) solid transparent;
+}
+
+.settings-option.is-chosen {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-note,
+.settings-note p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.settings-note p + p {
+  margin-top: var(--space-s);
+}
+
+.settings-strong,
+.settings-note .settings-strong {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-warning {
+  margin: 0 0 var(--space-l);
+  color: var(--color-warning);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-check {
+  display: flex;
+  gap: var(--space-m);
+}
+
+.settings-check-state {
+  flex: none;
+  min-width: 25%;
+  color: var(--color-warning);
+  font-weight: var(--font-weight-strong);
+}
+
+.settings-check.is-ok .settings-check-state {
+  color: var(--color-text);
+}
+
+/* The admin code: four boxes and a number pad for the remote. */
+.settings-code {
+  display: flex;
+  gap: var(--space-m);
+  margin: 0 0 var(--space-l);
+}
+
+.settings-code-box {
+  display: grid;
+  place-items: center;
+  width: calc(var(--font-size-display) * 1.6);
+  aspect-ratio: 1;
+  border: var(--focus-inner-width) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  font: var(--font-weight-strong) var(--font-size-display) / 1 var(--font-display);
+}
+
+.settings-code-box.is-filled {
+  border-color: var(--color-text);
+}
+
+.settings-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-m);
+  width: 45%;
+}
+
+.settings-key {
+  padding: var(--space-m);
+  border: none;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-body);
+  cursor: pointer;
+}
+
+.settings-key.is-word {
+  font-size: var(--font-size-label);
+}
+
+.settings-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-l);
+  margin: 0 0 var(--space-l);
+}
+
+.settings-section-header .settings-title {
+  margin: 0;
+}
+
+.settings-section-header .settings-button {
+  min-width: 0;
+}
