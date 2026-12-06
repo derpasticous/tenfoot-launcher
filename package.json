@@ -12,7 +12,8 @@
     "build:spike01-ui": "vite build --config spikes/0.1-home-screen/ui/vite.config.ts",
     "shots": "node scripts/shots.mjs",
     "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-dist.ps1",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "push": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/push-to-github.ps1"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
