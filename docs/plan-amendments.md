@@ -176,7 +176,8 @@ as a `.deb` from its own apt repository.
     Wayland (nested in Weston under X11 at a cost), so the default is a Wayland kiosk compositor (cage or
     labwc), chosen per device by the same self-test.
   - **Android apps through Waydroid (owner):** an optional "Android apps" step in setup that installs
-    Waydroid and lets the helper add, each optional: F-Droid (open-source app store), Aurora Store
+    Waydroid and lets the helper add, each optional: Flicky (app.flicky, a GPL-3.0 F-Droid client built for
+    Android TV and the remote, from F-Droid or its GitHub releases), Aurora Store
     (anonymous client for Google Play apps) and microG (open replacement for Google Play services, which
     needs an image with signature spoofing; the community `waydroid_script` can add microG, ARM
     translation (libndk on AMD, libhoudini on Intel) and Widevine L3). Android apps become ordinary
