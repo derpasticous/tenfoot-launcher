@@ -59,6 +59,13 @@ Command: `run-spike.cmd 0.3` (writes `results\spike-0.3\`)
 | The Roku Channel | | | | |
 | YouTube | | | | |
 | Stremio Web + Service (online?) | | | | |
+| Pluto TV live channel (pluto.tv), 15 min | | | | |
+| The Roku Channel live channel, 15 min | | | | |
+| BackWhenTV app (live channel), 15 min | | | | |
+
+Green lines, blocks or scrambled picture on any live channel? Which service and browser? ____
+(Under Linux on this device, Pluto TV and Roku live channels showed green lines and scrambled
+streams; on Windows the AMD driver decodes instead, so this checks whether that problem stays.)
 
 Does any service work only in one browser, or not at all on this Windows build? ____
 
@@ -80,6 +87,9 @@ Command: `run-spike.cmd 0.4` (writes `results\spike-0.4\`)
 | Brave + MV3 h264ify port (or "none found") | | | | | |
 | YouTube TV interface | | | | | |
 | VacuumTube (if installed) | | | | | |
+
+**Owner's early observation (6 December 2026, before the spike):** on this device VacuumTube plays YouTube
+at 1080p with no stutter, where Brave stutters. To confirm with the numbers above.
 
 **Which one works on this device:**
 
