@@ -23,7 +23,7 @@ Brave or Chrome stand in when Edge is missing.
 | 0.1 Home screen | `run-spike.cmd 0.1` | ~5 min | WebView2 Runtime |
 | 0.2 Browser matrix | `run-spike.cmd 0.2` | ~30 min | Edge, Chrome or Brave; an account to sign in with |
 | 0.3 Streaming | `run-spike.cmd 0.3` | 15 min per service | a browser; Stremio Service for Stremio |
-| 0.4 YouTube H.264 | `run-spike.cmd 0.4` | ~15 min | a browser; Firefox and Brave for those candidates |
+| 0.4 YouTube H.264 | `run-spike.cmd 0.4` | ~15 min | a browser; Firefox, Brave and VacuumTube for those candidates |
 | 0.5 Launch and return | `run-spike.cmd 0.5` | ~30-40 min, hands off | nothing extra; browsers are used if present |
 | 0.6 Background input | `run-spike.cmd 0.6` | ~10 min | the remote and gamepad |
 | 0.7 USB | `run-spike.cmd 0.7` | ~5 min | a USB stick with a film on it |

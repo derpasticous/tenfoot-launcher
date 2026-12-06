@@ -4,11 +4,15 @@
 #   firefox   Firefox profile with VP9, AV1 and WebM switched off in user.js
 #   brave     Brave with an MV3 port of h264ify, if one exists in the web store
 #   tv        YouTube's TV interface in a Chromium app window with a TV user agent
+#   vacuumtube  VacuumTube (github.com/shy1132/VacuumTube), an Electron app that
+#             shows YouTube's TV interface with ad blocking; skipped if not installed
 #   baseline  the default Chromium browser with nothing changed
 # For each: play a 1080p video, read the codec from "Stats for nerds", and the
 # script records CPU use. Pass: avc1 (H.264) at 1080p with low CPU use.
 param(
-    [string[]]$Candidates = @('baseline', 'firefox', 'brave', 'tv'),
+    [string[]]$Candidates = @('baseline', 'firefox', 'brave', 'tv', 'vacuumtube'),
+    # Where VacuumTube.exe is; the default is a guess (per-user install), needs device test.
+    [string]$VacuumTubePath = (Join-Path $env:LOCALAPPDATA 'Programs\VacuumTube\VacuumTube.exe'),
     [int]$SampleSeconds = 60,
     [string]$TvUserAgent = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.0 TV Safari/537.36'
 )
@@ -98,6 +102,18 @@ foreach ($c in $Candidates) {
             Write-Host 'if not, judge smoothness by eye and note the CPU figure.'
             $s = Start-BrowserApp $chromium[0] 'https://www.youtube.com/tv' $profileDir 'fullscreen' $TvUserAgent
             Measure-Playback 'tv' $profileDir $s.Process $s.CommandLine
+        }
+        'vacuumtube' {
+            Write-Title 'VacuumTube (YouTube TV interface in its own Electron app)'
+            if (-not (Test-Path $VacuumTubePath)) {
+                Write-Missing 'VacuumTube' 'Install it from https://github.com/shy1132/VacuumTube/releases or pass -VacuumTubePath <path to VacuumTube.exe>.'
+                continue
+            }
+            Write-Host 'Drive it with the arrow keys and Enter. If Stats for nerds is missing, judge smoothness by eye.'
+            # Electron's helper processes start from the same folder, so the folder finds the whole app.
+            $folder = Split-Path $VacuumTubePath -Parent
+            $p = Start-Process -FilePath $VacuumTubePath -PassThru
+            Measure-Playback 'vacuumtube' $folder $p ("`"$VacuumTubePath`"")
         }
         default { Write-Warn "Unknown candidate $c" }
     }

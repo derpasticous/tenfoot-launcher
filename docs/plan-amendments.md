@@ -90,6 +90,21 @@ Home, settings, the setup wizard, the file browser and the theme editor, in ever
 | T22 | Uninstalls with shell mode and autolaunch on | Explorer comes back at the next sign-in and nothing starts the launcher |
 | T23 | Launches a program that opens a splash window first, then its main window | The main window ends up fullscreen and in front within 15 s; Home still closes it |
 
+### VacuumTube for YouTube (owner, 6 December 2026)
+The owner asked for a seamless VacuumTube integration. VacuumTube
+([github.com/shy1132/VacuumTube](https://github.com/shy1132/VacuumTube), MIT) is an Electron app that
+shows YouTube's TV interface (made for a remote) with ad blocking.
+- **Setup wizard:** offered among the starter apps as YouTube for the remote, instead of (not beside)
+  browser YouTube. One-click install from the official GitHub releases only; the download is checked
+  against the digest GitHub publishes. If the release has no code signature the script says so, and
+  the owner decides whether to accept that.
+- **Tile:** a `program` tile, `fullscreen: "auto"`. The daemon makes it fullscreen and brings it to the
+  front, and Home closes the whole Electron process tree (test T23 covers a late main window).
+- **Icon:** taken from the .exe like any program.
+- **Spike 0.4:** added as a candidate (`vacuumtube`), because smooth playback on the Wyse decides
+  whether it, the browser TV interface or Firefox becomes the YouTube default.
+- Needs device test: install path, silent install flags, fullscreen behaviour, playback on the Wyse.
+
 ### Wave 2 assignments (lead, Wave 1)
 The handoff's six agents, plus three with their own folders so no file is shared:
 - **App shell and IPC** (added): the Tauri app `launcher/src-tauri/`, the pipe servers

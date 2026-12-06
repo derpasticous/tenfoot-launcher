@@ -79,6 +79,7 @@ Command: `run-spike.cmd 0.4` (writes `results\spike-0.4\`)
 | Firefox, VP9/AV1 off | | | | | |
 | Brave + MV3 h264ify port (or "none found") | | | | | |
 | YouTube TV interface | | | | | |
+| VacuumTube (if installed) | | | | | |
 
 **Which one works on this device:**
 
