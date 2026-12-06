@@ -77,7 +77,95 @@
   --shadow-opacity-focused: 1;
 }
 
-/* Lite mode (plan §4.8): no shadows, movement limited to 150 ms. */
+/*
+ * Themes (owner's request, 6 December 2026). A theme is only a set of token
+ * values (plan §4.8); every theme keeps the accessibility floor: body text at
+ * least 7:1, tile labels at least 5.8:1, a two-tone focus ring. Original
+ * designs, inspired by eras, with no logos, sounds or artwork from any product.
+ * "calm" is the default above and the safe-mode fallback.
+ */
+
+/* Early-2000s console: near-black, glowing green, round glossy tiles. */
+:root[data-theme="console"] {
+  --color-bg: #070b07;
+  --color-bg-raised: #101a10;
+  --color-text: #f2fff0;
+  --color-text-muted: #b9d6b4;
+  --color-focus: #8cff5a;
+  --color-focus-inner: #070b07;
+  --color-weather-accent: #8cff5a;
+  --color-dock: #0a140acc;
+  --wallpaper: radial-gradient(circle at 50% 30%, #1f5a1a 0%, #0c200c 40%, #050805 75%);
+  --wallpaper-image: radial-gradient(circle at 50% 30%, #1f5a1a 0%, #0c200c 40%, #050805 75%);
+  --tile-1: #1c4a1f;
+  --tile-2: #245a28;
+  --tile-3: #163d2c;
+  --tile-4: #2d4f16;
+  --tile-5: #1a3f3a;
+  --tile-6: #355e1e;
+  --tile-7: #20452a;
+  --tile-8: #2a3a14;
+  --tile-highlight: linear-gradient(180deg, #ffffff33 0%, #ffffff0a 45%, #ffffff00 46%);
+  --radius-tile: 1.6rem;
+  --radius-card: 1.6rem;
+  --radius-dock: 2rem;
+  --font-weight-strong: 750;
+}
+
+/* Early-2000s desktop: deep sky blue, rolling green hills, glossy square tiles. */
+:root[data-theme="desktop"] {
+  --color-bg: #12428f;
+  --color-bg-raised: #0e3577;
+  --color-text: #ffffff;
+  --color-text-muted: #e3eeff;
+  --color-focus: #ffd23f;
+  --color-focus-inner: #0b2a5c;
+  --color-weather-accent: #fff4b0;
+  --color-dock: #0b2a5ccc;
+  --wallpaper:
+    radial-gradient(ellipse 80% 40% at 25% 100%, #2f7a24 0 60%, transparent 61%),
+    radial-gradient(ellipse 70% 32% at 85% 100%, #26661c 0 60%, transparent 61%),
+    linear-gradient(180deg, #0f3a82 0%, #1f5cb0 55%, #3f7fcf 100%);
+  --wallpaper-image: var(--wallpaper);
+  --tile-1: #1d4fb8;
+  --tile-2: #2457c4;
+  --tile-3: #2a7020;
+  --tile-4: #0f6370;
+  --tile-5: #a8481a;
+  --tile-6: #5a3fb0;
+  --tile-7: #1f5a96;
+  --tile-8: #8a2f2f;
+  --tile-highlight: linear-gradient(180deg, #ffffff4d 0%, #ffffff14 50%, #ffffff00 51%);
+  --radius-tile: 0.35rem;
+  --radius-card: 0.5rem;
+  --radius-dock: 0.6rem;
+}
+
+/* Sunset: warm dusk colours, soft and calm in the evening. */
+:root[data-theme="sunset"] {
+  --color-bg: #1b1024;
+  --color-bg-raised: #2a1836;
+  --color-text: #fff6ee;
+  --color-text-muted: #f0d6c8;
+  --color-focus: #ffe08a;
+  --color-focus-inner: #1b1024;
+  --color-weather-accent: #ffb38a;
+  --color-dock: #1b1024cc;
+  --wallpaper: linear-gradient(180deg, #2a1240 0%, #5a1f4a 45%, #7a3038 75%, #2a1424 100%);
+  --wallpaper-image: var(--wallpaper);
+  --tile-1: #7a2e4f;
+  --tile-2: #8a3f24;
+  --tile-3: #5a2e7a;
+  --tile-4: #6e5018;
+  --tile-5: #2e4f7a;
+  --tile-6: #6a2a2a;
+  --tile-7: #3f5a2e;
+  --tile-8: #8a2f5f;
+  --radius-tile: 1.2rem;
+}
+
+/* Lite mode (plan §4.8): no shadows, movement limited to 150 ms. Comes after
+   the themes so it applies to every theme. */
 :root[data-mode="lite"] {
   --shadow-opacity-focused: 0;
   --motion-screen: 150ms;

@@ -5,7 +5,8 @@
 # memory under 150 MB.
 param(
     [int]$IdleSeconds = 60,
-    [switch]$Interactive   # open the window without the automatic tour
+    [switch]$Interactive,  # open the window without the automatic tour
+    [ValidateSet('calm', 'console', 'desktop', 'sunset')][string]$Theme = 'calm'
 )
 
 Import-Module (Join-Path $PSScriptRoot '..\common\Phase0.psm1') -Force
@@ -22,9 +23,11 @@ $results = Get-ResultsDir $PSScriptRoot $spike
 $log = Join-Path $results 'spike-0.1.jsonl'
 $csv = Join-Path $results 'spike-0.1-usage.csv'
 $env:SPIKE_LOG = $log
+$env:SPIKE_THEME = $Theme
+Write-Host "Theme: $Theme (pass -Theme console, desktop or sunset to measure another; H switches themes in the window)."
 if ($Interactive) {
     Remove-Item Env:SPIKE_AUTOTOUR -ErrorAction SilentlyContinue
-    Write-Host 'Interactive mode: use the arrow keys, L for Lite mode, T for the tour, Alt+F4 to close.'
+    Write-Host 'Interactive mode: arrow keys, L Lite mode, G layout, H theme, T tour, Alt+F4 to close.'
     $p = Start-Process -FilePath $exe -PassThru
     $p.WaitForExit()
     exit 0

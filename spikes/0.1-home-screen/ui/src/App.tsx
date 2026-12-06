@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { loadConfig, record, signalScreenshotReady } from "./bridge";
 import { durationVar, measureMove, percentile, type MoveSample } from "./metrics";
 import { directionForKey, nextIndex, type Box } from "./navigation";
+import { nextTheme, themeName, type ThemeId } from "./themes";
 import { ROW_LENGTH, ROW_ORDER, ROW_TITLES, TILES, type Tile } from "./tiles";
 
 type Mode = "full" | "lite";
@@ -58,6 +59,7 @@ export function App() {
   const [focus, setFocus] = useState(0);
   const [mode, setMode] = useState<Mode>("full");
   const [layout, setLayout] = useState<Layout>("grid");
+  const [theme, setTheme] = useState<ThemeId>("calm");
   const [overlay, setOverlay] = useState(true);
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [message, setMessage] = useState<string | null>(null);
@@ -65,6 +67,7 @@ export function App() {
   const focusRef = useRef(0);
   const modeRef = useRef<Mode>("full");
   const layoutRef = useRef<Layout>("grid");
+  const themeRef = useRef<ThemeId>("calm");
   const touring = useRef(false);
   const now = useMinuteClock();
 
@@ -72,6 +75,11 @@ export function App() {
     document.documentElement.dataset.mode = mode;
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    themeRef.current = theme;
+  }, [theme]);
 
   useEffect(() => {
     layoutRef.current = layout;
@@ -96,7 +104,7 @@ export function App() {
       totals: [...s.totals, sample.total],
       worstFrame: Math.max(s.worstFrame, sample.worstFrame),
     }));
-    await record({ type: "move", layout: layoutRef.current, mode: modeRef.current, from, to: target, ...sample });
+    await record({ type: "move", theme: themeRef.current, layout: layoutRef.current, mode: modeRef.current, from, to: target, ...sample });
     return sample;
   }, []);
 
@@ -128,6 +136,7 @@ export function App() {
       const totals = samples.map((s) => s.total);
       await record({
         type: "tour",
+        theme: themeRef.current,
         layout: tourLayout,
         mode: tourMode,
         moves: samples.length,
@@ -152,6 +161,7 @@ export function App() {
         setOverlay(config.overlay);
         if (config.lite) setMode("lite");
         if (config.layout === "rows") setLayout("rows");
+        setTheme(config.theme);
         if (config.autotour) void tour();
         if (config.screenshot) signalScreenshotReady();
       })
@@ -170,6 +180,9 @@ export function App() {
       switch (event.key.toLowerCase()) {
         case "l":
           setMode((m) => (m === "full" ? "lite" : "full"));
+          break;
+        case "h":
+          setTheme((t) => nextTheme(t));
           break;
         case "g":
           setLayout((l) => (l === "grid" ? "rows" : "grid"));
@@ -268,6 +281,9 @@ export function App() {
           <kbd>G</kbd> Layout ({layout})
         </span>
         <span>
+          <kbd>H</kbd> Theme ({themeName(theme)})
+        </span>
+        <span>
           <kbd>T</kbd> Tour every tile
         </span>
       </footer>
@@ -275,7 +291,7 @@ export function App() {
       {overlay && (
         <div className="overlay" aria-hidden="true">
           <span>
-            {layout} / {mode}
+            {layout} / {mode} / {theme}
           </span>
           <span>Moves: {stats.moves}</span>
           <span>Last: {stats.last ? `${stats.last.total.toFixed(0)} ms` : "–"}</span>

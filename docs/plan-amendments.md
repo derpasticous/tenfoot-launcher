@@ -76,7 +76,11 @@ down; rows can be added and customised.
   - *Early-2000s console*: dark, glowing green accents, translucent rounded panels, chunky type.
   - *Early-2000s desktop*: bright sky blue bars, a green accent, glossy rounded buttons, rolling-hills wallpaper.
   - *Calm*: the high-contrast default for elderly users (always available; safe theme mode returns to it).
+  - *Sunset*: warm dusk colours for evenings.
   - Every theme obeys the accessibility rules (contrast, focus ring, text size) and Lite mode.
+  - **Already in spike 0.1** (as token sets, key **H**, `run.cmd -Theme console|desktop|sunset`):
+    Calm, Console 2001, Desktop 2001 and Sunset, checked at tile-label contrast of at least 5.8:1, so the
+    Wyse measures them too. The editor and share codes below are still Phase 2.
 - **Custom themes:** change any colour in the editor (plan §4.8), and **share a theme as a copy-and-paste
   code**: the theme's token JSON, compressed and Base64-encoded, with a version number and a checksum. Import
   validates every token (known names only, size limits) exactly like a theme pack. Export/import of theme

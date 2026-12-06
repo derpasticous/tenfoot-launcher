@@ -3,6 +3,7 @@
 // (the Playwright picture check).
 
 import { invoke } from "@tauri-apps/api/core";
+import { parseTheme, type ThemeId } from "./themes";
 
 export interface SpikeConfig {
   autotour: boolean;
@@ -10,6 +11,7 @@ export interface SpikeConfig {
   overlay: boolean;
   layout: "grid" | "rows";
   screenshot: boolean;
+  theme: ThemeId;
 }
 
 const SCREENSHOT_FRAMES = 120;
@@ -38,13 +40,14 @@ export async function loadConfig(): Promise<SpikeConfig> {
   const params = new URLSearchParams(window.location.search);
   const overlay = params.get("overlay") !== "0";
   if (inTauri) {
-    const fromApp = await invoke<{ autotour: boolean; lite: boolean; rows: boolean; screenshot: boolean }>("config");
+    const fromApp = await invoke<{ autotour: boolean; lite: boolean; rows: boolean; screenshot: boolean; theme: string }>("config");
     return {
       autotour: fromApp.autotour,
       lite: fromApp.lite,
       overlay: overlay && !fromApp.screenshot,
       layout: fromApp.rows ? "rows" : "grid",
       screenshot: fromApp.screenshot,
+      theme: parseTheme(fromApp.theme),
     };
   }
   return {
@@ -53,6 +56,7 @@ export async function loadConfig(): Promise<SpikeConfig> {
     overlay,
     layout: params.get("layout") === "rows" ? "rows" : "grid",
     screenshot: false,
+    theme: parseTheme(params.get("theme")),
   };
 }
 

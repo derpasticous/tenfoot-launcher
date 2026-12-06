@@ -13,6 +13,7 @@
 //!   SPIKE_AUTOTOUR   set to start the automatic tour of every tile at once
 //!   SPIKE_LITE       set to start in Lite mode
 //!   SPIKE_ROWS       set to start in the "rows" layout (wallpaper, one row, more below)
+//!   SPIKE_THEME      calm, console, desktop or sunset (default calm)
 //!   SPIKE_BACKGROUND set to open without taking keyboard focus (laptop checks)
 #![windows_subsystem = "windows"]
 
@@ -48,6 +49,7 @@ struct SpikeConfig {
     lite: bool,
     rows: bool,
     screenshot: bool,
+    theme: String,
 }
 
 #[tauri::command]
@@ -67,6 +69,7 @@ fn config(target: State<'_, ScreenshotTarget>) -> SpikeConfig {
         lite: std::env::var_os("SPIKE_LITE").is_some(),
         rows: std::env::var_os("SPIKE_ROWS").is_some(),
         screenshot: target.path.is_some(),
+        theme: std::env::var("SPIKE_THEME").unwrap_or_default(),
     }
 }
 

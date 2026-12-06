@@ -105,6 +105,22 @@ async function main() {
     await rows.waitForTimeout(500);
     await rows.screenshot({ path: join(shots, "spike-0.1-rows-second-row-1080p.png") });
 
+    // Every theme in both layouts; each page is independent, so they run in parallel.
+    const shootTheme = async (theme, layout) => {
+      const themed = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+      await themed.goto(`${base}?overlay=0&theme=${theme}&layout=${layout}`);
+      await themed.waitForSelector(".tile.is-focused");
+      await themed.keyboard.press("ArrowRight");
+      await themed.waitForTimeout(400);
+      const ring = await themed.evaluate(() => getComputedStyle(document.activeElement ?? document.body).boxShadow);
+      if (!ring || ring === "none") failures.push(`theme ${theme}: the focused tile has no visible focus ring`);
+      await themed.screenshot({ path: join(shots, `spike-0.1-theme-${theme}-${layout}.png`) });
+      await themed.close();
+    };
+    await Promise.all(
+      ["console", "desktop", "sunset"].flatMap((theme) => ["grid", "rows"].map((layout) => shootTheme(theme, layout))),
+    );
+
     const small = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await small.goto(`${base}?overlay=0`);
     await small.waitForSelector(".tile.is-focused");
