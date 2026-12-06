@@ -42,10 +42,15 @@
 
 ## After Phase 0 (not started; see `plan-amendments.md`)
 
-- **Phase 1:** `/impeccable init`, the real home screen (rows layout as the starting direction), website,
-  program, Store app and shortcut tiles, the daemon with the watchdog, input, settings, `launcherctl`, and
-  the default wallpapers and themes.
-- **Phase 2:** ad blocking per app, shell replacement, USB file browser and mpv, signed updates, the theme
-  editor with any-colour changes and copy-and-paste theme codes, the administrator code, remote help.
-- **Phase 3:** keep-in-background apps with per-app settings and a resource limit, "now playing" cards
-  (off by default), CEC, on-screen keyboard in web apps, game libraries, Firefox, network media.
+- **Phase 1:** `/impeccable init`; the shell and skin system with the "Living Room" shell (one row, floating
+  dock, real app icons, big clock, 5-day weather, wallpapers with automatic accent) and a second shell
+  ("Big & Clear" recommended); one-screen setup and theme picker; website, program, Store app and shortcut
+  tiles; the daemon with the watchdog, input, settings and `launcherctl`.
+- **Phase 2:** ad blocking per app, shell replacement, USB file browser and mpv, signed updates, the colour
+  editor, `TVL1-` theme codes and theme packs, the Reactor and Meadow shells, the start-up animation, the
+  administrator code, remote help.
+- **Phase 3:** keep-in-background apps with per-app settings and a resource limit, now playing through the
+  system media session (off by default), the Aero Glass and Cinema shells, CEC, the on-screen keyboard in
+  web apps, game libraries, Firefox, network media.
+- **Waiting for the owner:** approve or skip the proposed spike 0.12 (media sessions on Tiny10), and
+  confirm Big & Clear as the second Phase 1 shell. Details: "Themes and shells" in `plan-amendments.md`.
