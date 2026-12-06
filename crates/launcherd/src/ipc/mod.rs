@@ -2,8 +2,24 @@
 //! which both pipes use; the pipe servers themselves (`ipc/pipe.rs`) are built
 //! in Wave 2 by the app-shell agent. Messages: `launcher_core::protocol`.
 
-use launcher_core::protocol::MAX_LINE_BYTES;
+use std::sync::mpsc::Sender;
+
+use launcher_core::protocol::{CtlRequest, CtlResponse, DaemonMessage, MAX_LINE_BYTES, UiMessage};
 use serde::{Serialize, de::DeserializeOwned};
+
+/// What the pipe servers hand to the daemon's run loop (`supervisor.rs`),
+/// over one `std::sync::mpsc` channel. The run loop answers UI messages
+/// through [`UiOutbox`] and each control request through its `reply` sender.
+#[derive(Debug)]
+pub enum Incoming {
+    UiConnected,
+    Ui(UiMessage),
+    UiDisconnected,
+    Ctl { request: CtlRequest, reply: Sender<CtlResponse> },
+}
+
+/// Messages to the UI; the pipe server writes them as lines.
+pub type UiOutbox = Sender<DaemonMessage>;
 
 /// One message as one line, ending in `\n`.
 pub fn encode<T: Serialize>(message: &T) -> String {

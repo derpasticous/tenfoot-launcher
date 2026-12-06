@@ -1,0 +1,83 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+(The interface is React in a Tauri 2 / WebView2 window, full screen on a TV, driven by remote, gamepad,
+mouse or touch. It is not a website: there is no browser chrome and no pointer by default.)
+
+## Users
+
+- **Primary:** two elderly parents who use it daily from the sofa, about three metres from the TV, with a
+  remote (sometimes a gamepad or an air mouse). They want to start a programme or a streaming service and
+  get back home without help. General age-related vision; no other known needs.
+- **Carer:** a carer or relative who sometimes adds apps or helps with a sign-in on the TV itself.
+- **Maintainer:** the owner (the parents' technical child), who installs and maintains it, mostly
+  remotely through `launcherctl` and the config files.
+
+## Product Purpose
+
+Tenfoot turns a small, old Windows PC (Dell Wyse 5020) under the TV into a simple television home screen:
+big tiles for each service or program, the time and the weather, and a Home button that always works.
+Success is plan test T16: a relative who has never seen it finds and starts a programme and returns home
+without help for an hour.
+
+## Positioning
+
+A home screen that cannot be lost: only the launcher's background daemon starts, watches and closes apps,
+so Home always brings the family back, even when an app crashes or a window misbehaves. Streaming sites run
+in real browsers with one profile each, so logins stay put.
+
+## Operating Context
+
+- A living-room TV at 1080p, viewed from across the room, often in the evening.
+- A weak device: AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash drive; Tiny10 now, maybe Windows 10 IoT
+  Enterprise LTSC later. Smooth movement must hold on that GPU (plan §6.4; Lite mode).
+- Apps: Stremio, The Roku Channel, YouTube and others the family adds; programs and games.
+- Set up once with a first-run wizard; maintained remotely.
+
+## Capabilities and Constraints
+
+- Home screen with shells (whole layouts: Living Room default, Big & Clear for accessibility; more later)
+  and skins (colours, fonts, sizes, wallpaper). Shells change the look, never the behaviour.
+- Input rule: remote, gamepad, mouse and touch work on every screen; one item is always focused; Home always
+  goes home.
+- Every colour, size and duration comes from theme tokens; motion is transform and opacity only, 150 ms
+  focus moves, at most 6 % growth, no blur, Lite mode on every screen.
+- Settings and the admin menu sit behind a 4-digit code.
+- No brand artwork is bundled: app logos are fetched or extracted on the device.
+
+## Brand Commitments
+
+- **Name:** "Tenfoot" (on the installer, the setup wizard and settings). The home screen itself shows no
+  product name.
+- **Voice:** short, plain, kind sentences for elderly people; no jargon, no technical terms on the TV.
+- **Focus:** the thick yellow focus outline stays in the default shell (owner's brief).
+- **Originality:** all shells are original designs; no logos, wallpapers, sounds or fonts copied from
+  Microsoft or anyone else. Fonts are open-licensed and bundled.
+- **Reference:** `docs/handoff/design-reference-living-room.dc.html` is the owner-approved layout and
+  behaviour for the Living Room shell; the two inspiration images in `docs/handoff/` are direction only.
+
+## Evidence on Hand
+
+- The owner's build plan (`.plan/`, not committed), the brief (`docs/handoff/themes-and-shells-brief.md`)
+  and the handoff (`docs/handoff/phase1-handoff.md`).
+- No real usage data yet: nothing has run on the Wyse. Do not claim tested performance or user results.
+
+## Product Principles
+
+1. Home always wins: whatever happens, one press brings the family back.
+2. Readable from the sofa: large text, high contrast, one obvious focus.
+3. Nothing to learn: the same keys do the same things on every screen and in every shell.
+4. Light on the hardware: nothing moves or runs that does not need to.
+5. Maintained from afar: everything the TV can set, `launcherctl` can set too.
+
+## Accessibility & Inclusion
+
+- Text at least 7:1 on its background, labels at least 4.5:1, a focus ring visible on every tile colour,
+  large text readable from three metres; findings on focus, text size and contrast block a screen.
+- Movement can be switched off; Lite mode on every screen.
+- Remote-only use must reach everything; mouse users get an on-screen Home button.

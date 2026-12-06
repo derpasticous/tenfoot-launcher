@@ -41,6 +41,10 @@ Each section names the code that is the source of truth; the tests named there p
   payload `{skin, packHint?}`; at most 8 192 characters and 32 KiB of JSON; errors `NotACode`,
   `NewerVersion(n)`, `TooLong`, `Damaged`, `InvalidSkin` each with a plain message. Encoding and decoding
   are the theme agent's (`crates/core/src/theme.rs`).
+- **Wallpaper** (UI): `theme/apply.ts` sets `--wallpaper-image` from the skin's `wallpaper.ref`;
+  `bundled:<id>` is the file `themes/default/wallpapers/<id>.{jpg,png,webp}` (any shell's default skin may
+  name one), with its licence in `themes/default/wallpapers/LICENSES.md`. Shells draw the wallpaper with
+  `background-image: var(--wallpaper-image)` and never resolve references themselves.
 
 ## 3. Config folder: `crates/core/src/config.rs`
 
@@ -71,6 +75,10 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9 |
 | `usb`, `running`, `appExited`, `launchFailed {appId, message}`, `configChanged {what}`, `themeReset` | |
 | `autolaunch {status}`, `shellMode {status: off / pendingConfirm{secondsLeft, method} / on{method}}`, `selfCheck {items}`, `adminMenu` | features B, D |
+
+**Run-loop seam** (`launcherd/src/ipc/mod.rs`): the pipe servers send `Incoming` (`UiConnected`, `Ui(msg)`,
+`UiDisconnected`, `Ctl {request, reply}`) on one `mpsc` channel to the run loop, which writes to the UI
+through `UiOutbox` (`Sender<DaemonMessage>`).
 
 `launcherctl` ↔ daemon: `CtlRequest` (`status`, `inject {action}`, `launch {appId}`, `reload {what}`,
 `autolaunch`, `shellMode`) → `CtlResponse {ok, message?, status?: DaemonStatus}`. `DaemonStatus` (state,
