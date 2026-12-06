@@ -13,6 +13,12 @@ path = "src/lib.rs"
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
+# Theme codes (raw deflate, base64url, CRC-32) and theme packs (zip, images).
+base64 = "0.23"
+crc32fast = "1.5"
+flate2 = "1.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [lints]
 workspace = true

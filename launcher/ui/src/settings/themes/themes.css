@@ -1,0 +1,265 @@
+/* Settings -> Look and colours. Tokens only (CLAUDE.md rule 4); nothing moves
+   (the focus ring comes from core.css). */
+
+.themes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--themes-preview-width);
+  gap: var(--space-xl);
+  align-items: start;
+  padding: var(--space-xl);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-body) / var(--line-height) var(--font-body);
+}
+
+.themes-title {
+  margin: 0 0 var(--space-m);
+  font: var(--font-weight-strong) var(--font-size-display) / var(--line-height) var(--font-display);
+}
+
+.themes-heading {
+  margin: var(--space-xl) 0 var(--space-m);
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+}
+
+.themes-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.themes-group > legend.themes-heading {
+  padding: 0;
+}
+
+.themes-safe,
+.themes-status,
+.themes-warnings {
+  display: block;
+}
+
+.themes-safe,
+.themes-warnings:not(:empty) {
+  margin: var(--space-m) 0;
+  padding: var(--space-m) var(--space-l);
+  border-left: var(--focus-ring-width) solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+}
+
+.themes-warnings ul {
+  margin: var(--space-s) 0 0;
+  padding-left: var(--space-l);
+}
+
+.themes-warnings-title {
+  margin: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+.themes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+  margin: var(--space-m) 0;
+}
+
+.themes-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--themes-swatch-size);
+  padding: var(--space-s) var(--space-l);
+  border: var(--themes-border) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-weight-strong) var(--font-size-label) / var(--line-height) var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Chosen: a white border and a tick, so it never looks like the yellow focus ring. */
+.themes-button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 var(--themes-border) var(--color-text);
+}
+
+.themes-button[aria-pressed="true"]:not(.themes-swatch, .themes-card)::before {
+  content: "\2713";
+}
+
+.themes-swatch[aria-pressed="true"] .themes-swatch-fill {
+  box-shadow: inset 0 0 0 var(--themes-border) var(--color-text);
+}
+
+.themes-button-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.themes-tag {
+  margin-left: var(--space-s);
+  padding: 0 var(--space-s);
+  border-radius: var(--radius-tile);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--font-size-small);
+}
+
+/* Look cards */
+.themes-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-l);
+}
+
+.themes-card {
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--themes-card-width);
+  padding: var(--space-s);
+}
+
+.themes-card-picture {
+  display: block;
+  width: 100%;
+  height: var(--themes-card-height);
+  border-radius: var(--radius-tile);
+  object-fit: cover;
+}
+
+.themes-card-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--wallpaper-fallback);
+  font: var(--font-weight-strong) var(--font-size-title) / var(--line-height) var(--font-display);
+}
+
+.themes-card-name {
+  font-size: var(--font-size-label);
+}
+
+.themes-card-text {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--font-size-small) / var(--line-height) var(--font-body);
+}
+
+/* Colour editor */
+.themes-editor {
+  display: grid;
+  gap: var(--space-l);
+}
+
+.themes-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--themes-role-min-width), 1fr));
+  gap: var(--space-s);
+}
+
+.themes-role {
+  width: 100%;
+}
+
+.themes-chip {
+  flex: none;
+  width: var(--themes-chip-size);
+  height: var(--themes-chip-size);
+  border: var(--themes-border) solid var(--color-text);
+  border-radius: var(--radius-tile);
+}
+
+.themes-picker-title {
+  margin: 0 0 var(--space-m);
+}
+
+.themes-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, var(--themes-swatch-size));
+  gap: var(--space-s);
+}
+
+.themes-swatch {
+  width: var(--themes-swatch-size);
+  height: var(--themes-swatch-size);
+  padding: var(--space-xs);
+}
+
+.themes-swatch-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-tile);
+}
+
+.themes-warnings {
+  grid-column: 1 / -1;
+}
+
+/* Theme codes */
+.themes-code {
+  max-height: var(--themes-code-height);
+  overflow: auto;
+  margin: var(--space-m) 0;
+  padding: var(--space-m);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  font: var(--font-size-small) / var(--line-height) ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.themes-label {
+  display: block;
+  margin-top: var(--space-l);
+  color: var(--color-text-muted);
+}
+
+.themes-code-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--themes-code-height);
+  margin-top: var(--space-s);
+  padding: var(--space-m);
+  border: var(--themes-border) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-size-small) / var(--line-height) ui-monospace, monospace;
+  resize: none;
+}
+
+.themes-status {
+  min-height: calc(var(--font-size-body) * var(--line-height));
+  margin: var(--space-s) 0;
+}
+
+.themes-status-warning {
+  color: var(--color-warning);
+}
+
+/* Live preview */
+.themes-preview-pane {
+  position: sticky;
+  top: var(--space-l);
+}
+
+.themes-preview {
+  margin: 0;
+}
+
+.themes-preview-frame {
+  display: block;
+  width: var(--themes-preview-width);
+  height: var(--themes-preview-height);
+  border: var(--themes-border) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+  pointer-events: none;
+}
+
+.themes-preview-caption {
+  margin-top: var(--space-s);
+  color: var(--color-text-muted);
+}
