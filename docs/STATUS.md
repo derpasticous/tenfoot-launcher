@@ -11,7 +11,7 @@
 - Plans recorded for later phases in `plan-amendments.md`: background apps, more app types, remote help,
   and the full themes-and-shells brief (Living Room default shell, five later shells, theme codes and
   packs, now playing, first-run setup) with the Phase 1 design that makes it fit.
-- Five local git commits. The remote is set to `https://github.com/qfertig/tenfoot-launcher.git` but
+- Everything is committed locally. The remote is set to `https://github.com/qfertig/tenfoot-launcher.git` but
   nothing is pushed yet.
 
 ## Left for the owner, in order
