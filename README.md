@@ -4,7 +4,7 @@ A 10-foot launcher for a Dell Wyse 5020: large tiles, a clock and weather, websi
 windows, programs, local video, and a guaranteed way back to the home screen with a remote or gamepad.
 
 **Status: Phase 0.** Only the eleven spikes that test the risky assumptions on the real device exist.
-No launcher feature is built until their results are in.
+No launcher feature is built until their results are in. What's left: `docs/STATUS.md`.
 
 | Folder | What is in it |
 |---|---|
