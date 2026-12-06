@@ -7,6 +7,7 @@
 pub mod apps;
 pub mod browsers;
 pub mod config;
+pub mod icons;
 pub mod protocol;
 pub mod skin;
 pub mod theme;

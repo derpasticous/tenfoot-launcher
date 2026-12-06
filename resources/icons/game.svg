@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "game". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#3b3f9e"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<path d="M160 180 H352 A72 72 0 0 1 422 268 L400 352 A40 40 0 0 1 330 366 L304 330 H208 L182 366 A40 40 0 0 1 112 352 L90 268 A72 72 0 0 1 160 180 Z"/>
+<path d="M184 232 V296 M152 264 H216"/>
+<circle cx="316" cy="242" r="14" fill="#ffffff" stroke="none"/>
+<circle cx="350" cy="282" r="14" fill="#ffffff" stroke="none"/>
+</g>
+</svg>

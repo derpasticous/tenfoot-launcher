@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "book". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#5b3a8e"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<path d="M256 168 C214 138 164 134 116 144 V366 C164 356 214 360 256 390 C298 360 348 356 396 366 V144 C348 134 298 138 256 168 Z"/>
+<path d="M256 168 V390"/>
+</g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "sport". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#2f6b2a"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="256" cy="256" r="136"/>
+<path d="M256 206 L304 240 L286 296 H226 L208 240 Z" fill="#ffffff"/>
+<path d="M256 206 V128 M304 240 L378 214 M286 296 L332 360 M226 296 L180 360 M208 240 L134 214"/>
+</g>
+</svg>

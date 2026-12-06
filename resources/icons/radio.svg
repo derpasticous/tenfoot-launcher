@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "radio". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#a3361f"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<rect x="112" y="196" width="288" height="196" rx="28"/>
+<path d="M164 196 L340 116"/>
+<circle cx="198" cy="294" r="48"/>
+<path d="M290 262 H350 M290 326 H350"/>
+</g>
+</svg>

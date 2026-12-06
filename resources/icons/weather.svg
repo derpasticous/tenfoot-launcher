@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "weather". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#245b9e"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="214" cy="200" r="50"/>
+<path d="M214 106 V122 M120 200 H136 M147 133 L158 144 M281 133 L270 144"/>
+<path d="M196 384 H352 A58 58 0 0 0 346 268 A84 84 0 0 0 190 286 A50 50 0 0 0 196 384 Z" fill="#245b9e"/>
+</g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- TV launcher bundled icon "news". Original drawing for this project; no logo. -->
+<rect width="512" height="512" fill="#285664"/>
+<g fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<rect x="136" y="122" width="240" height="268" rx="20"/>
+<path d="M180 184 H332" stroke-width="40"/>
+<path d="M180 254 H332 M180 304 H332 M180 350 H276"/>
+</g>
+</svg>
