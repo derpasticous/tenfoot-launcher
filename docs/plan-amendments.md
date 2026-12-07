@@ -142,9 +142,11 @@ shells are CSS, and the design skills work on web front ends. The cost is the we
 measures the home screen on the Wyse against the lightness budget. If it is over, the quick fixes come
 first: Lite mode, WebView2's low memory target while the launcher is hidden
 (`MemoryUsageTargetLevel = Low`), and no wallpaper photo. A native UI for Windows is considered only if it
-is still clearly over budget and that is noticeable in use. The Debian appliance decides its UI at the
-start of that project: a native Rust UI (most likely Slint, which needs no compositor and is far lighter
-than WebKitGTK) reusing the daemon design and message formats, at the cost of a second set of screens.
+is still clearly over budget and that is noticeable in use. **One interface for both builds (owner,
+6 December 2026):** Windows and the Debian appliance share the same screens, themes and tests (Tauri
+uses WebKitGTK on Linux); only the platform modules differ, so a fix to a screen fixes both and nothing is
+forked. At the start of the Debian project WebKitGTK is measured on the Wyse; if it is too heavy, both
+builds move to a native Rust UI (most likely Slint) together, once, never two separate sets of screens.
 
 ## Later: a Debian appliance (owner's idea, 6 December 2026; not scheduled)
 
