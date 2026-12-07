@@ -558,3 +558,21 @@ Glow and orb effects become static images in Lite mode.
   Big & Clear, Add an app, icons and themes, and the shell contract test (Playwright cannot drive Slint;
   the test moves to Slint's own testing API). Streaming sites still open in real browsers (rule 2).
   Without WebView2, no screen needs it any more.
+
+## On-screen keyboard and a subtler focus (owner, 7 December 2026)
+
+- **Tenfoot's own on-screen keyboard,** built once in the core (`launcher/slint/ui/core/keyboard.slint`) and used
+  by every text field (Wi-Fi password, Jellyfin address, weather town, theme code). Remote first: QWERTY,
+  Shift and Caps, symbols, Space, Backspace, Done, "Show password".
+- **The keyboard is a choice:** Tenfoot's keyboard, the Windows on-screen keyboard, or none (a physical
+  keyboard and trackpad, as some people use). A new config field, `onScreenKeyboard: tenfoot | windows | off`,
+  is chosen in the setup wizard and in Settings. Either place is reachable by remote, so a keyboard turned off by
+  mistake can be turned back on without one. A physical keyboard always types into the focused field.
+  Opening the Windows keyboard is the daemon's job (rule 1). Light first: nothing extra runs while the keyboard
+  is closed.
+- **A subtler focus indicator:** the owner finds the thick yellow ring on every item too strong. The focus
+  stays unmistakable from across the room (WCAG 2.2 Focus Appearance: at least 3:1 against the unfocused
+  state and the neighbouring colours, at least a 2 px perimeter), but it gets a quieter default. The bold yellow
+  ring stays as an accessibility option ("Strong focus outline"). This overrides PRODUCT.md's "the thick
+  yellow focus outline stays in the default shell"; that line and DESIGN.md are updated once the owner
+  picks a style from the prototypes.
