@@ -784,3 +784,20 @@ code):
 - Turning a switch off, changing the code and removing it always ask for the code.
 - No code set: nothing asks, whatever the switches say.
 - Stored in config.json by the daemon (sent with `uiSettings`), like the keyboard choice.
+
+## Testing additions, queued for the review wave (owner, 7 December 2026)
+
+1. **Mutation testing** (`cargo-mutants`) on the focus walk, the settings-code check, the config and
+   catalog parsers and button mapping: every surviving mutant gets a test or a written reason.
+2. **Real-window test:** the daemon in laptop-test mode (windowed, temporary config) starts a harmless app
+   from a tile, Home is sent through Tenfoot's own channel (never synthetic desktop input), and the test
+   checks Tenfoot is in front with focus on the right tile.
+3. **Accessibility-tree check:** a read-only UI Automation script reads the real window as Narrator/NVDA
+   would: every focusable item has a name and the focused item is reported. A first pass before the manual
+   screen-reader gate, not a replacement.
+4. **Overnight soak with a memory log:** hundreds of thousands of moves, screen changes and theme switches,
+   memory written to a file; a leak is fixed, a plateau is recorded.
+5. **Worst-case data on every screen:** long and non-Latin names, 0 and 200 apps, no or slow network, the
+   daemon missing or crashing mid-launch; every screen keeps one focused item and no clipped text.
+
+Each writes its results to a file so the same scripts can run on the Wyse later.
