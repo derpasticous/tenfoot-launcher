@@ -154,7 +154,13 @@ fn place_args(args: &[String]) -> Result<(String, Option<String>, usize), String
 
 /// The UI re-reads the config and the weather; a stopped daemon is fine.
 fn tell_daemon_config_changed() {
-    match ask(&CtlRequest::Reload { what: ConfigFile::Config }) {
+    tell_daemon(ConfigFile::Config);
+}
+
+/// After `launcherctl` changed a config file: the running daemon re-reads it
+/// and tells the UI (`reload {what}`). A stopped daemon is fine.
+pub fn tell_daemon(what: ConfigFile) {
+    match ask(&CtlRequest::Reload { what }) {
         Ok(_) => {}
         Err(CtlError::NotRunning) => println!("(The launcher is not running; it will use this when it starts.)"),
         Err(e) => println!("(Saved, but the launcher was not told: {e})"),

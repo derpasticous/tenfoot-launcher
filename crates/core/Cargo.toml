@@ -16,6 +16,8 @@ serde_json = { workspace = true }
 # Theme codes (raw deflate, base64url, CRC-32) and theme packs (zip, images).
 base64 = "0.23"
 crc32fast = "1.5"
+# The admin code's salted hash (same as launcher/src-tauri's check).
+sha2 = "0.11"
 flate2 = "1.1"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # Pictures for theme packs and tile icons (plan §4.2).

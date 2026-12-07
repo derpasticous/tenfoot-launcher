@@ -31,6 +31,17 @@ pub struct AppEntry {
     /// Feature C: how the daemon makes the app fill the screen.
     #[serde(default)]
     pub fullscreen: FullscreenMode,
+    /// App lifecycle (Wave 2b): Home hides the app instead of closing it, and
+    /// choosing the tile brings it back. Long-press Home or `closeApp` closes it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_open: bool,
+    /// Started hidden at sign-in, so opening it is instant (implies `keepOpen`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub start_hidden: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// How the app is started (plan §4.3–4.5, "App types" in plan-amendments).
@@ -328,6 +339,8 @@ mod tests {
     fn website() -> AppEntry {
         AppEntry {
             schema: 1,
+            keep_open: false,
+            start_hidden: false,
             id: "youtube".into(),
             name: "YouTube".into(),
             launch: Launch::Website {

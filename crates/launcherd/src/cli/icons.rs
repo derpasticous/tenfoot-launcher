@@ -36,6 +36,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     for line in run_with(args, &env)? {
         println!("{line}");
     }
+    if args.first().is_some_and(|w| w != "bundled") {
+        super::daemon::tell_daemon(launcher_core::protocol::ConfigFile::Apps);
+    }
     Ok(())
 }
 

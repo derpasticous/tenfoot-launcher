@@ -45,6 +45,13 @@ pub enum Event {
     AppWindowAppeared(String),
     /// Home on the remote, the gamepad chord or the UI's `home` message.
     HomePressed,
+    /// Home while the app in front is a `keepOpen` app (Wave 2b): hide it,
+    /// keep it running in the background, show the launcher. Until Wave 2b
+    /// builds the background set this closes the app like `HomePressed`.
+    HidePressed,
+    /// Long-press Home, the gamepad's long chord, or `closeApp` for the app in
+    /// front: always close, also a `keepOpen` app.
+    ClosePressed,
     /// The app's main process ended on its own (crash or normal exit).
     AppExited(String),
     /// No process of any app remains.
@@ -69,6 +76,9 @@ pub enum Effect {
     RequestClose(Vec<String>),
     /// End the apps' whole process trees.
     KillTree(Vec<String>),
+    /// Wave 2b: minimise the apps' windows and keep their processes (the
+    /// `background` list). Not produced until Wave 2b builds `HidePressed`.
+    HideApps(Vec<String>),
     /// Send `state` to the UI.
     Notify(SessionState),
     LaunchFailed {
@@ -176,7 +186,8 @@ impl Session {
                     self.go(State::App { apps: vec![app] }, &mut fx);
                 }
             }
-            Event::HomePressed => match &self.state {
+            // Wave 2b gives `HidePressed` its own row; until then all three close.
+            Event::HomePressed | Event::HidePressed | Event::ClosePressed => match &self.state {
                 State::Launching { app, .. } => {
                     let apps = vec![app.clone()];
                     self.start_returning(apps, now, &mut fx);
@@ -421,6 +432,17 @@ mod tests {
         assert!(matches!(s.state(), State::Booting { .. }));
         s.handle(Event::UiReady, 9_500);
         assert_eq!(*s.state(), State::Home);
+    }
+
+    /// Until Wave 2b, hiding and closing both close the app in front.
+    #[test]
+    fn hide_and_close_close_for_now() {
+        for event in [Event::HidePressed, Event::ClosePressed] {
+            let mut s = running("a");
+            let fx = s.handle(event, 10_000);
+            assert!(fx.contains(&Effect::RequestClose(vec!["a".into()])));
+            assert!(matches!(s.state(), State::Returning { .. }));
+        }
     }
 
     #[test]

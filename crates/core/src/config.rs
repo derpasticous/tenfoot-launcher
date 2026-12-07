@@ -42,6 +42,116 @@ pub struct Config {
     pub admin_code_hash: Option<String>,
     /// Plan §4.6 lock: swallow keys that leave TV mode.
     pub kiosk_lock: bool,
+    /// The owner's text size from setup or settings: 1.0, 1.25 or 1.5. The
+    /// skin's own `textScale` multiplies it (`--user-text-scale`).
+    pub text_scale: f64,
+    /// Unix seconds of the first run of the setup wizard (set once by the daemon).
+    pub first_run_at: Option<u64>,
+    // ----- Wave 2b (frozen; nothing reads these yet) -----
+    /// Most apps kept open in the background at once (the Wyse has 6 GB).
+    pub max_background_apps: u32,
+    /// Go home and close apps after a long idle time at night.
+    pub night_idle: NightIdle,
+    /// HDMI-CEC through a USB adapter.
+    pub cec: CecConfig,
+    /// Slideshow and music visualiser.
+    pub ambient: Ambient,
+    /// "Call for help". The token is never stored here (see `help_token_file`).
+    pub help: HelpConfig,
+}
+
+/// Text sizes the owner can choose.
+pub const TEXT_SCALES: [f64; 3] = [1.0, 1.25, 1.5];
+
+/// The nearest allowed text size.
+pub fn snap_text_scale(value: f64) -> f64 {
+    TEXT_SCALES.into_iter().min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs())).unwrap_or(1.0)
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NightIdle {
+    pub enabled: bool,
+    pub after_minutes: u32,
+    /// Local time `HH:MM` when the night starts …
+    pub from: String,
+    /// … and ends.
+    pub to: String,
+}
+
+impl Default for NightIdle {
+    fn default() -> NightIdle {
+        NightIdle { enabled: false, after_minutes: 60, from: "23:00".into(), to: "06:00".into() }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CecAdapter {
+    /// The first USB-CEC adapter found.
+    Auto,
+    None,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CecConfig {
+    pub enabled: bool,
+    pub adapter: CecAdapter,
+    /// Turn the TV on when the launcher starts or an app opens.
+    pub turn_tv_on: bool,
+    /// Switch the TV to this input.
+    pub switch_input: bool,
+    /// Put the TV in standby when TV mode ends.
+    pub standby_on_exit: bool,
+}
+
+impl Default for CecConfig {
+    fn default() -> CecConfig {
+        CecConfig {
+            enabled: false,
+            adapter: CecAdapter::Auto,
+            turn_tv_on: true,
+            switch_input: true,
+            standby_on_exit: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ambient {
+    pub slideshow: Slideshow,
+    pub visualizer: Visualizer,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Slideshow {
+    pub enabled: bool,
+    /// Minutes of no input at home before it starts.
+    pub after_minutes: u32,
+    /// A folder of pictures; `null` means the first USB stick.
+    pub folder: Option<String>,
+}
+
+impl Default for Slideshow {
+    fn default() -> Slideshow {
+        Slideshow { enabled: false, after_minutes: 10, folder: None }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Visualizer {
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HelpConfig {
+    /// `owner/name` of the repository that receives help issues; `null`: off.
+    pub repo: Option<String>,
 }
 
 impl Default for Config {
@@ -61,6 +171,13 @@ impl Default for Config {
             shell_mode: false,
             admin_code_hash: None,
             kiosk_lock: false,
+            text_scale: 1.0,
+            first_run_at: None,
+            max_background_apps: 2,
+            night_idle: NightIdle::default(),
+            cec: CecConfig::default(),
+            ambient: Ambient::default(),
+            help: HelpConfig::default(),
         }
     }
 }
@@ -140,6 +257,23 @@ impl ConfigPaths {
     }
     pub fn logs_dir(&self) -> PathBuf {
         self.root.join("logs")
+    }
+    /// The daemon's session record (`{schema, firstUse, shellTrial}`).
+    pub fn session_file(&self) -> PathBuf {
+        self.root.join("session.json")
+    }
+    /// The setup wizard's progress (any JSON the wizard saves).
+    pub fn setup_file(&self) -> PathBuf {
+        self.root.join("setup.json")
+    }
+    /// Key, remote and gamepad remapping (`launcherd/src/input/map.rs`).
+    pub fn input_file(&self) -> PathBuf {
+        self.root.join("input.json")
+    }
+    /// "Call for help" token, encrypted with Windows DPAPI for this account
+    /// (Wave 2b, `launcherctl help set-token`). Never in config.json.
+    pub fn help_token_file(&self) -> PathBuf {
+        self.root.join("help-token.bin")
     }
 }
 
@@ -253,6 +387,8 @@ mod tests {
             icon: Default::default(),
             tile: Default::default(),
             fullscreen: FullscreenMode::MaximiseOnly,
+            keep_open: false,
+            start_hidden: false,
         };
         paths.save_app(&app).unwrap();
         fs::write(paths.app_file("broken"), "{ not json").unwrap();

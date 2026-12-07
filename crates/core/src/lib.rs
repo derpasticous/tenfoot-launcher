@@ -4,6 +4,7 @@
 //! (`apps`), the skin (`skin`), the config folder (`config`), browser command
 //! lines (`browsers`) and the UI–daemon messages (`protocol`).
 
+pub mod admin;
 pub mod apps;
 pub mod browsers;
 pub mod config;

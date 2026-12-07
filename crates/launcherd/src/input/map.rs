@@ -367,7 +367,80 @@ impl InputFile {
 }
 
 pub fn input_file_path(paths: &ConfigPaths) -> PathBuf {
-    paths.root.join("input.json")
+    paths.input_file()
+}
+
+/// The `button` text of a setup `rawPress` for a gamepad button, and back.
+pub fn pad_button_name(button: PadButton) -> &'static str {
+    match button {
+        PadButton::A => "a",
+        PadButton::B => "b",
+        PadButton::X => "x",
+        PadButton::Y => "y",
+        PadButton::Lb => "lb",
+        PadButton::Rb => "rb",
+        PadButton::Ls => "ls",
+        PadButton::Rs => "rs",
+        PadButton::Guide => "guide",
+        PadButton::Back => "back",
+        PadButton::Start => "start",
+    }
+}
+
+/// The setup wizard's input test: `map` says which button the person pressed
+/// for each action (`RawPress::button`). Those buttons are written into
+/// `input.json` on top of what is there. D-pad buttons always move and
+/// cannot be changed.
+pub fn save_test_map(
+    paths: &ConfigPaths,
+    device_id: &str,
+    map: &std::collections::BTreeMap<launcher_core::protocol::TestAction, String>,
+) -> Result<(), String> {
+    let path = input_file_path(paths);
+    let mut file: InputFile = read_json(&path).map_err(|e| e.to_string())?.unwrap_or_default();
+    let gamepad = device_id.starts_with("xinput-");
+    for (test, button) in map {
+        let action = Some(test.action());
+        if let Some(code) = button.strip_prefix("key:") {
+            let vk: u16 = code.parse().map_err(|_| format!("\"{button}\" is not a key"))?;
+            file.keyboard.retain(|b| !(b.vk == vk && b.mods() == 0));
+            file.keyboard.push(KeyBinding { vk, ctrl: false, alt: false, shift: false, win: false, action });
+        } else if let Some(rest) = button.strip_prefix("hid:") {
+            let parsed = rest.split_once(':').and_then(|(p, u)| Some((p.parse().ok()?, u.parse().ok()?)));
+            let (page, usage): (u16, u16) = parsed.ok_or_else(|| format!("\"{button}\" is not a remote button"))?;
+            file.hid.retain(|b| !(b.page == page && b.usage == usage));
+            file.hid.push(HidBinding { page, usage, action });
+        } else if gamepad {
+            if button.starts_with("dpad") {
+                return Err("The D-pad always moves; it cannot be changed.".into());
+            }
+            let pad: PadButton = serde_json::from_value(serde_json::Value::String(button.clone()))
+                .map_err(|_| format!("\"{button}\" is not a controller button"))?;
+            file.gamepad.retain(|b| b.button != pad);
+            file.gamepad.push(PadBinding { button: pad, action });
+        } else {
+            return Err(format!("\"{button}\" is not a button of {device_id}"));
+        }
+    }
+    let problems = file.problems();
+    if !problems.is_empty() {
+        return Err(problems.join("; "));
+    }
+    launcher_core::config::write_json(&path, &file).map_err(|e| format!("input.json was not saved ({e})"))
+}
+
+/// The keyboard keys `input.json` remaps (sorted, once each), for the UI's
+/// `inputMap` message. Empty when the file is missing or broken (the daemon
+/// then uses the defaults, so nothing is remapped).
+pub fn remapped_keys(paths: &ConfigPaths) -> Vec<u16> {
+    let Ok(Some(file)) = read_json::<InputFile>(&input_file_path(paths)) else { return Vec::new() };
+    if !file.problems().is_empty() {
+        return Vec::new();
+    }
+    let mut keys: Vec<u16> = file.keyboard.iter().map(|b| b.vk).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys
 }
 
 /// The map from `input.json`, or the defaults with the reason when the file is
@@ -473,5 +546,31 @@ mod tests {
         assert!(!m.ui_does(vk::DOWN, 0, Action::Up), "a remapped key is the daemon's to send");
         assert!(!m.ui_does(vk::NEXT_TRACK, 0, Action::FastForward), "the UI has no key for fast-forward");
         assert!(!m.ui_does(vk::VOLUME_UP, 0, Action::VolumeUp));
+    }
+
+    #[test]
+    fn the_input_test_writes_input_json() {
+        use launcher_core::protocol::TestAction;
+        let dir = std::env::temp_dir().join(format!("tvl-input-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let paths = ConfigPaths::new(&dir);
+        let map = [(TestAction::Ok, "key:13".to_string()), (TestAction::Back, "hid:12:548".to_string())];
+        save_test_map(&paths, "keyboard", &map.into_iter().collect()).unwrap();
+        let pad = [(TestAction::Home, "y".to_string())];
+        save_test_map(&paths, "xinput-0", &pad.into_iter().collect()).unwrap();
+        // Saving the same button again replaces it.
+        let again = [(TestAction::Back, "y".to_string())];
+        save_test_map(&paths, "xinput-1", &again.into_iter().collect()).unwrap();
+        let (map, problems) = load_input_map(&input_file_path(&paths));
+        assert!(problems.is_empty());
+        assert_eq!(map.key(13, 0), Some(Action::Ok));
+        assert_eq!(map.hid(12, 548), Some(Action::Back));
+        assert_eq!(map.pad(PadButton::Y), Some(Action::Back));
+        for (device, button) in [("xinput-0", "dpadUp"), ("xinput-0", "z"), ("keyboard", "a"), ("keyboard", "key:x")] {
+            let bad = [(TestAction::Up, button.to_string())];
+            assert!(save_test_map(&paths, device, &bad.into_iter().collect()).is_err(), "{button}");
+        }
+        assert_eq!(pad_button_name(PadButton::Lb), "lb");
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

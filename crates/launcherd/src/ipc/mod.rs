@@ -6,18 +6,43 @@ pub mod pipe;
 
 use std::sync::mpsc::Sender;
 
-use launcher_core::protocol::{CtlRequest, CtlResponse, DaemonMessage, MAX_LINE_BYTES, UiMessage};
+use launcher_core::protocol::{
+    Action, ConfigFile, CtlRequest, CtlResponse, DaemonMessage, MAX_LINE_BYTES, RawPress, UiMessage,
+};
 use serde::{Serialize, de::DeserializeOwned};
 
-/// What the pipe servers hand to the daemon's run loop (`supervisor.rs`),
-/// over one `std::sync::mpsc` channel. The run loop answers UI messages
-/// through [`UiOutbox`] and each control request through its `reply` sender.
+/// What the pipe servers, the input thread and background jobs hand to the
+/// daemon's run loop (`supervisor.rs`), over one `std::sync::mpsc` channel.
+/// The run loop answers UI messages through [`UiOutbox`] and each control
+/// request through its `reply` sender.
 #[derive(Debug)]
 pub enum Incoming {
     UiConnected,
     Ui(UiMessage),
     UiDisconnected,
-    Ctl { request: CtlRequest, reply: Sender<CtlResponse> },
+    Ctl {
+        request: CtlRequest,
+        reply: Sender<CtlResponse>,
+    },
+    /// A remote, keyboard or gamepad action from the input layer.
+    Input(Action),
+    /// The hidden admin combination was completed (only at home).
+    AdminMenu,
+    /// A press during the setup wizard's input test.
+    RawPress(RawPress),
+    /// A background job (downloads, installers) has finished.
+    JobDone(JobDone),
+}
+
+/// What a background job hands back to the run loop.
+#[derive(Debug, Default)]
+pub struct JobDone {
+    /// Sent to the UI as they are.
+    pub messages: Vec<DaemonMessage>,
+    /// A config file the job changed: the run loop re-reads it and tells the UI.
+    pub changed: Option<ConfigFile>,
+    /// A browser was installed: look for browsers again.
+    pub rescan_browsers: bool,
 }
 
 /// Messages to the UI; the pipe server writes them as lines.

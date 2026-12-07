@@ -1,6 +1,8 @@
-# Contracts (frozen at the end of Phase 1 Wave 1, 6 December 2026)
+# Contracts (frozen at the end of Phase 1 Wave 1, 6 December 2026; extended between Wave 2 and Wave 2b)
 
-These are the shared interfaces every Wave 2 agent builds against. **They are frozen:** an agent that needs
+These are the shared interfaces every Wave 2 and Wave 2b agent builds against. The Wave 2b messages in §4
+are frozen now (types, wire tests in `protocol.rs`); the daemon answers them with "not built yet" until
+their owner builds them. **They are frozen:** an agent that needs
 a change writes it into its report; only the lead changes this file and the code it names, between waves.
 Each section names the code that is the source of truth; the tests named there pin the details.
 
@@ -21,13 +23,16 @@ Each section names the code that is the source of truth; the tests named there p
   `tile.size`: `normal|large`.
 - **Fullscreen (feature C):** `fullscreen`: `auto` (default) | `sendF11` | `maximiseOnly` | `off`.
 - `rows.json`: `{schema, rows: [{id, title, apps: [appId…]}]}`; missing file = one row "Watch" with every app.
+- **Lifecycle (Wave 2b):** `keepOpen` (bool, default false: Home hides the app instead of closing it) and
+  `startHidden` (bool, default false: start it minimized at sign-in so it is ready). Both are left out of the
+  file when false.
 
 ## 2. Skin: `crates/core/src/skin.rs`, mirror `launcher/ui/src/core/skin.ts`
 
 - `SkinV1` (`version: 1`): `name`, `shell`, `colors` (11 roles: background, surface, surfaceStrong, text,
   textMuted, accent, onAccent, focus, focusInner, scrim, warning; `#rrggbb[aa]`), `fonts` (body, display:
   bundled open-licensed family names), `textScale` 1.0–2.0, `radii` (tile, card, dock; rem 0–4),
-  `wallpaper` (`ref`: `bundled:<id>` | `pack:<file>` | `user:<file>`, no `..`, `\`, `:` or leading `/`;
+  `wallpaper` (`ref`: `none` (background colour only) | `bundled:<id>` | `pack:<file>` | `user:<file>`, no `..`, `\`, `:` or leading `/`;
   `accent: auto|manual`), `sounds` (off by default), `motion` (focusMs ≤ 150, screenMs ≤ 200,
   focusScale 1.0–1.06, shadows), `shellTokens` (≤ 64, names from the shell's `shell.json`, values a colour or
   a number with `rem`, `%` or `ms`).
@@ -41,6 +46,8 @@ Each section names the code that is the source of truth; the tests named there p
   payload `{skin, packHint?}`; at most 8 192 characters and 32 KiB of JSON; errors `NotACode`,
   `NewerVersion(n)`, `TooLong`, `Damaged`, `InvalidSkin` each with a plain message. Encoding and decoding
   are the theme agent's (`crates/core/src/theme.rs`).
+- **Skin delivery:** the daemon sends `skin {shell, skin, safe}` after `ready` and after every theme change
+  (`skin: null` = the shell's own default skin; `safe` = safe theme mode). The UI never reads skin files.
 - **Wallpaper** (UI): `theme/apply.ts` sets `--wallpaper-image` from the skin's `wallpaper.ref`;
   `bundled:<id>` is the file `themes/default/wallpapers/<id>.{jpg,png,webp}` (any shell's default skin may
   name one), with its licence in `themes/default/wallpapers/LICENSES.md`. Shells draw the wallpaper with
@@ -49,10 +56,28 @@ Each section names the code that is the source of truth; the tests named there p
 ## 3. Config folder: `crates/core/src/config.rs`
 
 `%APPDATA%\tv-launcher` (override: `TV_LAUNCHER_CONFIG`): `config.json` (language, defaultBrowser,
-youtubeH264, lite, reduceMotion, activeShell, activeSkin, weather place, temperatureUnit, autolaunch,
-shellMode, adminCodeHash, kioskLock), `apps/`, `rows.json`, `skins/<name>.json`, `themes/<pack>/`,
-`icons/{auto,custom}/`, `wallpapers/`, `state.json`, `weather.json`, `logs/`. All writes are atomic
-(`write_json`). Broken app files are reported, never fatal.
+youtubeH264, lite, reduceMotion, **textScale** (1.0, 1.25, 1.5, 1.75, 2.0; `snap_text_scale`), activeShell,
+activeSkin, weather place, temperatureUnit, autolaunch, shellMode, adminCodeHash, kioskLock, **firstRunAt**
+(Unix seconds the setup wizard first saved), and for Wave 2b **maxBackgroundApps** (2), **nightIdle**
+`{enabled: false, afterMinutes: 60, from: "23:00", to: "06:00"}`, **cec** `{enabled: false, adapter:
+auto|none, turnTvOn, switchInput, standbyOnExit}`, **ambient** `{slideshow: {enabled, afterMinutes, folder:
+null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, `skins/<name>.json`,
+`themes/<pack>/`, `icons/{auto,custom}/`, `wallpapers/`, `state.json`, `weather.json`, `logs/`, and:
+
+- `session.json` `{schema: 1, firstUse, shellTrial}`: the session rules' memory (`launcherd/src/session.rs`);
+  shell mode is offered in settings only 7 days after `firstUse`.
+- `setup.json`: the wizard's progress, any JSON the UI saves (`setup {kind: saveProgress}`); the daemon does
+  not read inside it.
+- `input.json` `{schema: 1, keyboard: [{vk, ctrl?, alt?, shift?, win?, action|null}], hid: [{page, usage,
+  action|null}], gamepad: [{button, action|null}], adminSequence, repeatDelayMs, repeatIntervalMs,
+  chordHoldMs}` (`launcherd/src/input/map.rs`): entries override the defaults, `null` switches a key off.
+  The input test writes it (`saveInputMap`).
+- `help-token.bin` (Wave 2b): the "call for help" token, encrypted with DPAPI for this Windows account, set
+  with `launcherctl help set-token`. Never in `config.json`, never sent to the UI.
+- `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
+  codes are exactly 4 digits.
+
+All writes are atomic (`write_json`). Broken app files are reported, never fatal.
 
 ## 4. Messages: `crates/core/src/protocol.rs`, mirror `launcher/ui/src/core/protocol.ts`
 
@@ -63,26 +88,76 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 |---|---|
 | `ready {protocol, shell}`, `heartbeat {frameMs}` | plan §3.7; heartbeat every 2 s while visible |
 | `launch {appId}`, `home`, `running`, `eject {drive}` | plan §3.7 |
-| `theme {action: set{skin} / lite{on} / reset}` | |
+| `theme {action: set{skin} / lite{on} / reset / save{skin} / shell{shell} / export / import{code}}` | answered by `skin`, `themeCode` or `themeError` |
+| `icons {request}` | feature A; `request.action`: describe, browse, preview, set, reset, refresh, background; answered by `icons {reply}` (`reply.kind`: tile, folder, preview, done, failed). Refresh and preview run off the run loop; changes also send `configChanged {what: apps}` |
+| `display {textScale?, reduceMotion?, lite?}` | only the fields given change; answered by `display` |
+| `weather {action: search{name, country?} / set{place} / unit{unit}}` | search answered by `weatherPlaces` |
+| `setup {id, request}` | the wizard; `request.kind` below; answered by `setupReply {id}` |
 | `saveApp {app}`, `deleteApp {appId}`, `saveRows {rows}` | the daemon is the only writer of config files |
 | `autolaunch {action: status / enable / disable / openSignInSettings}` | feature B |
 | `shellMode {action: status / selfCheck / enable / confirm / disable}` | feature D |
 | `update`, `exitToDesktop` | |
+| *Wave 2b:* `closeApp {appId}` | close for real, also an app kept in the background |
+| *Wave 2b:* `media {action: playPause / play / pause / next / previous / seek{ms} / stop}`, `audioLevels {on}` | |
+| *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
+| *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder |
+| *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
 
 | Daemon → UI | |
 |---|---|
 | `state {state: {name: booting / home / launching{appId} / app{appIds} / returning}}` | |
 | `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9 |
-| `usb`, `running`, `appExited`, `launchFailed {appId, message}`, `configChanged {what}`, `themeReset` | |
+| `usb`, `running {appIds, background}`, `appExited`, `launchFailed {appId, message}`, `configChanged {what}`, `themeReset` | `background`: apps kept open behind Home (Wave 2b; empty until then) |
 | `autolaunch {status}`, `shellMode {status: off / pendingConfirm{secondsLeft, method} / on{method}}`, `selfCheck {items}`, `adminMenu` | features B, D |
+| `notice {message}` | a plain sentence for a short on-screen notice (a failed save, "not built yet") |
+| `icons {reply}`, `skin {shell, skin, safe}`, `themeCode {code}`, `themeError {message}` | |
+| `display {textScale, reduceMotion, lite}` | after `ready` and after every change |
+| `weatherPlaces {places: [{name, region?, country, latitude, longitude}]}` | |
+| `setupReply {id, ok, result?, message?}`, `setupEvent {event}` | `result` is present (maybe `null`) when `ok`; `message` otherwise |
+| *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | |
+| *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | |
+
+**Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
+
+| kind | result |
+|---|---|
+| `loadProgress` / `saveProgress {progress}` | the saved JSON or `null` / `null` (`setup.json`; the first save sets `firstRunAt`) |
+| `setAdminCode {code}` | `null`; refused unless 4 digits |
+| `systemCheck` | `[ComponentStatus {id, present, detail?, path?, downloadMb?, installers}]` from `setup/Test-Components.ps1`; ids `browser, stremioService, mpv, vacuumTube, backWhenTv, graphicsDriver` |
+| `install {installer}` | `InstallResult {ok, message}`; installers `brave, chrome, stremioService, mpv, vacuumTube, backWhenTv` → `setup/Install-<X>.ps1` (Brave and Chrome: `Install-Browser.ps1 -Browser <name>`); progress as `setupEvent {kind: installProgress, installer, stage: downloading/checking/installing/done/failed, message}` from the script's `STAGE: <stage>` and info lines (`scripts/setup/SetupCommon.psm1`); the last `RESULT: <json>` line is the result |
+| `openDriverHelp` | `null` (`Get-GraphicsDriverHelp.ps1 -Open`) |
+| `inputDevices` | `[InputDevice {id: keyboard / xinput-0…3 / mouse, kind: remote/gamepad/mouse, name}]` |
+| `inputTest {on}` | `null`; while on, every press is also sent as `setupEvent {kind: rawPress, press: {deviceId, button, action?}}` and Home and the admin sequence stay active. `button` is opaque: give it back unchanged (`key:<vk>`, `hid:<page>:<usage>`, gamepad button names) |
+| `saveInputMap {deviceId, map: {up…home: button}}` | `null`; writes `input.json` |
+| `weatherCountries` / `weatherPlaces {country, name?}` / `setWeatherPlace {place}` | `[{code, name}]` / `[Place]` (towns of the country without typing) / `null` |
+| `setLook {shell, textScale}` | `null`; also sends `skin` and `display` |
+| `tvAccount {action: status / openSettings}` | `{exists, name?}` / `null` |
+| `selfTest {appId}` | `{appId, ok, message}` after the app opened and came back (≤ 60 s) |
+| `jellyfinDiscover` | `[{name, address}]`: UDP broadcast `who is JellyfinServer?` to port 7359, replies `{Address, Id, Name}` for 2 s, duplicates by `Id` removed |
+| `jellyfinCheck {address}` | `{ok: true, server: {name, address}}` or `{ok: false, message}`: `GET <address>/System/Info/Public` (`ServerName`), 5 s, `http://` added when missing |
+
+Scripts run through Windows PowerShell 5.1, hidden, `-NoProfile -NonInteractive -ExecutionPolicy Bypass
+-File` (`launcherd/src/platform/windows/scripts.rs`), behind the `setup::Scripts` trait (`FakeScripts` in
+tests; tests never run an installer). The folder is found by `setup::find_scripts_dir` (next to
+`launcherd.exe`, or the repository's `scripts/setup/`).
+
+**One sound at a time (Wave 2b):** the daemon, not the UI, owns it: radio, the visualiser's audio and any
+app's media session are never heard together. Starting one pauses (media) or stops (radio) the other.
 
 **Run-loop seam** (`launcherd/src/ipc/mod.rs`): the pipe servers send `Incoming` (`UiConnected`, `Ui(msg)`,
-`UiDisconnected`, `Ctl {request, reply}`) on one `mpsc` channel to the run loop, which writes to the UI
-through `UiOutbox` (`Sender<DaemonMessage>`).
+`UiDisconnected`, `Ctl {request, reply}`, `Input(Action)` from the input reader, `AdminMenu` after the admin
+sequence, `RawPress` during the input test, `JobDone {messages, changed, rescanBrowsers}` from background
+jobs) on one `mpsc` channel to the run loop, which writes to the UI through `UiOutbox`
+(`Sender<DaemonMessage>`). The input reader reads the context (home or app, test on/off) through
+`InputShared`; in an app only Home (and volume, Wave 2b) is acted on.
+
+The UI program is `tenfoot.exe` (`supervisor::UI_EXE`); `launcherd --setup` starts it with `--setup` (the
+wizard).
 
 `launcherctl` ↔ daemon: `CtlRequest` (`status`, `inject {action}`, `launch {appId}`, `reload {what}`,
-`autolaunch`, `shellMode`) → `CtlResponse {ok, message?, status?: DaemonStatus}`. `DaemonStatus` (state,
-foreground, running, uiFailures, safeTheme, autolaunch, shellMode) is what the verification skill reads.
+`autolaunch`, `shellMode`, *Wave 2b:* `cec {action: status / on / standby}`) → `CtlResponse {ok, message?,
+status?: DaemonStatus}`. `DaemonStatus` (state, foreground, running, background, uiFailures, safeTheme,
+autolaunch, shellMode) is what the verification skill reads.
 
 ## 5. Browsers: `crates/core/src/browsers.rs`
 
@@ -108,6 +183,14 @@ browser = `--app` + `--start-fullscreen`; profiles `profiles/<id or shared name>
   intercept it), rowPrev/rowNext, daemon `input` messages, mouse hover = focus, click = open, right-click =
   Back, wheel = rows, touch swipe = move, the on-screen Home button while a mouse is in use, and **one item
   always focused**. The focus ring and the Lite-mode limits are `!important` in `core.css`.
+  Also exported by `core/focus.tsx`: `focusItem(id)` (move the focus to an item on screen, e.g. a new
+  view's first choice; false when it is not there), `useBackHandler(fn, active = true)` (a sub-screen takes
+  Back while `active`, the most deeply nested first; Home is never affected; keep a visible Back button
+  too) and `ACTION_EVENT` (`"tvl-action"`, the window event that carries the actions the daemon forwards).
+  `core/input.ts` `setRemappedKeys(vks)` is fed from the daemon's `inputMap` message: those keys are left
+  to the daemon's remapping.
+- **Text size:** `useDisplay().textScaleTotal` is the device's `textScale` times the skin's own
+  `textScale`; use it, not either one alone, to size anything computed in script.
 - **Display:** `?shell=`, `?lite=1`, `?reduceMotion=1`, `?text=1.5` in the preview; `<html data-mode=lite|full
   data-motion data-pointer data-shell>`.
 - **Contract test:** `scripts/shell-contract.mjs` (run by `npm run shots`) on every shell in full and Lite
@@ -118,9 +201,13 @@ browser = `--app` + `--start-fullscreen`; profiles `profiles/<id or shared name>
 ## 7. Session state machine and watchdog: `crates/launcherd/src/state.rs`, `watchdog.rs`
 
 - `Session::handle(Event, now) -> Vec<Effect>`, pure. Events: `Tick`, `UiReady`, `UiFailed`,
-  `LaunchRequested`, `AppWindowAppeared`, `HomePressed`, `AppExited`, `AppsGone`. Effects: `RestartUi
-  {after_ms, safe_theme}`, `ThemeReset`, `Spawn`, `HideUi`, `ShowUi`, `RaiseUi`, `RequestClose`,
-  `KillTree`, `Notify`, `LaunchFailed`. Timeouts: boot 15 s, launch 20 s, close grace 3 s; backoff 1, 2, 4 …
+  `LaunchRequested`, `AppWindowAppeared`, `HomePressed`, `HidePressed`, `ClosePressed`, `AppExited`,
+  `AppsGone`. Effects: `RestartUi {after_ms, safe_theme}`, `ThemeReset`, `Spawn`, `HideUi`, `ShowUi`,
+  `RaiseUi`, `RequestClose`, `KillTree`, `HideApps`, `Notify`, `LaunchFailed`. *Wave 2b:* `HidePressed`
+  (Home on a `keepOpen` app) will give `HideApps` and keep the app in `background` (at most
+  `maxBackgroundApps`, the oldest closed first); until then both act as `HomePressed`.
+- `AppExited` is raised only once the app's main process has ended **and** its main window is gone (a
+  launcher stub that exits while its window lives on is not an exit). Timeouts: boot 15 s, launch 20 s, close grace 3 s; backoff 1, 2, 4 …
   60 s; safe theme after 3 failures in a row; the count resets after 60 s of a ready UI. One app at a time.
 - `Watchdog::check(&Snapshot, Phase) -> Vec<Action>`, every 500 ms. `Snapshot` lists UI processes, every
   non-hidden top-level window (minimized included), the foreground window, app tree PIDs and the last
@@ -131,13 +218,20 @@ browser = `--app` + `--start-fullscreen`; profiles `profiles/<id or shared name>
 
 `WindowSystem` (windows, foreground, raise, minimize, close, set_visible), `FullscreenControl`
 (tv_monitor, window_rect, is_fullscreen, make_borderless_fullscreen, maximise, send_f11,
-set_taskbar_hidden), `AppProcesses` (spawn, pids, exit_code, kill_tree, running), `SessionControl`
+set_taskbar_hidden), `AppProcesses` (spawn, pids, exit_code, kill_tree, running; `pids` includes the
+browser processes that use the app's profile folder and processes a Store app activated, not only the
+spawned tree), `SessionControl`
 (autolaunch, enable/disable_autolaunch, open_sign_in_settings, facts, shell, set_shell). Fakes in
 `platform/fake/` record every call. Windows code: one file per owner (`windows/window_list.rs`,
 `processes.rs`, `fullscreen.rs` | `session.rs`). Shell method (`winlogonUser` | `shellLauncher`) sits
-behind `SessionControl`, so the Windows edition decision changes no other code.
+behind `SessionControl`, so the Windows edition decision changes no other code. Other seams:
+`setup::Scripts` (PowerShell runner and "open this page"), `jellyfin::Network` (UDP broadcast, HTTP GET),
+`weather::http_get`. Unsafe code lives only in `platform/windows/` (`process.rs`: single instance, parent
+console).
 
 ## 9. `launcherctl`: `crates/launcherd/src/cli/`
 
 `mod.rs` routes only; each group (`apps`, `icons`, `theme`, `session` = autolaunch + shell, `daemon` =
-status/inject/launch/weather/doctor) is one file with one owner, exposing `HELP` and `run(args)`.
+status/inject/launch/weather/doctor) is one file with one owner, exposing `HELP` and `run(args)`. Commands
+that change config files (`theme`, `icons`, `apps`) tell a running daemon with `reload {what}`, which
+sends `configChanged` (and `skin`/`display`) to the UI. *Wave 2b:* `help set-token` and `cec`.

@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::platform::SessionControl;
 use crate::state::Millis;
+use crate::supervisor::SessionReply;
 
 /// Plan §4.13b: "Keep these changes?" for 30 seconds.
 pub const CONFIRM_WINDOW: Millis = 30_000;
@@ -368,26 +369,32 @@ impl<C: SessionControl> DaemonSession<C> {
         (out.messages, error)
     }
 
-    fn answer(&mut self, request: Request, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+    fn answer(&mut self, request: Request, now: Millis) -> SessionReply {
         self.now = now;
         let out = self.manager.handle(request, &mut self.ctl, now);
-        match self.finish(out) {
-            (messages, None) => Ok(messages),
-            (_, Some(e)) => Err(e),
-        }
+        let (messages, error) = self.finish(out);
+        SessionReply { messages, error }
     }
 }
 
 impl<C: SessionControl> crate::supervisor::SessionHandler for DaemonSession<C> {
-    fn autolaunch(&mut self, request: AutolaunchRequest, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+    fn autolaunch(&mut self, request: AutolaunchRequest, now: Millis) -> SessionReply {
         self.answer(request.into(), now)
     }
 
-    fn shell_mode(&mut self, request: ShellModeRequest, now: Millis) -> Result<Vec<DaemonMessage>, String> {
+    fn shell_mode(&mut self, request: ShellModeRequest, now: Millis) -> SessionReply {
         self.answer(request.into(), now)
     }
 
-    fn tick(&mut self, now: Millis) -> Vec<DaemonMessage> {
+    fn sync_config(&self, config: &mut Config) -> bool {
+        self.manager.sync_config(&self.ctl, self.now, config)
+    }
+
+    fn facts(&self) -> crate::platform::SystemFacts {
+        self.ctl.facts()
+    }
+
+    fn tick(&mut self, now: Millis) -> SessionReply {
         self.now = now;
         let out = if self.started {
             self.manager.tick(&mut self.ctl, now)
@@ -397,8 +404,9 @@ impl<C: SessionControl> crate::supervisor::SessionHandler for DaemonSession<C> {
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
             self.manager.startup(&mut self.ctl, now, unix_now, self.as_shell)
         };
-        // A failed revert still sends the new status; the run loop has no error path here.
-        self.finish(out).0
+        // A failed revert still sends the new status, and the error with it.
+        let (messages, error) = self.finish(out);
+        SessionReply { messages, error }
     }
 
     fn autolaunch_status(&self) -> AutolaunchStatus {
@@ -774,25 +782,35 @@ mod tests {
         let mut h = handler(ready_session(), false);
         h.tick(0);
         assert!(load_record(&paths).first_use.is_some());
-        let messages = h.shell_mode(ShellModeRequest::Enable, 500).unwrap();
-        assert!(matches!(messages[0], DaemonMessage::ShellMode { status: ShellModeStatus::PendingConfirm { .. } }));
-        h.shell_mode(ShellModeRequest::Confirm, 1_000).unwrap();
+        let reply = h.shell_mode(ShellModeRequest::Enable, 500);
+        assert_eq!(reply.error, None);
+        assert!(matches!(
+            reply.messages[0],
+            DaemonMessage::ShellMode { status: ShellModeStatus::PendingConfirm { .. } }
+        ));
+        assert_eq!(h.shell_mode(ShellModeRequest::Confirm, 1_000).error, None);
         assert!(load_record(&paths).shell_trial);
         assert_eq!(h.shell_mode_status(), ShellModeStatus::On { method: ShellMethod::WinlogonUser });
         assert!(h.autolaunch_status().enabled);
-        assert!(h.shell_mode(ShellModeRequest::Confirm, 2_000).is_err());
+        // A refusal carries the status and the reason together.
+        let reply = h.shell_mode(ShellModeRequest::Confirm, 2_000);
+        assert!(reply.error.is_some() && !reply.messages.is_empty());
+        let mut config = Config::default();
+        assert!(h.sync_config(&mut config));
+        assert!(config.autolaunch && config.shell_mode);
+        assert!(!h.sync_config(&mut config));
 
         // The sign-in as the shell, unanswered: Explorer is put back and started.
         let mut ctl = ready_session();
         ctl.winlogon_shell = Some(shell_command(Path::new(DAEMON)));
         let mut h = handler(ctl, true);
         assert!(matches!(
-            h.tick(0)[..],
+            h.tick(0).messages[..],
             [DaemonMessage::ShellMode { status: ShellModeStatus::PendingConfirm { seconds_left: 30, .. } }]
         ));
-        assert!(h.tick(500).is_empty());
+        assert!(h.tick(500).messages.is_empty());
         assert_eq!(started.get(), 0);
-        let messages = h.tick(CONFIRM_WINDOW);
+        let messages = h.tick(CONFIRM_WINDOW).messages;
         assert_eq!(messages, [DaemonMessage::ShellMode { status: ShellModeStatus::Off }]);
         assert_eq!(started.get(), 1);
         assert!(!load_record(&paths).shell_trial);

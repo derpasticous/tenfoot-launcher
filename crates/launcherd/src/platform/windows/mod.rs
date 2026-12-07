@@ -3,6 +3,8 @@
 //! block with a `SAFETY` comment (CLAUDE.md rule 9).
 
 pub mod fullscreen;
+pub mod process;
 pub mod processes;
+pub mod scripts;
 pub mod session;
 pub mod window_list;
