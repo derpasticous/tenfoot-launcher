@@ -17,7 +17,7 @@
 //            "general-shell-on"
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
+import { Focusable, TextField } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { SettingsTokens } from "tokens.slint";
 import { ChoiceData, SettingsFrame, SettingsButton, Switch, ChoiceRow, PanelTitle, Note, Strong } from "controls.slint";
@@ -118,7 +118,7 @@ component Key inherits Focusable {
 
 // The town field. Typed with a keyboard while it has the focus; the remote
 // reaches it like any button.
-component Field inherits Focusable {
+component Field inherits TextField {
     in property <string> text;
     label: "Town or city" + (text == "" ? "" : ": " + text);
     radius: Tokens.radius-card;

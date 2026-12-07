@@ -443,6 +443,19 @@ impl Screen for Settings {
         }
     }
 
+    /// A real keyboard types into the town field while it has the focus.
+    fn text(&mut self, ctx: &mut Ctx, text: &str) {
+        if state(ctx).get_view() != GENERAL || self.focused != TOWN_FIELD {
+            return;
+        }
+        if text == super::BACKSPACE {
+            self.town.pop();
+        } else {
+            self.town.push_str(text);
+        }
+        self.show_town(ctx);
+    }
+
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
         match message {
             DaemonMessage::Autolaunch { status } => {

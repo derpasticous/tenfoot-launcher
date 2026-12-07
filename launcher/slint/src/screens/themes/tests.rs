@@ -101,7 +101,7 @@ fn themes_screen() {
         reach(&app, "themes-lighter");
         shot(&app, &out, &format!("warnings-{label}"));
 
-        // Undo, then a text size, then Save (offline: the screen answers itself).
+        // Undo, then a text size, then Save (offline: the offline link answers as the daemon).
         choose(&app, "themes-undo");
         assert!(!app.borrow().ui().global::<ThemesState>().get_changed());
         choose(&app, if scale > 1.0 { "themes-text-1.5" } else { "themes-text-1.25" });
@@ -116,7 +116,7 @@ fn themes_screen() {
         app.borrow().ui().global::<ThemesState>().set_pasted(code.as_str().into());
         choose(&app, "themes-import");
         let said = app.borrow().ui().global::<ThemesState>().get_share_status().to_string();
-        assert!(said.starts_with("This code has the theme"), "{said}");
+        assert!(said.starts_with("The theme \"") && said.ends_with("is now in use."), "{said}");
         shot(&app, &out, &format!("share-{label}"));
         app.borrow().ui().global::<ThemesState>().set_pasted("TVL1-nonsense-00000000".into());
         choose(&app, "themes-import");
