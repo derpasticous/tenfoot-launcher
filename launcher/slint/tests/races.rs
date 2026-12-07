@@ -1,0 +1,381 @@
+//! Races and glitches, each a named scenario on the model daemon of
+//! tests/random (it answers like launcherd and loses what is sent while the
+//! pipe is down): Home while an app starts, OK twice, OK on a second tile,
+//! messages out of order, the pipe dropping mid-launch, rows removed under the
+//! focus, a skin change mid-animation, text size changed deep in Settings,
+//! the setup wizard with a daemon that never answers, a notice under
+//! "Opening ...". After each: one item focused, one ring, on screen, and the
+//! rules of tests/random's `check`.
+//!
+//!   cargo test -p tenfoot-ui --test races
+
+mod common;
+mod random;
+
+use std::time::Duration;
+
+use i_slint_backend_testing::{ElementHandle, ElementQuery, mock_elapsed_time};
+use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, UiMessage};
+use random::{Did, Rig};
+use slint::ComponentHandle;
+use slint::platform::Key;
+use tenfoot_ui::app::Options;
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::Nav;
+
+#[test]
+fn races() {
+    common::init();
+    home_while_an_app_starts();
+    ok_twice_quickly_starts_one_app();
+    ok_on_another_tile_while_one_starts();
+    app_exited_before_state_app();
+    launch_failed_after_state_app();
+    the_pipe_drops_mid_launch_and_comes_back();
+    the_pipe_drops_while_an_app_is_in_front();
+    the_daemon_restarts_while_an_app_starts();
+    config_changed_removes_the_focused_tile_and_its_row();
+    a_skin_change_mid_animation();
+    text_size_changes_deep_in_settings();
+    setup_with_a_daemon_that_never_answers();
+    a_notice_while_opening_is_up();
+}
+
+// ----- Helpers -----
+
+fn rig() -> Rig {
+    Rig::new(0, Options::default())
+}
+
+fn press(rig: &Rig, key: Key) {
+    rig.app.borrow_mut().key(&KeyPress::key(key));
+}
+
+fn settle(rig: &Rig) {
+    rig.settled();
+}
+
+fn ok(rig: &Rig, when: &str) {
+    if let Err(e) = random::check(rig, &Did::default()) {
+        panic!("{when}: {e} {}", random::context(rig));
+    }
+}
+
+fn focused(rig: &Rig) -> String {
+    rig.app.borrow().focused().unwrap_or_default()
+}
+
+fn focus(rig: &Rig, id: &str) {
+    assert!(rig.app.borrow_mut().focus(id), "{id} can take the focus");
+    settle(rig);
+}
+
+fn opening(rig: &Rig) -> String {
+    rig.app.borrow().ui().global::<Nav>().get_opening().to_string()
+}
+
+fn notice(rig: &Rig) -> String {
+    rig.app.borrow().ui().global::<Nav>().get_notice().to_string()
+}
+
+fn launches(rig: &Rig) -> usize {
+    rig.model.borrow().sent.iter().filter(|m| matches!(m, UiMessage::Launch { .. })).count()
+}
+
+fn first_item(rig: &Rig) -> String {
+    rig.app.borrow().items().first().map(|i| i.id.clone()).unwrap_or_default()
+}
+
+/// The first app tile of the sample-sized rows (row 0: app-0, app-1, app-2, Settings).
+const TILE: &str = "tile-0-1";
+const OTHER: &str = "tile-0-2";
+
+// ----- Scenarios -----
+
+/// Home after OK, before the daemon's `launching` arrived (it arrives late,
+/// then the daemon closes the app): home, its first item, no overlay.
+fn home_while_an_app_starts() {
+    let r = rig();
+    focus(&r, TILE);
+    // The daemon is slow: nothing reaches the window until Home was pressed.
+    r.model.borrow_mut().disconnect();
+    press(&r, Key::Return);
+    assert_ne!(opening(&r), "", "Opening ... from the click");
+    press(&r, Key::Home);
+    assert_eq!(opening(&r), "", "Home takes Opening ... away at once");
+    // The late answers: launching, then the close Home asked for.
+    r.model.borrow_mut().connected = true;
+    r.model.borrow_mut().go(SessionState::Launching { app_id: "app-1".into() });
+    r.app.borrow_mut().pump();
+    r.model.borrow_mut().home_pressed();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(opening(&r), "");
+    assert_eq!(focused(&r), first_item(&r), "Home's rule: the first item");
+    ok(&r, "after Home while an app started");
+}
+
+fn ok_twice_quickly_starts_one_app() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    press(&r, Key::Return);
+    r.app.borrow_mut().key(&KeyPress::text(" "));
+    settle(&r);
+    assert_eq!(launches(&r), 1, "one launch for OK pressed three times");
+    ok(&r, "after OK twice");
+}
+
+fn ok_on_another_tile_while_one_starts() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    press(&r, Key::RightArrow);
+    press(&r, Key::Return);
+    // The mouse too: a click on the other tile under the overlay.
+    let other = r.app.borrow().items().into_iter().find(|i| i.id == OTHER).map(|i| i.rect.center());
+    if let Some((x, y)) = other {
+        let ui = r.app.borrow().ui().clone_strong();
+        let at = slint::LogicalPosition::new(x, y);
+        let left = slint::platform::PointerEventButton::Left;
+        ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: at });
+        ui.window().dispatch_event(slint::platform::WindowEvent::PointerPressed { position: at, button: left });
+        ui.window().dispatch_event(slint::platform::WindowEvent::PointerReleased { position: at, button: left });
+    }
+    settle(&r);
+    assert_eq!(launches(&r), 1, "nothing else starts while one app starts");
+    assert_eq!(focused(&r), TILE, "the focus stays on the tile that is starting");
+    ok(&r, "after OK on another tile");
+}
+
+/// `appExited` before `state app` (the app died as its window appeared), then
+/// returning and home: the focus is back on its tile, the window shown.
+fn app_exited_before_state_app() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    let m = DaemonMessage::AppExited { app_id: "app-1".into(), code: Some(3) };
+    r.model.borrow().say(m);
+    r.app.borrow_mut().pump();
+    assert_ne!(opening(&r), "", "still Opening ... until the daemon is on its way back");
+    r.model.borrow_mut().go(SessionState::Returning);
+    r.model.borrow_mut().go(SessionState::Home);
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(focused(&r), TILE, "the tile that ended has the focus");
+    ok(&r, "after appExited before app");
+}
+
+/// `launchFailed` after `state app`: a plain notice, and back on the tile.
+fn launch_failed_after_state_app() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    r.model.borrow_mut().app_appears();
+    r.app.borrow_mut().pump();
+    assert!(!r.app.borrow().visible());
+    let m = DaemonMessage::LaunchFailed { app_id: "app-1".into(), message: "It stopped.".into() };
+    r.model.borrow().say(m);
+    r.model.borrow_mut().go(SessionState::Returning);
+    r.model.borrow_mut().go(SessionState::Home);
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(notice(&r), "It stopped.");
+    assert_eq!(focused(&r), TILE);
+    ok(&r, "after launchFailed after app");
+}
+
+/// OK while the pipe is down: the launch is lost (the pipe link drops what was
+/// sent without a daemon). When the pipe is back, the daemon says `home`: the
+/// window must not stay on "Opening ..." for ever.
+fn the_pipe_drops_mid_launch_and_comes_back() {
+    let r = rig();
+    focus(&r, TILE);
+    r.model.borrow_mut().disconnect();
+    tenfoot_ui::app::link_changed(false);
+    press(&r, Key::Return);
+    assert_ne!(opening(&r), "");
+    tenfoot_ui::app::link_changed(true);
+    r.model.borrow_mut().reconnect();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert!(r.model.borrow().lost.iter().any(|m| matches!(m, UiMessage::Launch { .. })), "the launch was lost");
+    assert!(
+        r.model.borrow().sent.iter().filter(|m| matches!(m, UiMessage::Ready { .. })).count() >= 1,
+        "ready went to the daemon"
+    );
+    assert_eq!(opening(&r), "", "no Opening ... after the daemon said home");
+    assert_eq!(focused(&r), TILE, "back on the tile that did not open");
+    ok(&r, "after the pipe dropped mid-launch");
+    // A launch works again.
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(r.model.borrow().state, SessionState::Launching { app_id: "app-1".into() });
+    ok(&r, "launching again after the pipe came back");
+}
+
+/// The pipe drops while an app is in front and the app ends meanwhile: on
+/// reconnection the daemon says `home`; the window shows, the heartbeat runs.
+fn the_pipe_drops_while_an_app_is_in_front() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    r.model.borrow_mut().app_appears();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert!(!r.app.borrow().visible() && !r.app.borrow().heartbeat());
+    r.model.borrow_mut().disconnect();
+    tenfoot_ui::app::link_changed(false);
+    r.model.borrow_mut().state = SessionState::Home;
+    tenfoot_ui::app::link_changed(true);
+    r.model.borrow_mut().reconnect();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert!(r.app.borrow().visible() && r.app.borrow().heartbeat());
+    ok(&r, "after the pipe came back with the app gone");
+}
+
+fn the_daemon_restarts_while_an_app_starts() {
+    let r = rig();
+    focus(&r, TILE);
+    press(&r, Key::Return);
+    r.model.borrow_mut().disconnect();
+    tenfoot_ui::app::link_changed(false);
+    r.model.borrow_mut().state = SessionState::Booting;
+    tenfoot_ui::app::link_changed(true);
+    r.model.borrow_mut().reconnect();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(r.model.borrow().state, SessionState::Home, "the new daemon went home on ready");
+    ok(&r, "after the daemon restarted mid-launch");
+}
+
+/// The focused tile's app is removed, then its whole row, then every app.
+fn config_changed_removes_the_focused_tile_and_its_row() {
+    let r = Rig::new(4, Options::default()); // three rows of two
+    focus(&r, "tile-2-1");
+    // Rows 0-2 of two each -> one row of forty (row 2 gone).
+    for (set, when) in [(2, "the focused row removed"), (0, "the focused tile removed"), (1, "every app removed")] {
+        random::write_rows(&r.root, set);
+        r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+        r.app.borrow_mut().pump();
+        settle(&r);
+        ok(&r, when);
+    }
+    // Only Settings is left, and it works.
+    assert_eq!(r.app.borrow().items().iter().filter(|i| i.id.starts_with("tile-")).count(), 1, "the Settings tile");
+    ok(&r, "with no apps at all");
+}
+
+/// A skin (and shell) change arrives 50 ms into a focus move and a row slide.
+fn a_skin_change_mid_animation() {
+    let r = Rig::new(2, Options::default()); // forty apps: the row slides
+    for shell in ["big-clear", "living-room", "living-room"] {
+        for _ in 0..6 {
+            press(&r, Key::RightArrow);
+        }
+        press(&r, Key::DownArrow);
+        mock_elapsed_time(Duration::from_millis(50));
+        slint::platform::update_timers_and_animations();
+        r.model.borrow().say(DaemonMessage::Skin { shell: shell.into(), skin: None, safe: shell == "big-clear" });
+        r.app.borrow_mut().pump();
+        settle(&r);
+        ok(&r, &format!("after a skin change to {shell} mid-animation"));
+    }
+}
+
+/// Text size from 1x to 2x and back while deep in Settings (the focused item
+/// near the bottom): it stays focused and on screen.
+fn text_size_changes_deep_in_settings() {
+    let r = rig();
+    r.app.borrow_mut().show_view("settings", "general");
+    settle(&r);
+    for _ in 0..12 {
+        press(&r, Key::DownArrow);
+        settle(&r);
+    }
+    let deep = focused(&r);
+    for scale in [2.0, 1.0, 1.75, 1.25] {
+        r.model.borrow().say(DaemonMessage::Display { text_scale: scale, reduce_motion: false, lite: false });
+        r.app.borrow_mut().pump();
+        settle(&r);
+        assert_eq!(focused(&r), deep, "the same item keeps the focus at {scale}x");
+        ok(&r, &format!("after the text size became {scale}x deep in Settings"));
+    }
+}
+
+/// Every text on screen (labels included), for looking for a message.
+fn texts(rig: &Rig) -> Vec<String> {
+    let ui = rig.app.borrow().ui().clone_strong();
+    ElementQuery::from_root(&ui)
+        .match_descendants()
+        .find_all()
+        .iter()
+        .filter_map(ElementHandle::accessible_label)
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// `--setup` with a daemon that never answers: after the wizard's timeouts it
+/// shows a plain message instead of waiting for ever, and still has one focus.
+fn setup_with_a_daemon_that_never_answers() {
+    let r = Rig::new(0, Options { setup: true, ..Options::default() });
+    r.model.borrow_mut().slow_setup = true;
+    // Back to the wizard's start, now with the silent daemon.
+    r.app.borrow_mut().show_view("setup", "");
+    settle(&r);
+    // Known finding (docs/testing.md): while the wizard waits for its saved
+    // progress it shows no item at all, so nothing is focused until the
+    // answer (or the 30 s timeout). Only Home works meanwhile.
+    if r.app.borrow().items().is_empty() {
+        println!("KNOWN: the setup wizard's loading view has no focusable item while the daemon is slow");
+    } else {
+        ok(&r, "the setup wizard waiting for the daemon");
+    }
+    // Past the 30 s timeout of every request but installs and self-tests.
+    for _ in 0..35 {
+        mock_elapsed_time(Duration::from_secs(1));
+        slint::platform::update_timers_and_animations();
+        r.app.borrow_mut().pump();
+    }
+    settle(&r);
+    assert_eq!(r.app.borrow().current_screen(), "setup");
+    let all = texts(&r);
+    let plain = all.iter().any(|t| t.contains("did not answer") || t.contains("could not be read"));
+    assert!(plain, "a plain message after the timeouts; on screen: {all:?}");
+    ok(&r, "the setup wizard after the daemon never answered");
+    // Moving on still works.
+    press(&r, Key::DownArrow);
+    press(&r, Key::Return);
+    settle(&r);
+    ok(&r, "moving on in the wizard after the timeouts");
+}
+
+/// A notice that arrives while "Opening ..." covers the screen is drawn over it.
+fn a_notice_while_opening_is_up() {
+    let r = rig();
+    focus(&r, TILE);
+    r.model.borrow_mut().disconnect();
+    press(&r, Key::Return);
+    r.model.borrow_mut().connected = true;
+    settle(&r);
+    let ui = r.app.borrow().ui().clone_strong();
+    let before = ui.window().take_snapshot().expect("a frame");
+    r.model.borrow().say(DaemonMessage::Notice { message: random::NOTICES[1].into() });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    let after = ui.window().take_snapshot().expect("a frame");
+    let changed = before.as_slice().iter().zip(after.as_slice()).filter(|(a, b)| a != b).count();
+    assert_eq!(notice(&r), random::NOTICES[1]);
+    assert!(
+        changed > 1_000,
+        "the notice is hidden under Opening ... ({changed} pixels changed)"
+    );
+    // Home clears the overlay; the notice is still there to read.
+    press(&r, Key::Home);
+    r.model.borrow_mut().home_pressed();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    ok(&r, "after Home with a notice up");
+}

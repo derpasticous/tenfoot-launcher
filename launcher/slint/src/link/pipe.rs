@@ -259,6 +259,30 @@ mod tests {
         assert!(!off.contains("heartbeat"), "{off}");
     }
 
+    /// A new connection (the daemon restarted, or the pipe came back) starts
+    /// with the UI's last `ready`; what was queued while there was no daemon
+    /// (a `launch` pressed meanwhile) is dropped, never sent late.
+    #[test]
+    fn a_new_connection_sends_ready_first_and_drops_what_was_queued() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
+        let text = runtime.block_on(async {
+            let (ui_end, mut daemon_end) = tokio::io::duplex(4096);
+            let (to_daemon, mut queue) = unbounded_channel::<String>();
+            to_daemon.send(line(&UiMessage::Launch { app_id: "stale".into() })).expect("queued");
+            let ready = Mutex::new(Some(line(&UiMessage::Ready { protocol: 1, shell: "living-room".into() })));
+            let beating = AtomicBool::new(false);
+            let alive = Liveness::new();
+            let rule = Beat { every: Duration::from_secs(60), silent_limit: Duration::from_secs(60), ping: answers };
+            let serving = serve(ui_end, &ready, &beating, &alive, &rule, &mut queue, no_messages);
+            let _ = tokio::time::timeout(Duration::from_millis(50), serving).await;
+            let mut out = vec![0u8; 4096];
+            let n = tokio::time::timeout(Duration::from_millis(50), daemon_end.read(&mut out)).await;
+            String::from_utf8_lossy(&out[..n.ok().and_then(Result::ok).unwrap_or(0)]).into_owned()
+        });
+        assert!(text.starts_with("{\"type\":\"ready\""), "{text}");
+        assert!(!text.contains("stale"), "a launch from before the connection was sent: {text}");
+    }
+
     #[test]
     fn a_hung_ui_thread_stops_the_heartbeat() {
         // The connection's fresh answer covers the first 50 ms, then nothing
