@@ -120,7 +120,9 @@ fn pack_file(t: &Tok, pack: &Path) -> Result<PathBuf, String> {
         _ => return Err("expected url(<file in the pack>)".into()),
     };
     let ok_part = |s: &str| {
-        !s.is_empty() && s.len() <= 60 && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b))
+        !s.is_empty()
+            && s.len() <= 60
+            && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b))
     };
     let parts: Vec<&str> = name.split('/').collect();
     let image = [".png", ".jpg", ".jpeg", ".svg", ".webp"].iter().any(|e| name.ends_with(e));
@@ -187,7 +189,8 @@ fn declaration(part: &mut PartStyle, sel: &str, name: &str, value: &[Tok], pack:
             Tok::Func(f, args) if f == "linear-gradient" => gradient(part, args)?,
             t @ (Tok::Url(_) | Tok::Func(..)) => {
                 let path = pack_file(t, pack)?;
-                part.bg_image = Image::load_from_path(&path).map_err(|_| format!("{} cannot be read", path.display()))?;
+                part.bg_image =
+                    Image::load_from_path(&path).map_err(|_| format!("{} cannot be read", path.display()))?;
                 part.set_bg_image = true;
             }
             t => {
@@ -212,12 +215,17 @@ fn declaration(part: &mut PartStyle, sel: &str, name: &str, value: &[Tok], pack:
                 [Tok::Str(s)] => s.clone(),
                 idents => idents
                     .iter()
-                    .map(|t| if let Tok::Ident(i) = t { Ok(i.as_str()) } else { Err("font-family must be one family name") })
+                    .map(|t| {
+                        if let Tok::Ident(i) = t { Ok(i.as_str()) } else { Err("font-family must be one family name") }
+                    })
                     .collect::<Result<Vec<_>, _>>()?
                     .join(" "),
             };
             let found = FONTS.iter().find(|f| f.eq_ignore_ascii_case(&family));
-            part.font_family = found.ok_or_else(|| format!("\"{family}\" is not a bundled font ({})", FONTS.join(", ")))?.to_string().into();
+            part.font_family = found
+                .ok_or_else(|| format!("\"{family}\" is not a bundled font ({})", FONTS.join(", ")))?
+                .to_string()
+                .into();
         }
         "font-size" => {
             let size = length()?;
@@ -255,7 +263,10 @@ fn declaration(part: &mut PartStyle, sel: &str, name: &str, value: &[Tok], pack:
             part.set_opacity = true;
         }
         "box-shadow" => {
-            let t = one().map_err(|_| "box-shadow may only name a prepared picture: url(shadow.png); blurred shadows are not allowed".to_string())?;
+            let t = one().map_err(|_| {
+                "box-shadow may only name a prepared picture: url(shadow.png); blurred shadows are not allowed"
+                    .to_string()
+            })?;
             let path = pack_file(t, pack)
                 .map_err(|e| format!("box-shadow may only name a prepared picture: url(shadow.png) ({e})"))?;
             part.shadow = Image::load_from_path(&path).map_err(|_| format!("{} cannot be read", path.display()))?;
@@ -275,7 +286,11 @@ fn selector(prelude: &[Tok]) -> Result<&'static str, String> {
         [Tok::Delim('.'), Tok::Ident(n), Tok::Colon, Tok::Ident(s)] => format!("{n}:{s}"),
         other => return Err(format!("\"{}\" is not a part name; use one of .{}", describe(other), PARTS.join(", ."))),
     };
-    PARTS.iter().copied().find(|p| *p == text).ok_or_else(|| format!(".{text} is not a part name; use one of .{}", PARTS.join(", .")))
+    PARTS
+        .iter()
+        .copied()
+        .find(|p| *p == text)
+        .ok_or_else(|| format!(".{text} is not a part name; use one of .{}", PARTS.join(", .")))
 }
 
 fn describe(toks: &[Tok]) -> String {
@@ -331,7 +346,10 @@ pub fn parse(css: &str, pack: &Path) -> Result<Sheet, Vec<String>> {
                 continue;
             };
             let value = &decl[2..];
-            if value.windows(2).any(|w| matches!(w, [Tok::Delim('!'), Tok::Ident(i)] if i.eq_ignore_ascii_case("important"))) {
+            if value
+                .windows(2)
+                .any(|w| matches!(w, [Tok::Delim('!'), Tok::Ident(i)] if i.eq_ignore_ascii_case("important")))
+            {
                 problems.push(format!(".{sel} {{ {name} }}: !important is not allowed"));
                 continue;
             }

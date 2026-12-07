@@ -188,6 +188,8 @@ component Chip inherits Rectangle {
     in property <string> label;
     in property <bool> focused;
     property <PartStyle> css: Theme.css-chip;
+    accessible-role: button;
+    accessible-label: label == "" ? "Connected to the internet" : label;
     height: max(3.4 * Theme.rem, row.preferred-height);
     width: row.preferred-width;
     border-radius: css.set-radius ? css.radius * Theme.rem : self.height / 2;
@@ -380,6 +382,10 @@ component Tile {
     property <length> radius: (active && cssf.set-radius ? cssf.radius : css.set-radius ? css.radius : Theme.radius-tile) * Theme.rem;
     property <length> pad: css.set-padding ? css.padding * Theme.rem : Theme.tile-pad;
     property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : data.fg;
+    // UI Automation (AccessKit): a button named after the app.
+    accessible-role: button;
+    accessible-label: data.name;
+    accessible-item-selected: active;
     min-height: max(Theme.tok-tile-height * Theme.rem, inner.preferred-height);
     transform-origin: { x: self.width / 2, y: self.height / 2 };
     transform-scale-x: active ? Theme.focus-scale * 100% : 100%;
@@ -462,9 +468,15 @@ component Tile {
                         colorize: fg;
                     }
                     // A theme pack's own icon: drawn as it is, at the icon size.
-                    if data.kind == 2: Image {
-                        source: data.icon;
-                        image-fit: contain;
+                    if data.kind == 2: Rectangle {
+                        border-radius: 1.1 * Theme.rem;
+                        clip: true;
+                        Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: data.icon;
+                            image-fit: contain;
+                        }
                     }
                 }
             }
@@ -682,6 +694,7 @@ component LivingRoom inherits Rectangle {
                 alignment: start;
                 Chip {
                     icon: network-icon;
+                    accessible-role: text;
                 }
 
                 Chip {
@@ -855,6 +868,8 @@ component BigClear inherits Rectangle {
                                                 color: t.fg;
                                             }
                                             if t.kind == 2: Image {
+                                                width: parent.width;
+                                                height: parent.height;
                                                 source: t.icon;
                                                 image-fit: contain;
                                             }
@@ -999,6 +1014,17 @@ export component AppWindow inherits Window {
         } else if key == "ok" {
             open(active-row < 0 ? "settings" : rows[active-row].tiles[active-col].id);
         }
+    }
+
+    // The focus lives in one FocusScope, so a screen reader hears the focused
+    // item through this polite live region (no per-tile UIA focus yet).
+    Text {
+        width: 0;
+        height: 0;
+        text: "";
+        accessible-role: text;
+        accessible-live-region: polite;
+        accessible-label: shell == 1 ? (line-index < line.length ? line[line-index].name : "") : active-row < 0 ? "Settings" : active-row < rows.length && active-col < rows[active-row].tiles.length ? rows[active-row].tiles[active-col].name : "";
     }
 
     FocusScope {

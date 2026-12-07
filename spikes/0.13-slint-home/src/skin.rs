@@ -67,10 +67,13 @@ fn wallpaper(skin: &SkinV1, folder: &Path, repo: &Path) -> Result<Option<Image>,
         Some(WallpaperRef::Pack(file)) => {
             [folder.join("wallpapers").join(file), folder.join(file)].into_iter().find(|p| p.is_file())
         }
-        Some(WallpaperRef::User(file)) => return Err(format!("user:{file} is not in this prototype; showing the colour")),
+        Some(WallpaperRef::User(file)) => {
+            return Err(format!("user:{file} is not in this prototype; showing the colour"));
+        }
         None => return Err(format!("\"{}\" is not a wallpaper reference", skin.wallpaper.reference)),
     };
-    let path = path.ok_or_else(|| format!("the wallpaper {} is missing; showing the colour", skin.wallpaper.reference))?;
+    let path =
+        path.ok_or_else(|| format!("the wallpaper {} is missing; showing the colour", skin.wallpaper.reference))?;
     Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
 }
 

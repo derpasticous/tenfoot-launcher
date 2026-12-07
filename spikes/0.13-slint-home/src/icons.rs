@@ -50,7 +50,10 @@ pub fn weather(kind: Weather, ink: &WeatherInk) -> String {
     let cloud_at = |base: f64| format!(r#"<path stroke="{t}" d="{}"/>"#, cloud(base));
     let body = match kind {
         Weather::Clear => {
-            format!(r#"<g stroke="{sun}"><circle cx="12" cy="12" r="4.2"/><path d="{}"/></g>"#, rays(12.0, 12.0, 6.8, 9.4, 8))
+            format!(
+                r#"<g stroke="{sun}"><circle cx="12" cy="12" r="4.2"/><path d="{}"/></g>"#,
+                rays(12.0, 12.0, 6.8, 9.4, 8)
+            )
         }
         Weather::PartlyCloudy => format!(
             r#"<g stroke="{sun}"><circle cx="8.4" cy="8" r="3"/><path d="{}"/></g>{}"#,
@@ -58,7 +61,9 @@ pub fn weather(kind: Weather, ink: &WeatherInk) -> String {
             cloud_at(20.0)
         ),
         Weather::Cloudy => cloud_at(18.5),
-        Weather::Rain => format!(r#"{}<path stroke="{rain}" d="M8.6 18l-1 3M12.6 18l-1 3M16.6 18l-1 3"/>"#, cloud_at(15.0)),
+        Weather::Rain => {
+            format!(r#"{}<path stroke="{rain}" d="M8.6 18l-1 3M12.6 18l-1 3M16.6 18l-1 3"/>"#, cloud_at(15.0))
+        }
         Weather::Snow => format!(
             r#"{}<path stroke="{t}" stroke-width="3.2" d="M8 19.2h.01M12 21h.01M16 19.2h.01M10 22.6h.01M14 22.6h.01"/>"#,
             cloud_at(15.0)
@@ -77,7 +82,12 @@ pub fn gear() -> String {
     let mut parts = Vec::new();
     for i in 0..8 {
         let a = f64::from(i) * pitch;
-        parts.extend([pt(7.1, a - pitch * 0.3), pt(9.6, a - pitch * 0.17), pt(9.6, a + pitch * 0.17), pt(7.1, a + pitch * 0.3)]);
+        parts.extend([
+            pt(7.1, a - pitch * 0.3),
+            pt(9.6, a - pitch * 0.17),
+            pt(9.6, a + pitch * 0.17),
+            pt(7.1, a + pitch * 0.3),
+        ]);
     }
     svg(&format!(r#"<path d="M{}z"/><circle cx="12" cy="12" r="2.8"/>"#, parts.join("L")))
 }

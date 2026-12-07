@@ -96,7 +96,8 @@ pub fn living_room_rows(pack: Option<&Path>) -> ModelRc<RowData> {
     let rows: Vec<RowData> = sample_rows()
         .iter()
         .map(|r| {
-            let tiles: Vec<TileData> = r.tiles.iter().filter(|t| t.id != "settings").map(|t| tile(t, pack, false)).collect();
+            let tiles: Vec<TileData> =
+                r.tiles.iter().filter(|t| t.id != "settings").map(|t| tile(t, pack, false)).collect();
             RowData { title: r.title.into(), tiles: ModelRc::from(Rc::new(VecModel::from(tiles))) }
         })
         .collect();
@@ -105,8 +106,10 @@ pub fn living_room_rows(pack: Option<&Path>) -> ModelRc<RowData> {
 
 /// Big & Clear: every tile on one line, each row a group.
 pub fn big_clear_line(pack: Option<&Path>) -> ModelRc<TileData> {
-    let line: Vec<TileData> =
-        sample_rows().iter().flat_map(|r| r.tiles.iter().enumerate().map(|(i, t)| tile(t, pack, i == 0)).collect::<Vec<_>>()).collect();
+    let line: Vec<TileData> = sample_rows()
+        .iter()
+        .flat_map(|r| r.tiles.iter().enumerate().map(|(i, t)| tile(t, pack, i == 0)).collect::<Vec<_>>())
+        .collect();
     ModelRc::from(Rc::new(VecModel::from(line)))
 }
 

@@ -94,7 +94,13 @@ fn corner_scrim() -> Image {
     for (i, px) in buf.make_mut_slice().iter_mut().enumerate() {
         let (x, y) = ((i as u32 % N) as f32 + 0.5, (i as u32 / N) as f32 + 0.5);
         let d = ((x / N as f32).powi(2) + (y / N as f32).powi(2)).sqrt();
-        let a = if d <= 0.72 { 0.7 } else if d >= 1.0 { 0.0 } else { 0.7 * (1.0 - (d - 0.72) / 0.28) };
+        let a = if d <= 0.72 {
+            0.7
+        } else if d >= 1.0 {
+            0.0
+        } else {
+            0.7 * (1.0 - (d - 0.72) / 0.28)
+        };
         *px = Rgba8Pixel { r: 255, g: 255, b: 255, a: (a * 255.0).round() as u8 };
     }
     Image::from_rgba8(buf)
@@ -122,6 +128,9 @@ fn save_png(path: &Path, buf: &SharedPixelBuffer<Rgba8Pixel>) -> Result<(), Stri
     let mut w = enc.write_header().map_err(|e| e.to_string())?;
     w.write_image_data(buf.as_bytes()).map_err(|e| e.to_string())
 }
+
+/// A job to run once, after the first frame.
+type AfterFirst = Rc<RefCell<Option<Box<dyn FnOnce()>>>>;
 
 #[derive(Default)]
 struct Frames {
@@ -161,7 +170,9 @@ fn main() {
         return;
     }
     if let Err(e) = run(a, t0) {
-        eprintln!("MISSING: a window for the home screen ({e})  How to fix: check the graphics driver, or try SLINT_BACKEND=winit-software");
+        eprintln!(
+            "MISSING: a window for the home screen ({e})  How to fix: check the graphics driver, or try SLINT_BACKEND=winit-software"
+        );
         std::process::exit(1);
     }
 }
@@ -176,9 +187,11 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
     if skins.is_empty() {
         skins.push(repo.join("launcher/ui/src/shells/living-room/skin.json"));
     }
-    let settings = Rc::new(RefCell::new(skin::Settings { repo, user_text_scale: a.text, lite: a.lite, css: a.css.clone() }));
+    let settings =
+        Rc::new(RefCell::new(skin::Settings { repo, user_text_scale: a.text, lite: a.lite, css: a.css.clone() }));
 
     let app = AppWindow::new()?;
+    println!("MARK window_created main_ms={}", t0.elapsed().as_millis());
     app.window().set_size(PhysicalSize::new(a.size.0, a.size.1));
     if a.fullscreen {
         app.window().set_fullscreen(true);
@@ -219,6 +232,7 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
         }
     };
     load_skin(&skins[0]);
+    println!("MARK skin_applied main_ms={}", t0.elapsed().as_millis());
     let load_skin = Rc::new(load_skin);
     app.on_cycle_skin({
         let (load_skin, current, skins) = (load_skin.clone(), current.clone(), skins.clone());
@@ -277,12 +291,15 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
     });
 
     let frames = Rc::new(RefCell::new(Frames::default()));
-    let after_first: Rc<RefCell<Option<Box<dyn FnOnce()>>>> = Rc::new(RefCell::new(None));
+    let after_first: AfterFirst = Rc::new(RefCell::new(None));
     let set_notifier = app.window().set_rendering_notifier({
         let (frames, after_first) = (frames.clone(), after_first.clone());
         move |state, _| {
             let mut f = frames.borrow_mut();
             match state {
+                slint::RenderingState::RenderingSetup if !f.first_done => {
+                    println!("MARK renderer_ready main_ms={}", t0.elapsed().as_millis());
+                }
                 slint::RenderingState::BeforeRendering => f.started = Some(Instant::now()),
                 slint::RenderingState::AfterRendering => {
                     let end = Instant::now();
@@ -351,13 +368,18 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
                     }
                     if *m < bench {
                         // Right, right, left, left: across the first row and back.
-                        app.invoke_nav(if (*m / 2) % 2 == 0 { "right".into() } else { "left".into() });
+                        app.invoke_nav(if (*m / 2).is_multiple_of(2) { "right".into() } else { "left".into() });
                         *m += 1;
                         return;
                     }
                     let f = frames.borrow();
                     let render: Vec<f64> = f.frames.iter().map(|(s, e)| (*e - *s).as_secs_f64() * 1e3).collect();
-                    let gaps: Vec<f64> = f.frames.windows(2).map(|w| (w[1].1 - w[0].1).as_secs_f64() * 1e3).filter(|g| *g < 100.0).collect();
+                    let gaps: Vec<f64> = f
+                        .frames
+                        .windows(2)
+                        .map(|w| (w[1].1 - w[0].1).as_secs_f64() * 1e3)
+                        .filter(|g| *g < 100.0)
+                        .collect();
                     let secs = begun.borrow().map(|b| b.elapsed().as_secs_f64()).unwrap_or(0.0);
                     marker(&format!("BENCH moves={bench} frames={} seconds={secs:.2}", f.frames.len()));
                     marker(&format!("BENCH {}", stats("render_cpu", render)));
