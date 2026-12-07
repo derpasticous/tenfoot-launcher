@@ -1380,7 +1380,7 @@ pub struct WinDesktop {
 #[cfg(windows)]
 impl WinDesktop {
     /// In laptop test mode, whether `id` belongs to a process tree the daemon started (apps or the UI).
-    fn may_touch(&self, id: WindowId) -> bool {
+    fn may_touch(&self, id: WindowId, action: &str) -> bool {
         if !self.laptop_test {
             return true;
         }
@@ -1389,7 +1389,9 @@ impl WinDesktop {
         };
         let ours = self.processes.running().iter().any(|app| self.processes.pids(app).contains(&pid));
         if !ours {
-            eprintln!("launcherd: laptop test mode: left window {id:?} (process {pid}) alone");
+            eprintln!(
+                "launcherd: laptop test mode: did NOT {action} window {id:?} (process {pid}); the next line only says what would happen"
+            );
         }
         ours
     }
@@ -1407,12 +1409,12 @@ impl WindowSystem for WinDesktop {
         self.windows.raise(id)
     }
     fn minimize(&mut self, id: WindowId) {
-        if self.may_touch(id) {
+        if self.may_touch(id, "minimize") {
             self.windows.minimize(id)
         }
     }
     fn close(&mut self, id: WindowId) {
-        if self.may_touch(id) {
+        if self.may_touch(id, "close") {
             self.windows.close(id)
         }
     }
