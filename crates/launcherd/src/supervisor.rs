@@ -688,7 +688,9 @@ impl<D: Desktop> Daemon<D> {
     }
 
     fn running_message(&self) -> DaemonMessage {
-        DaemonMessage::Running { app_ids: self.status().running, background: Vec::new() }
+        // Not `self.status()`: that also asks for the session state, which may be slow.
+        let app_ids = self.desk.running().into_iter().filter(|a| a != UI_KEY).collect();
+        DaemonMessage::Running { app_ids, background: Vec::new() }
     }
 
     /// One message from the pipe servers, the input thread or a job.
@@ -1168,6 +1170,15 @@ impl Clock for RealClock {
 pub fn run_loop<D: Desktop>(daemon: &mut Daemon<D>, incoming: &Receiver<Incoming>, clock: &dyn Clock) {
     let mut next_tick = clock.now();
     loop {
+        // What queued up while the loop was busy comes first: a slow step in
+        // the daemon must never count as a missed UI heartbeat.
+        while let Ok(message) = incoming.try_recv() {
+            daemon.handle(message, clock.now());
+            if daemon.exit_requested() {
+                daemon.shutdown();
+                return;
+            }
+        }
         let now = clock.now();
         if now >= next_tick {
             daemon.tick(now);

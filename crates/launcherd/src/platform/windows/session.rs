@@ -20,6 +20,7 @@
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::sync::Mutex;
 
 use launcher_core::protocol::{AutolaunchMethod, AutolaunchStatus, ShellMethod};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE, INVALID_HANDLE_VALUE};
@@ -61,6 +62,11 @@ const SHELL_LAUNCHER_SCRIPT: &str = include_str!("../../../../../scripts/session
 pub struct WindowsSession {
     user: String,
     domain: String,
+    /// The Shell Launcher value from the last `get`, `set` or `remove`. Asking
+    /// Windows means starting PowerShell, which takes 6–7 s on a Dell Wyse 5020:
+    /// the run loop must never wait for that more than once (it blocked the
+    /// heartbeat and the daemon restarted a healthy screen over and over).
+    shell_launcher: Mutex<Option<Result<Option<String>, String>>>,
 }
 
 impl Default for WindowsSession {
@@ -68,6 +74,7 @@ impl Default for WindowsSession {
         WindowsSession {
             user: std::env::var("USERNAME").unwrap_or_default(),
             domain: std::env::var("USERDOMAIN").unwrap_or_default(),
+            shell_launcher: Mutex::new(None),
         }
     }
 }
@@ -182,14 +189,16 @@ impl SessionControl for WindowsSession {
             ShellMethod::WinlogonUser => reg_get(HKEY_CURRENT_USER, WINLOGON_USER, "Shell"),
             ShellMethod::ShellLauncher if !shell_launcher_available() => Ok(None),
             ShellMethod::ShellLauncher => {
-                let value = run_shell_launcher("get", "")?;
-                Ok(Some(value).filter(|v| !v.is_empty()))
+                let mut cached = self.shell_launcher.lock().unwrap_or_else(|e| e.into_inner());
+                cached
+                    .get_or_insert_with(|| run_shell_launcher("get", "").map(|v| Some(v).filter(|v| !v.is_empty())))
+                    .clone()
             }
         }
     }
 
     fn set_shell(&mut self, method: ShellMethod, command: Option<&str>) -> Result<(), String> {
-        match (method, command) {
+        let result = match (method, command) {
             (ShellMethod::WinlogonUser, Some(c)) => reg_set(HKEY_CURRENT_USER, WINLOGON_USER, "Shell", c),
             (ShellMethod::WinlogonUser, None) => reg_delete(HKEY_CURRENT_USER, WINLOGON_USER, "Shell"),
             (ShellMethod::ShellLauncher, _) if !shell_launcher_available() => {
@@ -197,7 +206,13 @@ impl SessionControl for WindowsSession {
             }
             (ShellMethod::ShellLauncher, Some(c)) => run_shell_launcher("set", c).map(|_| ()),
             (ShellMethod::ShellLauncher, None) => run_shell_launcher("remove", "").map(|_| ()),
+        };
+        if method == ShellMethod::ShellLauncher {
+            // A change that worked is the new value; after a refusal, Windows is asked again.
+            let known = result.as_ref().ok().map(|()| Ok(command.map(str::to_owned)));
+            *self.shell_launcher.get_mut().unwrap_or_else(|e| e.into_inner()) = known;
         }
+        result
     }
 }
 
