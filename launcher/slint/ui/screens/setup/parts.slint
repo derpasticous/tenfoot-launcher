@@ -3,7 +3,7 @@
 // the core's (Focusable); nothing here draws focus.
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
+import { Focusable, TextField } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
@@ -171,8 +171,12 @@ export component ChoiceCard inherits Focusable {
 export component ChoiceGrid inherits HorizontalLayout {
     in property <[SetupChoice]> choices;
     in property <bool> wide;
-    property <length> cell: root.wide ? SetupTokens.choice-wide-width : SetupTokens.choice-min-width * max(1, Tokens.text-scale);
-    property <int> columns: max(1, floor((SetupTokens.page-width + SetupTokens.gap) / (root.cell + SetupTokens.gap)));
+    // Cells grow with the text, so large text gets fewer cards on a row;
+    // wide cards then share the row, so each stays short enough for the
+    // wizard's scrolling body.
+    property <length> min-cell: (root.wide ? SetupTokens.choice-wide-width : SetupTokens.choice-min-width) * max(1, Tokens.text-scale);
+    property <int> columns: max(1, floor((SetupTokens.page-width + SetupTokens.gap) / (root.min-cell + SetupTokens.gap)));
+    property <length> cell: root.wide ? (SetupTokens.page-width + SetupTokens.gap) / root.columns - SetupTokens.gap : root.min-cell;
     alignment: start;
     GridLayout {
         spacing: SetupTokens.gap;
@@ -230,24 +234,31 @@ export component AddressKeyboard inherits VerticalLayout {
     if root.hint != "": BodyText {
         text: root.hint;
     }
+    // The address so far. A real keyboard types into it (letters anywhere on
+    // the keyboard; Space and Backspace while it has the focus).
     HorizontalLayout {
         alignment: start;
-        Rectangle {
+        TextField {
+            fid: root.prefix + "-typed";
+            label: "Server address" + (root.typed == "" ? "" : ": " + root.typed);
+            radius: Tokens.radius-card;
             min-width: SetupTokens.choice-wide-width;
-            border-radius: Tokens.radius-card;
-            border-width: SetupTokens.border;
-            border-color: Tokens.color-text-muted;
-            background: Tokens.color-surface-strong;
-            HorizontalLayout {
-                padding-left: SetupTokens.typed-pad-x;
-                padding-right: SetupTokens.typed-pad-x;
-                padding-top: SetupTokens.typed-pad-y;
-                padding-bottom: SetupTokens.typed-pad-y;
-                Label {
-                    text: root.typed == "" ? " " : root.typed;
-                    font-size: Tokens.font-size-label;
-                    font-weight: Tokens.font-weight-strong;
-                    wrap: char-wrap;
+            Rectangle {
+                border-radius: Tokens.radius-card;
+                border-width: SetupTokens.border;
+                border-color: Tokens.color-text-muted;
+                background: Tokens.color-surface-strong;
+                HorizontalLayout {
+                    padding-left: SetupTokens.typed-pad-x;
+                    padding-right: SetupTokens.typed-pad-x;
+                    padding-top: SetupTokens.typed-pad-y;
+                    padding-bottom: SetupTokens.typed-pad-y;
+                    Label {
+                        text: root.typed == "" ? " " : root.typed;
+                        font-size: Tokens.font-size-label;
+                        font-weight: Tokens.font-weight-strong;
+                        wrap: char-wrap;
+                    }
                 }
             }
         }

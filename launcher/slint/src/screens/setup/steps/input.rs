@@ -4,7 +4,10 @@
 //!
 //! While a test listens, the daemon is in test mode (`inputTest {on}`) and
 //! sends every press as `setupEvent rawPress`: that is the only thing the
-//! test reads. The window's own keys are never used for the mapping.
+//! test reads. The core captures the input meanwhile (`Ctx::capture_input`):
+//! no key and no daemon `input` acts, so OK and Back are recorded instead of
+//! choosing or leaving. Home still acts (it ends the capture and opens the
+//! list of steps); a click still stops the test.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -81,6 +84,12 @@ fn summary(results: Option<&BTreeMap<String, String>>) -> String {
     }
 }
 
+/// The daemon leaves test mode and the keys act again.
+fn stop_listening(w: &mut Wiz) {
+    w.request(SetupRequest::InputTest { on: false });
+    w.ctx.capture_input(false);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Listen,
@@ -141,6 +150,7 @@ impl Input {
     fn start_test(&mut self, w: &mut Wiz, device: InputDevice) {
         if device.kind != InputDeviceKind::Mouse {
             w.request(SetupRequest::InputTest { on: true });
+            w.ctx.capture_input(true);
         }
         self.testing = Some(Test {
             device,
@@ -173,7 +183,7 @@ impl Input {
     fn finish(&mut self, w: &mut Wiz) {
         let Some(t) = self.testing.take() else { return };
         if t.device.kind != InputDeviceKind::Mouse {
-            w.request(SetupRequest::InputTest { on: false });
+            stop_listening(w);
         }
         if !t.map.is_empty() {
             w.request(SetupRequest::SaveInputMap { device_id: t.device.id.clone(), map: t.map.clone() });
@@ -217,15 +227,11 @@ impl Step for Input {
                 self.devices = None;
                 self.find(w);
             }
+            // Only a click reaches it while a button test listens (the capture).
             "input-stop" => {
                 let Some(t) = &self.testing else { return };
-                // While a button test listens, OK is a press to record: only a
-                // click (a mouse in use) stops it.
-                if t.device.kind != InputDeviceKind::Mouse && !w.pointer() {
-                    return;
-                }
                 if t.device.kind != InputDeviceKind::Mouse {
-                    w.request(SetupRequest::InputTest { on: false });
+                    stop_listening(w);
                 }
                 let id = t.device.id.clone();
                 self.testing = None;
@@ -294,11 +300,6 @@ impl Step for Input {
         }
     }
 
-    // A Back press during a test is recorded by the daemon, not acted on.
-    fn back(&mut self, _w: &mut Wiz) -> bool {
-        self.testing.is_some()
-    }
-
     fn footer(&self) -> bool {
         self.testing.is_none()
     }
@@ -309,7 +310,7 @@ impl Step for Input {
 
     // Leaving the step mid-test must not leave the daemon in test mode.
     fn leave(&mut self, w: &mut Wiz) {
-        w.request(SetupRequest::InputTest { on: false });
+        stop_listening(w);
     }
 
     fn can_next(&self, _p: &Progress) -> bool {

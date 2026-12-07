@@ -8,7 +8,9 @@
 //! Views: every step id, and "overview" (the list of steps, the wizard's
 //! home). "" (the start) loads the saved progress and resumes. Back goes to
 //! the previous step, unless the step uses it (a sub-list, the second code
-//! entry); the list of steps goes back to the step.
+//! entry); the list of steps goes back to the step. Home opens the list of
+//! steps from anywhere in the wizard, with the focus on its first item (on
+//! the list itself it only moves the focus there), as React's `onHome`.
 //!
 //! Focus ids: the footer's `<step>-next`, `<step>-skip`, `<step>-back`; the
 //! list's `overview-continue`, `overview-<step>`, `overview-leave`; each
@@ -40,6 +42,8 @@ pub const VIEWS: &[&str] =
 
 /// The core's back handler for the whole wizard (Back never closes it).
 const BACK_KEY: &str = "wizard";
+/// The list of steps' first item, where Home puts the focus.
+const OVERVIEW_FIRST: &str = "overview-continue";
 /// A screen for adding your own apps, opened after setup when chosen (not in the rebuild yet).
 const ADD_APP_SCREEN: &str = "add-app";
 
@@ -67,6 +71,8 @@ struct Setup {
     ready_at_start: bool,
     next_shown: bool,
     scroll: f32,
+    /// Home while the progress loads: the list of steps opens once it is there.
+    overview_after_load: bool,
 }
 
 impl Default for Setup {
@@ -82,6 +88,7 @@ impl Default for Setup {
             ready_at_start: true,
             next_shown: true,
             scroll: 0.0,
+            overview_after_load: false,
         }
     }
 }
@@ -248,7 +255,7 @@ impl Setup {
         }
         // Saved at once, as React's effect does after loading.
         self.save(ctx);
-        if self.progress.finished_at.is_some() {
+        if self.progress.finished_at.is_some() || std::mem::take(&mut self.overview_after_load) {
             self.open_overview(ctx);
         } else {
             self.resumed = !self.progress.steps.is_empty();
@@ -436,6 +443,7 @@ impl Screen for Setup {
         self.load_error = false;
         self.resumed = false;
         self.scroll = 0.0;
+        self.overview_after_load = false;
         // The mouse test hears every pointer move through the run loop.
         let queue = self.io.queue.clone();
         ctx.ui.global::<SetupState>().on_mouse_moved(move || wiz::later(&queue, Duration::ZERO, Local::MouseMoved));
@@ -515,9 +523,28 @@ impl Screen for Setup {
         }
     }
 
+    fn home(&mut self, ctx: &mut Ctx) -> bool {
+        match self.view {
+            View::Loading => self.overview_after_load = true,
+            View::Step => self.open_overview(ctx),
+            View::Overview => {
+                self.scroll = 0.0;
+                ctx.ui.global::<SetupState>().set_scroll(0.0);
+            }
+        }
+        ctx.focus_item(OVERVIEW_FIRST);
+        true
+    }
+
     fn action(&mut self, ctx: &mut Ctx, action: Action) {
         if let Some(d) = digit_of(action) {
             self.with_step(ctx, |s, w| s.digit(w, d));
+        }
+    }
+
+    fn text(&mut self, ctx: &mut Ctx, text: &str) {
+        if self.view == View::Step {
+            self.with_step(ctx, |s, w| s.text(w, text));
         }
     }
 

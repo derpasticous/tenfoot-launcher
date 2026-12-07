@@ -45,6 +45,8 @@ pub trait Step {
         false
     }
     fn digit(&mut self, _w: &mut Wiz, _digit: u8) {}
+    /// Text from a real keyboard (`Screen::text`: a character, or `BACKSPACE`).
+    fn text(&mut self, _w: &mut Wiz, _text: &str) {}
     /// Next shows only once the step has what it needs (Skip is always there).
     fn can_next(&self, _p: &Progress) -> bool {
         true

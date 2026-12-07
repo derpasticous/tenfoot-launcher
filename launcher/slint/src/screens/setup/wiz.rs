@@ -181,11 +181,6 @@ impl Wiz<'_, '_> {
     pub fn focused(&self) -> String {
         self.ctx.ui.global::<Focus>().get_focused().to_string()
     }
-
-    /// A mouse is in use (the core's pointer mode).
-    pub fn pointer(&self) -> bool {
-        self.ctx.ui.global::<Focus>().get_pointer()
-    }
 }
 
 /// Items a late list may take the focus from (`yieldFocus` in React).
