@@ -30,6 +30,8 @@ const WEATHER_EVERY: Duration = Duration::from_secs(30 * 60);
 const NOTICE_FOR: Duration = Duration::from_secs(6);
 /// Commands a screen may chain in one go (a guard against loops).
 const MAX_COMMAND_ROUNDS: usize = 16;
+/// The startup code screen (config.json `codeAsks.onStartup`).
+const LOCK: &str = "lock";
 
 /// How the window starts (from the command line, or a test).
 #[derive(Clone, Debug, Default)]
@@ -158,9 +160,16 @@ impl App {
         if let Some(c) = &config {
             display = Display { text_scale: c.text_scale, reduce_motion: c.reduce_motion, lite: c.lite };
         }
+        // Offline (`--sample`, tests) the code is the preview's, as if set in setup.
+        let admin_code_hash = match &config {
+            Some(c) => c.admin_code_hash.clone(),
+            None if options.offline => Some(launcher_core::admin::hash_code_with_salt(screens::OFFLINE_CODE, "0ff1")),
+            None => None,
+        };
         let shared = Shared {
             home: home.clone(),
-            admin_code_hash: config.as_ref().and_then(|c| c.admin_code_hash.clone()),
+            admin_code_hash,
+            code_asks: config.as_ref().map(|c| c.code_asks).unwrap_or_default(),
             offline: options.offline,
             safe_theme: options.safe_theme,
             display,
@@ -279,11 +288,22 @@ impl App {
         if self.options.setup {
             self.open("setup", "");
         }
+        self.lock_at_startup();
         self.refresh_focus(true);
         self.link.send(&UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: self.shared.home.clone() });
         self.pump();
         if self.options.manage_window {
             self.start_timers();
+        }
+    }
+
+    /// config.json `codeAsks.onStartup`: Tenfoot starts on the code screen
+    /// (`lock`), over everything, until the code is typed right once. Typing
+    /// the code anywhere counts (`Command::CodeEntered`), so turning the
+    /// switch on later never locks the running session.
+    fn lock_at_startup(&mut self) {
+        if self.shared.gate().startup_locked() && !self.stack.contains(&LOCK) {
+            self.open(LOCK, "");
         }
     }
 
@@ -445,6 +465,22 @@ impl App {
             return;
         }
         self.refresh_focus(false);
+        if matches!(action, Action::Up | Action::Down | Action::Left | Action::Right)
+            && let Some(from) = self.core.focused().map(str::to_owned)
+        {
+            let top = self.top();
+            let mut to = None;
+            self.run_screen(top, |s, ctx| to = s.arrow(ctx, &from, action));
+            if let Some(to) = to
+                && to != from
+                && self.core.focus(&to)
+            {
+                self.focus_moved();
+                self.refresh_focus(false);
+                self.pump();
+                return;
+            }
+        }
         match self.core.handle(action) {
             Outcome::None => {}
             Outcome::Moved => self.focus_moved(),
@@ -452,14 +488,16 @@ impl App {
                 let top = self.top();
                 self.run_screen(top, |s, ctx| s.select(ctx, &id));
             }
-            Outcome::Back(Some(handler)) => {
-                if let Some(id) = screens::find(&handler.screen).map(|d| d.id) {
-                    self.run_screen(id, |s, ctx| s.back(ctx, &handler.key));
-                }
-            }
-            Outcome::Back(None) => {
-                if self.stack.len() > 1 {
-                    self.close();
+            // A sub-view's Back belongs to the screen on top; a screen
+            // underneath (the start-up code screen under Settings) keeps its
+            // handler until it is on top again.
+            Outcome::Back(_) => {
+                let top = self.top();
+                let key = self.core.back_handlers().iter().rev().find(|h| h.screen == top).map(|h| h.key.clone());
+                match key {
+                    Some(key) => self.run_screen(top, |s, ctx| s.back(ctx, &key)),
+                    None if self.stack.len() > 1 => self.close(),
+                    None => {}
                 }
             }
             Outcome::Home => {
@@ -716,6 +754,11 @@ impl App {
                 Command::Notice(text) => self.show_notice(&text),
                 Command::Capture(on) => self.captured = on.then_some(from),
                 Command::RequestText(request) => text = Some(request),
+                Command::CodeEntered => {
+                    self.shared.visit_ok = true;
+                    self.shared.startup_unlocked = true;
+                }
+                Command::CodeChanged(hash) => self.shared.admin_code_hash = hash,
             }
         }
         if let Some(id) = focus {
@@ -772,6 +815,10 @@ impl App {
         if self.captured == Some(leaving) {
             self.captured = None;
         }
+        if self.stack.len() == 1 {
+            // Back on the home screen: the next visit asks for the code again.
+            self.shared.visit_ok = false;
+        }
         let top = self.top();
         self.reset_scroll();
         self.show_screen(top);
@@ -792,6 +839,8 @@ impl App {
                 }
             }
         }
+        // On the home screen: the next visit asks for the code again.
+        self.shared.visit_ok = false;
         let home = self.home_id();
         if self.stack.first() != Some(&home) {
             self.stack = vec![home];
@@ -1233,10 +1282,13 @@ impl App {
                 self.shared.network = Some(status.clone());
                 data::show_network(&self.ui, Some(status));
             }
-            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets } => {
+            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
                 self.shared.keyboard = *on_screen_keyboard;
                 self.shared.home_widgets = home_widgets.clone();
+                self.shared.code_asks = *code_asks;
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                // config.json could not be read at the start: the daemon's word decides.
+                self.lock_at_startup();
             }
             _ => {}
         }

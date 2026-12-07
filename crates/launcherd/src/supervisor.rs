@@ -850,8 +850,8 @@ impl<D: Desktop> Daemon<D> {
                     ..JobDone::default()
                 });
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
-                self.ui_settings(on_screen_keyboard, home_widgets)
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
+                self.ui_settings(on_screen_keyboard, home_widgets, code_asks)
             }
             UiMessage::Buttons(request) => {
                 let (reply, changed) = crate::input::map::buttons_request(&self.opts.paths, &request);

@@ -1,4 +1,4 @@
-// The setup wizard (launcher/ui/src/setup/): nine steps and the list of
+// The setup wizard (launcher/ui/src/setup/): eleven steps and the list of
 // steps (the wizard's home). Each step's body is in steps/; the Rust side is
 // src/screens/setup/.
 //
@@ -14,6 +14,8 @@ import { SetupTokens } from "tokens.slint";
 import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice } from "state.slint";
 import { StatusLines, SetupButton } from "parts.slint";
 import { WelcomeBody } from "steps/welcome.slint";
+import { CodeAsksBody } from "steps/code_asks.slint";
+import { TextSizeBody } from "steps/text_size.slint";
 import { SystemBody } from "steps/system.slint";
 import { InputBody } from "steps/input.slint";
 import { WeatherBody } from "steps/weather.slint";
@@ -86,11 +88,6 @@ export component SetupScreen inherits Rectangle {
                 font-size: Tokens.font-size-display;
                 font-weight: Tokens.font-weight-strong;
             }
-
-            for line in SetupState.intro: Label {
-                text: line;
-                max-width: SetupTokens.text-measure;
-            }
         }
 
         body := Rectangle {
@@ -104,7 +101,20 @@ export component SetupScreen inherits Rectangle {
                 height: self.preferred-height;
                 padding: root.ring;
                 alignment: start;
+                // The step's introduction scrolls with its body, so at the
+                // largest text sizes the header stays small and the body keeps
+                // room for its choices.
+                if SetupState.title != "" && SetupState.intro.length > 0: VerticalLayout {
+                    padding-bottom: SetupTokens.gap;
+                    spacing: SetupTokens.line-gap;
+                    for line in SetupState.intro: Label {
+                        text: line;
+                        max-width: SetupTokens.text-measure;
+                    }
+                }
                 if SetupState.view == "welcome": WelcomeBody { }
+                if SetupState.view == "codeAsks": CodeAsksBody { }
+                if SetupState.view == "textSize": TextSizeBody { }
                 if SetupState.view == "system": SystemBody { }
                 if SetupState.view == "input": InputBody { }
                 if SetupState.view == "weather": WeatherBody { }

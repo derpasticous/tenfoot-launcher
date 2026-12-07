@@ -2,6 +2,7 @@
 //! Digits come from the remote's number buttons or the on-screen pad; the
 //! daemon hashes and stores the code (`setAdminCode`).
 
+use launcher_core::admin::Guarded;
 use launcher_core::protocol::SetupRequest;
 use serde_json::Value;
 
@@ -13,6 +14,9 @@ const CODE_LENGTH: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
+    /// The code set before: typed first, before a new one (changing the code
+    /// always asks for it, `Guarded::CodeSettings`).
+    Current,
     First,
     Again,
     Saving,
@@ -33,7 +37,18 @@ impl Welcome {
     }
 
     fn entering(&self) -> bool {
-        matches!(self.phase, Phase::First | Phase::Again)
+        matches!(self.phase, Phase::Current | Phase::First | Phase::Again)
+    }
+
+    /// "Choose a different code": the code set before is asked for first.
+    fn change(&mut self, w: &mut Wiz) {
+        if w.ctx.needs_code(Guarded::CodeSettings) {
+            self.typed.clear();
+            self.message = None;
+            self.phase = Phase::Current;
+        } else {
+            self.restart(None);
+        }
     }
 
     fn restart(&mut self, why: Option<&str>) {
@@ -46,6 +61,15 @@ impl Welcome {
     /// A full code was entered: remember it, or compare and save it.
     fn complete(&mut self, w: &mut Wiz) {
         let code = std::mem::take(&mut self.typed);
+        if self.phase == Phase::Current {
+            if w.ctx.code_is_right(&code) {
+                w.ctx.code_entered();
+                self.restart(None);
+            } else {
+                self.message = Some("That code is not right. Please try again.".into());
+            }
+            return;
+        }
         if self.phase == Phase::First {
             self.first = code;
             self.message = None;
@@ -75,7 +99,7 @@ impl Welcome {
 impl Step for Welcome {
     fn select(&mut self, w: &mut Wiz, item: &str) {
         match item {
-            "code-change" => self.restart(None),
+            "code-change" => self.change(w),
             "code-clear" => self.typed.clear(),
             "code-delete" => {
                 self.typed.pop();
@@ -94,11 +118,15 @@ impl Step for Welcome {
     }
 
     fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
-        if !matches!(request, SetupRequest::SetAdminCode { .. }) || self.phase != Phase::Saving {
+        let SetupRequest::SetAdminCode { code } = request else { return };
+        if self.phase != Phase::Saving {
             return;
         }
         match result {
             Ok(_) => {
+                // The gate knows at once; whoever chose it needs not type it again in this visit.
+                w.ctx.code_changed(Some(code));
+                w.ctx.code_entered();
                 w.update(|p| p.admin_code_set = true);
                 self.typed.clear();
                 self.message = None;
@@ -108,13 +136,19 @@ impl Step for Welcome {
         }
     }
 
-    // Back during the second entry starts the code again.
+    // Back during the second entry starts the code again; during the current
+    // code's entry it keeps the code as it is.
     fn back(&mut self, _w: &mut Wiz) -> bool {
-        if self.phase == Phase::Again {
-            self.restart(None);
-            return true;
+        match self.phase {
+            Phase::Again => self.restart(None),
+            Phase::Current => {
+                self.typed.clear();
+                self.message = None;
+                self.phase = Phase::Saved;
+            }
+            _ => return false,
         }
-        false
+        true
     }
 
     fn can_next(&self, _p: &Progress) -> bool {
@@ -133,10 +167,10 @@ impl Step for Welcome {
         };
         s.state.set_code_phase(phase.into());
         s.state.set_code_typed(self.typed.len() as i32);
-        let prompt = if self.phase == Phase::Again {
-            "Enter the same code again."
-        } else {
-            "Enter a code with the number buttons."
+        let prompt = match self.phase {
+            Phase::Again => "Enter the same code again.",
+            Phase::Current => "First enter the code you have now.",
+            _ => "Enter a code with the number buttons.",
         };
         s.state.set_code_prompt(prompt.into());
         let mut lines = Vec::new();

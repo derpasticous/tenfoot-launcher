@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::admin::CodeAsks;
 use crate::apps::{AppEntry, RowsFile};
 use crate::browsers::{BrowserKind, H264Method};
 
@@ -43,7 +44,7 @@ pub struct Config {
     pub admin_code_hash: Option<String>,
     /// Plan §4.6 lock: swallow keys that leave TV mode.
     pub kiosk_lock: bool,
-    /// The owner's text size from setup or settings: 1.0, 1.25 or 1.5. The
+    /// The owner's text size from setup or settings, one of [`TEXT_SCALES`]. The
     /// skin's own `textScale` multiplies it (`--user-text-scale`).
     pub text_scale: f64,
     /// Unix seconds of the first run of the setup wizard (set once by the daemon).
@@ -65,6 +66,8 @@ pub struct Config {
     /// The widgets on each shell's home screen, by shell id. A shell that is
     /// not here shows its own defaults.
     pub home_widgets: HomeWidgets,
+    /// What the settings code protects (`admin::CodeAsks`; the five switches).
+    pub code_asks: CodeAsks,
 }
 
 /// Which on-screen keyboard opens when a screen asks for text (added on
@@ -124,12 +127,26 @@ pub fn clean_home_widgets(widgets: HomeWidgets) -> HomeWidgets {
         .collect()
 }
 
-/// Text sizes the owner can choose.
-pub const TEXT_SCALES: [f64; 3] = [1.0, 1.25, 1.5];
+/// Text sizes the owner can choose, smallest first (owner, 7 December 2026:
+/// smaller for a monitor at a desk, larger for a far couch). Below 1 the type
+/// tokens keep every label at the readable floor (`Tokens.font-size-floor`).
+pub const TEXT_SCALES: [f64; 8] = [0.75, 0.85, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0];
 
-/// The nearest allowed text size.
+/// The nearest allowed text size (1 for a value that is not a number).
 pub fn snap_text_scale(value: f64) -> f64 {
+    if !value.is_finite() {
+        return 1.0;
+    }
     TEXT_SCALES.into_iter().min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs())).unwrap_or(1.0)
+}
+
+/// The next allowed size up (`bigger`) or down from `value`, staying at the
+/// ends (the Bigger and Smaller buttons).
+pub fn step_text_scale(value: f64, bigger: bool) -> f64 {
+    let now = snap_text_scale(value);
+    let at = TEXT_SCALES.iter().position(|s| *s == now).unwrap_or(2);
+    let next = if bigger { (at + 1).min(TEXT_SCALES.len() - 1) } else { at.saturating_sub(1) };
+    TEXT_SCALES[next]
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -244,6 +261,7 @@ impl Default for Config {
             help: HelpConfig::default(),
             on_screen_keyboard: OnScreenKeyboard::Tenfoot,
             home_widgets: HomeWidgets::new(),
+            code_asks: CodeAsks::default(),
         }
     }
 }
@@ -454,6 +472,71 @@ mod tests {
         let (apps, broken) = paths.load_apps().unwrap();
         assert!(apps.is_empty() && broken.is_empty());
         assert_eq!(paths.load_rows(&apps).unwrap().rows[0].apps.len(), 0);
+    }
+
+    /// A config.json from before the switches and the wider text range.
+    #[test]
+    fn older_config_reads_with_the_new_defaults() {
+        let old = r#"{"schema":1,"adminCodeHash":"sha256:00:11","textScale":1.5,"onScreenKeyboard":"off"}"#;
+        let c: Config = serde_json::from_str(old).unwrap();
+        assert_eq!(c.code_asks, CodeAsks::default());
+        assert_eq!(c.text_scale, 1.5, "an old size keeps its value");
+        assert_eq!(snap_text_scale(c.text_scale), 1.5);
+        assert_eq!(snap_text_scale(1.25), 1.25);
+        let some: Config = serde_json::from_str(r#"{"codeAsks":{"onStartup":true,"look":false}}"#).unwrap();
+        assert_eq!(some.code_asks, CodeAsks { on_startup: true, look: false, ..CodeAsks::default() });
+    }
+
+    #[test]
+    fn text_steps_walk_the_whole_range() {
+        let mut s = 0.75;
+        let mut seen = vec![s];
+        while s < 2.0 {
+            s = step_text_scale(s, true);
+            seen.push(s);
+        }
+        assert_eq!(seen, TEXT_SCALES.to_vec());
+        assert_eq!(step_text_scale(2.0, true), 2.0);
+        assert_eq!(step_text_scale(0.75, false), 0.75);
+        assert_eq!(snap_text_scale(f64::NAN), 1.0);
+    }
+
+    proptest::proptest! {
+        /// Snapping gives an allowed size, keeps an allowed size, and is the nearest.
+        #[test]
+        fn snap_is_nearest_and_stable(v in -10.0f64..10.0) {
+            let s = snap_text_scale(v);
+            proptest::prop_assert!(TEXT_SCALES.contains(&s));
+            proptest::prop_assert_eq!(snap_text_scale(s), s);
+            for t in TEXT_SCALES {
+                proptest::prop_assert!((s - v).abs() <= (t - v).abs() + 1e-12);
+            }
+        }
+
+        /// Bigger then Smaller (away from the ends) comes back; a step moves one place.
+        #[test]
+        fn steps_are_one_place(i in 0usize..8, bigger: bool) {
+            let s = TEXT_SCALES[i];
+            let next = step_text_scale(s, bigger);
+            let j = TEXT_SCALES.iter().position(|t| *t == next).unwrap();
+            let want = if bigger { (i + 1).min(7) } else { i.saturating_sub(1) };
+            proptest::prop_assert_eq!(j, want);
+            if j != i {
+                proptest::prop_assert_eq!(step_text_scale(next, !bigger), s);
+            }
+        }
+
+        /// The UI settings survive a config.json round trip.
+        #[test]
+        fn config_round_trip(settings: bool, apps: bool, wifi: bool, look: bool, startup: bool, i in 0usize..8) {
+            let c = Config {
+                code_asks: CodeAsks { settings, adding_apps: apps, wifi_changes: wifi, look, on_startup: startup },
+                text_scale: TEXT_SCALES[i],
+                ..Config::default()
+            };
+            let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+            proptest::prop_assert_eq!(back, c);
+        }
     }
 
     #[test]

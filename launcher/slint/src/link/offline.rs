@@ -72,6 +72,8 @@ pub struct OfflineLink {
     /// config.json's `onScreenKeyboard` and `homeWidgets`, as the daemon keeps them.
     keyboard: OnScreenKeyboard,
     widgets: HomeWidgets,
+    /// config.json's `codeAsks` (what the settings code protects).
+    code_asks: launcher_core::admin::CodeAsks,
     /// `input.json` in memory (the Buttons screen).
     buttons: InputFile,
 }
@@ -123,6 +125,7 @@ impl OfflineLink {
             wifi: sample_wifi(),
             keyboard: OnScreenKeyboard::default(),
             widgets: HomeWidgets::new(),
+            code_asks: launcher_core::admin::CodeAsks::default(),
             buttons: InputFile::default(),
         }
     }
@@ -159,7 +162,11 @@ impl OfflineLink {
     }
 
     fn ui_settings(&self) -> DaemonMessage {
-        DaemonMessage::UiSettings { on_screen_keyboard: self.keyboard, home_widgets: self.widgets.clone() }
+        DaemonMessage::UiSettings {
+            on_screen_keyboard: self.keyboard,
+            home_widgets: self.widgets.clone(),
+            code_asks: self.code_asks,
+        }
     }
 
     fn answer(&self, message: DaemonMessage) {
@@ -335,9 +342,12 @@ impl DaemonLink for OfflineLink {
                 self.answer(DaemonMessage::Network { status: Self::network_status() });
                 self.answer(self.ui_settings());
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
                 if let Some(keyboard) = on_screen_keyboard {
                     self.keyboard = *keyboard;
+                }
+                if let Some(asks) = code_asks {
+                    self.code_asks = *asks;
                 }
                 if let Some(widgets) = home_widgets {
                     self.widgets.extend(widgets.clone());

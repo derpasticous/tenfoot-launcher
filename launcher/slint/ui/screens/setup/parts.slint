@@ -4,7 +4,7 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
-import { TextRow } from "../../core/controls.slint";
+import { ControlTokens, TextRow } from "../../core/controls.slint";
 import { Label } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
@@ -176,7 +176,9 @@ export component ChoiceGrid inherits HorizontalLayout {
     // wide cards then share the row, so each stays short enough for the
     // wizard's scrolling body.
     property <length> min-cell: (root.wide ? SetupTokens.choice-wide-width : SetupTokens.choice-min-width) * max(1, Tokens.text-scale);
-    property <int> columns: max(1, floor((SetupTokens.page-width + SetupTokens.gap) / (root.min-cell + SetupTokens.gap)));
+    // At the largest sizes (1.75x, 2x) one wide card a row: side by side, one
+    // would be taller than the body.
+    property <int> columns: root.wide && Tokens.text-scale > ControlTokens.stack-above-scale ? 1 : max(1, floor((SetupTokens.page-width + SetupTokens.gap) / (root.min-cell + SetupTokens.gap)));
     property <length> cell: root.wide ? (SetupTokens.page-width + SetupTokens.gap) / root.columns - SetupTokens.gap : root.min-cell;
     alignment: start;
     GridLayout {

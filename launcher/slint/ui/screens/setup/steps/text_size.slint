@@ -1,0 +1,55 @@
+// Step 3: "Can you read this from your seat?" A sample of the home screen's
+// words over Bigger and Smaller; each press changes the size at once (the
+// daemon's `display`), so the whole wizard is the live preview.
+
+import { Tokens } from "../../../tokens.slint";
+import { Label } from "../../../core/widgets.slint";
+import { StepperRow } from "../../../core/controls.slint";
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StepHeading } from "../parts.slint";
+
+export component TextSizeBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StepHeading {
+        text: "Can you read this from your seat?";
+    }
+
+    // The sample: a title, a line and a small label, as the home screen has them.
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        accessible-role: none;
+        VerticalLayout {
+            padding: SetupTokens.row-pad-x;
+            spacing: SetupTokens.line-gap;
+            Label {
+                text: "Films and shows";
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            Label {
+                text: "Choose an app with the arrows and press OK to open it.";
+                font-size: Tokens.font-size-body;
+            }
+
+            Label {
+                text: "Sunny, 18° · 7:30 in the evening";
+                font-size: Tokens.font-size-small;
+                color: Tokens.color-text-muted;
+            }
+        }
+    }
+
+    StepperRow {
+        text: "Text size";
+        value: SetupState.text-size;
+        less-fid: "text-smaller";
+        more-fid: "text-bigger";
+        less-text: "Smaller";
+        more-text: "Bigger";
+    }
+}

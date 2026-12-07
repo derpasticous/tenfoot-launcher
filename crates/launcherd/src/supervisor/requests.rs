@@ -143,7 +143,7 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// Device display settings. Text sizes snap to 1, 1.25 or 1.5.
+    /// Device display settings. Text sizes snap to `config::TEXT_SCALES`.
     pub(super) fn display(&mut self, text_scale: Option<f64>, reduce_motion: Option<bool>, lite: Option<bool>) {
         if let Some(scale) = text_scale {
             self.config.text_scale = snap_text_scale(scale);
@@ -161,9 +161,17 @@ impl<D: Desktop> Daemon<D> {
 
     /// The UI's own settings (added on slint-rebuild): only the fields given
     /// change; a shell in `home_widgets` replaces that shell's widgets.
-    pub(super) fn ui_settings(&mut self, keyboard: Option<OnScreenKeyboard>, widgets: Option<HomeWidgets>) {
+    pub(super) fn ui_settings(
+        &mut self,
+        keyboard: Option<OnScreenKeyboard>,
+        widgets: Option<HomeWidgets>,
+        code_asks: Option<admin::CodeAsks>,
+    ) {
         if let Some(keyboard) = keyboard {
             self.config.on_screen_keyboard = keyboard;
+        }
+        if let Some(asks) = code_asks {
+            self.config.code_asks = asks;
         }
         if let Some(widgets) = widgets {
             let mut all = std::mem::take(&mut self.config.home_widgets);
@@ -179,7 +187,20 @@ impl<D: Desktop> Daemon<D> {
         DaemonMessage::UiSettings {
             on_screen_keyboard: self.config.on_screen_keyboard,
             home_widgets: self.config.home_widgets.clone(),
+            code_asks: self.config.code_asks,
         }
+    }
+
+    /// A new code (its hash) or none, saved; the UI hears `configChanged`
+    /// and reads the new hash, so the change counts at once.
+    fn store_admin_code(&mut self, id: u64, hash: Option<String>) {
+        self.config.admin_code_hash = hash;
+        let reply = match self.opts.paths.save_config(&self.config) {
+            Ok(()) => DaemonMessage::setup_ok(id, &()),
+            Err(e) => DaemonMessage::setup_failed(id, format!("The code could not be saved ({e}).")),
+        };
+        self.send(reply);
+        self.config_changed(ConfigFile::Config);
     }
 
     fn save_config_and_tell(&mut self) {
@@ -243,16 +264,10 @@ impl<D: Desktop> Daemon<D> {
                 self.send(reply);
             }
             SetupRequest::SetAdminCode { code } => match admin::hash_code(&code) {
-                Ok(hash) => {
-                    self.config.admin_code_hash = Some(hash);
-                    let reply = match paths.save_config(&self.config) {
-                        Ok(()) => ok_null(id),
-                        Err(e) => DaemonMessage::setup_failed(id, format!("The code could not be saved ({e}).")),
-                    };
-                    self.send(reply);
-                }
+                Ok(hash) => self.store_admin_code(id, Some(hash)),
                 Err(e) => self.send(DaemonMessage::setup_failed(id, e)),
             },
+            SetupRequest::ClearAdminCode => self.store_admin_code(id, None),
             SetupRequest::SystemCheck => {
                 let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
                 self.job("system-check", move |_| {

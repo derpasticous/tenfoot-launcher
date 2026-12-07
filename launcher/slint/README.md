@@ -86,10 +86,13 @@ The contract test and the screenshots then cover every view in `views` automatic
 
 - Implement what you need of `Screen`: `enter(view)`, `leave`, `select(id)` (OK or a click),
   `focus_changed(id)`, `back(key)`, `action` (digits, media keys, rowPrev/rowNext when not used for
-  movement), `message` (daemon messages), `skin_changed`, `data_changed`.
+  movement), `message` (daemon messages), `skin_changed`, `data_changed`. Rarely `arrow(from,
+  action)`: where an arrow goes (the setup wizard keeps Down inside its scrolling body); `None`
+  lets the core's walk decide.
 - Act only through `Ctx`: `send` (to the daemon), `setup` (a setup request; returns its id),
   `open`/`close`/`home`, `focus_item(id)`, `push_back(key)`/`pop_back(key)` for a sub-view that
-  takes Back (the most deeply nested runs first), `notice(text)`, `open_tile`.
+  takes Back (the most deeply nested runs first; only the screen on top's handlers count),
+  `notice(text)`, `open_tile`, and for the settings code `needs_code(what)` / `open_guarded`.
 - Home always goes to the home screen's first item; a screen cannot stop it.
 
 ### Asking for text (the on-screen keyboard)
@@ -175,6 +178,38 @@ messages, so every screen and shell gets them. `voice` / `voiceEnd` reach the sc
 `Screen::action`; nothing consumes them yet. `tests/buttons.rs` drives it; `--ignored` writes pictures
 at 1x and 2x text to `shots/slint/buttons/`.
 
+### The settings code and what it protects
+
+The 4-digit code is set in the setup wizard (step 1) and in Settings, "Settings code". What asks for it
+is five switches in config.json `codeAsks` (`launcher_core::admin::CodeAsks`, stored by the daemon
+through `uiSettings`): Settings (on), Adding apps (on), Wi-Fi changes (on: joining a new network and
+forgetting one; opening the network screen never asks), Look (on: Themes and the wallpaper), On startup
+(off: Tenfoot starts on the code screen `lock`; once the code is right nothing else asks until Tenfoot
+restarts). No code set: nothing asks.
+
+- **One gate.** A screen never decides: it asks `ctx.needs_code(Guarded::…)` (`Shared::gate()`, which is
+  `launcher_core::admin::Gate`), checks digits with `ctx.code_is_right(typed)`, and says
+  `ctx.code_entered()` once they are right. A right code counts until Tenfoot is back on its home screen
+  (Settings, then Themes from it, asks once), and answers the startup code screen. `ctx.open_guarded(what,
+  screen)` opens a screen through Settings' code view ("code-then-<screen>") when the gate asks.
+- **The code's own settings always ask** (`Guarded::CodeSettings`): the "Settings code" section (so
+  turning a switch off), changing the code and removing it (`setup {clearAdminCode}`), and the wizard's
+  "What asks for the code" step and "Choose a different code" when the code was set in an earlier run.
+- The setup wizard itself asks when any of the four switches would (it can do what each protects).
+- Offline (`--sample`, tests) the code is 1234, as if set in setup.
+- `ui/core/controls.slint` `CodeEntry` (boxes, warning, number pad) and `CodeAsksRows` (the five
+  switches, the same words in Settings and the wizard).
+
+### Text size
+
+`config::TEXT_SCALES`: 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2 (old configs keep 1.25 or 1.5). Settings,
+General, "Text size" and the wizard's "Can you read this from your seat?" step move it one step with
+Smaller and Bigger (`config::step_text_scale`); each step goes to the daemon at once, so the page is the
+preview. Below 1 the type tokens never go under `Tokens.font-size-floor` (the 1× small size, rule 8):
+titles shrink, the smallest text does not. The contract test runs every view and home shell at 0.75× and
+2× too (reachable, one focus, Home, nothing clipped), and the stress test's fast navigation covers every
+shell and screen at both.
+
 ### Home-screen widgets (`src/core/widgets.rs`)
 
 Each home shell declares fixed slots (`pub static SLOTS: ShellSlots` in its `mod.rs`: id, name, size
@@ -235,6 +270,7 @@ cargo test -p tenfoot-ui --test network                     # the network chip a
 cargo test -p tenfoot-ui --test ui_settings                 # the keyboard choice and the home-screen widgets
 cargo test -p tenfoot-ui --test add_app                     # the app library and "Add an app"
 cargo test -p tenfoot-ui --test buttons                     # the Buttons screen, captures and the voice button
+cargo test -p tenfoot-ui --test settings_code               # what the settings code protects, the start-up code screen, text size
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

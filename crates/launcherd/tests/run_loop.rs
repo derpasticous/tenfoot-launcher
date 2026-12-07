@@ -588,31 +588,43 @@ fn theme_display_and_weather_requests() {
 /// system keyboard opens through the platform (a fake: never the real one).
 #[test]
 fn ui_settings_and_the_system_keyboard() {
+    use launcher_core::admin::CodeAsks;
     use launcher_core::config::{HomeWidgets, OnScreenKeyboard, WidgetPlacement};
     use launcherd::platform::fake::keyboard::FakeSystemKeyboard;
 
     let mut r = Rig::new("uisettings", &[], &[]);
     r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
     let m = r.drain();
-    let default =
-        DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Tenfoot, home_widgets: HomeWidgets::new() };
+    let default = DaemonMessage::UiSettings {
+        on_screen_keyboard: OnScreenKeyboard::Tenfoot,
+        home_widgets: HomeWidgets::new(),
+        code_asks: CodeAsks::default(),
+    };
     assert!(m.contains(&default), "ready carries the settings: {m:?}");
 
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: Some(OnScreenKeyboard::Off), home_widgets: None });
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: Some(OnScreenKeyboard::Off),
+        home_widgets: None,
+        code_asks: None,
+    });
     let place = |w: &str, s: &str, on| WidgetPlacement { widget: w.into(), slot: s.into(), on };
     let lr = vec![place("clock", "card", true), place("weather", "main", false)];
     let widgets = HomeWidgets::from([("living-room".to_string(), lr.clone())]);
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()) });
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()), code_asks: None });
+    let asks = CodeAsks { wifi_changes: false, on_startup: true, ..CodeAsks::default() };
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: None, code_asks: Some(asks) });
     let m = r.drain();
-    let want = DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Off, home_widgets: widgets };
+    let want =
+        DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Off, home_widgets: widgets, code_asks: asks };
     assert!(m.contains(&want), "{m:?}");
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert_eq!(config.on_screen_keyboard, OnScreenKeyboard::Off);
     assert_eq!(config.home_widgets["living-room"], lr);
+    assert_eq!(config.code_asks, asks);
     // Another shell's widgets leave this one's alone.
     let bc = HomeWidgets::from([("big-clear".to_string(), vec![place("date", "side", true)])]);
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(bc) });
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(bc), code_asks: None });
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert_eq!(config.home_widgets.len(), 2);
     r.drain();
@@ -669,6 +681,15 @@ fn setup_requests_run_scripts_through_the_runner() {
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert!(launcher_core::admin::code_matches(config.admin_code_hash.as_deref().unwrap(), "2468"));
     assert!(config.first_run_at.is_some());
+    // The UI hears that the code changed, so it counts at once.
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
+
+    // Removing the code: nothing asks any more.
+    setup(&mut r, 9, SetupRequest::ClearAdminCode);
+    let m = r.drain();
+    assert_eq!(setup_replies(&m), vec![(9, true, "null".to_string())]);
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
+    assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().admin_code_hash, None);
 }
 
 /// Network status and Wi-Fi (slint-rebuild, owner's request): the watcher's

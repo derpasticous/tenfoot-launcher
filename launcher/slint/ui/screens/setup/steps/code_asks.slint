@@ -1,0 +1,28 @@
+// Step 2: what asks for the settings code (config.json `codeAsks`). A code
+// set in an earlier run is typed first (the switches are behind the code).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StatusLines } from "../parts.slint";
+import { CodeAsksRows, CodeEntry } from "../../../core/controls.slint";
+
+export component CodeAsksBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    if SetupState.asks-locked: CodeEntry {
+        fid-prefix: "asks-code";
+        typed: SetupState.code-typed;
+    }
+    if !SetupState.asks-locked: CodeAsksRows {
+        fid-prefix: "asks";
+        settings: SetupState.asks-settings;
+        adding-apps: SetupState.asks-adding-apps;
+        wifi-changes: SetupState.asks-wifi-changes;
+        look: SetupState.asks-look;
+        on-startup: SetupState.asks-on-startup;
+    }
+}

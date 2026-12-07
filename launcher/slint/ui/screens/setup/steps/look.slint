@@ -1,4 +1,4 @@
-// Step 7: the look and the text size (setup/steps/Look.tsx). The chosen
+// Step 9: the look and the keyboard (setup/steps/Look.tsx). The chosen
 // look is applied to the whole screen at once (the daemon answers `setLook`
 // with `skin` and `display`), so the wizard is its own live preview.
 
@@ -18,14 +18,6 @@ export component LookBody inherits VerticalLayout {
     ChoiceGrid {
         choices: SetupState.choices;
         wide: true;
-    }
-
-    StepHeading {
-        text: "Text size";
-    }
-
-    ChoiceGrid {
-        choices: SetupState.choices-2;
     }
 
     StepHeading {

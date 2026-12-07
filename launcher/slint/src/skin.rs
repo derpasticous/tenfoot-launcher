@@ -343,7 +343,12 @@ mod tests {
             if have.contains('?') {
                 continue;
             }
-            let have = have.trim_start_matches("max(4px, ").trim_start_matches("max(1px, ").trim_end_matches(')');
+            // The floors (`max(...)`: the ring's least width, the readable text floor) are Slint's own.
+            let have = have
+                .trim_start_matches("max(4px, ")
+                .trim_start_matches("max(1px, ")
+                .trim_start_matches("max(font-size-floor, ")
+                .trim_end_matches(')');
             let want = if key.starts_with("skin-radius") { want.trim_end_matches(" * rem").to_string() } else { want };
             checked += 1;
             if have != want {

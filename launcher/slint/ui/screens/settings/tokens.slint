@@ -28,14 +28,8 @@ export global SettingsTokens {
 
     // A plain button is at least this share of the column wide (React: 40 %).
     out property <float> button-share: 0.40;
-    // The keypad is this share of the column (React: 45 %).
-    out property <float> keypad-share: 0.45 * compact;
     // A self-check line's state column (React: 25 %).
     out property <float> check-share: 0.25;
-
-    // The code boxes: 1.6 x the display size, square.
-    out property <length> code-box: Tokens.font-size-display * 1.6 * compact;
-    out property <length> key-pad: Tokens.space-m * compact;
 
     // The On / Off pill of a switch.
     out property <length> pill-pad-x: Tokens.space-l * compact;

@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::admin::CodeAsks;
 use crate::apps::{AppEntry, RowsFile};
 use crate::config::{HomeWidgets, OnScreenKeyboard, TemperatureUnit};
 pub use crate::icons::requests::{IconsReply, IconsRequest};
@@ -112,14 +113,18 @@ pub enum UiMessage {
     /// Answered with `wifiNetworks` (scan) and `wifiResult` (the others).
     Wifi(WifiRequest),
     /// The UI's own settings in config.json (`onScreenKeyboard`,
-    /// `homeWidgets`). Only the fields given change; a shell given in
-    /// `homeWidgets` replaces that shell's widgets. Answered by `uiSettings`.
+    /// `homeWidgets`, `codeAsks`). Only the fields given change; a shell given
+    /// in `homeWidgets` replaces that shell's widgets. Answered by `uiSettings`.
+    /// `codeAsks` is sent only after the code was typed (the UI's gate,
+    /// `admin::Gate`).
     #[serde(rename_all = "camelCase")]
     UiSettings {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on_screen_keyboard: Option<OnScreenKeyboard>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         home_widgets: Option<HomeWidgets>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code_asks: Option<CodeAsks>,
     },
     /// The Buttons screen (`input.json`, `launcher_core::buttons`). Answered
     /// by `buttons` (and `inputMap` after a change).
@@ -379,6 +384,9 @@ pub enum DaemonMessage {
     UiSettings {
         on_screen_keyboard: OnScreenKeyboard,
         home_widgets: HomeWidgets,
+        /// What the settings code protects (a daemon without it: the defaults).
+        #[serde(default)]
+        code_asks: CodeAsks,
     },
     /// Answer to `installedApps`, sorted by name. `message`: a plain sentence
     /// when part of the list could not be read (Store apps on a Windows
@@ -764,6 +772,9 @@ pub enum SetupRequest {
     SaveProgress { progress: serde_json::Value },
     /// Stores the salted hash in config.json `adminCodeHash`. Result: `null`.
     SetAdminCode { code: String },
+    /// Removes the code (`adminCodeHash` becomes null; nothing asks any more).
+    /// The UI asks for the code first. Result: `null`. Added on slint-rebuild.
+    ClearAdminCode,
     /// Result: `ComponentStatus[]`.
     SystemCheck,
     /// Runs the installer; `setupEvent installProgress` while it runs. Result: `InstallResult`.
@@ -787,7 +798,7 @@ pub enum SetupRequest {
     },
     /// Result: `null`.
     SetWeatherPlace { place: Place },
-    /// Active shell and the owner's text size (1, 1.25 or 1.5). Result: `null`.
+    /// Active shell and the owner's text size (snapped to `config::TEXT_SCALES`). Result: `null`.
     #[serde(rename_all = "camelCase")]
     SetLook { shell: String, text_scale: f64 },
     /// Result: `TvAccountStatus` (`openSettings` also opens the Windows accounts page).
@@ -1542,19 +1553,47 @@ mod tests {
         )]);
         ui_cases(vec![
             (
-                UiMessage::UiSettings { on_screen_keyboard: Some(OnScreenKeyboard::Off), home_widgets: None },
+                UiMessage::UiSettings {
+                    on_screen_keyboard: Some(OnScreenKeyboard::Off),
+                    home_widgets: None,
+                    code_asks: None,
+                },
                 r#"{"type":"uiSettings","onScreenKeyboard":"off"}"#,
             ),
             (
-                UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()) },
+                UiMessage::UiSettings {
+                    on_screen_keyboard: None,
+                    home_widgets: Some(widgets.clone()),
+                    code_asks: None,
+                },
                 r#"{"type":"uiSettings","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
             ),
+            (
+                UiMessage::UiSettings {
+                    on_screen_keyboard: None,
+                    home_widgets: None,
+                    code_asks: Some(CodeAsks { look: false, on_startup: true, ..CodeAsks::default() }),
+                },
+                r#"{"type":"uiSettings","codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":false,"onStartup":true}}"#,
+            ),
             (UiMessage::SystemKeyboard { show: true }, r#"{"type":"systemKeyboard","show":true}"#),
+            (
+                UiMessage::Setup { id: 4, request: SetupRequest::ClearAdminCode },
+                r#"{"type":"setup","id":4,"request":{"kind":"clearAdminCode"}}"#,
+            ),
         ]);
         daemon_cases(vec![(
-            DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::System, home_widgets: widgets },
-            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
+            DaemonMessage::UiSettings {
+                on_screen_keyboard: OnScreenKeyboard::System,
+                home_widgets: widgets,
+                code_asks: CodeAsks::default(),
+            },
+            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false}}"#,
         )]);
+        // A daemon from before the switches: the defaults.
+        let old: DaemonMessage =
+            serde_json::from_str(r#"{"type":"uiSettings","onScreenKeyboard":"off","homeWidgets":{}}"#).unwrap();
+        assert!(matches!(old, DaemonMessage::UiSettings { code_asks, .. } if code_asks == CodeAsks::default()));
     }
 
     #[test]

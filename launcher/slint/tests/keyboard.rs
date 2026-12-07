@@ -98,6 +98,11 @@ fn open_keyboard(app: &AppRc) {
     common::settle();
     act(app, Action::Ok);
     common::settle();
+    // Joining a new network asks for the settings code first (1234 offline).
+    assert_eq!(app.borrow().ui().global::<NetworkState>().get_view(), "code", "joining asks for the code");
+    for d in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
+        act(app, d);
+    }
     assert!(app.borrow().keyboard_open(), "OK on a new secured network opens the keyboard");
     one_focus(app, "when the keyboard opens");
 }

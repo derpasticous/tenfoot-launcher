@@ -3,15 +3,17 @@
 // screen, then lists the sections. Rust (src/screens/settings) holds the
 // state; this file only draws it.
 //
-// Views (SettingsState.view): "code", "list", "general", "widgets".
+// Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks".
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
-//   list:    "settings-general", "settings-keyboard-<tenfoot|system|off>",
+//   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
 //            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
 //            "settings-widgets", "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
+//   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
+//            "code-new", "code-remove"
 //   general: "settings-back", "general-autolaunch", "general-signin",
-//            "general-text-<1|1.25|1.5>", "general-lite", "general-motion",
+//            "general-text-<smaller|bigger>", "general-lite", "general-motion",
 //            "general-unit-<celsius|fahrenheit>", "general-weather-name",
 //            "general-weather-find", "general-weather-place-<i>",
 //            "general-fullscreen-<app id>-<mode>", "general-shell-keep",
@@ -21,7 +23,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, KeyboardChoiceRow, SectionHeader, TextRow, ToggleRow } from "../../core/controls.slint";
+import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, KeyboardChoiceRow, SectionHeader, StepperRow, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
 
@@ -57,9 +59,21 @@ export struct WidgetData {
 
 export global SettingsState {
     in property <string> view: "code";
-    // The code: how many digits are typed (0-4), and the warning after a wrong code.
+    // The code: what to type, how many digits are typed (0-4), and the
+    // warning after a wrong code.
+    in property <string> code-prompt: "Type the 4-digit settings code with the number buttons.";
     in property <int> typed;
     in property <string> message;
+
+    // ----- The settings code (config.json `codeAsks`, `adminCodeHash`) -----
+    in property <bool> code-set;
+    in property <bool> asks-settings;
+    in property <bool> asks-adding-apps;
+    in property <bool> asks-wifi-changes;
+    in property <bool> asks-look;
+    in property <bool> asks-on-startup;
+    // "The new code is saved." and the like.
+    in property <string> code-status;
 
     // ----- General: starting up (the daemon's `autolaunch {status}`) -----
     in property <bool> autolaunch-known;
@@ -68,7 +82,8 @@ export global SettingsState {
     in property <string> sign-in;
 
     // ----- General: the screen (the daemon's `display`) -----
-    in property <string> text-scale: "1";
+    // The text size in words ("1.25 times"), changed a step at a time.
+    in property <string> text-scale: "1 time (usual)";
     in property <bool> lite;
     in property <bool> reduce-motion;
 
@@ -99,11 +114,6 @@ export global SettingsState {
     in property <[WidgetData]> widgets;
     in property <string> widgets-status;
 
-    out property <[ChoiceData]> text-sizes: [
-        { value: "1", label: "Normal" },
-        { value: "1.25", label: "Large" },
-        { value: "1.5", label: "Largest" },
-    ];
     out property <[ChoiceData]> units: [{ value: "celsius", label: "°C" }, { value: "fahrenheit", label: "°F" }];
     out property <[ChoiceData]> fullscreen-modes: [
         { value: "auto", label: "Automatic" },
@@ -111,29 +121,6 @@ export global SettingsState {
         { value: "maximiseOnly", label: "Make it big" },
         { value: "off", label: "Leave it alone" },
     ];
-}
-
-// One key of the number pad.
-component Key inherits Focusable {
-    in property <string> text;
-    in property <bool> word;
-    label: text;
-    radius: Tokens.radius-card;
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
-        HorizontalLayout {
-            padding: SettingsTokens.key-pad;
-            Label {
-                text: root.text;
-                wrap: no-wrap;
-                font-size: root.word ? Tokens.font-size-label : Tokens.font-size-title;
-                font-weight: Tokens.font-weight-strong;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-    }
 }
 
 component Panel inherits VerticalLayout {
@@ -218,148 +205,15 @@ component ShellPanel inherits Panel {
 }
 
 export component SettingsScreen inherits SettingsFrame {
-    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : "Settings";
-    back: SettingsState.view == "general" || SettingsState.view == "widgets";
-    // One key of the number pad: three equal columns, as the React grid,
-    // growing with the text so the word keys keep their words.
-    property <length> key-cell: (SettingsTokens.column * SettingsTokens.keypad-share * max(1, Tokens.text-scale) - 2 * SettingsTokens.gap-m) / 3;
+    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : SettingsState.view == "code-asks" ? "Settings code" : "Settings";
+    back: SettingsState.view == "general" || SettingsState.view == "widgets" || SettingsState.view == "code-asks";
 
-    // ----- The code -----
-    if SettingsState.view == "code": VerticalLayout {
-        spacing: SettingsTokens.gap-l;
-        alignment: start;
-        Note {
-            text: "Type the 4-digit settings code with the number buttons.";
-        }
-
-        HorizontalLayout {
-            spacing: SettingsTokens.gap-m;
-            alignment: start;
-            accessible-role: text;
-            accessible-label: SettingsState.typed + " of 4 numbers typed";
-            for i in 4: Rectangle {
-                width: SettingsTokens.code-box;
-                height: self.width;
-                border-radius: Tokens.radius-card;
-                border-width: Tokens.focus-inner-width;
-                border-color: i < SettingsState.typed ? Tokens.color-text : Tokens.color-text-muted;
-                background: Tokens.color-surface-strong;
-                Text {
-                    text: i < SettingsState.typed ? "•" : "";
-                    font-family: Tokens.font-display;
-                    font-size: Tokens.font-size-display;
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-        }
-
-        if SettingsState.message != "": Text {
-            text: SettingsState.message;
-            wrap: word-wrap;
-            font-family: Tokens.font-body;
-            font-size: Tokens.font-size-body;
-            font-weight: Tokens.font-weight-strong;
-            color: Tokens.color-warning;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: assertive;
-        }
-
-        HorizontalLayout {
-            alignment: start;
-            VerticalLayout {
-                width: 3 * root.key-cell + 2 * SettingsTokens.gap-m;
-                spacing: SettingsTokens.gap-m;
-                HorizontalLayout {
-                    spacing: SettingsTokens.gap-m;
-                    Key {
-                        fid: "code-1";
-                        width: root.key-cell;
-                        text: "1";
-                    }
-
-                    Key {
-                        fid: "code-2";
-                        width: root.key-cell;
-                        text: "2";
-                    }
-
-                    Key {
-                        fid: "code-3";
-                        width: root.key-cell;
-                        text: "3";
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: SettingsTokens.gap-m;
-                    Key {
-                        fid: "code-4";
-                        width: root.key-cell;
-                        text: "4";
-                    }
-
-                    Key {
-                        fid: "code-5";
-                        width: root.key-cell;
-                        text: "5";
-                    }
-
-                    Key {
-                        fid: "code-6";
-                        width: root.key-cell;
-                        text: "6";
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: SettingsTokens.gap-m;
-                    Key {
-                        fid: "code-7";
-                        width: root.key-cell;
-                        text: "7";
-                    }
-
-                    Key {
-                        fid: "code-8";
-                        width: root.key-cell;
-                        text: "8";
-                    }
-
-                    Key {
-                        fid: "code-9";
-                        width: root.key-cell;
-                        text: "9";
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: SettingsTokens.gap-m;
-                    Key {
-                        fid: "code-cancel";
-                        width: root.key-cell;
-                        text: "Cancel";
-                        word: true;
-                    }
-
-                    Key {
-                        fid: "code-0";
-                        width: root.key-cell;
-                        text: "0";
-                    }
-
-                    Key {
-                        fid: "code-delete";
-                        width: root.key-cell;
-                        text: "Delete";
-                        word: true;
-                    }
-                }
-            }
-        }
+    // ----- The code (the settings code's own prompt, or a new code twice) -----
+    if SettingsState.view == "code": CodeEntry {
+        prompt: SettingsState.code-prompt;
+        typed: SettingsState.typed;
+        message: SettingsState.message;
+        cancel-text: "Cancel";
     }
 
     // ----- The list of sections -----
@@ -419,6 +273,13 @@ export component SettingsScreen inherits SettingsFrame {
         }
 
         SettingsButton {
+            fid: "settings-code";
+            text: "Settings code";
+            hint: "What asks for the 4-digit code, and changing or removing it";
+            wide: true;
+        }
+
+        SettingsButton {
             fid: "settings-setup";
             text: "Run setup again";
             hint: "Go through the first-time steps once more";
@@ -469,11 +330,14 @@ export component SettingsScreen inherits SettingsFrame {
 
         Panel {
             title: "Screen";
-            ChoiceRow {
+            // Each step applies at once, so the page itself is the preview.
+            StepperRow {
                 text: "Text size";
-                fid-prefix: "general-text";
-                choices: SettingsState.text-sizes;
                 value: SettingsState.text-scale;
+                less-fid: "general-text-smaller";
+                more-fid: "general-text-bigger";
+                less-text: "Smaller";
+                more-text: "Bigger";
             }
 
             ToggleRow {
@@ -550,6 +414,47 @@ export component SettingsScreen inherits SettingsFrame {
         }
 
         if SettingsState.shell != "pending": ShellPanel { }
+    }
+
+    // ----- The settings code: what asks for it, changing and removing it -----
+    if SettingsState.view == "code-asks": VerticalLayout {
+        spacing: SettingsTokens.gap-xl;
+        alignment: start;
+        Note {
+            text: SettingsState.code-set ? "Turning a switch off, changing the code and removing it always ask for the code." : "No settings code is set, so nothing asks for one. The switches count once a code is set.";
+        }
+
+        if SettingsState.code-status != "": Strong {
+            text: SettingsState.code-status;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+        Panel {
+            title: "What asks for the code";
+            CodeAsksRows {
+                fid-prefix: "asks";
+                settings: SettingsState.asks-settings;
+                adding-apps: SettingsState.asks-adding-apps;
+                wifi-changes: SettingsState.asks-wifi-changes;
+                look: SettingsState.asks-look;
+                on-startup: SettingsState.asks-on-startup;
+            }
+        }
+
+        Panel {
+            title: "The code";
+            SettingsButton {
+                fid: "code-new";
+                text: SettingsState.code-set ? "Change the code" : "Set a code";
+            }
+
+            if SettingsState.code-set: SettingsButton {
+                fid: "code-remove";
+                text: "Remove the code";
+                hint: "Then nothing asks for a code.";
+            }
+        }
     }
 
     // ----- Home screen widgets -----

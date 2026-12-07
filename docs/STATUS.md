@@ -181,6 +181,23 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - **Needs device test:** captures with the family's remote and controller, generic voice remotes
     (G20S, MX3 and the like: which code their voice button sends, and whether it sends a release),
     HID release reports from real remotes, and the screen at 1.5× and 2× text on the TV.
+- **The settings code and text size (7 December 2026; `launcher/slint/README.md`):**
+  - Five switches in config.json `codeAsks` (Settings, Adding apps, Wi-Fi changes, Look on; On startup
+    off), in Settings, "Settings code" (always behind the code; also new code and remove code) and the
+    setup step "What should ask for the code?". One gate, `launcher_core::admin::Gate`, decides for every
+    screen; a right code counts until the home screen. On startup: a code screen (`lock`) comes first and
+    Back/Home stay on it; once right nothing asks until restart. No code: nothing asks. New protocol:
+    `uiSettings.codeAsks`, `setup clearAdminCode`; the daemon sends `configChanged` after a code change.
+  - Text size: 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75 and 2, one step at a time with Smaller/Bigger in
+    Settings and in the setup step "Can you read this from your seat?"; applies at once. A readable
+    floor (`Tokens.font-size-floor`) in the type tokens. The contract test checks every screen and view
+    at 0.75 and 2; the stress test drives every screen and home shell at both. Fixes for 2×: choice
+    rows stack, the on-screen keyboard's rows give way (not its text), the setup wizard's introduction
+    scrolls with the body, its look cards stand one a row, and Down in the wizard's body reaches every
+    item before the footer (`Screen::arrow`). Back now goes to the screen on top only (it reached the
+    code screen's handler under Settings before).
+  - **Needs device test:** reading 0.75 and 2 from the sofa; the code screen at start-up on the Wyse with
+    the family's remote; that the code screen survives the daemon restarting the launcher.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
