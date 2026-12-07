@@ -826,3 +826,13 @@ household likes:
 - Every screen and shell is checked at the smallest and largest size: nothing clipped, one item focused,
   contrast unchanged. Below 1 the minimum sizes for labels still apply (rule 8): the scale never makes
   text smaller than the readable floor.
+
+## Visual redesign (owner, 7 December 2026)
+
+The owner's research pass wrote `docs/handoff/visual-redesign-prompt.md`; the owner approved running it.
+It replaces the generic review wave. Lead's adjustments: Meadow's warning colour is darkened to reach 7:1
+on its light surfaces (the prompt's #a6311f measures 6.0:1), and Meadow's dark focus ring (3.1:1 on the
+sky) is tested to sit only on surfaces. Order: after the settings-code/text-size and voice work merge,
+(1) tokens and states, alone; (2) system screens and (3) shells, in parallel; (4) empty states and the
+full screenshot set at 0.75x, 1x, 1.25x and 2x. `DESIGN.md` and `PRODUCT.md` are updated to match. The
+five testing additions follow, then the installer and updater.
