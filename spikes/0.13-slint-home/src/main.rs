@@ -184,6 +184,12 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
         app.window().set_fullscreen(true);
     }
     app.global::<Theme>().set_scrim_corner(corner_scrim());
+    // The same prepared shadow picture as the React shell (plan §6.4 rule 4).
+    let shadow = settings.borrow().repo.join("launcher/ui/src/shells/living-room/assets/focus-shadow.png");
+    match Image::load_from_path(&shadow) {
+        Ok(img) => app.global::<Theme>().set_focus_shadow(img),
+        Err(_) => println!("MISSING: {}  How to fix: run from the repository", shadow.display()),
+    }
     app.set_network_icon(icons::image(&icons::network()));
     app.set_gear_icon(icons::image(&icons::gear()));
     app.set_shell(a.shell);

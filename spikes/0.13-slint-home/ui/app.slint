@@ -218,6 +218,10 @@ component Chip inherits Rectangle {
     }
 
     if focused: FocusRing {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
         radius: parent.border-radius;
     }
 }
@@ -256,6 +260,8 @@ component WeatherCard inherits Rectangle {
                 alignment: center;
                 spacing: Theme.space-xs;
                 Text {
+                    height: self.font-size;
+                    vertical-alignment: center;
                     text: temperature;
                     font-family: Theme.font-display;
                     font-size: min(Theme.fs-display, 3.8 * Theme.rem);
@@ -479,6 +485,10 @@ component Tile {
 
     // Drawn last and outside the face's opacity: no rule can hide it.
     if active: FocusRing {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
         radius: root.radius;
     }
 }
@@ -626,7 +636,11 @@ component LivingRoom inherits Rectangle {
             HorizontalLayout {
                 spacing: 0.8 * Theme.rem;
                 alignment: start;
+                // CSS line-height: 1 (Slint has none): a box one font-size
+                // tall with the glyphs centred, as the browser does.
                 time-text := Text {
+                    height: self.font-size;
+                    vertical-alignment: center;
                     text: time;
                     font-family: ccss.font-family != "" ? ccss.font-family : Theme.font-display;
                     font-size: ccss.font-size > 0 ? ccss.font-size * Theme.rem : min(Theme.fs-clock, 8.8 * Theme.rem);
@@ -638,7 +652,8 @@ component LivingRoom inherits Rectangle {
                 // Baseline-aligned "PM".
                 Text {
                     text: period;
-                    y: time-text.font-metrics.ascent - self.font-metrics.ascent;
+                    height: self.preferred-height;
+                    y: (time-text.font-size - time-text.font-metrics.ascent + time-text.font-metrics.descent) / 2 + time-text.font-metrics.ascent - self.font-metrics.ascent;
                     font-family: ccss.font-family != "" ? ccss.font-family : Theme.font-display;
                     font-size: Theme.fs-title;
                     font-weight: Theme.regular;
@@ -866,6 +881,10 @@ component BigClear inherits Rectangle {
                                 }
 
                                 if on: FocusRing {
+                                    x: 0;
+                                    y: 0;
+                                    width: parent.width;
+                                    height: parent.height;
                                     radius: parent.border-radius;
                                     ring: 0.45 * Theme.rem;
                                 }

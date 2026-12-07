@@ -6,6 +6,7 @@
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug)]
+#[allow(dead_code, reason = "the React shell's full set; the sample forecast uses four")]
 pub enum Weather {
     Clear,
     PartlyCloudy,
