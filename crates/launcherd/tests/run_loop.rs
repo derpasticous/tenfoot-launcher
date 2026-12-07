@@ -611,7 +611,7 @@ fn setup_self_test_opens_and_comes_back() {
 
 #[test]
 fn input_admin_menu_close_app_and_the_wave_2b_stubs() {
-    let mut r = Rig::new("input", &[program("game", FullscreenMode::Auto)], &[]);
+    let mut r = Rig::new("input-2b-stubs", &[program("game", FullscreenMode::Auto)], &[]);
     r.d.handle(Incoming::Input(Action::Down), r.now);
     assert!(r.drain().contains(&DaemonMessage::Input { action: Action::Down }));
     r.d.handle(Incoming::AdminMenu, r.now);
