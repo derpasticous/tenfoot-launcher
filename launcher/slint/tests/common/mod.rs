@@ -6,6 +6,8 @@
 
 #![allow(dead_code, reason = "each test binary uses part of the harness")]
 
+pub mod appearance;
+
 use std::time::Duration;
 
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
@@ -70,4 +72,49 @@ pub const SCALES: [(&str, f64); 2] = [("1x", 1.0), ("1.5x", 1.5)];
 
 pub fn display(lite: bool, text_scale: f64) -> Display {
     Display { text_scale, reduce_motion: false, lite }
+}
+
+/// Every focus style, the default first, with the names the flag takes.
+pub const FOCUS_STYLES: [(&str, tenfoot_ui::FocusStyle); 4] = [
+    ("bold", tenfoot_ui::FocusStyle::Bold),
+    ("a-soft", tenfoot_ui::FocusStyle::Soft),
+    ("b-lift", tenfoot_ui::FocusStyle::Lift),
+    ("c-accent", tenfoot_ui::FocusStyle::Accent),
+];
+
+pub fn set_focus_style(app: &AppRc, style: tenfoot_ui::FocusStyle) {
+    use slint::ComponentHandle;
+    app.borrow().ui().global::<tenfoot_ui::Tokens>().set_focus_style(style);
+    settle();
+}
+
+/// The light test skin (tests/data/skins/daylight) on the current home shell.
+pub fn daylight(app: &AppRc) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/skins/daylight/skin.json");
+    let look = tenfoot_ui::skin::load(&path).expect("the daylight skin");
+    let shell = app.borrow().home_screen().to_string();
+    let mut skin = look.skin;
+    skin.shell = shell.clone();
+    app.borrow_mut().receive(launcher_core::protocol::DaemonMessage::Skin {
+        shell,
+        skin: Some(Box::new(skin)),
+        safe: false,
+    });
+    settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+/// Back to a home shell's own skin (after `daylight`).
+pub fn set_home_default(app: &AppRc, shell: &str) {
+    app.borrow_mut().set_home(shell);
+    settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+/// Focuses one item and lets every move finish.
+pub fn focus(app: &AppRc, id: &str) -> bool {
+    let moved = app.borrow_mut().focus(id);
+    settle();
+    app.borrow_mut().refresh_focus(false);
+    moved || app.borrow().focused().as_deref() == Some(id)
 }
