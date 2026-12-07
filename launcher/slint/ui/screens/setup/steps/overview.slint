@@ -1,0 +1,29 @@
+// The list of steps: the wizard's home (setup/index.tsx Overview). Any
+// step can be done from here.
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { SetupButton, ChoiceCard, Start } from "../parts.slint";
+
+export component OverviewBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    Start {
+        SetupButton {
+            fid: "overview-continue";
+            text: SetupState.continue-text;
+            primary: true;
+        }
+    }
+
+    GridLayout {
+        spacing: SetupTokens.gap;
+        for c[i] in SetupState.choices: ChoiceCard {
+            row: floor(i / 3);
+            col: mod(i, 3);
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            choice: c;
+        }
+    }
+}

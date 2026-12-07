@@ -1,0 +1,31 @@
+// Step 2: what this computer has, and adding what is missing
+// (setup/steps/SystemCheck.tsx).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StatusLines, SetupButton, RowList, Start } from "../parts.slint";
+
+export component SystemBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    if SetupState.extra-id != "": Start {
+        SetupButton {
+            fid: SetupState.extra-id;
+            text: SetupState.extra-text;
+        }
+    }
+    if SetupState.install-all: Start {
+        SetupButton {
+            fid: "system-install-all";
+            text: "Add everything that is missing";
+            primary: true;
+        }
+    }
+    RowList {
+        rows: SetupState.rows;
+    }
+}

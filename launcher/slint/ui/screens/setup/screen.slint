@@ -1,62 +1,156 @@
-// The setup wizard (launcher/ui/src/setup/): nine steps. PLACEHOLDER from
-// Wave 1: one frame with the step's name and Back / Next. Wave 2 builds each
-// step (one .slint file per step under steps/ is the suggested split).
+// The setup wizard (launcher/ui/src/setup/): nine steps and the list of
+// steps (the wizard's home). Each step's body is in steps/; the Rust side is
+// src/screens/setup/.
 //
-// Steps (SetupState.step): welcome, systemCheck, inputTest, weather, apps,
-// signIn, look, startup, finalCheck.
-// Focus ids: "setup-next", "setup-back", "setup-steps" (the list of steps).
+// The frame keeps the header and the footer (Next, Skip, Go back) in place
+// and scrolls only the step's body, as the React wizard does, so Next is
+// always on screen. That is why the root is not a ScreenFrame: the wizard
+// scrolls its own body (SetupState.scroll) to keep the focused item in view.
 
 import { Tokens } from "../../tokens.slint";
-import { ScreenFrame, Button, Paragraph, Heading } from "../../core/widgets.slint";
+import { Focus } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
+import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice } from "state.slint";
+import { StatusLines, SetupButton } from "parts.slint";
+import { WelcomeBody } from "steps/welcome.slint";
+import { SystemBody } from "steps/system.slint";
+import { InputBody } from "steps/input.slint";
+import { WeatherBody } from "steps/weather.slint";
+import { AppsBody } from "steps/apps.slint";
+import { SignInBody } from "steps/sign_in.slint";
+import { LookBody } from "steps/look.slint";
+import { StartupBody } from "steps/startup.slint";
+import { FinalCheckBody } from "steps/final_check.slint";
+import { OverviewBody } from "steps/overview.slint";
 
-export { SetupTokens }
+export { SetupTokens, SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice }
 
-export global SetupState {
-    in property <string> step: "welcome";
-    in property <string> step-title: "Welcome";
-    // "Step 1 of 9"
-    in property <string> progress;
-    in property <bool> first: true;
-    in property <bool> last: false;
-}
+export component SetupScreen inherits Rectangle {
+    // The page column: at most page-width, from the left edge (as React).
+    property <length> page: min(self.width - 2 * SetupTokens.pad-x, SetupTokens.page-width);
+    property <length> ring: SetupTokens.ring-room;
+    background: Tokens.color-background;
 
-export component SetupScreen inherits ScreenFrame {
-    title: "Set up Tenfoot";
-    column-width: SetupTokens.page-width;
+    // The mouse test: every move counts (and still goes to the core).
+    if SetupState.watch-mouse: TouchArea {
+        changed mouse-x => {
+            SetupState.mouse-moved();
+            Focus.hovered("");
+        }
+        changed mouse-y => {
+            SetupState.mouse-moved();
+            Focus.hovered("");
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+        scroll-event(event) => {
+            Focus.wheel(event.delta-y);
+            accept
+        }
+    }
+
     VerticalLayout {
-        spacing: SetupTokens.gap-large;
-        alignment: start;
-        Paragraph {
-            text: SetupState.progress;
-            color: Tokens.color-text-muted;
+        padding-top: SetupTokens.pad-y;
+        padding-bottom: SetupTokens.pad-bottom;
+        padding-left: SetupTokens.pad-x - root.ring;
+        padding-right: max(0, root.width - root.page - SetupTokens.pad-x - root.ring);
+        spacing: SetupTokens.gap;
+
+        if SetupState.banners.length > 0: VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.ring;
+            padding-right: root.ring;
+            StatusLines {
+                lines: SetupState.banners;
+            }
         }
 
-        Heading {
-            text: SetupState.step-title;
+        if SetupState.title != "": VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.ring;
+            padding-right: root.ring;
+            spacing: SetupTokens.line-gap;
+            Label {
+                text: SetupState.count;
+                font-size: Tokens.font-size-label;
+                color: Tokens.color-text-muted;
+            }
+
+            Label {
+                text: SetupState.title;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            for line in SetupState.intro: Label {
+                text: line;
+                max-width: SetupTokens.text-measure;
+            }
         }
 
-        Paragraph {
-            text: "This step is being rebuilt.";
-            color: Tokens.color-text-muted;
+        body := Rectangle {
+            vertical-stretch: 1;
+            min-height: 0;
+            clip: true;
+            VerticalLayout {
+                x: 0;
+                y: -SetupState.scroll;
+                width: parent.width;
+                height: self.preferred-height;
+                padding: root.ring;
+                alignment: start;
+                if SetupState.view == "welcome": WelcomeBody { }
+                if SetupState.view == "system": SystemBody { }
+                if SetupState.view == "input": InputBody { }
+                if SetupState.view == "weather": WeatherBody { }
+                if SetupState.view == "apps": AppsBody { }
+                if SetupState.view == "signIn": SignInBody { }
+                if SetupState.view == "look": LookBody { }
+                if SetupState.view == "startup": StartupBody { }
+                if SetupState.view == "finalCheck": FinalCheckBody { }
+                if SetupState.view == "overview": OverviewBody { }
+            }
         }
 
-        HorizontalLayout {
+        if SetupState.footer && SetupState.view != "loading": VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: root.ring;
+            padding-right: root.ring;
             spacing: SetupTokens.gap;
-            alignment: start;
-            if !SetupState.first: Button {
-                fid: "setup-back";
-                text: "Back";
-            }
-            Button {
-                fid: "setup-next";
-                text: SetupState.last ? "Finish" : "Next";
-                primary: true;
+            Rectangle {
+                height: SetupTokens.border;
+                background: Tokens.color-surface;
             }
 
-            Button {
-                fid: "setup-steps";
-                text: "All steps";
+            if SetupState.view == "overview": HorizontalLayout {
+                alignment: start;
+                SetupButton {
+                    fid: "overview-leave";
+                    text: "Leave setup for now";
+                }
+            }
+            if SetupState.view != "overview": HorizontalLayout {
+                spacing: SetupTokens.gap;
+                alignment: start;
+                if SetupState.show-next: SetupButton {
+                    fid: SetupState.step-id + "-next";
+                    text: SetupState.next-label;
+                    primary: true;
+                }
+                SetupButton {
+                    fid: SetupState.step-id + "-skip";
+                    text: "Skip this step";
+                }
+
+                if SetupState.show-back: SetupButton {
+                    fid: SetupState.step-id + "-back";
+                    text: "Go back";
+                }
             }
         }
     }

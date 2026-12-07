@@ -1,0 +1,37 @@
+// Step 5: the starter apps (setup/steps/Apps.tsx).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StepHeading, StatusLine, StatusLines, ActRow, ChoiceGrid } from "../parts.slint";
+
+export component AppsBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    for n in SetupState.notices: VerticalLayout {
+        spacing: SetupTokens.gap;
+        StatusLine {
+            text: n.text;
+            tone: 2;
+        }
+
+        ActRow {
+            acts: n.actions;
+        }
+    }
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    ChoiceGrid {
+        choices: SetupState.choices;
+        wide: true;
+    }
+
+    if SetupState.heading-2 != "": StepHeading {
+        text: SetupState.heading-2;
+    }
+    ChoiceGrid {
+        choices: SetupState.choices-2;
+        wide: true;
+    }
+}

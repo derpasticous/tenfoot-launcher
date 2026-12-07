@@ -1,0 +1,75 @@
+// Step 3: test the remote, controller and mouse (setup/steps/InputTest.tsx).
+// While a test listens, every press comes from the daemon (`inputTest`,
+// `setupEvent rawPress`); the screen only shows what to press.
+
+import { Tokens } from "../../../tokens.slint";
+import { Label } from "../../../core/widgets.slint";
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { BodyText, StepHeading, StatusLine, StatusLines, SetupButton, RowList, Start } from "../parts.slint";
+
+export component InputBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    if SetupState.testing: StepHeading {
+        text: SetupState.test-title;
+    }
+    if SetupState.testing: Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface;
+        VerticalLayout {
+            padding: SetupTokens.test-pad;
+            spacing: SetupTokens.gap;
+            if SetupState.test-count != "": Label {
+                text: SetupState.test-count;
+                font-size: Tokens.font-size-label;
+                color: Tokens.color-text-muted;
+            }
+            Label {
+                text: SetupState.test-prompt;
+                font-family: Tokens.font-display;
+                font-size: SetupTokens.prompt-size;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            if SetupState.test-text != "": BodyText {
+                text: SetupState.test-text;
+            }
+            if SetupState.test-hint != "": StatusLine {
+                text: SetupState.test-hint;
+                tone: 2;
+            }
+            if SetupState.test-waiting != "": BodyText {
+                text: SetupState.test-waiting;
+            }
+            if SetupState.mouse-click: Start {
+                SetupButton {
+                    fid: "mouse-click";
+                    text: "Click me";
+                    primary: true;
+                }
+            }
+        }
+    }
+    if SetupState.testing: Start {
+        SetupButton {
+            fid: "input-stop";
+            text: "Stop the test";
+        }
+    }
+    if !SetupState.testing: StatusLines {
+        lines: SetupState.lines;
+    }
+    if !SetupState.testing: RowList {
+        rows: SetupState.rows;
+    }
+    if !SetupState.testing && SetupState.extra-id != "": Start {
+        SetupButton {
+            fid: SetupState.extra-id;
+            text: SetupState.extra-text;
+        }
+    }
+    if !SetupState.testing && SetupState.extra-note != "": BodyText {
+        text: SetupState.extra-note;
+    }
+}

@@ -1,0 +1,25 @@
+// Step 6: sign in once per service; Jellyfin first needs its server
+// (setup/steps/SignIn.tsx).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StatusLines, SetupButton, RowList, Start } from "../parts.slint";
+
+export component SignInBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    RowList {
+        rows: SetupState.rows;
+    }
+
+    if SetupState.extra-id != "": Start {
+        SetupButton {
+            fid: SetupState.extra-id;
+            text: SetupState.extra-text;
+        }
+    }
+}

@@ -1,0 +1,387 @@
+// The wizard's building blocks (launcher/ui/src/setup/setup.css): buttons,
+// choice cards, status lines, rows and the on-screen keyboard. The ring is
+// the core's (Focusable); nothing here draws focus.
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { SetupTokens } from "tokens.slint";
+import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
+
+// Plain words in a step (setup-text).
+export component BodyText inherits Label {
+    font-size: Tokens.font-size-body;
+    color: Tokens.color-text;
+    max-width: SetupTokens.text-measure;
+}
+
+// A heading inside a step (setup-heading).
+export component StepHeading inherits VerticalLayout {
+    in property <string> text;
+    padding-top: SetupTokens.heading-top;
+    Label {
+        text: root.text;
+        font-family: Tokens.font-display;
+        font-size: Tokens.font-size-title;
+        font-weight: Tokens.font-weight-strong;
+    }
+}
+
+// A short status line (setup-status).
+export component StatusLine inherits Label {
+    in property <int> tone;
+    font-size: Tokens.font-size-label;
+    color: root.tone == 1 ? Tokens.color-accent : root.tone == 2 ? Tokens.color-warning : Tokens.color-text;
+}
+
+export component StatusLines inherits VerticalLayout {
+    in property <[SetupLine]> lines;
+    spacing: SetupTokens.line-gap;
+    for line in root.lines: StatusLine {
+        text: line.text;
+        tone: line.tone;
+    }
+}
+
+// A button with words (setup-button). `primary` takes the accent colour.
+export component SetupButton inherits Focusable {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> disabled;
+    in property <bool> pressed;
+    in property <bool> centered;
+    in property <length> min-w: SetupTokens.button-min-width;
+    in property <length> min-h: SetupTokens.button-min-height;
+    label: root.text;
+    checkable: root.pressed;
+    checked: root.pressed;
+    radius: Tokens.radius-card;
+    Rectangle {
+        min-width: root.min-w;
+        min-height: root.min-h;
+        border-radius: Tokens.radius-card;
+        border-width: SetupTokens.border;
+        border-color: root.primary || root.pressed ? Tokens.color-accent : Tokens.color-text-muted;
+        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: root.centered ? SetupTokens.button-pad-y : SetupTokens.button-pad-x;
+            padding-right: self.padding-left;
+            padding-top: SetupTokens.button-pad-y;
+            padding-bottom: SetupTokens.button-pad-y;
+            Label {
+                text: root.text;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.disabled ? Tokens.color-text-muted : root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                horizontal-alignment: root.centered ? center : left;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// A shell's still preview: its clock and three tiles in its own colours.
+export component Preview inherits Rectangle {
+    in property <SetupPreview> data;
+    height: SetupTokens.preview-height;
+    border-radius: Tokens.radius-tile;
+    background: data.background;
+    clip: true;
+    VerticalLayout {
+        padding: SetupTokens.preview-pad;
+        alignment: space-between;
+        Text {
+            text: "12:30";
+            font-family: Tokens.font-display;
+            font-size: SetupTokens.preview-clock;
+            font-weight: Tokens.font-weight-strong;
+            color: root.data.text;
+            accessible-role: none;
+        }
+
+        HorizontalLayout {
+            spacing: SetupTokens.preview-gap;
+            alignment: start;
+            for i in 3: Rectangle {
+                width: SetupTokens.preview-tile;
+                height: SetupTokens.preview-tile;
+                border-radius: min(root.data.radius * Tokens.rem, SetupTokens.preview-tile / 2);
+                background: i == 0 ? root.data.accent : root.data.tile;
+            }
+        }
+    }
+}
+
+// A card to choose (setup-button--choice): name, detail, warning, and
+// whether it is chosen.
+export component ChoiceCard inherits Focusable {
+    in property <SetupChoice> choice;
+    fid: choice.id;
+    label: choice.mark == "" ? choice.name : choice.name + ". " + choice.mark;
+    description: choice.warning == "" ? choice.detail : choice.detail + " " + choice.warning;
+    checkable: choice.mark != "";
+    checked: choice.pressed;
+    radius: Tokens.radius-card;
+    Rectangle {
+        min-height: SetupTokens.button-min-height;
+        border-radius: Tokens.radius-card;
+        border-width: SetupTokens.border;
+        border-color: root.choice.pressed ? Tokens.color-accent : Tokens.color-text-muted;
+        background: Tokens.color-surface-strong;
+        VerticalLayout {
+            padding-left: SetupTokens.button-pad-x;
+            padding-right: SetupTokens.button-pad-x;
+            padding-top: SetupTokens.button-pad-y;
+            padding-bottom: SetupTokens.button-pad-y;
+            spacing: SetupTokens.choice-gap;
+            alignment: start;
+            if root.choice.preview >= 0: Preview {
+                data: SetupState.previews[root.choice.preview];
+            }
+            Label {
+                text: root.choice.name;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            if root.choice.detail != "": Label {
+                text: root.choice.detail;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+            if root.choice.warning != "": Label {
+                text: root.choice.warning;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-warning;
+            }
+            if root.choice.mark != "": Label {
+                text: root.choice.mark;
+                font-size: Tokens.font-size-body;
+                font-weight: Tokens.font-weight-strong;
+                color: root.choice.pressed ? Tokens.color-accent : Tokens.color-text-muted;
+            }
+        }
+    }
+}
+
+// Choice cards that wrap onto the next line (setup-grid): cells of one
+// width, as many to a line as the page holds. `wide`: the wider cards
+// (setup-grid--wide). Slint's FlexboxLayout cannot measure wrapping text,
+// so this is a grid with a column count worked out from the page width.
+export component ChoiceGrid inherits HorizontalLayout {
+    in property <[SetupChoice]> choices;
+    in property <bool> wide;
+    property <length> cell: root.wide ? SetupTokens.choice-wide-width : SetupTokens.choice-min-width * max(1, Tokens.text-scale);
+    property <int> columns: max(1, floor((SetupTokens.page-width + SetupTokens.gap) / (root.cell + SetupTokens.gap)));
+    alignment: start;
+    GridLayout {
+        spacing: SetupTokens.gap;
+        for c[i] in root.choices: ChoiceCard {
+            row: floor(i / root.columns);
+            col: mod(i, root.columns);
+            width: root.cell;
+            choice: c;
+        }
+    }
+}
+
+// One step button from an act: a plain button, or a card with a detail line.
+export component ActButton inherits VerticalLayout {
+    in property <SetupAct> act;
+    if !root.act.choice: SetupButton {
+        fid: root.act.id;
+        text: root.act.text;
+        primary: root.act.primary;
+        disabled: root.act.disabled;
+        pressed: root.act.pressed;
+    }
+    if root.act.choice: ChoiceCard {
+        choice: {
+            id: root.act.id,
+            name: root.act.text,
+            detail: root.act.detail,
+            pressed: root.act.pressed,
+            preview: -1,
+        };
+    }
+}
+
+// Buttons in a row, starting at the left.
+export component ActRow inherits HorizontalLayout {
+    in property <[SetupAct]> acts;
+    spacing: SetupTokens.gap;
+    alignment: start;
+    for a in root.acts: SetupButton {
+        fid: a.id;
+        text: a.text;
+        primary: a.primary;
+        disabled: a.disabled;
+        pressed: a.pressed;
+    }
+}
+
+// The small on-screen keyboard for addresses (digits, letters and . : - /).
+export component AddressKeyboard inherits VerticalLayout {
+    in property <string> prefix;
+    in property <string> typed;
+    in property <string> hint;
+    spacing: SetupTokens.gap;
+    alignment: start;
+    if root.hint != "": BodyText {
+        text: root.hint;
+    }
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            min-width: SetupTokens.choice-wide-width;
+            border-radius: Tokens.radius-card;
+            border-width: SetupTokens.border;
+            border-color: Tokens.color-text-muted;
+            background: Tokens.color-surface-strong;
+            HorizontalLayout {
+                padding-left: SetupTokens.typed-pad-x;
+                padding-right: SetupTokens.typed-pad-x;
+                padding-top: SetupTokens.typed-pad-y;
+                padding-bottom: SetupTokens.typed-pad-y;
+                Label {
+                    text: root.typed == "" ? " " : root.typed;
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                    wrap: char-wrap;
+                }
+            }
+        }
+    }
+
+    property <[string]> keys: [
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+        "q", "w", "e", "r", "t", "y", "u", "i", "o", "p",
+        "a", "s", "d", "f", "g", "h", "j", "k", "l", ":",
+        "z", "x", "c", "v", "b", "n", "m", ".", "-", "/",
+    ];
+    HorizontalLayout {
+        alignment: start;
+        GridLayout {
+            spacing: SetupTokens.key-gap;
+            for k[i] in root.keys: SetupButton {
+                row: floor(i / 10);
+                col: mod(i, 10);
+                fid: root.prefix + "-key-" + k;
+                text: k;
+                centered: true;
+                min-w: SetupTokens.key-size;
+                min-h: SetupTokens.key-size;
+            }
+            SetupButton {
+                row: 4;
+                col: 0;
+                colspan: 2;
+                fid: root.prefix + "-key-delete";
+                text: "Delete";
+                centered: true;
+                min-w: SetupTokens.key-size;
+                min-h: SetupTokens.key-size;
+            }
+            SetupButton {
+                row: 4;
+                col: 2;
+                colspan: 2;
+                fid: root.prefix + "-key-clear";
+                text: "Clear";
+                centered: true;
+                min-w: SetupTokens.key-size;
+                min-h: SetupTokens.key-size;
+            }
+        }
+    }
+}
+
+// One row of a list (setup-row): words on the left, buttons on the right.
+export component SetupRow inherits Rectangle {
+    in property <SetupRowData> data;
+    border-radius: Tokens.radius-card;
+    background: Tokens.color-surface;
+    HorizontalLayout {
+        padding-left: SetupTokens.row-pad-x;
+        padding-right: SetupTokens.row-pad-x;
+        padding-top: SetupTokens.row-pad-y;
+        padding-bottom: SetupTokens.row-pad-y;
+        spacing: SetupTokens.gap;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: SetupTokens.text-side-min;
+            spacing: SetupTokens.line-gap;
+            alignment: center;
+            Label {
+                text: root.data.name;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            if root.data.about != "": Label {
+                text: root.data.about;
+                color: Tokens.color-text-muted;
+            }
+            if root.data.state != "": Label {
+                text: root.data.state;
+                color: root.data.warn ? Tokens.color-warning : Tokens.color-text;
+                font-weight: root.data.warn ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+            }
+            if root.data.help != "": Label {
+                text: root.data.help;
+                color: Tokens.color-text-muted;
+            }
+            StatusLines {
+                lines: root.data.lines;
+            }
+
+            if root.data.keyboard: AddressKeyboard {
+                prefix: "jellyfin";
+                typed: root.data.typed;
+                hint: root.data.typing-hint;
+            }
+        }
+
+        if !root.data.columns: HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: SetupTokens.gap;
+            alignment: end;
+            for a in root.data.actions: VerticalLayout {
+                alignment: center;
+                SetupButton {
+                    fid: a.id;
+                    text: a.text;
+                    primary: a.primary;
+                    disabled: a.disabled;
+                    pressed: a.pressed;
+                }
+            }
+        }
+        if root.data.columns: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            GridLayout {
+                spacing: SetupTokens.gap;
+                for a[i] in root.data.actions: ActButton {
+                    row: floor(i / 2);
+                    col: mod(i, 2);
+                    width: SetupTokens.row-action-width;
+                    act: a;
+                }
+            }
+        }
+    }
+}
+
+export component RowList inherits VerticalLayout {
+    in property <[SetupRowData]> rows;
+    spacing: SetupTokens.row-gap;
+    for r in root.rows: SetupRow {
+        data: r;
+    }
+}
+
+// Lays a single item at its own width, from the left (CSS align-items: flex-start).
+export component Start inherits HorizontalLayout {
+    alignment: start;
+}
