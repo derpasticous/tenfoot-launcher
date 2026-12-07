@@ -1,0 +1,449 @@
+// Reactor: an original home shell that evokes the console dashboards of the
+// early 2000s. A glowing orb sits on the left of a dark green room; chunky
+// translucent menu blades (one per row, then Settings) turn around the orb's
+// centre line: the blade in focus always sits on that line and the column
+// slides to bring it there. The blade of the row on show slides out towards a
+// glowing panel of that row's apps, which slide in as the row changes.
+//
+// The glows are prepared pictures (scripts/make_shell_art.py), never blur.
+// The orb leans towards the apps while one has the focus and settles back on
+// the menu; in Lite mode it stays still and no glow fades in.
+//
+// Widgets in slots (src/core/widgets.rs): "main" (top right, big), "under"
+// (below it, small), "chips" (top left, small) and "side" (bottom right, big).
+//
+// Focus ids: "reactor-row-<r>", "reactor-settings", "reactor-network" and
+// "tile-<r>-<c>" (src/screens/menu_shell/mod.rs).
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable, Glide, Fade } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { MenuShellState, AppPlate, ChipFace, LineText, ShellWidget, WidgetInk } from "../menu-shell/parts.slint";
+import { ReactorTokens } from "tokens.slint";
+
+export { ReactorTokens }
+
+// One blade's face: a notch while its row is on show, an optional icon, the
+// title and a line under it.
+component Blade inherits Focusable {
+    in property <string> title;
+    in property <string> detail;
+    in property <image> icon;
+    in property <bool> has-icon;
+    // Its row is on show (the blade has slid out).
+    in property <bool> lit;
+    property <bool> on: self.has-focus;
+    property <color> ink: on ? ReactorTokens.blade-on-text : ReactorTokens.text;
+    radius: ReactorTokens.blade-radius;
+    Rectangle {
+        border-radius: ReactorTokens.blade-radius;
+        background: on ? ReactorTokens.blade-on-fill : ReactorTokens.blade-fill;
+        border-width: ReactorTokens.blade-edge-width;
+        border-color: on || lit ? ReactorTokens.blade-lit-edge : ReactorTokens.blade-edge;
+        HorizontalLayout {
+            min-height: ReactorTokens.blade-min-height;
+            padding-left: ReactorTokens.blade-pad;
+            padding-right: ReactorTokens.blade-pad;
+            padding-top: Tokens.space-s;
+            padding-bottom: Tokens.space-s;
+            spacing: Tokens.space-m;
+            Rectangle {
+                width: ReactorTokens.notch-width;
+                height: ReactorTokens.notch-height;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: lit && !on ? ReactorTokens.notch : transparent;
+            }
+
+            if root.has-icon: Image {
+                width: Tokens.font-size-title;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                colorize: root.ink;
+            }
+            VerticalLayout {
+                alignment: center;
+                Label {
+                    text: root.title;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-strong;
+                    color: root.ink;
+                }
+
+                if root.detail != "": Label {
+                    text: root.detail;
+                    font-size: Tokens.font-size-small;
+                    color: on ? ReactorTokens.blade-on-text : ReactorTokens.muted;
+                }
+            }
+        }
+    }
+}
+
+// A blade in the column: it slides out while its row is on show, and the
+// glow fades in behind it while it has the focus.
+component BladeSlot {
+    in property <string> fid;
+    in property <string> title;
+    in property <string> detail;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> active;
+    min-height: blade.min-height;
+    preferred-height: blade.preferred-height;
+    Glide {
+        to-x: root.active ? ReactorTokens.blade-shift : 0;
+        to-y: 0;
+        duration: Tokens.motion-focus;
+        width: root.width;
+        height: root.height;
+        Image {
+            x: -ReactorTokens.glow-spill;
+            y: -ReactorTokens.glow-spill;
+            width: parent.width + 2 * ReactorTokens.glow-spill;
+            height: parent.height + 2 * ReactorTokens.glow-spill;
+            source: @image-url("glow.png");
+            image-fit: fill;
+            colorize: ReactorTokens.glow;
+            opacity: blade.has-focus ? Tokens.shadow-opacity-focused : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+        }
+
+        blade := Blade {
+            width: parent.width;
+            height: parent.height;
+            fid: root.fid;
+            label: root.title;
+            title: root.title;
+            detail: root.detail;
+            icon: root.icon;
+            has-icon: root.has-icon;
+            lit: root.active;
+        }
+    }
+}
+
+// One app in the panel: its plate and name on a dark green slab that lights
+// up when focused.
+component AppTile inherits Focusable {
+    in property <TileData> data;
+    property <bool> on: self.has-focus;
+    label: data.running ? data.name + ", still open" : data.name;
+    radius: ReactorTokens.tile-radius;
+    Rectangle {
+        Image {
+            x: -ReactorTokens.glow-spill;
+            y: -ReactorTokens.glow-spill;
+            width: parent.width + 2 * ReactorTokens.glow-spill;
+            height: parent.height + 2 * ReactorTokens.glow-spill;
+            source: @image-url("glow.png");
+            image-fit: fill;
+            colorize: ReactorTokens.glow;
+            opacity: root.on ? Tokens.shadow-opacity-focused : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+        }
+
+        Rectangle {
+            border-radius: ReactorTokens.tile-radius;
+            background: root.on ? ReactorTokens.tile-on-fill : ReactorTokens.tile-fill;
+            border-width: ReactorTokens.blade-edge-width;
+            border-color: root.on ? ReactorTokens.blade-lit-edge : ReactorTokens.tile-edge;
+        }
+
+        VerticalLayout {
+            padding: ReactorTokens.tile-pad;
+            spacing: Tokens.space-s;
+            alignment: start;
+            HorizontalLayout {
+                alignment: center;
+                AppPlate {
+                    data: root.data;
+                    size: ReactorTokens.plate-size;
+                    radius: ReactorTokens.plate-radius;
+                }
+            }
+
+            Label {
+                text: root.data.name;
+                horizontal-alignment: center;
+                max-lines: 2;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.on ? ReactorTokens.tile-on-text : ReactorTokens.text;
+            }
+        }
+
+        // Still open: a lit dot in the corner (the spoken name says it).
+        if root.data.running: Rectangle {
+            x: parent.width - self.width - ReactorTokens.tile-pad;
+            y: ReactorTokens.tile-pad;
+            width: ReactorTokens.notch-width * 2;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.on ? ReactorTokens.tile-on-text : ReactorTokens.running;
+        }
+    }
+}
+
+export component ReactorScreen inherits Rectangle {
+    property <int> count: MenuShellState.rows.length;
+    property <WidgetInk> ink: {
+        text: ReactorTokens.text,
+        muted: ReactorTokens.muted,
+        warning: ReactorTokens.warning,
+        chip-fill: ReactorTokens.chip-fill,
+        chip-edge: ReactorTokens.chip-edge,
+        chip-radius: ReactorTokens.blade-radius,
+    };
+    property <length> orb-size: Tokens.large-text ? ReactorTokens.orb-size * 0.7 : ReactorTokens.orb-size;
+    property <length> line-y: self.height * ReactorTokens.line-at;
+    // The blade of the row on show: its middle in the column (reported by it).
+    property <length> active-mid;
+    property <length> blades-x: ReactorTokens.orb-left + orb-size - ReactorTokens.blade-overlap;
+    property <length> panel-x: blades-x + ReactorTokens.blade-width + ReactorTokens.blade-shift + ReactorTokens.panel-gap;
+    property <length> chips-bottom: ReactorTokens.edge-top + chips.preferred-height;
+    property <length> clock-bottom: ReactorTokens.edge-top + clock-col.preferred-height;
+    property <bool> has-side: MenuShellState.slot-side != "";
+    background: @linear-gradient(180deg, ReactorTokens.room-top 0%, ReactorTokens.room-bottom 100%);
+
+    if Tokens.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.wallpaper;
+        image-fit: cover;
+    }
+    if Tokens.has-wallpaper: Rectangle {
+        background: ReactorTokens.room-top.with-alpha(ReactorTokens.wallpaper-dim);
+    }
+
+    // The glow behind the orb, and the orb. It leans towards the apps while
+    // one has the focus, and settles back with the menu (still in Lite mode).
+    Image {
+        x: ReactorTokens.orb-left + (root.orb-size - self.width) / 2;
+        y: root.line-y - self.height / 2;
+        width: ReactorTokens.halo-size;
+        height: self.width;
+        source: @image-url("halo.png");
+        colorize: ReactorTokens.halo;
+        opacity: ReactorTokens.halo-opacity;
+    }
+
+    Image {
+        x: ReactorTokens.orb-left + (MenuShellState.on-menu || Tokens.lite ? 0 : ReactorTokens.blade-shift);
+        y: root.line-y - self.height / 2;
+        width: root.orb-size;
+        height: self.width;
+        source: @image-url("orb.png");
+        accessible-role: none;
+        animate x {
+            duration: Tokens.motion-screen;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+    }
+
+    // The blades come first in the tree, so Home lands on the first row.
+    Rectangle {
+        x: 0;
+        y: root.chips-bottom + Tokens.space-m;
+        width: root.panel-x - ReactorTokens.panel-gap / 2;
+        height: parent.height - self.y;
+        clip: true;
+        Glide {
+            to-x: root.blades-x;
+            to-y: root.line-y - parent.y - root.active-mid;
+            duration: Tokens.motion-screen;
+            width: ReactorTokens.blade-width;
+            height: column.preferred-height;
+            column := VerticalLayout {
+                spacing: ReactorTokens.blade-gap;
+                for row[r] in MenuShellState.rows: BladeSlot {
+                    fid: "reactor-row-" + r;
+                    title: row.title;
+                    detail: row.tiles.length == 1 ? "1 app" : row.tiles.length + " apps";
+                    active: MenuShellState.menu-index == r;
+                    function report() {
+                        if self.active {
+                            root.active-mid = self.y + self.height / 2;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed active => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+                BladeSlot {
+                    fid: "reactor-settings";
+                    title: "Settings";
+                    icon: HomeData.gear-icon;
+                    has-icon: true;
+                    active: MenuShellState.menu-index == root.count;
+                    function report() {
+                        if self.active {
+                            root.active-mid = self.y + self.height / 2;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed active => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+            }
+        }
+    }
+
+    // The panel of the row's apps.
+    panel := Rectangle {
+        property <length> pitch-x: tile-w + ReactorTokens.tile-gap;
+        property <int> columns: Tokens.text-scale >= 1.75 ? 1 : Tokens.large-text ? 2 : ReactorTokens.columns;
+        property <length> grid-w: self.width - 2 * ReactorTokens.panel-pad;
+        property <length> tile-w: (grid-w - (columns - 1) * ReactorTokens.tile-gap) / columns;
+        property <length> tile-h: 2 * ReactorTokens.tile-pad + ReactorTokens.plate-size + Tokens.space-s + 2 * Tokens.font-size-label * Tokens.line-height;
+        property <length> pitch-y: tile-h + ReactorTokens.tile-gap;
+        x: root.panel-x;
+        y: root.clock-bottom + Tokens.space-m;
+        width: parent.width - self.x - ReactorTokens.edge;
+        height: (root.has-side ? side.y - Tokens.space-m : parent.height - ReactorTokens.edge) - self.y;
+        border-radius: ReactorTokens.panel-radius;
+        background: ReactorTokens.panel-fill;
+        border-width: ReactorTokens.blade-edge-width;
+        border-color: ReactorTokens.panel-edge;
+
+        heading := VerticalLayout {
+            x: ReactorTokens.panel-pad;
+            y: ReactorTokens.panel-pad / 2;
+            width: parent.width - 2 * ReactorTokens.panel-pad;
+            height: self.preferred-height;
+            alignment: start;
+            Label {
+                text: MenuShellState.menu-index == root.count ? "Settings" : MenuShellState.rows[MenuShellState.active-row].title;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                color: ReactorTokens.text;
+            }
+
+            if !Tokens.large-text: Label {
+                text: MenuShellState.menu-index == root.count ? "Press OK to open." : MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
+                font-size: Tokens.font-size-small;
+                color: ReactorTokens.muted;
+            }
+        }
+
+        // The apps, with room around them for the ring and the glow.
+        grid := Rectangle {
+            x: ReactorTokens.panel-pad - ReactorTokens.ring-room;
+            y: heading.y + heading.height + Tokens.space-s;
+            width: parent.grid-w + 2 * ReactorTokens.ring-room;
+            height: parent.height - self.y - ReactorTokens.panel-pad + ReactorTokens.ring-room;
+            clip: true;
+            property <int> fit: max(1, floor((self.height - 2 * ReactorTokens.ring-room + ReactorTokens.tile-gap) / panel.pitch-y));
+            for row[r] in MenuShellState.rows: Fade {
+                property <bool> shown: r == MenuShellState.active-row && MenuShellState.menu-index != root.count;
+                property <int> line: floor(max(0, MenuShellState.active-col) / panel.columns);
+                visible: self.shown;
+                to-opacity: self.shown ? 1 : 0;
+                width: parent.width;
+                height: parent.height;
+                Glide {
+                    to-x: ReactorTokens.ring-room - (parent.shown ? 0 : ReactorTokens.panel-slide);
+                    to-y: ReactorTokens.ring-room - (parent.shown ? max(0, parent.line - grid.fit + 1) * panel.pitch-y : 0);
+                    duration: Tokens.motion-screen;
+                    width: panel.grid-w;
+                    height: ceil(row.tiles.length / panel.columns) * panel.pitch-y;
+                    for t[i] in row.tiles: AppTile {
+                        x: mod(i, panel.columns) * panel.pitch-x;
+                        y: floor(i / panel.columns) * panel.pitch-y;
+                        width: panel.tile-w;
+                        height: panel.tile-h;
+                        fid: "tile-" + r + "-" + i;
+                        data: t;
+                    }
+                }
+            }
+        }
+    }
+
+    // Top left: the chips (USB, then the chips slot).
+    chips := HorizontalLayout {
+        x: ReactorTokens.edge;
+        y: ReactorTokens.edge-top;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: Tokens.space-m;
+        if HomeData.usb: ChipFace {
+            icon: HomeData.usb-icon;
+            text: "USB stick plugged in";
+            ink: root.ink;
+            accessible-role: text;
+            accessible-label: self.text;
+        }
+        if MenuShellState.slot-chips != "": ShellWidget {
+            widget: MenuShellState.slot-chips;
+            ink: root.ink;
+            network-fid: "reactor-network";
+        }
+    }
+
+    // Top right: the big slot and the one under it.
+    clock-col := VerticalLayout {
+        x: parent.width - self.width - ReactorTokens.edge;
+        y: ReactorTokens.edge-top;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: Tokens.space-xs;
+        if MenuShellState.slot-main != "": ShellWidget {
+            widget: MenuShellState.slot-main;
+            large: true;
+            right: true;
+            ink: root.ink;
+            network-fid: "reactor-network";
+        }
+        if MenuShellState.slot-under != "": ShellWidget {
+            widget: MenuShellState.slot-under;
+            right: true;
+            ink: root.ink;
+            network-fid: "reactor-network";
+        }
+    }
+
+    // Bottom right, under the panel: the side slot.
+    side := VerticalLayout {
+        x: parent.width - self.width - ReactorTokens.edge;
+        y: parent.height - self.height - ReactorTokens.edge-top;
+        width: min(self.preferred-width, parent.width - root.panel-x - ReactorTokens.edge);
+        height: self.preferred-height;
+        // Large text: the widget draws small, so the apps keep their room.
+        if root.has-side: ShellWidget {
+            widget: MenuShellState.slot-side;
+            large: !Tokens.large-text;
+            right: true;
+            ink: root.ink;
+            network-fid: "reactor-network";
+        }
+    }
+}

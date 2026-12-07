@@ -270,7 +270,7 @@ fn config_changed_removes_the_focused_tile_and_its_row() {
 /// A skin (and shell) change arrives 50 ms into a focus move and a row slide.
 fn a_skin_change_mid_animation() {
     let r = Rig::new(2, Options::default()); // forty apps: the row slides
-    for shell in ["big-clear", "living-room", "living-room"] {
+    for shell in ["big-clear", "reactor", "meadow", "marquee", "living-room", "living-room"] {
         for _ in 0..6 {
             press(&r, Key::RightArrow);
         }

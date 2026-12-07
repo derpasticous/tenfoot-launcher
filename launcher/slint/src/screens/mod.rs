@@ -10,6 +10,7 @@
 pub mod big_clear;
 pub mod icons;
 pub mod living_room;
+pub mod menu_shell;
 pub mod network;
 #[cfg(feature = "shell-packs")]
 pub mod pack;
@@ -41,6 +42,9 @@ pub struct ScreenDef {
 pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "living-room", home: true, views: &[""], make: living_room::make },
     ScreenDef { id: "big-clear", home: true, views: &[""], make: big_clear::make },
+    ScreenDef { id: "reactor", home: true, views: &[""], make: menu_shell::reactor },
+    ScreenDef { id: "meadow", home: true, views: &[""], make: menu_shell::meadow },
+    ScreenDef { id: "marquee", home: true, views: &[""], make: menu_shell::marquee },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

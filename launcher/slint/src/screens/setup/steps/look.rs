@@ -15,11 +15,8 @@ use crate::screens::setup::wiz::{Wiz, model, strings};
 use crate::skin::color;
 use crate::{SetupChoice, SetupPreview};
 
-/// The shells, in the order of the React registry, with their descriptions.
-const SHELLS: [(&str, &str); 2] = [
-    ("living-room", "Your apps in a floating row over a calm picture, with the time and the weather."),
-    ("big-clear", "Very large tiles and text, strong contrast, and nothing moves."),
-];
+/// The shells, in the order of the shell list (launcher_core::theme::shells).
+const SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
 
 const SIZES: [(f64, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5, "Largest")];
 
@@ -39,7 +36,7 @@ pub struct Look {
 
 impl Look {
     fn current(w_progress: &crate::screens::setup::progress::Progress, text_scale: f64) -> LookChoice {
-        w_progress.look.clone().unwrap_or(LookChoice { shell: SHELLS[0].0.into(), text_scale })
+        w_progress.look.clone().unwrap_or(LookChoice { shell: SHELLS[0].into(), text_scale })
     }
 
     fn save(w: &mut Wiz, next: LookChoice) {
@@ -52,7 +49,7 @@ impl Step for Look {
     fn select(&mut self, w: &mut Wiz, item: &str) {
         let look = Look::current(w.progress, w.ctx.shared.display.text_scale);
         if let Some(shell) = item.strip_prefix("look-") {
-            if SHELLS.iter().any(|(id, _)| *id == shell) {
+            if SHELLS.contains(&shell) {
                 Look::save(w, LookChoice { shell: shell.into(), ..look });
             }
         } else if let Some(size) = item.strip_prefix("size-")
@@ -71,7 +68,7 @@ impl Step for Look {
         let look = Look::current(s.progress, s.shared.display.text_scale);
         let previews = SHELLS
             .iter()
-            .map(|(id, _)| {
+            .map(|id| {
                 let skin = safe_skin(id);
                 SetupPreview {
                     background: color(&skin.colors.background),
@@ -86,12 +83,12 @@ impl Step for Look {
         let looks = SHELLS
             .iter()
             .enumerate()
-            .map(|(i, (id, about))| {
+            .map(|(i, id)| {
                 let chosen = look.shell == *id;
                 SetupChoice {
                     id: format!("look-{id}").into(),
                     name: shell_name(id).into(),
-                    detail: (*about).into(),
+                    detail: crate::screens::themes::description(id).into(),
                     mark: if chosen { "Chosen" } else { "Not chosen" }.into(),
                     pressed: chosen,
                     preview: i as i32,

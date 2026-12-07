@@ -18,6 +18,9 @@ import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { BigClearScreen } from "screens/big-clear/screen.slint";
+import { ReactorScreen } from "screens/reactor/screen.slint";
+import { MeadowScreen } from "screens/meadow/screen.slint";
+import { MarqueeScreen } from "screens/marquee/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -31,6 +34,10 @@ export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, PackStyle, Keybo
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
 export { BigClearState, BigClearTokens } from "screens/big-clear/screen.slint";
+export { MenuShellState, MenuShellTokens } from "screens/menu-shell/parts.slint";
+export { ReactorTokens } from "screens/reactor/screen.slint";
+export { MeadowTokens } from "screens/meadow/screen.slint";
+export { MarqueeTokens } from "screens/marquee/screen.slint";
 export { SettingsState, SettingsTokens } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -99,6 +106,18 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "big-clear": BigClearScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "reactor": ReactorScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "meadow": MeadowScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "marquee": MarqueeScreen {
             width: parent.width;
             height: parent.height;
         }

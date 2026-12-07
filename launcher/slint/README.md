@@ -159,6 +159,29 @@ for the current home shell: a toggle per widget and its place (a taken place say
 Settings rather than Themes because a change applies and is stored at once, like the other Settings
 rows, while Themes edits a draft that is saved as a whole.
 
+### The menu shells (Reactor, Meadow, Marquee)
+
+Three more built-in home shells, each with its own layout, movement and pictures, sharing one idea:
+a menu of the rows (and Settings) with the focused row's apps beside it. They share
+`src/screens/menu_shell/` (focus ids, slots, what OK does) and `ui/screens/menu-shell/parts.slint`
+(the `MenuShellState` global, app plates, chips, widgets); each draws itself in
+`ui/screens/<id>/`. Their default skins (`shell.json`, `skin.json`) sit in the same folders and
+`launcher-core` lists them. Pictures are drawn once by `scripts/make_shell_art.py` (original art;
+glows are prepared images, never blur).
+
+- **Reactor:** blades turn around an orb's centre line; the row on show slides out towards a glowing
+  panel of its apps.
+- **Meadow:** a start panel with the clock and the groups; a group's apps open in a cascading fly-out
+  lined up with it; a glossy bar with a round Settings button.
+- **Marquee:** big words glide through a fixed band; the row's apps slide out beside it with the
+  focused app on the same line; the stage is lit in that app's colour.
+
+The entry whose apps are out steps a little towards them. Besides the cue, that keeps Left from an
+app on its own row: the core's geometry breaks ties between overlapping neighbours by distance.
+They are built in rather than shell packs: packs are an optional build feature, and their draft API
+has no sub-menu state or widget slots. `tests/menu_shells.rs` checks what is particular to them
+(and writes their pictures with `--ignored`).
+
 ## Running
 
 ```

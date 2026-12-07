@@ -95,11 +95,14 @@ struct Place {
     text_scale: f64,
 }
 
-const PLACES: [Place; 5] = [
+const PLACES: [Place; 8] = [
     Place { name: "living room, sample rows", rows: 0, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, forty apps", rows: 2, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, long names", rows: 3, shell: "living-room", screen: None, text_scale: 1.5 },
     Place { name: "big clear, many rows", rows: 3, shell: "big-clear", screen: None, text_scale: 1.0 },
+    Place { name: "reactor, forty apps", rows: 2, shell: "reactor", screen: None, text_scale: 1.0 },
+    Place { name: "meadow, long names", rows: 3, shell: "meadow", screen: None, text_scale: 1.5 },
+    Place { name: "marquee, forty apps", rows: 2, shell: "marquee", screen: None, text_scale: 1.0 },
     Place {
         name: "settings general, 1.5x",
         rows: 0,
@@ -255,7 +258,8 @@ const KNOWN_HELD_DIFFERENCES: [(&str, Key); 0] = [];
 /// moves as far as the same number of single presses.
 fn a_held_key_repeats_like_single_presses() {
     let mut failures = Vec::new();
-    for place in PLACES.iter().take(4) {
+    // The home shells (the last place is Settings).
+    for place in PLACES.iter().take(PLACES.len() - 1) {
         for (key, repeats) in [(Key::RightArrow, 30), (Key::DownArrow, 8)] {
             let slow = rig_at(place);
             for _ in 0..repeats {
