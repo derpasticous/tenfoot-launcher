@@ -1,6 +1,6 @@
 # Spike 0.13: the Living Room home screen in a native Rust UI (Slint), to
 # compare with the React/WebView2 shell on looks, memory and start-up time.
-# A bounded prototype, not a rebuild: see README.md and RESULTS.md.
+# A bounded prototype, not a rebuild: see RESULTS.md.
 
 [package]
 name = "slint-home-spike"

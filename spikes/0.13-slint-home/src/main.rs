@@ -1,4 +1,4 @@
-//! Spike 0.13: the Living Room home screen in Slint (see README.md).
+//! Spike 0.13: the Living Room home screen in Slint (see RESULTS.md).
 //!
 //! tenfoot-slint [--skin <skin.json | theme-code.txt>]... [--lite] [--text 1.5]
 //!               [--shell living-room|big-clear] [--css <pack.css>]
@@ -324,8 +324,13 @@ fn run(a: Args, t0: Instant) -> Result<(), slint::PlatformError> {
     if let Err(e) = set_notifier {
         println!("no rendering notifier with this renderer ({e:?}); FIRST_FRAME comes from a timer instead");
         let t = Timer::default();
+        let after_first = after_first.clone();
         t.start(TimerMode::SingleShot, Duration::ZERO, move || {
             marker(&format!("FIRST_FRAME epoch_ms={} main_ms={} (approx)", epoch_ms(), t0.elapsed().as_millis()));
+            // The shot, the bench and --exit-after still run (the bench then has no frame times).
+            if let Some(job) = after_first.borrow_mut().take() {
+                job();
+            }
         });
         std::mem::forget(t);
     }
