@@ -133,6 +133,32 @@ stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then o
   launcher. If spike 0.1 shows the floor is too high on the Wyse, Lite mode trims further (no wallpaper
   photo, no shadows); a native UI is a later decision, not a Phase 1 change.
 
+## Screen and sound from the TV (owner's request, 6 December 2026; proposed for Wave 2b)
+
+From the owner's Android TV x86 trial on a Dell Latitude 7420: the internal screen had to be unplugged,
+120 Hz and per-app refresh rates could not be set, and HDMI sound took hours to get working. Tenfoot's
+daemon can own these on Windows (and later Linux), set from the TV with the remote:
+- **Which screen:** TV only, laptop only, or both; "TV only" turns the built-in panel off in software
+  (Windows display topology `SetDisplayConfig`; Linux `wlr-randr`/kanshi), restored if no picture is
+  confirmed within 15 s.
+- **Resolution and refresh rate:** chosen from the modes the TV reports, with the same 15 s "Keep this?"
+  countdown. Per-app refresh rate (for example 24 Hz for films, 120 Hz for games), switched when the app
+  comes to the front and back at home.
+- **Sound output:** a list of outputs (HDMI, TV speakers, headphones, Bluetooth) with a test sound; the
+  daemon sets the default device (Windows audio policy; Linux PipeWire/WirePlumber) and remembers it,
+  switching back to HDMI when the TV returns.
+- Setup's system check gains "Picture" and "Sound" steps using the same screens.
+
+## UI technology and the lightness goal (owner's question, 6 December 2026)
+
+The daemon and launcherctl are plain Rust. The screens are Tauri 2 (Rust) showing a React page in the
+system web view, as the build plan chose (§2, §5.1): no browser engine is shipped, theme packs and
+shells are CSS, and the design skills work on web front ends. The cost is the web view's memory floor.
+**Decision point:** spike 0.1 and the lightness budget measure it on the Wyse. If the UI is over budget
+after Lite mode, the screens move to a native Rust toolkit, most likely Slint (built for small devices,
+software or GPU rendering, a Linux KMS backend that needs no compositor, and an interpreter for run-time
+themes). The daemon, the protocol, the config files and the contract tests stay; the shells are redrawn.
+
 ## Later: a Debian appliance (owner's idea, 6 December 2026; not scheduled)
 
 Tenfoot as the whole interface of a minimal Debian system for old hardware, like LibreELEC but plain
@@ -209,10 +235,10 @@ as a `.deb` from its own apt repository.
     the phone as the remote is the dependable route; the Android TV app through Waydroid is unconfirmed.
     Punktfunk (unom, open source, Rust, QUIC) runs on Linux as host and client (Flatpak
     `io.unom.Punktfunk`), so it fits as an ordinary tile.
-  - **Proposed, not yet agreed (lead, 6 December 2026):** the kiosk session runs on labwc (Wayland,
+  - **Agreed (owner left the choice to the lead, 6 December 2026):** the kiosk session runs on labwc (Wayland,
     Openbox-like, light), with X11 + Openbox as the fallback the self-test picks on old GPUs. The optional
     desktop, off by default and reached from Settings, is XFCE (proven on the Wyse under Linux Mint;
-    X11 first). Owner to confirm.
+    X11 first).
   - **Built-in updater and everything on the TV (owner):** Settings has "Check for updates", which takes a
     snapshot, then runs apt (Debian and Tenfoot's own repository), then reports in plain words with "Go
     back to yesterday" if something broke. Every setting the appliance has is reachable from the TV with
