@@ -1320,7 +1320,13 @@ pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
 fn platform_main(opts: Options, hooks: Hooks) -> i32 {
     use crate::platform::windows::{fullscreen::WinFullscreen, processes::WinProcesses, window_list::WinWindows};
     let windows = WinWindows::new();
-    let desk = WinDesktop { windows, fullscreen: WinFullscreen::new(), processes: WinProcesses::new() };
+    let laptop_test = std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_some();
+    if laptop_test {
+        eprintln!(
+            "launcherd: laptop test mode: only windows of programs it started are minimized or closed, and the taskbar is never hidden"
+        );
+    }
+    let desk = WinDesktop { windows, fullscreen: WinFullscreen::new(), processes: WinProcesses::new(), laptop_test };
     run_with_desktop(desk, opts, hooks)
 }
 
@@ -1366,6 +1372,27 @@ pub struct WinDesktop {
     pub windows: crate::platform::windows::window_list::WinWindows,
     pub fullscreen: crate::platform::windows::fullscreen::WinFullscreen,
     pub processes: crate::platform::windows::processes::WinProcesses,
+    /// `TV_LAUNCHER_LAPTOP_TEST`: for running the real daemon on a working PC. Windows of programs the
+    /// daemon did not start are never minimized or closed, and the taskbar is never hidden.
+    pub laptop_test: bool,
+}
+
+#[cfg(windows)]
+impl WinDesktop {
+    /// In laptop test mode, whether `id` belongs to a process tree the daemon started (apps or the UI).
+    fn may_touch(&self, id: WindowId) -> bool {
+        if !self.laptop_test {
+            return true;
+        }
+        let Some(pid) = self.windows.windows().iter().find(|w| w.id == id).map(|w| w.pid) else {
+            return false;
+        };
+        let ours = self.processes.running().iter().any(|app| self.processes.pids(app).contains(&pid));
+        if !ours {
+            eprintln!("launcherd: laptop test mode: left window {id:?} (process {pid}) alone");
+        }
+        ours
+    }
 }
 
 #[cfg(windows)]
@@ -1380,10 +1407,14 @@ impl WindowSystem for WinDesktop {
         self.windows.raise(id)
     }
     fn minimize(&mut self, id: WindowId) {
-        self.windows.minimize(id)
+        if self.may_touch(id) {
+            self.windows.minimize(id)
+        }
     }
     fn close(&mut self, id: WindowId) {
-        self.windows.close(id)
+        if self.may_touch(id) {
+            self.windows.close(id)
+        }
     }
     fn set_visible(&mut self, id: WindowId, visible: bool) {
         self.windows.set_visible(id, visible)
@@ -1413,7 +1444,9 @@ impl FullscreenControl for WinDesktop {
         self.fullscreen.send_f11(id)
     }
     fn set_taskbar_hidden(&mut self, hidden: bool) {
-        self.fullscreen.set_taskbar_hidden(hidden)
+        if !self.laptop_test {
+            self.fullscreen.set_taskbar_hidden(hidden)
+        }
     }
 }
 
