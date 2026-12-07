@@ -80,21 +80,10 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
   Actual: `look-living-room` is 1193 px tall, so its centre and part of its label are off screen
   even when it is focused. The random checks accept an item taller than the window if part of it
   shows.
-- **Fast presses in a forty-app row can end on another tile than slow presses**
-  (`launcher/slint/src/core/`). Steps: living room, forty apps in one row, 50–80 random arrows with
-  0–20 ms between them. Expected: the tile the same presses reach one at a time. Actual: e.g.
-  `tile-0-9` against `tile-0-11`: the core measures positions mid-scroll, so a Down/Up pair during
-  the row's slide picks the nearest tile in the moving row. Every end is still on screen with one
-  ring. `tests/stress.rs` prints `KNOWN:`.
-- **A held Right at the end of a short row can land on the header's Settings button**
-  (`ui/screens/living-room/screen.slint`, and the core's walk). Steps: living room, rows of 1, 4, 2
-  and 3 apps at 1.5× text, hold Right for 45 repeats from the first tile. Expected: the same tile as
-  45 single presses (`tile-1-3`). Actual: `living-room-settings`. Two causes: Right with nothing
-  ahead in the row falls back to the nearest item that does not line up (another row, or the
-  header), which makes a held key wander; and while the header fades out (200 ms) its Settings
-  button is still listed as focusable, so a key repeated every 33 ms can pick it. Options: no
-  fallback for Left/Right (stay at the row's end), and/or take the header's id away
-  (`accessible-id: ""`) as soon as it starts fading. `tests/stress.rs` prints `KNOWN:`.
+- **Fixed (7 December 2026): fast and held presses ended elsewhere than slow presses.** The walk
+  read item positions mid-slide, and a header on its way out still took the focus. Screens now move
+  containers with the core's `Glide` and fade them with `Fade` (`ui/core/focus.slint`); the walk
+  measures items where those are heading. The stress test has no known differences left.
 - **Frame time on the software renderer.** The stress test prints the time to render one
   1920×1080 frame during a burst (debug build on this laptop: about 300 ms; a release build is much
   faster). It is a number for the Wyse comparison, not a pass/fail here.

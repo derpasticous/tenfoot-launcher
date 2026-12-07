@@ -140,3 +140,46 @@ export component Focusable {
 export component TextField inherits Focusable {
     accessible-role: text-input;
 }
+
+// A container that slides to a new place (a row that scrolls with the focus).
+// Screens use it instead of `animate x` / `animate y` on a container of
+// Focusables: the focus walk (src/core/walk.rs) then measures the items where
+// the slide ends, not mid-slide, so fast presses end where slow presses do.
+// The destination is written in a hidden text, the container's first child
+// (an accessible id would need a role, and no role may sit around a Focusable).
+export component Glide inherits Rectangle {
+    in property <length> to-x;
+    in property <length> to-y;
+    in property <duration> duration: Tokens.motion-focus;
+    x: root.to-x;
+    y: root.to-y;
+    animate x, y {
+        duration: root.duration;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    // The marker the walk reads; never drawn, never read aloud. It stays the
+    // first child (the screen's children come after it).
+    Text {
+        visible: false;
+        accessible-role: none;
+        text: "tenfoot-glide " + (root.to-x / Tokens.walk-unit) + " " + (root.to-y / Tokens.walk-unit);
+    }
+}
+
+// A container that fades in or out (a header that steps back). Like Glide,
+// the focus walk reads where the fade is heading: items fading out can no
+// longer take the focus, items fading in already can.
+export component Fade inherits Rectangle {
+    in property <float> to-opacity;
+    in property <duration> duration: Tokens.motion-screen;
+    opacity: root.to-opacity;
+    animate opacity {
+        duration: root.duration;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    Text {
+        visible: false;
+        accessible-role: none;
+        text: "tenfoot-fade " + root.to-opacity;
+    }
+}

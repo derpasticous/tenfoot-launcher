@@ -13,7 +13,7 @@
 // into LivingRoomState.active-row/col, which slide the rows.
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
+import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
@@ -577,15 +577,11 @@ component Dock inherits Rectangle {
         width: parent.width - 2 * Tokens.hairline;
         height: parent.height + 2 * LivingRoomTokens.dock-spill;
         clip: true;
-        Rectangle {
-            x: pad-side - Tokens.hairline - slide;
-            y: LivingRoomTokens.dock-spill + tiles-top;
+        Glide {
+            to-x: pad-side - Tokens.hairline - slide;
+            to-y: LivingRoomTokens.dock-spill + tiles-top;
             width: strip.preferred-width;
             height: strip.preferred-height;
-            animate x {
-                duration: Tokens.motion-focus;
-                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-            }
             strip := HorizontalLayout {
                 spacing: LivingRoomTokens.tile-gap;
                 alignment: start;
@@ -649,15 +645,12 @@ export component LivingRoomScreen inherits Rectangle {
     }
 
     // The rows come first in the tree, so Home lands on the first tile.
-    Rectangle {
-        x: inset;
-        y: column-top - shift;
+    Glide {
+        to-x: inset;
+        to-y: column-top - shift;
+        duration: Tokens.motion-screen;
         width: parent.width - 2 * inset;
         height: column.preferred-height;
-        animate y {
-            duration: Tokens.motion-screen;
-            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
         column := VerticalLayout {
             spacing: LivingRoomTokens.row-gap;
             alignment: start;
@@ -689,16 +682,12 @@ export component LivingRoomScreen inherits Rectangle {
         }
     }
 
-    header := Rectangle {
+    header := Fade {
         x: LivingRoomTokens.edge;
         y: LivingRoomTokens.edge-top;
         width: parent.width - 2 * LivingRoomTokens.edge;
         height: header-h;
-        opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
-        animate opacity {
-            duration: Tokens.motion-screen;
-            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
+        to-opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
         clock-col := VerticalLayout {
             x: 0;
             y: 0;

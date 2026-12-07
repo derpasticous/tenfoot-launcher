@@ -70,6 +70,8 @@ export global Tokens {
     out property <length> hairline: max(1px, 0.05 * rem);
     // Rounding room for the clipped-text check (core/widgets.slint).
     out property <length> clip-tolerance: 1px;
+    // The unit the focus walk reads positions in (logical pixels, as Rust sees them).
+    out property <length> walk-unit: 1px;
 
     // ----- Focus ring (CLAUDE.md rule 8): thick outline, dark inner ring -----
     out property <length> focus-ring-width: max(4px, 0.3 * rem);

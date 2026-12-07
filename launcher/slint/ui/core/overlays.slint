@@ -48,7 +48,8 @@ export component PointerHome inherits Rectangle {
 export component Notice inherits Rectangle {
     in property <length> area-width;
     in property <length> area-height;
-    visible: Nav.notice != "" && !Nav.notice-in-screen;
+    // A home screen may draw the notice itself, but "Opening ..." covers it.
+    visible: Nav.notice != "" && (!Nav.notice-in-screen || Nav.opening != "");
     x: (root.area-width - self.width) / 2;
     y: root.area-height - self.height - Tokens.space-xl;
     width: min(root.area-width - 2 * Tokens.space-xxl, row.preferred-width);

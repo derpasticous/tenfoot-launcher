@@ -175,11 +175,10 @@ fn focused_on_screen(rig: &Rig) -> Result<String, String> {
     Ok(id)
 }
 
-/// Places where fast presses can end elsewhere than slow ones for a known
-/// reason (docs/testing.md, "Known findings"): the core moves by the item
-/// positions of the moment, and in a long row that slides back when the focus
-/// leaves it, a quick Down from the header picks a column of the moving row.
-const KNOWN_FAST_DIFFERENCES: [&str; 1] = ["living room, forty apps"];
+/// Places where fast presses may end elsewhere than slow ones for a known
+/// reason (docs/testing.md, "Known findings"). Empty: the walk measures items
+/// where a Glide or Fade (ui/core/focus.slint) is heading, not mid-motion.
+const KNOWN_FAST_DIFFERENCES: [&str; 0] = [];
 
 fn fast_navigation_ends_where_slow_navigation_ends() {
     let strategy = prop::collection::vec((0..ARROWS.len(), 0..=20u64), 50..=80);
@@ -247,12 +246,10 @@ fn fast_navigation_ends_where_slow_navigation_ends() {
     assert!(failures.is_empty(), "{} fast-navigation failures:\n  {}", failures.len(), failures.join("\n  "));
 }
 
-/// Held keys whose end differs from single presses for a known reason
-/// (docs/testing.md, "Known findings"): Right at the end of a short row jumps
-/// to another row by geometry, and while the header fades out (200 ms) its
-/// Settings button is still a candidate, so a key repeated every 33 ms can
-/// land there instead.
-const KNOWN_HELD_DIFFERENCES: [(&str, Key); 1] = [("living room, long names", Key::RightArrow)];
+/// Held keys whose end may differ from single presses for a known reason
+/// (docs/testing.md, "Known findings"). Empty since the header became a Fade:
+/// a header on its way out no longer takes the focus.
+const KNOWN_HELD_DIFFERENCES: [(&str, Key); 0] = [];
 
 /// A held arrow (Slint repeats KeyPressed every ~33 ms without a release)
 /// moves as far as the same number of single presses.

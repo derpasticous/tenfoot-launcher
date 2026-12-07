@@ -75,6 +75,11 @@ The contract test and the screenshots then cover every view in `views` automatic
   list); the contract test allows that one exception.
 - Only `x`, `y`, `opacity` and `transform-scale-x/-y` may be animated, with `Tokens.motion-focus`
   or `Tokens.motion-screen` (zero with reduced motion). The contract test fails on anything else.
+- A container of Focusables that slides (a row that scrolls with the focus) is a `Glide`
+  (`to-x`, `to-y`, `duration`), and one that fades is a `Fade` (`to-opacity`), both from
+  `core/focus.slint`, never a Rectangle with `animate x/y/opacity`. The focus walk then measures the
+  items where the motion ends, so fast and held presses go where slow presses go. A Focusable's own
+  growth may still use `animate`.
 - Colours, sizes and durations come from `Tokens` or your own `tokens.slint`.
 
 ### Rules for mod.rs
