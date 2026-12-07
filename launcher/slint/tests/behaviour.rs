@@ -458,7 +458,8 @@ fn the_input_test_captures_the_keys() {
     assert_eq!(setup_view(&app), "input", "Back does not leave the step");
     assert_eq!(focused(&app), during);
     assert_eq!(state.get_test_count(), "Button 1 of 7");
-    let up = RawPress { device_id: "keyboard".into(), button: "key:38".into(), action: Some(Action::Up) };
+    let up =
+        RawPress { device_id: "keyboard".into(), button: "key:38".into(), action: Some(Action::Up), released: false };
     receive(&app, DaemonMessage::SetupEvent { event: SetupEvent::RawPress { press: up } });
     assert_eq!(state.get_test_count(), "Button 2 of 7", "a raw press moves the test on");
 

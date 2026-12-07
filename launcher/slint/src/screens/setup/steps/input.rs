@@ -8,6 +8,12 @@
 //! no key and no daemon `input` acts, so OK and Back are recorded instead of
 //! choosing or leaving. Home still acts (it ends the capture and opens the
 //! list of steps); a click still stops the test.
+//!
+//! The "button didn't register" path uses the Buttons screen's rules
+//! (`launcher_core::buttons`): a button that always keeps its meaning (the
+//! D-pad, a keyboard's arrows, Enter, Escape and Home) or a Home button is
+//! not taken, the person is told why and the test keeps listening. "Press your
+//! voice button" opens the Buttons screen's voice step (`buttons`, view `voice`).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -201,11 +207,21 @@ impl Input {
 
     fn press(&mut self, w: &mut Wiz, p: &RawPress) {
         let Some(t) = &mut self.testing else { return };
-        if t.device.kind == InputDeviceKind::Mouse || !t.matches(p) {
+        if t.device.kind == InputDeviceKind::Mouse || !t.matches(p) || p.released {
             return;
         }
         let action = t.action();
         if t.phase == Phase::Remap {
+            let refused = launcher_core::buttons::fixed_meaning(&p.device_id, &p.button)
+                .filter(|_| p.action != Some(action.action()))
+                .or_else(|| {
+                    (p.action == Some(launcher_core::protocol::Action::Home) && action != TestAction::Home)
+                        .then(|| "Home buttons always go home.".to_string())
+                });
+            if let Some(why) = refused {
+                t.hint = Some(format!("{why} Press another button."));
+                return;
+            }
             t.map.insert(action, p.button.clone());
             self.advance(w, "remapped");
         } else if p.action == Some(action.action()) {
@@ -223,6 +239,7 @@ impl Step for Input {
 
     fn select(&mut self, w: &mut Wiz, item: &str) {
         match item {
+            "input-voice" => w.ctx.open("buttons", "voice"),
             "input-find" => {
                 self.devices = None;
                 self.find(w);
@@ -356,7 +373,7 @@ impl Step for Input {
         if devices.is_empty() {
             s.state.set_lines(model(vec![line("No remote, controller or mouse was found.", WARNING)]));
         }
-        let rows = devices
+        let mut rows: Vec<_> = devices
             .iter()
             .map(|d| {
                 let results = s.progress.input.get(&d.id);
@@ -369,6 +386,10 @@ impl Step for Input {
                 r
             })
             .collect();
+        let mut voice = row("Voice button");
+        voice.state = "For a remote with a microphone button".into();
+        voice.actions = model(vec![act("input-voice", "Press your voice button")]);
+        rows.push(voice);
         s.state.set_rows(model(rows));
         s.state.set_extra_id("input-find".into());
         s.state.set_extra_text("Look for devices again".into());

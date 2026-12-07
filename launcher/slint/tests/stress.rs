@@ -95,7 +95,7 @@ struct Place {
     text_scale: f64,
 }
 
-const PLACES: [Place; 9] = [
+const PLACES: [Place; 10] = [
     Place { name: "living room, sample rows", rows: 0, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, forty apps", rows: 2, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, long names", rows: 3, shell: "living-room", screen: None, text_scale: 1.5 },
@@ -111,6 +111,7 @@ const PLACES: [Place; 9] = [
         text_scale: 1.5,
     },
     Place { name: "app library, 1.5x", rows: 0, shell: "living-room", screen: Some(("add-app", "")), text_scale: 1.5 },
+    Place { name: "buttons, 1.5x", rows: 0, shell: "living-room", screen: Some(("buttons", "")), text_scale: 1.5 },
 ];
 
 const ARROWS: [Key; 6] = [Key::UpArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow, Key::PageUp, Key::PageDown];

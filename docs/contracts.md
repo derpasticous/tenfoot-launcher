@@ -72,6 +72,16 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   action|null}], gamepad: [{button, action|null}], adminSequence, repeatDelayMs, repeatIntervalMs,
   chordHoldMs}` (`launcherd/src/input/map.rs`): entries override the defaults, `null` switches a key off.
   The input test writes it (`saveInputMap`).
+  *Added on slint-rebuild, owner's request (7 December 2026, "Buttons your way"):* the model and its
+  rules moved to `launcher_core::buttons` (shared with the UI's Buttons screen; `launcherd/src/input/map.rs`
+  only reads and writes the file). Additive fields: `voiceMode` (`tap` (default) | `hold`) and a gamepad
+  binding's optional `slot` (0–3: that controller only; absent: every controller). New defaults: the
+  browser-search key (VK 0xAA, which Windows makes of HID AC Search) and HID consumer usage 0xCF (Voice
+  Command) are `voice`. **Always a way out:** a keyboard's arrows, Enter, Escape and Home (`LOCKED_KEYS`)
+  and a controller's D-pad, left stick and Back+Start chord keep their meaning (file entries for locked
+  keys are ignored); a button that does Home cannot be given another job; a change that would leave a
+  controller without an OK or a Back is refused, and a hand-edited file that does it gets A = OK and
+  B = Back back when read.
 - `help-token.bin` (Wave 2b): the "call for help" token, encrypted with DPAPI for this Windows account, set
   with `launcherctl help set-token`. Never in `config.json`, never sent to the UI.
 - *Added on slint-rebuild, owner's request (7 December 2026):* `config.json` **onScreenKeyboard**
@@ -111,13 +121,14 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `addApp {app, rowId?}` | *added on slint-rebuild (the app library).* A new tile: the daemon picks a free ID from `app.id` (an existing app is never overwritten; `news-2`) and puts it at the end of `rowId` (the first row when absent or unknown); answered by `appAdded` and `configChanged {what: apps}` |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
 | `uiSettings {onScreenKeyboard?, homeWidgets?}` | *added on slint-rebuild, owner's request (7 December 2026).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
+| `buttons {action: get / set{device, button, to} / reset{device?} / voiceMode{mode}}` | *added on slint-rebuild, owner's request (7 December 2026).* The Buttons screen. `device`: `keyboard`, `xinput-<n>` or `xinput` (every controller); `button`: a `rawPress` button text; `to`: an action or `null` (off). Refusals follow `InputFile::assign`. Answered by `buttons`, and `inputMap` when the keys the UI must leave alone changed |
 | `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
 | `wifi {action: scan / connect{ssid, password?} / forget{ssid} / disconnect}` | *added on slint-rebuild, owner's request (7 December 2026).* The network screen. `scan` is answered by `wifiNetworks`, the others by `wifiResult` (plus `network` and `wifiNetworks` when something changed). Runs as a background job, one request at a time (`launcherd/src/network.rs`) |
 
 | Daemon → UI | |
 |---|---|
 | `state {state: {name: booting / home / launching{appId} / app{appIds} / returning}}` | |
-| `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9 |
+| `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9; *added on slint-rebuild:* **voice** (the voice button pressed) and **voiceEnd** (let go, only with `voiceMode: hold`), sent only while the launcher is in front; nothing consumes them yet |
 | `usb`, `running {appIds, background}`, `appExited`, `launchFailed {appId, message}`, `configChanged {what}`, `themeReset` | `background`: apps kept open behind Home (Wave 2b; empty until then) |
 | `autolaunch {status}`, `shellMode {status: off / pendingConfirm{secondsLeft, method} / on{method}}`, `selfCheck {items}`, `adminMenu` | features B, D |
 | `notice {message}` | a plain sentence for a short on-screen notice (a failed save, "not built yet") |
@@ -131,6 +142,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `appAdded {ok, appId?, message}` | *added on slint-rebuild.* The answer to `addApp`; `message` is a plain sentence ("News is on the home screen now.") |
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
+| `buttons {file, ok, message?}` | *added on slint-rebuild, owner's request (7 December 2026).* The answer to every `buttons` request: `file` is `input.json` as it now is (the defaults, with `message`, when the file could not be used); `ok: false` with `message` when a change was refused or not saved |
 | `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
@@ -143,7 +155,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `install {installer}` | `InstallResult {ok, message}`; installers `brave, chrome, stremioService, mpv, vacuumTube, backWhenTv` → `setup/Install-<X>.ps1` (Brave and Chrome: `Install-Browser.ps1 -Browser <name>`); progress as `setupEvent {kind: installProgress, installer, stage: downloading/checking/installing/done/failed, message}` from the script's `STAGE: <stage>` and info lines (`scripts/setup/SetupCommon.psm1`); the last `RESULT: <json>` line is the result |
 | `openDriverHelp` | `null` (`Get-GraphicsDriverHelp.ps1 -Open`) |
 | `inputDevices` | `[InputDevice {id: keyboard / xinput-0…3 / mouse, kind: remote/gamepad/mouse, name}]` |
-| `inputTest {on}` | `null`; while on, every press is also sent as `setupEvent {kind: rawPress, press: {deviceId, button, action?}}` and Home and the admin sequence stay active. `button` is opaque: give it back unchanged (`key:<vk>`, `hid:<page>:<usage>`, gamepad button names) |
+| `inputTest {on}` | `null`; while on, every press is also sent as `setupEvent {kind: rawPress, press: {deviceId, button, action?}}` and Home and the admin sequence stay active. `button` is opaque: give it back unchanged (`key:<vk>`, `hid:<page>:<usage>`, gamepad button names). *Added on slint-rebuild:* `press.released: true` when a button is let go (keys, remote buttons after an all-zero report, gamepad buttons); absent for a press |
 | `saveInputMap {deviceId, map: {up…home: button}}` | `null`; writes `input.json` |
 | `weatherCountries` / `weatherPlaces {country, name?}` / `setWeatherPlace {place}` | `[{code, name}]` / `[Place]` (towns of the country without typing) / `null` |
 | `setLook {shell, textScale}` | `null`; also sends `skin` and `display` |

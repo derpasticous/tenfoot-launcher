@@ -853,6 +853,16 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
                 self.ui_settings(on_screen_keyboard, home_widgets)
             }
+            UiMessage::Buttons(request) => {
+                let (reply, changed) = crate::input::map::buttons_request(&self.opts.paths, &request);
+                if changed {
+                    self.services.input.request_reload();
+                }
+                self.send(reply);
+                if changed {
+                    self.send_input_map();
+                }
+            }
             UiMessage::SystemKeyboard { show } => {
                 let keyboard = self.services.keyboard.clone();
                 self.job("keyboard", move |_| {

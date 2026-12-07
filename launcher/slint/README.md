@@ -159,6 +159,22 @@ pure helpers (search, IDs, names from addresses and paths, splitting program opt
 `launcher_core::catalog`. `tests/add_app.rs` drives the flow; `--ignored` writes pictures at 1× and 2×
 text to `shots/slint/add-app/`.
 
+### Buttons (`buttons`)
+
+Settings, "Buttons" (and the setup wizard's input test, "Press your voice button"). Views: the list
+(`""`), and for the tests and pictures `capture`, `confirm`, `voice`. What each remote, keyboard and
+controller button does (`input.json`, kept by the daemon: `buttons {action}` answered by `buttons {file}`),
+per device (`keyboard`, `xinput-<n>`, or every controller). Choosing an action starts a capture: the daemon's
+input test mode sends each press with its raw code (`rawPress`), the core captures the input so OK and Back
+are recorded, and Home ends it. A button that does something else asks first; one the rules refuse says
+why and the capture keeps listening; nothing pressed for 10 s changes nothing. The voice step records any
+code (browser-search, a media or F-key, a vendor HID usage) and picks hold-to-talk when the button sends a
+release, else tap. The rules (always a way out) are `launcher_core::buttons`, shared with the daemon,
+which applies the map to every key, remote button and controller; remapped keys reach the core as `input`
+messages, so every screen and shell gets them. `voice` / `voiceEnd` reach the screen on top as
+`Screen::action`; nothing consumes them yet. `tests/buttons.rs` drives it; `--ignored` writes pictures
+at 1x and 2x text to `shots/slint/buttons/`.
+
 ### Home-screen widgets (`src/core/widgets.rs`)
 
 Each home shell declares fixed slots (`pub static SLOTS: ShellSlots` in its `mod.rs`: id, name, size
@@ -218,6 +234,7 @@ cargo test -p tenfoot-ui --test keyboard                    # the on-screen keyb
 cargo test -p tenfoot-ui --test network                     # the network chip and screen on sample networks
 cargo test -p tenfoot-ui --test ui_settings                 # the keyboard choice and the home-screen widgets
 cargo test -p tenfoot-ui --test add_app                     # the app library and "Add an app"
+cargo test -p tenfoot-ui --test buttons                     # the Buttons screen, captures and the voice button
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

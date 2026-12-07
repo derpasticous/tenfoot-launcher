@@ -1,0 +1,15 @@
+// Buttons screen sizes, derived from the shared tokens.
+
+import { Tokens } from "../../tokens.slint";
+
+export global ButtonsTokens {
+    // The page column (the settings column's width).
+    out property <length> column: 70 * Tokens.rem;
+    // Padding inside the panels.
+    out property <length> pad-x: Tokens.space-l;
+    out property <length> pad-y: Tokens.space-m;
+    out property <length> gap: Tokens.space-m;
+    out property <length> gap-s: Tokens.space-s;
+    // The listening panel edge.
+    out property <length> listen-border: Tokens.focus-inner-width;
+}
