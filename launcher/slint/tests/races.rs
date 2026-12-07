@@ -19,9 +19,9 @@ use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, UiMessage
 use random::{Did, Rig};
 use slint::ComponentHandle;
 use slint::platform::Key;
+use tenfoot_ui::Nav;
 use tenfoot_ui::app::Options;
 use tenfoot_ui::core::input::KeyPress;
-use tenfoot_ui::Nav;
 
 #[test]
 fn races() {
@@ -368,10 +368,7 @@ fn a_notice_while_opening_is_up() {
     let after = ui.window().take_snapshot().expect("a frame");
     let changed = before.as_slice().iter().zip(after.as_slice()).filter(|(a, b)| a != b).count();
     assert_eq!(notice(&r), random::NOTICES[1]);
-    assert!(
-        changed > 1_000,
-        "the notice is hidden under Opening ... ({changed} pixels changed)"
-    );
+    assert!(changed > 1_000, "the notice is hidden under Opening ... ({changed} pixels changed)");
     // Home clears the overlay; the notice is still there to read.
     press(&r, Key::Home);
     r.model.borrow_mut().home_pressed();

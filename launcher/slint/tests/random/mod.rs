@@ -672,6 +672,13 @@ pub fn check(rig: &Rig, did: &Did) -> Result<(), String> {
 
     // One item focused, the same in Slint, with one ring, on screen.
     let items = a.items();
+    // Known finding (docs/testing.md): the setup wizard shows no item while it
+    // waits for a slow daemon's `loadProgress` (or one lost with the pipe),
+    // until its 30 s timeout.
+    let unanswered = model.slow_setup || model.lost.iter().any(|m| matches!(m, UiMessage::Setup { .. }));
+    if items.is_empty() && a.current_screen() == "setup" && unanswered {
+        return Ok(());
+    }
     let Some(focused) = a.focused() else { return Err("nothing focused".into()) };
     let Some(item) = items.iter().find(|i| i.id == focused) else {
         return Err(format!("the focused item {focused} is not on screen"));
@@ -684,8 +691,13 @@ pub fn check(rig: &Rig, did: &Did) -> Result<(), String> {
         return Err(format!("{rings} focus rings"));
     }
     if !did.unsettled {
+        let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
         let (cx, cy) = item.rect.center();
-        if !(0.0..=common::SIZE.0 as f32).contains(&cx) || !(0.0..=common::SIZE.1 as f32).contains(&cy) {
+        // Known finding (docs/testing.md): at 2x text a setup choice card can
+        // be taller than the window; then it must at least be partly on screen.
+        let r = item.rect;
+        let taller = r.height > h && r.y < h && r.y + r.height > 0.0 && (0.0..=w).contains(&cx);
+        if !taller && (!(0.0..=w).contains(&cx) || !(0.0..=h).contains(&cy)) {
             return Err(format!(
                 "the focused item {focused} is off screen at ({cx:.0}, {cy:.0}) on {}",
                 a.current_screen()
@@ -746,8 +758,17 @@ pub fn context(rig: &Rig) -> String {
     let focused = a.focused().unwrap_or_default();
     let rect = a.items().into_iter().find(|i| i.id == focused).map(|i| i.rect);
     let t = a.ui().global::<tenfoot_ui::Tokens>();
+    let labels: Vec<String> = i_slint_backend_testing::ElementQuery::from_root(a.ui())
+        .match_descendants()
+        .find_all()
+        .iter()
+        .filter_map(ElementHandle::accessible_label)
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+        .take(10)
+        .collect();
     format!(
-        "[screen {}, focused {focused} at {rect:?}, text {}, lite {}, daemon {:?}]",
+        "[screen {}, focused {focused} at {rect:?}, text {}, lite {}, daemon {:?}, labels {labels:?}]",
         a.current_screen(),
         t.get_user_text_scale(),
         t.get_lite(),
