@@ -763,3 +763,24 @@ that sends a message only when something changes. Disconnecting is in the protoc
   3. Narrator/NVDA reaching the tiles.
   Until they pass, nothing in the repository claims the Rust build works on the Wyse.
 - **Work continues on `slint-rebuild`** and is merged into `main` after each wave, with every check passing.
+
+## What the settings code protects, chosen by the family (owner, 7 December 2026)
+
+The settings code (4 digits, optional, set in setup) is a set of switches, not one lock. Each one is set in
+setup ("What should ask for the code?") and later in Settings (a "Settings code" section, itself behind the
+code):
+
+| Switch | Default | What asks |
+| --- | --- | --- |
+| Settings | on | opening Settings |
+| Adding apps | on | the Add an app tile and the app library (built: c88ded8) |
+| Wi-Fi changes | on | joining a new network and forgetting one (opening the screen never asks) |
+| Look | on | Themes and the wallpaper |
+| On startup | off | Tenfoot starts on a code screen; once it's right, nothing else asks until Tenfoot restarts |
+
+- The examples behind it: a family that only wants to stop strangers using the TV turns on "On startup" and
+  turns the rest off; a family whose children may join Wi-Fi but must not add apps turns off "Wi-Fi
+  changes" and leaves "Adding apps" on.
+- Turning a switch off, changing the code and removing it always ask for the code.
+- No code set: nothing asks, whatever the switches say.
+- Stored in config.json by the daemon (sent with `uiSettings`), like the keyboard choice.
