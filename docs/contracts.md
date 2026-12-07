@@ -74,6 +74,12 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   The input test writes it (`saveInputMap`).
 - `help-token.bin` (Wave 2b): the "call for help" token, encrypted with DPAPI for this Windows account, set
   with `launcherctl help set-token`. Never in `config.json`, never sent to the UI.
+- *Added on slint-rebuild, owner's request (7 December 2026):* `config.json` **onScreenKeyboard**
+  (`tenfoot` (default) / `system` / `off`: what opens when a field needs text) and **homeWidgets**
+  (`{<shell id>: [{widget, slot, on (default true)}]}`, default `{}`; at most 16 shells and 16 widgets
+  a shell, ids `a-z 0-9 -` up to 40 characters, each widget once; `clean_home_widgets`). Absent = the
+  defaults, so older files read the same. The UI owns what the ids mean (`launcher/slint/src/core/widgets.rs`):
+  a shell's slots, and which widget sits where when nothing is stored.
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -102,6 +108,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
 | *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
+| `uiSettings {onScreenKeyboard?, homeWidgets?}` | *added on slint-rebuild, owner's request (7 December 2026).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
+| `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
 | `wifi {action: scan / connect{ssid, password?} / forget{ssid} / disconnect}` | *added on slint-rebuild, owner's request (7 December 2026).* The network screen. `scan` is answered by `wifiNetworks`, the others by `wifiResult` (plus `network` and `wifiNetworks` when something changed). Runs as a background job, one request at a time (`launcherd/src/network.rs`) |
 
 | Daemon → UI | |
@@ -119,6 +127,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | |
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
+| `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
 
@@ -240,6 +249,13 @@ connect, forget, disconnect, missing; `Send + Sync`, `&self`, called only off th
 Network List Manager and the WLAN API (`wlanapi.dll` loaded at run time). Plugged in through
 `Hooks::network` and `Services::wifi`; `launcherctl network status` and `wifi scan` (read only) are in
 `cli/network.rs`.
+
+*Added on slint-rebuild, owner's request (7 December 2026):* `SystemKeyboard` (show, hide; `Send + Sync`,
+called only off the run loop, errors are plain sentences). `NoSystemKeyboard` stands in by default (show
+fails with a sentence), `fake/keyboard.rs` (`FakeSystemKeyboard`) records every call, and
+`windows/keyboard.rs` (`WinSystemKeyboard`) starts `TabTip.exe`, or `osk.exe` when it is missing (no
+unsafe code; with `TV_LAUNCHER_LAPTOP_TEST` set it only logs). Plugged in through `Hooks::keyboard` and
+`Services::keyboard`.
 
 ## 9. `launcherctl`: `crates/launcherd/src/cli/`
 

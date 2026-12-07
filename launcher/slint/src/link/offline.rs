@@ -15,6 +15,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use launcher_core::config::{HomeWidgets, OnScreenKeyboard, clean_home_widgets};
 use launcher_core::protocol::{
     ConfigFile, ConnectionKind, DaemonMessage, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork,
     WifiRequest,
@@ -66,6 +67,9 @@ pub struct OfflineLink {
     skin: Option<SkinV1>,
     /// The sample Wi-Fi networks in reach.
     wifi: Vec<WifiNetwork>,
+    /// config.json's `onScreenKeyboard` and `homeWidgets`, as the daemon keeps them.
+    keyboard: OnScreenKeyboard,
+    widgets: HomeWidgets,
 }
 
 /// The password of the sample network "Upstairs".
@@ -99,7 +103,13 @@ impl OfflineLink {
             shell: theme::DEFAULT_SHELL.to_string(),
             skin: None,
             wifi: sample_wifi(),
+            keyboard: OnScreenKeyboard::default(),
+            widgets: HomeWidgets::new(),
         }
+    }
+
+    fn ui_settings(&self) -> DaemonMessage {
+        DaemonMessage::UiSettings { on_screen_keyboard: self.keyboard, home_widgets: self.widgets.clone() }
     }
 
     fn answer(&self, message: DaemonMessage) {
@@ -242,6 +252,18 @@ impl DaemonLink for OfflineLink {
                 let (text_scale, reduce_motion, lite) = self.display;
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
                 self.answer(DaemonMessage::Network { status: Self::network_status() });
+                self.answer(self.ui_settings());
+            }
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
+                if let Some(keyboard) = on_screen_keyboard {
+                    self.keyboard = *keyboard;
+                }
+                if let Some(widgets) = home_widgets {
+                    self.widgets.extend(widgets.clone());
+                    self.widgets = clean_home_widgets(std::mem::take(&mut self.widgets));
+                }
+                self.config_changed(ConfigFile::Config);
+                self.answer(self.ui_settings());
             }
             UiMessage::Launch { app_id } => {
                 if self.away.is_some() {

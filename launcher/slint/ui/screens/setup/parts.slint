@@ -1,9 +1,10 @@
 // The wizard's building blocks (launcher/ui/src/setup/setup.css): buttons,
-// choice cards, status lines, rows and the on-screen keyboard. The ring is
+// choice cards, status lines, rows and the address field. The ring is
 // the core's (Focusable); nothing here draws focus.
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable, TextField } from "../../core/focus.slint";
+import { Focusable } from "../../core/focus.slint";
+import { TextRow } from "../../core/controls.slint";
 import { Label } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
@@ -224,8 +225,9 @@ export component ActRow inherits HorizontalLayout {
     }
 }
 
-// The small on-screen keyboard for addresses (digits, letters and . : - /).
-export component AddressKeyboard inherits VerticalLayout {
+// The Jellyfin address field: OK opens the core's keyboard (or types in
+// place, by the keyboard choice); the field only shows the address.
+export component AddressField inherits VerticalLayout {
     in property <string> prefix;
     in property <string> typed;
     in property <string> hint;
@@ -234,75 +236,13 @@ export component AddressKeyboard inherits VerticalLayout {
     if root.hint != "": BodyText {
         text: root.hint;
     }
-    // The address so far. A real keyboard types into it (letters anywhere on
-    // the keyboard; Space and Backspace while it has the focus).
     HorizontalLayout {
         alignment: start;
-        TextField {
+        TextRow {
             fid: root.prefix + "-typed";
-            label: "Server address" + (root.typed == "" ? "" : ": " + root.typed);
-            radius: Tokens.radius-card;
-            min-width: SetupTokens.choice-wide-width;
-            Rectangle {
-                border-radius: Tokens.radius-card;
-                border-width: SetupTokens.border;
-                border-color: Tokens.color-text-muted;
-                background: Tokens.color-surface-strong;
-                HorizontalLayout {
-                    padding-left: SetupTokens.typed-pad-x;
-                    padding-right: SetupTokens.typed-pad-x;
-                    padding-top: SetupTokens.typed-pad-y;
-                    padding-bottom: SetupTokens.typed-pad-y;
-                    Label {
-                        text: root.typed == "" ? " " : root.typed;
-                        font-size: Tokens.font-size-label;
-                        font-weight: Tokens.font-weight-strong;
-                        wrap: char-wrap;
-                    }
-                }
-            }
-        }
-    }
-
-    property <[string]> keys: [
-        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
-        "q", "w", "e", "r", "t", "y", "u", "i", "o", "p",
-        "a", "s", "d", "f", "g", "h", "j", "k", "l", ":",
-        "z", "x", "c", "v", "b", "n", "m", ".", "-", "/",
-    ];
-    HorizontalLayout {
-        alignment: start;
-        GridLayout {
-            spacing: SetupTokens.key-gap;
-            for k[i] in root.keys: SetupButton {
-                row: floor(i / 10);
-                col: mod(i, 10);
-                fid: root.prefix + "-key-" + k;
-                text: k;
-                centered: true;
-                min-w: SetupTokens.key-size;
-                min-h: SetupTokens.key-size;
-            }
-            SetupButton {
-                row: 4;
-                col: 0;
-                colspan: 2;
-                fid: root.prefix + "-key-delete";
-                text: "Delete";
-                centered: true;
-                min-w: SetupTokens.key-size;
-                min-h: SetupTokens.key-size;
-            }
-            SetupButton {
-                row: 4;
-                col: 2;
-                colspan: 2;
-                fid: root.prefix + "-key-clear";
-                text: "Clear";
-                centered: true;
-                min-w: SetupTokens.key-size;
-                min-h: SetupTokens.key-size;
-            }
+            text: "Server address";
+            value: root.typed;
+            placeholder: "192.168.1.20:8096";
         }
     }
 }
@@ -346,7 +286,7 @@ export component SetupRow inherits Rectangle {
                 lines: root.data.lines;
             }
 
-            if root.data.keyboard: AddressKeyboard {
+            if root.data.keyboard: AddressField {
                 prefix: "jellyfin";
                 typed: root.data.typed;
                 hint: root.data.typing-hint;

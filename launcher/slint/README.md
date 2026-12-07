@@ -110,10 +110,19 @@ false after Back or Home, which keep what was typed so far (store it and pass it
 time). After `text_entered` the focus returns to the item that was focused before, unless the screen
 calls `focus_item`.
 
-- `core::keyboard::choice()` is the one place that decides which keyboard opens. Today it is always
-  Tenfoot's keyboard (`src/core/keyboard.rs`, drawn by `ui/core/keyboard.slint`). The TODO there
-  names the future config field `onScreenKeyboard: tenfoot | system | off`; "system" and "off" are
-  not built yet (with "off", a real keyboard types into a focused `TextField`).
+- `core::keyboard::choice()` is the one place that decides which keyboard opens, from config.json
+  `onScreenKeyboard` (chosen in the setup wizard's Look step and in Settings, a few presses from the
+  top; stored by the daemon through `uiSettings`):
+  - `tenfoot` (default): Tenfoot's keyboard (`src/core/keyboard.rs`, drawn by `ui/core/keyboard.slint`).
+  - `system`: the field types in place and the UI sends `systemKeyboard {show: true}`, so the daemon
+    shows the Windows touch keyboard; `show: false` when typing ends.
+  - `off`: the field types in place from a real keyboard; a bar at the top shows the text and how to
+    turn a keyboard back on (Settings, On-screen keyboard).
+
+  Typing in place: every change reaches the screen as `text_entered(.., done: false)`; Enter or OK
+  gives `done: true`, Back stops and keeps the text, and moving the focus away stops too. With any
+  choice, a key typed on a focused `TextField` starts typing in place at once (no OK first). A screen
+  that focuses its field and asks for text in the same call gets both: the focus moves first.
 - The keyboard: QWERTY with digits, Shift (one letter) and Caps (sticks), a symbols page with every
   ASCII punctuation mark, Space, Delete, Clear, Done, Show/Hide for passwords, and a hidden slot for a
   microphone key (`VOICE_KEY`). The arrows wrap. The focus comes back to the last key used. A
@@ -122,6 +131,32 @@ calls `focus_item`.
 - `tests/keyboard.rs` drives it like the remote (every key reachable, every printable character,
   bursts of presses, Back and Home); the contract test visits it as the network screen's
   "password" view.
+
+### Shared controls (`ui/core/controls.slint`)
+
+The rows the settings-like screens (Settings, Themes, the setup wizard) share. Every one is a core
+`Focusable`: no FocusScope, no key handler, no ring of its own; growable text is a `Label`; sizes
+come from `Tokens` through `ControlTokens`.
+
+- `SectionHeader`: a group's title.
+- `ToggleRow { text, hint, on }`: "On" or "Off" in words, checkable for screen readers.
+- `ChoiceRow { text, hint, fid-prefix, choices: [ChoiceData], value, stack }`: one of a few options;
+  ids `<fid-prefix>-<value>`. The arrows move between options and OK picks, so exploring never
+  changes a setting. `KeyboardChoiceRow` is the on-screen keyboard choice.
+- `StepperRow { text, value, less-fid, more-fid, less-text, more-text }`.
+- `TextRow { fid, text, value, shown, placeholder }` and `TextBox`: a field that shows what the screen
+  got from `request_text`; OK on it asks for the text.
+
+### Home-screen widgets (`src/core/widgets.rs`)
+
+Each home shell declares fixed slots (`pub static SLOTS: ShellSlots` in its `mod.rs`: id, name, size
+`Large` or `Small`) and its defaults. Widgets are the ones with data today: clock, date, weather and
+the network chip. Each is on or off and sits in one slot, drawn at the slot's size; `Layout::resolve`
+merges config.json `homeWidgets` with the defaults (unknown ids are skipped, one widget a slot).
+The defaults draw the home screens exactly as before. Settings, "Home screen widgets", lists them
+for the current home shell: a toggle per widget and its place (a taken place says so). It is in
+Settings rather than Themes because a change applies and is stored at once, like the other Settings
+rows, while Themes edits a draft that is saved as a whole.
 
 ## Running
 
@@ -146,6 +181,7 @@ cargo test -p tenfoot-ui --test contract                    # the contract test 
 cargo test -p tenfoot-ui --test behaviour                   # launching, returning, adding an app (with the real daemon's handlers)
 cargo test -p tenfoot-ui --test keyboard                    # the on-screen keyboard, driven like the remote
 cargo test -p tenfoot-ui --test network                     # the network chip and screen on sample networks
+cargo test -p tenfoot-ui --test ui_settings                 # the keyboard choice and the home-screen widgets
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

@@ -6,3 +6,4 @@ pub mod input;
 pub mod keyboard;
 pub mod navigation;
 pub mod walk;
+pub mod widgets;

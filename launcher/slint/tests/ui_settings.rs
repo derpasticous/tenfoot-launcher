@@ -1,0 +1,390 @@
+//! The UI settings the daemon stores (`uiSettings`): the on-screen keyboard
+//! choice and the home-screen widgets, driven like the remote (the core's own
+//! actions) and a real keyboard (`App::key`), on the offline link, which
+//! answers as the daemon does.
+//!
+//! - The keyboard choice in the setup wizard (Look step) and in Settings: all
+//!   three values, each sent to the daemon and shown as chosen; turned back on
+//!   from "off" with remote keys only, a few presses from the top of Settings.
+//! - What each value does on a text field: the Tenfoot keyboard opens; "off"
+//!   types in place with a hint on how to turn a keyboard back on; "system"
+//!   asks the daemon for the Windows keyboard (`systemKeyboard`) and types in
+//!   place; a real keyboard types into a focused field with any value.
+//! - Widgets: on, off and moved in Settings, sent to the daemon and drawn in
+//!   the home screen's slots; the defaults are the home screens of before.
+//!
+//! Input is driven from inside the program; nothing reaches the desktop, and
+//! the Windows keyboard is never shown (the offline link only records it).
+//!
+//!   cargo test -p tenfoot-ui --test ui_settings
+
+mod common;
+
+use launcher_core::config::{OnScreenKeyboard, WidgetPlacement};
+use launcher_core::protocol::{Action, UiMessage};
+use slint::ComponentHandle;
+use slint::platform::Key;
+use tenfoot_ui::app::AppRc;
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::core::keyboard::{self, KeyAct};
+use tenfoot_ui::{BigClearState, Keyboard, LivingRoomState, SettingsState, SetupState, ThemesState};
+
+#[test]
+fn ui_settings() {
+    common::init();
+    keyboard_choice_in_settings();
+    keyboard_choice_in_setup();
+    each_choice_on_a_text_field();
+    off_and_a_real_keyboard();
+    back_on_with_the_remote_only();
+    widget_defaults_are_the_old_home_screens();
+    widgets_on_off_and_moved();
+}
+
+// ----- Helpers -----
+
+fn act(app: &AppRc, action: Action) {
+    app.borrow_mut().action(action);
+    common::settle();
+}
+
+fn press(app: &AppRc, key: Key) {
+    app.borrow_mut().key(&KeyPress::key(key));
+    common::settle();
+}
+
+fn type_text(app: &AppRc, text: &str) {
+    for c in text.chars() {
+        let press = if c == ' ' { KeyPress::key(Key::Space) } else { KeyPress::text(&c.to_string()) };
+        app.borrow_mut().key(&press);
+        common::settle();
+    }
+}
+
+fn focus(app: &AppRc, id: &str) {
+    assert!(common::focus(app, id), "{id} can take the focus");
+    common::settle();
+}
+
+fn focused(app: &AppRc) -> String {
+    app.borrow().focused().unwrap_or_default()
+}
+
+/// Chooses an item as the remote does: focus, then OK.
+fn choose(app: &AppRc, id: &str) {
+    focus(app, id);
+    act(app, Action::Ok);
+}
+
+fn sent(app: &AppRc) -> Vec<UiMessage> {
+    app.borrow().sent()
+}
+
+fn sent_keyboard(app: &AppRc) -> Vec<OnScreenKeyboard> {
+    sent(app)
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::UiSettings { on_screen_keyboard, .. } => on_screen_keyboard,
+            _ => None,
+        })
+        .collect()
+}
+
+fn system_keyboard(app: &AppRc) -> Vec<bool> {
+    sent(app)
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::SystemKeyboard { show } => Some(show),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Exactly one item focused, the same in Slint and the core.
+fn one_focus(app: &AppRc, when: &str) {
+    app.borrow_mut().refresh_focus(false);
+    let a = app.borrow();
+    let focused = a.focused().unwrap_or_else(|| panic!("nothing focused {when}"));
+    assert!(a.items().iter().any(|i| i.id == focused), "the focused item {focused} is not on screen {when}");
+}
+
+fn set_keyboard_in_settings(app: &AppRc, value: &str) {
+    app.borrow_mut().show_view("settings", "list");
+    common::settle();
+    choose(app, &format!("settings-keyboard-{value}"));
+}
+
+fn hint(app: &AppRc) -> String {
+    app.borrow().ui().global::<Keyboard>().get_typing_hint().to_string()
+}
+
+fn has_label(app: &AppRc, label: &str) -> bool {
+    i_slint_backend_testing::ElementHandle::find_by_accessible_label(app.borrow().ui(), label).next().is_some()
+}
+
+// ----- The keyboard choice -----
+
+fn keyboard_choice_in_settings() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    for (setting, value, _) in keyboard::CHOICES.iter().rev() {
+        set_keyboard_in_settings(&app, value);
+        assert_eq!(sent_keyboard(&app).last(), Some(setting), "Settings sends {value}");
+        assert_eq!(ui.global::<SettingsState>().get_keyboard(), *value, "{value} shows as chosen");
+        assert_eq!(focused(&app), format!("settings-keyboard-{value}"), "the focus stays on the choice");
+        one_focus(&app, &format!("after choosing {value}"));
+    }
+    // The arrows only move between the options: nothing is sent.
+    let before = sent_keyboard(&app).len();
+    focus(&app, "settings-keyboard-tenfoot");
+    act(&app, Action::Right);
+    act(&app, Action::Right);
+    act(&app, Action::Left);
+    assert_eq!(sent_keyboard(&app).len(), before, "moving over the options changes nothing");
+}
+
+fn keyboard_choice_in_setup() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    app.borrow_mut().show_view("setup", "look");
+    common::settle();
+    assert_eq!(ui.global::<SetupState>().get_view(), "look");
+    assert_eq!(ui.global::<SetupState>().get_keyboard(), "tenfoot", "Tenfoot keyboard by default");
+    for (setting, value, _) in keyboard::CHOICES.iter().rev() {
+        choose(&app, &format!("keyboard-{value}"));
+        assert_eq!(sent_keyboard(&app).last(), Some(setting), "the wizard sends {value}");
+        assert_eq!(ui.global::<SetupState>().get_keyboard(), *value, "{value} shows as chosen");
+        one_focus(&app, &format!("after choosing {value} in setup"));
+    }
+    // The remote reaches it from the top of the step with Down only.
+    focus(&app, "look-living-room");
+    let mut presses = 0;
+    while !focused(&app).starts_with("keyboard-") && presses < 12 {
+        act(&app, Action::Down);
+        presses += 1;
+    }
+    assert!(focused(&app).starts_with("keyboard-"), "Down reaches the keyboard choice (at {})", focused(&app));
+}
+
+fn each_choice_on_a_text_field() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+
+    // Tenfoot: OK on the town field opens the on-screen keyboard.
+    set_keyboard_in_settings(&app, "tenfoot");
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    choose(&app, "general-weather-name");
+    assert!(app.borrow().keyboard_open(), "the Tenfoot keyboard opens");
+    assert!(app.borrow().typing().is_none());
+    act(&app, Action::Back);
+    assert!(!app.borrow().keyboard_open());
+    assert_eq!(focused(&app), "general-weather-name", "Back returns to the field");
+
+    // Off: OK types in place; the bar says how to turn a keyboard back on.
+    set_keyboard_in_settings(&app, "off");
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    choose(&app, "general-weather-name");
+    assert!(!app.borrow().keyboard_open(), "no on-screen keyboard with off");
+    assert!(app.borrow().typing().is_some(), "the field takes typing");
+    assert!(ui.global::<Keyboard>().get_typing(), "the typing bar shows");
+    assert_eq!(hint(&app), keyboard::OFF_HINT);
+    assert!(hint(&app).contains("Settings, On-screen keyboard"), "the hint says where to turn it on");
+    type_text(&app, "Bern");
+    assert_eq!(ui.global::<SettingsState>().get_town(), "Bern");
+    press(&app, Key::Return);
+    assert!(app.borrow().typing().is_none(), "Enter ends typing");
+    assert!(!ui.global::<Keyboard>().get_typing());
+    assert!(system_keyboard(&app).is_empty(), "off never asks for the Windows keyboard");
+    one_focus(&app, "after typing in place");
+
+    // System: the daemon is asked to show the Windows keyboard, then to hide it.
+    set_keyboard_in_settings(&app, "system");
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    choose(&app, "general-weather-name");
+    assert_eq!(system_keyboard(&app), vec![true], "systemKeyboard {{show: true}} is sent");
+    assert!(!app.borrow().keyboard_open());
+    assert_eq!(hint(&app), keyboard::SYSTEM_HINT);
+    type_text(&app, "x");
+    assert_eq!(ui.global::<SettingsState>().get_town(), "x", "General starts with an empty town");
+    act(&app, Action::Back);
+    assert_eq!(system_keyboard(&app), vec![true, false], "Back hides it again");
+    assert!(app.borrow().typing().is_none());
+    assert_eq!(focused(&app), "general-weather-name");
+
+    // The theme code box and the Jellyfin address ask the same way.
+    app.borrow_mut().show_view("themes", "share");
+    common::settle();
+    choose(&app, "themes-code-input");
+    assert_eq!(app.borrow().typing().map(|t| t.0), Some("themes-code-input".to_string()));
+    act(&app, Action::Back);
+    assert_eq!(system_keyboard(&app), vec![true, false, true, false]);
+}
+
+fn off_and_a_real_keyboard() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    set_keyboard_in_settings(&app, "off");
+
+    // A key on a focused field types at once (no OK first); the bar shows
+    // the plain hint, since a real keyboard is in use.
+    app.borrow_mut().show_view("themes", "share");
+    common::settle();
+    focus(&app, "themes-code-input");
+    type_text(&app, "TVL1-ab");
+    press(&app, Key::Backspace);
+    assert_eq!(ui.global::<ThemesState>().get_pasted(), "TVL1-a");
+    assert_eq!(hint(&app), keyboard::TYPING_HINT);
+    assert_eq!(app.borrow().current_screen(), "themes", "Backspace did not go back");
+    act(&app, Action::Back);
+    assert!(app.borrow().typing().is_none(), "Back stops typing");
+    assert_eq!(ui.global::<ThemesState>().get_pasted(), "TVL1-a", "and keeps the text");
+    assert_eq!(app.borrow().current_screen(), "themes", "the first Back only stops typing");
+
+    // A key on any other item types nothing.
+    focus(&app, "themes-paste");
+    type_text(&app, "q");
+    assert!(app.borrow().typing().is_none());
+
+    // Setup's Jellyfin address, with no on-screen keyboard.
+    app.borrow_mut().show_view("setup", "apps");
+    common::settle();
+    app.borrow_mut().click("app-jellyfin");
+    common::settle();
+    app.borrow_mut().click("apps-next");
+    common::settle();
+    assert_eq!(ui.global::<SetupState>().get_view(), "signIn");
+    choose(&app, "jellyfin-type");
+    assert_eq!(focused(&app), "jellyfin-typed", "the address field takes the focus");
+    assert!(!app.borrow().keyboard_open());
+    assert_eq!(hint(&app), keyboard::OFF_HINT);
+    type_text(&app, "192.168.1.20:8096");
+    let label = "Server address: 192.168.1.20:8096";
+    assert!(has_label(&app, label), "the field shows the address");
+    one_focus(&app, "typing the address");
+    act(&app, Action::Back);
+    assert!(app.borrow().typing().is_none());
+    assert!(has_label(&app, label), "Back keeps the address");
+}
+
+fn back_on_with_the_remote_only() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    set_keyboard_in_settings(&app, "off");
+    // From the top of Settings: Down to the row, Left to Tenfoot, OK.
+    app.borrow_mut().show_view("settings", "list");
+    common::settle();
+    let first = app.borrow().items().iter().find(|i| i.id != "settings-back").map(|i| i.id.clone()).unwrap();
+    focus(&app, &first);
+    let mut presses = 0;
+    while !focused(&app).starts_with("settings-keyboard-") && presses < 6 {
+        act(&app, Action::Down);
+        presses += 1;
+    }
+    while focused(&app) != "settings-keyboard-tenfoot" && presses < 10 {
+        act(&app, if ui.global::<tenfoot_ui::Tokens>().get_large_text() { Action::Up } else { Action::Left });
+        presses += 1;
+    }
+    act(&app, Action::Ok);
+    presses += 1;
+    assert!(presses <= 6, "{presses} presses from the top of Settings");
+    assert_eq!(sent_keyboard(&app).last(), Some(&OnScreenKeyboard::Tenfoot));
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    choose(&app, "general-weather-name");
+    assert!(app.borrow().keyboard_open(), "the Tenfoot keyboard is back");
+    // Done on the keyboard, with the remote.
+    let done = app.borrow().keyboard().keys().into_iter().find(|k| k.act == KeyAct::Done).expect("Done").id;
+    focus(&app, &done);
+    act(&app, Action::Ok);
+    assert!(!app.borrow().keyboard_open());
+}
+
+// ----- Widgets -----
+
+fn slots(app: &AppRc, shell: &str) -> [String; 4] {
+    let ui = app.borrow().ui().clone_strong();
+    if shell == "living-room" {
+        let s = ui.global::<LivingRoomState>();
+        [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
+    } else {
+        let s = ui.global::<BigClearState>();
+        [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
+    }
+}
+
+const DEFAULTS: [&str; 4] = ["clock", "date", "network", "weather"];
+
+fn widget_defaults_are_the_old_home_screens() {
+    let app = common::app();
+    for shell in ["living-room", "big-clear"] {
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        assert_eq!(slots(&app, shell), DEFAULTS.map(String::from), "{shell} shows what it showed before");
+    }
+    // The Slint defaults are the same (the frame before the first `show`).
+    let ui = app.borrow().ui().clone_strong();
+    let lr = ui.global::<LivingRoomState>();
+    let defaults = [lr.get_slot_main(), lr.get_slot_under(), lr.get_slot_chips(), lr.get_slot_side()];
+    assert_eq!(defaults.map(|s| s.to_string()), DEFAULTS.map(String::from));
+}
+
+fn last_widgets(app: &AppRc, shell: &str) -> Vec<WidgetPlacement> {
+    sent(app)
+        .into_iter()
+        .rev()
+        .find_map(|m| match m {
+            UiMessage::UiSettings { home_widgets: Some(w), .. } => w.get(shell).cloned(),
+            _ => None,
+        })
+        .expect("widgets sent")
+}
+
+fn placed(app: &AppRc, shell: &str, widget: &str) -> (String, bool) {
+    let p = last_widgets(app, shell).into_iter().find(|p| p.widget == widget).expect("the widget");
+    (p.slot, p.on)
+}
+
+fn widgets_on_off_and_moved() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    for shell in ["living-room", "big-clear"] {
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        app.borrow_mut().show_view("settings", "widgets");
+        common::settle();
+        let status = || ui.global::<SettingsState>().get_widgets_status().to_string();
+
+        // Off.
+        choose(&app, "widgets-on-clock");
+        assert_eq!(placed(&app, shell, "clock"), ("main".into(), false), "{shell}: the clock is off");
+        assert_eq!(slots(&app, shell)[0], "", "{shell}: its place is empty");
+        assert_eq!(status(), "Clock: off.");
+        one_focus(&app, "after turning the clock off");
+
+        // A taken place says so and changes nothing.
+        let before = sent(&app).len();
+        choose(&app, "widgets-place-weather-under");
+        assert_eq!(sent(&app).len(), before, "{shell}: no move to a taken place");
+        assert!(status().starts_with("The Date is already in that place"), "{shell}: {}", status());
+
+        // Moved to the free place.
+        choose(&app, "widgets-place-weather-main");
+        assert_eq!(placed(&app, shell, "weather"), ("main".into(), true));
+        assert_eq!(slots(&app, shell), ["weather", "date", "network", ""].map(String::from), "{shell}");
+
+        // On again: the clock takes the first free place.
+        choose(&app, "widgets-on-clock");
+        assert_eq!(placed(&app, shell, "clock"), ("side".into(), true));
+        assert_eq!(slots(&app, shell), ["weather", "date", "network", "clock"].map(String::from), "{shell}");
+
+        // Back to the defaults by hand, so the next shell starts the same.
+        choose(&app, "widgets-on-clock");
+        choose(&app, "widgets-place-weather-side");
+        choose(&app, "widgets-on-clock");
+        assert_eq!(slots(&app, shell), DEFAULTS.map(String::from), "{shell}: back as it was");
+        one_focus(&app, &format!("after the widgets of {shell}"));
+    }
+}

@@ -35,6 +35,80 @@ export global Keyboard {
     // The field for screen readers ("Password for Home-5G: 8 characters, hidden").
     in property <string> spoken;
     in property <[KeyData]> keys;
+
+    // Text typed in place, without Tenfoot's keyboard (`onScreenKeyboard`
+    // off or system, or a real keyboard typing into a focused field).
+    in property <bool> typing;
+    in property <string> typing-title;
+    in property <string> typing-shown;
+    in property <string> typing-spoken;
+    // One line: how to finish, and with no keyboard on, how to turn one on.
+    in property <string> typing-hint;
+}
+
+// While text is typed in place: what is being typed and how to finish, at the
+// top of the screen. Not focusable: the focus stays on the field that asked.
+export component TypingBar inherits Rectangle {
+    in property <length> area-width;
+    x: (root.area-width - self.width) / 2;
+    y: Tokens.space-l;
+    width: min(root.area-width - 2 * Tokens.space-xxl, Tokens.keyboard-width);
+    height: col.preferred-height;
+    border-radius: Tokens.radius-card;
+    border-width: Tokens.hairline;
+    border-color: Tokens.color-text-muted;
+    background: Tokens.color-surface-strong;
+    accessible-role: text;
+    accessible-label: Keyboard.typing-spoken;
+    accessible-description: Keyboard.typing-hint;
+    accessible-live-region: polite;
+    col := VerticalLayout {
+        padding-top: Tokens.space-m;
+        padding-bottom: Tokens.space-m;
+        padding-left: Tokens.space-l;
+        padding-right: Tokens.space-l;
+        spacing: Tokens.space-s;
+        Text {
+            text: Keyboard.typing-title;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-label;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            border-radius: Tokens.radius-card;
+            border-width: Tokens.keyboard-field-border;
+            border-color: Tokens.color-text-muted;
+            background: Tokens.color-background;
+            HorizontalLayout {
+                padding-left: Tokens.space-m;
+                padding-right: Tokens.space-m;
+                padding-top: Tokens.space-s;
+                padding-bottom: Tokens.space-s;
+                Text {
+                    // A space keeps the empty field one line high.
+                    text: Keyboard.typing-shown == "" ? " " : Keyboard.typing-shown;
+                    wrap: char-wrap;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-label;
+                    color: Tokens.color-text;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Text {
+            text: Keyboard.typing-hint;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text;
+            accessible-role: none;
+        }
+    }
 }
 
 component Key inherits Focusable {

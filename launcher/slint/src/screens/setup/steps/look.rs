@@ -1,13 +1,15 @@
-//! Step 7: the look (shell and its theme) and the text size
-//! (setup/steps/Look.tsx). Each shell is shown as a small still preview in
+//! Step 7: the look (shell and its theme), the text size
+//! (setup/steps/Look.tsx) and the on-screen keyboard (`uiSettings`, stored
+//! by the daemon at once like the text size). Each shell is shown as a small still preview in
 //! its own skin colours. `setLook` makes the daemon switch the shell and the
 //! text size at once (it answers with `skin` and `display`), so the wizard
 //! itself becomes the live preview.
 
-use launcher_core::protocol::SetupRequest;
+use launcher_core::protocol::{SetupRequest, UiMessage};
 use launcher_core::theme::safe_skin;
 
 use super::{Show, Step};
+use crate::core::keyboard;
 use crate::screens::setup::progress::LookChoice;
 use crate::screens::setup::wiz::{Wiz, model, strings};
 use crate::skin::color;
@@ -29,7 +31,11 @@ fn shell_name(id: &str) -> String {
     launcher_core::theme::find_shell(id).map_or_else(|| id.to_string(), |s| s.name)
 }
 
-pub struct Look;
+/// `keyboard`: the choice just made, shown before the daemon confirms it.
+#[derive(Default)]
+pub struct Look {
+    keyboard: Option<launcher_core::config::OnScreenKeyboard>,
+}
 
 impl Look {
     fn current(w_progress: &crate::screens::setup::progress::Progress, text_scale: f64) -> LookChoice {
@@ -53,11 +59,15 @@ impl Step for Look {
             && let Some((scale, _)) = SIZES.iter().find(|(s, _)| s.to_string() == size)
         {
             Look::save(w, LookChoice { text_scale: *scale, ..look });
+        } else if let Some(choice) = item.strip_prefix("keyboard-").and_then(keyboard::from_value) {
+            w.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None });
+            self.keyboard = Some(choice);
         }
     }
 
     fn show(&self, s: &Show) {
-        s.state.set_intro(strings(&["Choose how the home screen looks, and how big the words are.".into()]));
+        s.state
+            .set_intro(strings(&["Choose how the home screen looks, how big the words are, and how you type.".into()]));
         let look = Look::current(s.progress, s.shared.display.text_scale);
         let previews = SHELLS
             .iter()
@@ -105,5 +115,6 @@ impl Step for Look {
             })
             .collect();
         s.state.set_choices_2(model(sizes));
+        s.state.set_keyboard(keyboard::value_of(self.keyboard.unwrap_or(s.shared.keyboard)).into());
     }
 }

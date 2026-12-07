@@ -1,0 +1,339 @@
+// Shared controls for settings-like screens (Settings, Themes, the setup
+// wizard): the rows screens kept re-making. Every choice is a core Focusable
+// (no FocusScope, no key handler, no ring of its own): the core owns the keys
+// and draws the ring. Growable text is a Label, so the 1.5x clipped-text
+// check sees it. Sizes come from Tokens only (the factors here have no unit).
+//
+// - SectionHeader: a group's title.
+// - ToggleRow: on or off, said in words ("On", "Off") and to screen readers
+//   (checkable, checked).
+// - ChoiceRow: one of a few options side by side (or one under the other);
+//   the arrows move between the options and OK picks one, so exploring with
+//   the arrows never changes a setting by itself. Option ids are
+//   `<fid-prefix>-<value>`.
+// - KeyboardChoiceRow: the on-screen keyboard choice (a ChoiceRow).
+// - StepperRow: a value with a step down and a step up button.
+// - TextRow / TextBox: a field that shows the text a screen got from the core
+//   (`Ctx::request_text`); OK on it asks for the text. A real keyboard types
+//   into it while it has the focus (it is a TextField).
+
+import { Tokens } from "../tokens.slint";
+import { Focusable, TextField } from "focus.slint";
+import { Label } from "widgets.slint";
+
+// The controls' sizes, from Tokens: a little more compact than the shared
+// spacing (the settings pages' chrome; text keeps the shared sizes).
+export global ControlTokens {
+    out property <float> compact: 0.82;
+    out property <length> pad-x: Tokens.space-l * compact;
+    out property <length> pad-y: Tokens.space-m * compact;
+    out property <length> option-pad-y: Tokens.space-s * compact;
+    out property <length> gap-xs: Tokens.space-xs;
+    out property <length> gap-s: Tokens.space-s * compact;
+    out property <length> gap-m: Tokens.space-m * compact;
+    out property <length> gap-l: Tokens.space-l * compact;
+    // The On / Off pill of a toggle.
+    out property <length> pill-pad-x: Tokens.space-l * compact;
+    out property <length> pill-pad-y: Tokens.space-xs;
+    out property <length> pill-border: Tokens.focus-inner-width;
+    out property <length> pill-radius: Tokens.radius-dock;
+    // A chosen option's edge; an unchosen option has the same edge, unseen.
+    out property <length> option-border: Tokens.focus-inner-width;
+    // A text field's edge, and its least width (40 % of a settings column).
+    out property <length> field-border: Tokens.hairline;
+    out property <length> field-width: 96 * Tokens.rem * 0.76 * 0.4;
+}
+
+// One option of a ChoiceRow.
+export struct ChoiceData {
+    value: string,
+    label: string,
+}
+
+// A group's title.
+export component SectionHeader inherits Text {
+    wrap: word-wrap;
+    font-family: Tokens.font-display;
+    font-size: Tokens.font-size-title;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+}
+
+// An on/off setting. Says "On" or "Off" in words, not only in colour.
+export component ToggleRow inherits Focusable {
+    in property <string> text;
+    in property <string> hint;
+    in property <bool> on;
+    label: hint == "" ? text : text + ". " + hint;
+    checkable: true;
+    checked: on;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: ControlTokens.pad-x;
+            padding-right: ControlTokens.pad-x;
+            padding-top: ControlTokens.pad-y;
+            padding-bottom: ControlTokens.pad-y;
+            spacing: ControlTokens.gap-l;
+            VerticalLayout {
+                spacing: ControlTokens.gap-xs;
+                alignment: center;
+                horizontal-stretch: 1;
+                Label {
+                    text: root.text;
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                }
+
+                if root.hint != "": Label {
+                    text: root.hint;
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text-muted;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Rectangle {
+                    border-radius: ControlTokens.pill-radius;
+                    border-width: ControlTokens.pill-border;
+                    border-color: root.on ? Tokens.color-accent : Tokens.color-text-muted;
+                    background: root.on ? Tokens.color-accent : transparent;
+                    HorizontalLayout {
+                        padding-left: ControlTokens.pill-pad-x;
+                        padding-right: ControlTokens.pill-pad-x;
+                        padding-top: ControlTokens.pill-pad-y;
+                        padding-bottom: ControlTokens.pill-pad-y;
+                        Label {
+                            text: root.on ? "On" : "Off";
+                            wrap: no-wrap;
+                            font-size: Tokens.font-size-label;
+                            font-weight: Tokens.font-weight-strong;
+                            color: root.on ? Tokens.color-on-accent : Tokens.color-text;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One option of a ChoiceRow; the chosen one is marked in words (for screen
+// readers, "chosen") and colour.
+export component ChoiceOption inherits Focusable {
+    in property <string> text;
+    in property <bool> chosen;
+    label: chosen ? text + ", chosen" : text;
+    checkable: true;
+    checked: chosen;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        border-width: ControlTokens.option-border;
+        border-color: root.chosen ? Tokens.color-accent : transparent;
+        background: root.chosen ? Tokens.color-accent : Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: ControlTokens.pad-x;
+            padding-right: ControlTokens.pad-x;
+            padding-top: ControlTokens.option-pad-y;
+            padding-bottom: ControlTokens.option-pad-y;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-size: Tokens.font-size-label;
+                font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+                color: root.chosen ? Tokens.color-on-accent : Tokens.color-text;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// A label over a few options (pick one). `stack`: one under the other (long
+// option names, or large text in a narrow column).
+export component ChoiceRow inherits VerticalLayout {
+    in property <string> text;
+    in property <string> hint;
+    in property <string> fid-prefix;
+    in property <[ChoiceData]> choices;
+    in property <string> value;
+    in property <bool> stack;
+    spacing: ControlTokens.gap-s;
+    // No label: the section header above already names it.
+    if root.text != "": Label {
+        text: root.text;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+    }
+    if root.hint != "": Label {
+        text: root.hint;
+        font-size: Tokens.font-size-body;
+        color: Tokens.color-text-muted;
+    }
+    if !root.stack: HorizontalLayout {
+        spacing: ControlTokens.gap-m;
+        alignment: start;
+        for c in root.choices: ChoiceOption {
+            fid: root.fid-prefix + "-" + c.value;
+            text: c.label;
+            chosen: c.value == root.value;
+        }
+    }
+    if root.stack: VerticalLayout {
+        spacing: ControlTokens.gap-s;
+        for c in root.choices: HorizontalLayout {
+            alignment: start;
+            ChoiceOption {
+                fid: root.fid-prefix + "-" + c.value;
+                text: c.label;
+                chosen: c.value == root.value;
+            }
+        }
+    }
+}
+
+// The on-screen keyboard choice (config.json `onScreenKeyboard`; the same
+// words as `keyboard::CHOICES` in Rust). Option ids `<fid-prefix>-tenfoot`,
+// `-system`, `-off`. In the setup wizard and in Settings.
+export component KeyboardChoiceRow inherits ChoiceRow {
+    choices: [
+        { value: "tenfoot", label: "Tenfoot keyboard" },
+        { value: "system", label: "Windows keyboard" },
+        { value: "off", label: "None, I use a real keyboard" },
+    ];
+}
+
+// A step button of a StepperRow.
+component StepButton inherits Focusable {
+    in property <string> text;
+    label: text;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: ControlTokens.pad-x;
+            padding-right: ControlTokens.pad-x;
+            padding-top: ControlTokens.option-pad-y;
+            padding-bottom: ControlTokens.option-pad-y;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// A value with a step down and a step up (Darker / Lighter, smaller /
+// bigger). The screen does the step on OK (`less-fid`, `more-fid`) and shows
+// the new value; a screen reader hears the value in each button's description.
+export component StepperRow inherits VerticalLayout {
+    in property <string> text;
+    in property <string> value;
+    in property <string> less-fid;
+    in property <string> more-fid;
+    in property <string> less-text: "Less";
+    in property <string> more-text: "More";
+    spacing: ControlTokens.gap-s;
+    Label {
+        text: root.value == "" ? root.text : root.text + ": " + root.value;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+    }
+
+    HorizontalLayout {
+        spacing: ControlTokens.gap-m;
+        alignment: start;
+        StepButton {
+            fid: root.less-fid;
+            text: root.less-text;
+            description: root.value == "" ? root.text : root.text + ": " + root.value;
+        }
+
+        StepButton {
+            fid: root.more-fid;
+            text: root.more-text;
+            description: root.value == "" ? root.text : root.text + ": " + root.value;
+        }
+    }
+}
+
+// The field itself: the text the screen got from the core, or a muted
+// placeholder. OK asks for the text (the screen calls `Ctx::request_text`).
+export component TextBox inherits TextField {
+    // What the field is for ("Town or city"): said with the text.
+    in property <string> name;
+    in property <string> value;
+    in property <string> placeholder;
+    // The text as shown (dots for a password); the value otherwise.
+    in property <string> shown: value;
+    in property <length> least-width: ControlTokens.field-width;
+    // 0 = as many lines as the text needs; otherwise the rest is shortened
+    // (a long theme code shows its start).
+    in property <int> max-lines: 0;
+    label: root.name + (root.value == "" ? ": empty" : ": " + root.shown);
+    description: "Press OK to type.";
+    radius: Tokens.radius-card;
+    max-width: max(root.least-width, probe.preferred-width + 2 * ControlTokens.pad-x);
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        border-width: ControlTokens.field-border;
+        border-color: Tokens.color-text-muted;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: ControlTokens.pad-x;
+            padding-right: ControlTokens.pad-x;
+            padding-top: ControlTokens.pad-y;
+            padding-bottom: ControlTokens.pad-y;
+            Label {
+                // A space keeps the empty field one line high.
+                text: root.value != "" ? root.shown : root.placeholder != "" ? root.placeholder : " ";
+                color: root.value == "" ? Tokens.color-text-muted : Tokens.color-text;
+                font-size: Tokens.font-size-label;
+                wrap: char-wrap;
+                max-lines: root.max-lines;
+            }
+        }
+    }
+
+    // How wide the text would be on one line (never drawn).
+    probe := Text {
+        visible: false;
+        height: 0;
+        text: root.value != "" ? root.shown : root.placeholder;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-label;
+        accessible-role: none;
+    }
+}
+
+// A label over a TextBox (`fid` is the box's).
+export component TextRow inherits VerticalLayout {
+    in property <string> fid;
+    in property <string> text;
+    in property <string> value;
+    in property <string> shown: value;
+    in property <string> placeholder;
+    spacing: ControlTokens.gap-s;
+    alignment: start;
+    Label {
+        text: root.text;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+    }
+
+    TextBox {
+        fid: root.fid;
+        name: root.text;
+        value: root.value;
+        shown: root.shown;
+        placeholder: root.placeholder;
+    }
+}

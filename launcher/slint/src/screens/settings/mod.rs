@@ -4,9 +4,17 @@
 //! (feature C) and TV-only mode (feature D). Every change goes to the daemon
 //! as a message; nothing here starts a program or writes a file (rule 1).
 //!
-//! Views: "code", "list", "general". The start ("") opens the list straight
-//! away when no code is set yet, as React did; "code-then-themes" opens the
-//! colours screen once the code is right (the home screen's Themes tile).
+//! The list also holds the on-screen keyboard choice (config.json
+//! `onScreenKeyboard`), one press down from the top, so a keyboard turned off
+//! by mistake can be turned back on with only the remote. "Home screen
+//! widgets" turns the home screen's widgets on or off and moves them between
+//! the shell's slots (`core::widgets`). Both are stored by the daemon
+//! (`uiSettings`), like the text size.
+//!
+//! Views: "code", "list", "general", "widgets". The start ("") opens the list
+//! straight away when no code is set yet, as React did; "code-then-themes"
+//! opens the colours screen once the code is right (the home screen's Themes
+//! tile).
 
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -19,11 +27,15 @@ use launcher_core::protocol::{
 use launcher_core::weather::UiWeather;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
-use super::{Ctx, Screen};
-use crate::core::input::digit_of;
-use crate::{AppModeData, CheckData, PlaceData, SettingsState};
+use launcher_core::config::HomeWidgets;
 
-pub const VIEWS: &[&str] = &["code", "list", "general"];
+use super::{Ctx, Screen, TextMode, TextRequest};
+use crate::core::input::digit_of;
+use crate::core::keyboard;
+use crate::core::widgets::{Layout, WIDGETS, shell_slots};
+use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
+
+pub const VIEWS: &[&str] = &["code", "list", "general", "widgets"];
 
 const CODE_LENGTH: usize = 4;
 /// The code in offline mode (`--sample`, tests), as the React browser preview.
@@ -34,6 +46,7 @@ const DAY_SECS: u64 = 24 * 60 * 60;
 const TEXT_SIZES: [(f64, &str); 3] = [(1.0, "1"), (1.25, "1.25"), (1.5, "1.5")];
 const FULLSCREEN_MODES: [&str; 4] = ["auto", "sendF11", "maximiseOnly", "off"];
 const GENERAL: &str = "general";
+const WIDGETS_VIEW: &str = "widgets";
 const TOWN_FIELD: &str = "general-weather-name";
 
 pub fn make() -> Box<dyn Screen> {
@@ -45,7 +58,8 @@ struct Settings {
     typed: String,
     /// Open the colours screen once the code is right.
     then_themes: bool,
-    focused: String,
+    /// The last word from the Widgets view ("The clock is now ...").
+    widgets_status: String,
     // ----- General -----
     autolaunch: Option<AutolaunchStatus>,
     shell: Option<ShellModeStatus>,
@@ -183,6 +197,117 @@ impl Settings {
         ctx.pop_back(GENERAL);
         self.show(ctx, "list");
         ctx.focus_item("settings-general");
+    }
+
+    // ----- The on-screen keyboard -----
+
+    fn show_keyboard(&self, ctx: &Ctx) {
+        state(ctx).set_keyboard(keyboard::value_of(ctx.shared.keyboard).into());
+    }
+
+    fn choose_keyboard(&self, ctx: &mut Ctx, value: &str) {
+        if let Some(choice) = keyboard::from_value(value) {
+            state(ctx).set_keyboard(value.into());
+            ctx.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None });
+        }
+    }
+
+    // ----- Home screen widgets -----
+
+    fn open_widgets(&mut self, ctx: &mut Ctx) {
+        self.widgets_status.clear();
+        self.show_widgets(ctx);
+        self.show(ctx, WIDGETS_VIEW);
+        ctx.push_back(WIDGETS_VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_widgets(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(WIDGETS_VIEW);
+        self.show(ctx, "list");
+        ctx.focus_item("settings-widgets");
+    }
+
+    /// The home shell's widgets as they are now (`None`: a shell without slots).
+    fn layout(ctx: &Ctx) -> Option<Layout> {
+        let shell = shell_slots(&ctx.shared.home)?;
+        Some(Layout::resolve(shell, ctx.shared.home_widgets.get(&ctx.shared.home).map(Vec::as_slice)))
+    }
+
+    fn show_widgets(&self, ctx: &Ctx) {
+        let s = state(ctx);
+        let shell =
+            launcher_core::theme::find_shell(&ctx.shared.home).map_or_else(|| ctx.shared.home.clone(), |s| s.name);
+        let Some(layout) = Self::layout(ctx) else {
+            s.set_widgets_note(format!("{shell} has no places for widgets.").into());
+            s.set_widgets(model(Vec::new()));
+            return;
+        };
+        s.set_widgets_note(
+            format!("What the {shell} home screen shows, and where. Each place has its own size.").into(),
+        );
+        let widgets = WIDGETS
+            .iter()
+            .filter_map(|(id, name)| {
+                let p = layout.get(id)?;
+                let places = layout
+                    .slots()
+                    .iter()
+                    .map(|slot| {
+                        let there = layout.in_slot(slot.id);
+                        let taken = !there.is_empty() && there != *id;
+                        let label = if taken { format!("{} (taken)", slot.name) } else { slot.name.to_string() };
+                        ChoiceData { value: slot.id.into(), label: label.into() }
+                    })
+                    .collect();
+                Some(WidgetData {
+                    id: (*id).into(),
+                    name: (*name).into(),
+                    on: p.on,
+                    slot: p.slot.as_str().into(),
+                    places: model(places),
+                })
+            })
+            .collect();
+        s.set_widgets(model(widgets));
+        s.set_widgets_status(self.widgets_status.as_str().into());
+    }
+
+    /// Turns a widget on or off, or moves it, and tells the daemon.
+    fn change_widget(&mut self, ctx: &mut Ctx, change: impl FnOnce(&mut Layout) -> Result<String, String>) {
+        let Some(mut layout) = Self::layout(ctx) else { return };
+        match change(&mut layout) {
+            Ok(said) => {
+                self.widgets_status = said;
+                let widgets = HomeWidgets::from([(ctx.shared.home.clone(), layout.placements().to_vec())]);
+                ctx.send(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets) });
+            }
+            Err(why) => self.widgets_status = why,
+        }
+        self.show_widgets(ctx);
+    }
+
+    fn widgets_select(&mut self, ctx: &mut Ctx, item: &str) {
+        if let Some(widget) = item.strip_prefix("widgets-on-") {
+            let Some(on) = Self::layout(ctx).and_then(|l| l.get(widget).map(|p| !p.on)) else { return };
+            let name = crate::core::widgets::widget_name(widget);
+            self.change_widget(ctx, |l| {
+                l.set_on(widget, on)?;
+                Ok(format!("{name}: {}.", if on { "on" } else { "off" }))
+            });
+        } else if let Some(rest) = item.strip_prefix("widgets-place-") {
+            let Some((widget, slot)) =
+                WIDGETS.iter().find_map(|(id, _)| Some((*id, rest.strip_prefix(id)?.strip_prefix('-')?)))
+            else {
+                return;
+            };
+            let (widget, slot) = (widget.to_string(), slot.to_string());
+            self.change_widget(ctx, |l| {
+                l.move_to(&widget, &slot)?;
+                let place = l.slots().iter().find(|s| s.id == slot).map_or("", |s| s.name);
+                Ok(format!("{} is now at: {place}.", crate::core::widgets::widget_name(&widget)))
+            });
+        }
     }
 
     fn show_display(&self, ctx: &Ctx) {
@@ -339,6 +464,12 @@ impl Settings {
         let display = |text_scale, reduce_motion, lite| UiMessage::Display { text_scale, reduce_motion, lite };
         match item {
             "settings-back" => self.leave_general(ctx),
+            TOWN_FIELD => ctx.request_text(TextRequest {
+                key: TOWN_FIELD.into(),
+                mode: TextMode::Text,
+                title: "Town or city".into(),
+                initial: self.town.clone(),
+            }),
             "general-autolaunch" => {
                 let on = self.autolaunch.as_ref().is_some_and(|a| a.enabled);
                 let request = if on { AutolaunchRequest::Disable } else { AutolaunchRequest::Enable };
@@ -385,9 +516,11 @@ impl Screen for Settings {
         self.countdown = None;
         state(ctx).set_message("".into());
         self.then_themes = view == "code-then-themes";
+        self.show_keyboard(ctx);
         match view {
             "list" => self.show(ctx, "list"),
             GENERAL => self.open_general(ctx),
+            WIDGETS_VIEW => self.open_widgets(ctx),
             "code" => self.show(ctx, "code"),
             // No code set yet (before setup): nothing to protect, open straight away.
             _ if !ctx.shared.offline && ctx.shared.admin_code_hash.is_none() => self.unlock(ctx),
@@ -412,49 +545,51 @@ impl Screen for Settings {
                 self.show(ctx, "code");
             }
             "settings-general" => self.open_general(ctx),
+            "settings-widgets" => self.open_widgets(ctx),
+            "settings-back" if state(ctx).get_view() == WIDGETS_VIEW => self.leave_widgets(ctx),
             "settings-network" => ctx.open("network", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => ctx.open("themes", ""),
             "settings-setup" => ctx.open("setup", ""),
-            _ => self.general_select(ctx, item),
+            _ if item.starts_with("widgets-") => self.widgets_select(ctx, item),
+            _ => {
+                if let Some(value) = item.strip_prefix("settings-keyboard-") {
+                    self.choose_keyboard(ctx, value);
+                } else {
+                    self.general_select(ctx, item);
+                }
+            }
         }
-    }
-
-    fn focus_changed(&mut self, _ctx: &mut Ctx, item: &str) {
-        self.focused = item.to_string();
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {
-        if key == GENERAL {
-            self.leave_general(ctx);
-        }
-    }
-
-    fn action(&mut self, ctx: &mut Ctx, action: Action) {
-        let Some(d) = digit_of(action) else { return };
-        let digit = char::from(b'0' + d);
-        match state(ctx).get_view().as_str() {
-            "code" => self.type_digit(ctx, digit),
-            // Digits type into the town field while it has the focus.
-            GENERAL if self.focused == TOWN_FIELD => {
-                self.town.push(digit);
-                self.show_town(ctx);
-            }
+        match key {
+            GENERAL => self.leave_general(ctx),
+            WIDGETS_VIEW => self.leave_widgets(ctx),
             _ => {}
         }
     }
 
-    /// A real keyboard types into the town field while it has the focus.
-    fn text(&mut self, ctx: &mut Ctx, text: &str) {
-        if state(ctx).get_view() != GENERAL || self.focused != TOWN_FIELD {
+    fn action(&mut self, ctx: &mut Ctx, action: Action) {
+        // Digits type the code; in the town field the core types them in place.
+        if let Some(d) = digit_of(action)
+            && state(ctx).get_view() == "code"
+        {
+            self.type_digit(ctx, char::from(b'0' + d));
+        }
+    }
+
+    /// The town, from the core (`request_text`): shown as it is typed; Done
+    /// (or Enter) looks the place up at once.
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, done: bool) {
+        if key != TOWN_FIELD {
             return;
         }
-        if text == super::BACKSPACE {
-            self.town.pop();
-        } else {
-            self.town.push_str(text);
-        }
+        self.town = text.to_string();
         self.show_town(ctx);
+        if done {
+            self.search(ctx);
+        }
     }
 
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
@@ -499,6 +634,8 @@ impl Screen for Settings {
     fn data_changed(&mut self, ctx: &mut Ctx) {
         self.show_display(ctx);
         self.show_weather(ctx);
+        self.show_keyboard(ctx);
+        self.show_widgets(ctx);
     }
 }
 

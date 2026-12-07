@@ -3,11 +3,13 @@
 // screen, then lists the sections. Rust (src/screens/settings) holds the
 // state; this file only draws it.
 //
-// Views (SettingsState.view): "code", "list", "general".
+// Views (SettingsState.view): "code", "list", "general", "widgets".
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
-//   list:    "settings-general", "settings-network", "settings-icons", "settings-themes",
-//            "settings-setup", "settings-close"
+//   list:    "settings-general", "settings-keyboard-<tenfoot|system|off>",
+//            "settings-network", "settings-icons", "settings-themes",
+//            "settings-widgets", "settings-setup", "settings-close"
+//   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
 //   general: "settings-back", "general-autolaunch", "general-signin",
 //            "general-text-<1|1.25|1.5>", "general-lite", "general-motion",
 //            "general-unit-<celsius|fahrenheit>", "general-weather-name",
@@ -17,10 +19,11 @@
 //            "general-shell-on"
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable, TextField } from "../../core/focus.slint";
+import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
+import { ChoiceData, ChoiceRow, KeyboardChoiceRow, SectionHeader, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
-import { ChoiceData, SettingsFrame, SettingsButton, Switch, ChoiceRow, PanelTitle, Note, Strong } from "controls.slint";
+import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
 
 export { SettingsTokens }
 
@@ -41,6 +44,15 @@ export struct CheckData {
     ok: bool,
     message: string,
     fix: string,
+}
+
+// One home-screen widget in the Widgets view: on or off, and its place.
+export struct WidgetData {
+    id: string,
+    name: string,
+    on: bool,
+    slot: string,
+    places: [ChoiceData],
 }
 
 export global SettingsState {
@@ -79,6 +91,14 @@ export global SettingsState {
     in property <[CheckData]> checks;
     in property <bool> checks-passed;
 
+    // ----- The on-screen keyboard (config.json `onScreenKeyboard`) -----
+    in property <string> keyboard: "tenfoot";
+
+    // ----- Home screen widgets (config.json `homeWidgets`, the shell in use) -----
+    in property <string> widgets-note;
+    in property <[WidgetData]> widgets;
+    in property <string> widgets-status;
+
     out property <[ChoiceData]> text-sizes: [
         { value: "1", label: "Normal" },
         { value: "1.25", label: "Large" },
@@ -111,32 +131,6 @@ component Key inherits Focusable {
                 font-weight: Tokens.font-weight-strong;
                 horizontal-alignment: center;
                 vertical-alignment: center;
-            }
-        }
-    }
-}
-
-// The town field. Typed with a keyboard while it has the focus; the remote
-// reaches it like any button.
-component Field inherits TextField {
-    in property <string> text;
-    label: "Town or city" + (text == "" ? "" : ": " + text);
-    radius: Tokens.radius-card;
-    max-width: max(SettingsTokens.column * SettingsTokens.button-share, shown.preferred-width + 2 * SettingsTokens.pad-x);
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        border-width: SettingsTokens.field-border;
-        border-color: Tokens.color-text-muted;
-        background: Tokens.color-surface-strong;
-        HorizontalLayout {
-            padding-left: SettingsTokens.pad-x;
-            padding-right: SettingsTokens.pad-x;
-            padding-top: SettingsTokens.pad-y;
-            padding-bottom: SettingsTokens.pad-y;
-            shown := Label {
-                // A space keeps the empty field one line high.
-                text: root.text == "" ? " " : root.text;
-                font-size: Tokens.font-size-label;
             }
         }
     }
@@ -224,8 +218,8 @@ component ShellPanel inherits Panel {
 }
 
 export component SettingsScreen inherits SettingsFrame {
-    title: SettingsState.view == "general" ? "General" : "Settings";
-    back: SettingsState.view == "general";
+    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : "Settings";
+    back: SettingsState.view == "general" || SettingsState.view == "widgets";
     // One key of the number pad: three equal columns, as the React grid,
     // growing with the text so the word keys keep their words.
     property <length> key-cell: (SettingsTokens.column * SettingsTokens.keypad-share * max(1, Tokens.text-scale) - 2 * SettingsTokens.gap-m) / 3;
@@ -379,6 +373,16 @@ export component SettingsScreen inherits SettingsFrame {
             wide: true;
         }
 
+        // A few presses from the top, so a keyboard turned off by mistake
+        // can be turned back on with only the remote.
+        KeyboardChoiceRow {
+            text: "On-screen keyboard";
+            hint: "What opens when you need to type, for example a Wi-Fi password.";
+            fid-prefix: "settings-keyboard";
+            value: SettingsState.keyboard;
+            stack: Tokens.large-text;
+        }
+
         SettingsButton {
             fid: "settings-network";
             text: "Network";
@@ -397,6 +401,13 @@ export component SettingsScreen inherits SettingsFrame {
             fid: "settings-themes";
             text: "Look and colours";
             hint: "Colours, pictures and layouts";
+            wide: true;
+        }
+
+        SettingsButton {
+            fid: "settings-widgets";
+            text: "Home screen widgets";
+            hint: "Clock, date, weather and network: on or off, and where they go";
             wide: true;
         }
 
@@ -428,7 +439,7 @@ export component SettingsScreen inherits SettingsFrame {
 
         Panel {
             title: "Starting up";
-            Switch {
+            ToggleRow {
                 fid: "general-autolaunch";
                 text: "Open the TV screen when the computer starts";
                 hint: SettingsState.autolaunch-known ? "" : "Waiting for the launcher service…";
@@ -458,14 +469,14 @@ export component SettingsScreen inherits SettingsFrame {
                 value: SettingsState.text-scale;
             }
 
-            Switch {
+            ToggleRow {
                 fid: "general-lite";
                 text: "Lite mode";
                 hint: "Simpler pictures and fewer effects. Use it if the screen feels slow.";
                 on: SettingsState.lite;
             }
 
-            Switch {
+            ToggleRow {
                 fid: "general-motion";
                 text: "No movement";
                 hint: "Nothing slides or grows. The highlight jumps straight to the next item.";
@@ -486,18 +497,10 @@ export component SettingsScreen inherits SettingsFrame {
                 value: SettingsState.unit;
             }
 
-            Text {
-                text: "Town or city";
-                wrap: word-wrap;
-                font-family: Tokens.font-body;
-                font-size: Tokens.font-size-label;
-                font-weight: Tokens.font-weight-strong;
-                color: Tokens.color-text;
-            }
-
-            Field {
+            TextRow {
                 fid: "general-weather-name";
-                text: SettingsState.town;
+                text: "Town or city";
+                value: SettingsState.town;
             }
 
             SettingsButton {
@@ -540,5 +543,42 @@ export component SettingsScreen inherits SettingsFrame {
         }
 
         if SettingsState.shell != "pending": ShellPanel { }
+    }
+
+    // ----- Home screen widgets -----
+    if SettingsState.view == "widgets": VerticalLayout {
+        spacing: SettingsTokens.gap-xl;
+        alignment: start;
+        Note {
+            text: SettingsState.widgets-note;
+        }
+
+        if SettingsState.widgets-status != "": Strong {
+            text: SettingsState.widgets-status;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+        for w in SettingsState.widgets: VerticalLayout {
+            spacing: SettingsTokens.gap-m;
+            alignment: start;
+            SectionHeader {
+                text: w.name;
+            }
+
+            ToggleRow {
+                fid: "widgets-on-" + w.id;
+                text: "Show " + w.name;
+                on: w.on;
+            }
+
+            ChoiceRow {
+                text: "Place";
+                fid-prefix: "widgets-place-" + w.id;
+                choices: w.places;
+                value: w.slot;
+                stack: Tokens.large-text;
+            }
+        }
     }
 }

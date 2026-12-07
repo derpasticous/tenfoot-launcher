@@ -9,12 +9,26 @@ use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
 
 use super::{Ctx, Screen};
+use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, Tile, TileAction, line_model};
 use crate::skin::{Look, token_color, token_rem};
 use crate::{BigClearState, BigClearTokens};
 
 pub const SETTINGS: &str = "big-clear-settings";
 pub const NETWORK: &str = "big-clear-network";
+
+/// The home screen's widget slots (`core::widgets`): the clock's place top
+/// left and the line under it, the chip row and the weather's place top right.
+/// The defaults draw the home screen as it always was.
+pub static SLOTS: ShellSlots = ShellSlots {
+    slots: &[
+        Slot { id: "main", name: "Top left, big", size: Size::Large },
+        Slot { id: "under", name: "Below it, small", size: Size::Small },
+        Slot { id: "chips", name: "Top right, small", size: Size::Small },
+        Slot { id: "side", name: "Right side, big", size: Size::Large },
+    ],
+    defaults: &[("clock", "main"), ("date", "under"), ("network", "chips"), ("weather", "side")],
+};
 /// `BigClearState.active` while a chip at the top has the focus.
 const ON_SETTINGS: i32 = -1;
 const ON_NETWORK: i32 = -2;
@@ -76,6 +90,11 @@ impl BigClear {
             state.set_weather_day(day.into());
             state.set_weather_stale(w.stale);
         }
+        let layout = Layout::resolve(&SLOTS, ctx.shared.home_widgets.get("big-clear").map(Vec::as_slice));
+        state.set_slot_main(layout.in_slot("main").into());
+        state.set_slot_under(layout.in_slot("under").into());
+        state.set_slot_chips(layout.in_slot("chips").into());
+        state.set_slot_side(layout.in_slot("side").into());
         self.focus(ctx, None);
     }
 

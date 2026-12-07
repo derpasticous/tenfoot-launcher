@@ -35,7 +35,7 @@ export struct SetupRowData {
     // The actions in two equal columns (the sign-in rows), so Left and Right
     // stay on the row and Up and Down stay in the column.
     columns: bool,
-    // The on-screen keyboard for the Jellyfin address.
+    // The Jellyfin address field (typed through the core keyboard).
     keyboard: bool,
     typed: string,
     typing-hint: string,
@@ -130,6 +130,8 @@ export global SetupState {
 
     // ----- Look -----
     in property <[SetupPreview]> previews;
+    // The on-screen keyboard choice (the Look step): tenfoot, system or off.
+    in property <string> keyboard: "tenfoot";
 
     // ----- Final check -----
     in property <string> run-text;

@@ -89,6 +89,22 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - The pack's Living Room was ported before the network button and Glide/Fade; port it again.
   - Packs can't use `Glide`/`Fade` yet (`@tenfoot` must export them).
   - Needs device test: memory, start time and frame time on the Wyse.
+- **Shared controls, keyboard choice, home-screen widgets (7 December 2026; `launcher/slint/README.md`):**
+  - `ui/core/controls.slint`: section header, toggle, choice, stepper and text-field rows, all core
+    `Focusable`s. Settings, Themes and the setup wizard use them; their text fields ask the core
+    (`request_text`). Setup's own address key grid is gone: the Jellyfin address uses the core keyboard.
+  - config.json `onScreenKeyboard: tenfoot | system | off` (default tenfoot), stored by the daemon
+    through the new `uiSettings` message (`docs/contracts.md`). Chosen in the setup wizard's Look step
+    and in Settings (second row). With `off` or `system`, fields type in place and a bar shows the text;
+    with `off`, OK on a field says how to turn a keyboard back on. `system` sends `systemKeyboard`;
+    the daemon shows the Windows touch keyboard behind the `SystemKeyboard` trait (fake in tests).
+  - config.json `homeWidgets`: clock, date, weather and the network chip, each on/off in one of the
+    home shell's four slots (Living Room and Big & Clear). Settings, "Home screen widgets". The
+    defaults draw the home screens as before (screenshots compared pixel for pixel).
+  - Tests: `tests/ui_settings.rs`; the behaviour test's text fields were updated.
+  - Needs device test: the Windows touch keyboard (`TabTip.exe`, `osk.exe` when it is missing) opening
+    and typing into Tenfoot on Tiny10; whether TabTip exists on Tiny10 at all; a real USB keyboard on
+    a field with each choice; the widgets view and moved widgets with the family's remote.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

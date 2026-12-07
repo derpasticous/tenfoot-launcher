@@ -542,9 +542,9 @@ impl Screen for Setup {
         }
     }
 
-    fn text(&mut self, ctx: &mut Ctx, text: &str) {
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, done: bool) {
         if self.view == View::Step {
-            self.with_step(ctx, |s, w| s.text(w, text));
+            self.with_step(ctx, |s, w| s.text_entered(w, key, text, done));
         }
     }
 

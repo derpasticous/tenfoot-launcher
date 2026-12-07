@@ -5,6 +5,8 @@
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
 import { StepHeading, ChoiceGrid } from "../parts.slint";
+import { Tokens } from "../../../tokens.slint";
+import { KeyboardChoiceRow } from "../../../core/controls.slint";
 
 export component LookBody inherits VerticalLayout {
     spacing: SetupTokens.gap;
@@ -24,5 +26,17 @@ export component LookBody inherits VerticalLayout {
 
     ChoiceGrid {
         choices: SetupState.choices-2;
+    }
+
+    StepHeading {
+        text: "On-screen keyboard";
+    }
+
+    // The heading names it; the hint says what it is for.
+    KeyboardChoiceRow {
+        hint: "What opens when you need to type, for example a Wi-Fi password. You can change it later in Settings.";
+        fid-prefix: "keyboard";
+        value: SetupState.keyboard;
+        stack: Tokens.large-text;
     }
 }

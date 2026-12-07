@@ -494,9 +494,9 @@ fn type_text(app: &AppRc, text: &str) {
 }
 
 /// Settings' town field, Themes' code box and setup's Jellyfin address:
-/// letters, Space and Backspace
-/// type into a focused text field (Space and Backspace are not OK and Back);
-/// a letter with another item focused types nothing.
+/// letters, Space and Backspace type into a focused text field, in place
+/// (Space and Backspace are not OK and Back); a letter with another item
+/// focused types nothing. OK on the address opens the on-screen keyboard.
 fn text_fields_take_typing() {
     let replies = Replies::default();
     let app = offline(&replies);
@@ -533,13 +533,15 @@ fn text_fields_take_typing() {
     assert_eq!(app.borrow().ui().global::<SetupState>().get_view(), "signIn");
     focus(&app, "jellyfin-type");
     press(&app, Key::Return);
-    assert_eq!(focused(&app), "jellyfin-key-1", "the keyboard opens on its first key");
-    press(&app, Key::Return);
-    type_text(&app, "92.168.1.20:8096x");
-    assert!(has_label(&app, "Server address: 192.168.1.20:8096x"));
+    assert!(app.borrow().keyboard_open(), "OK opens the core's on-screen keyboard");
+    type_text(&app, "192.168.1.20:8096x");
     press(&app, Key::Backspace);
-    assert!(has_label(&app, "Server address: 192.168.1.20:8096"), "Back on a key deletes");
-    focus(&app, "jellyfin-typed");
+    assert_eq!(app.borrow().keyboard_text(), "192.168.1.20:8096", "Backspace deletes in the keyboard");
+    app.borrow_mut().action(Action::Back);
+    common::settle();
+    assert!(!app.borrow().keyboard_open());
+    assert_eq!(focused(&app), "jellyfin-typed", "Back returns to the address field");
+    assert!(has_label(&app, "Server address: 192.168.1.20:8096"), "the field keeps the address");
     type_text(&app, "0");
     press(&app, Key::Backspace);
     press(&app, Key::Backspace);

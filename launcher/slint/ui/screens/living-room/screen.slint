@@ -8,7 +8,14 @@
 // and the Settings button sit top right, above the weather card, instead of
 // under the clock. The sizes are smaller too (tokens.slint).
 //
-// Focus ids: "living-room-settings" (the header's Settings button) and
+// Widgets in slots (src/core/widgets.rs): the header has four slots, "main"
+// (top left, big), "under" (below it, small), "chips" (top right, small) and
+// "side" (under the chips, big). Each holds one widget (clock, date, weather,
+// network) or nothing, drawn at the slot's size; the defaults are the header
+// as it always was. Settings, Home screen widgets, moves them.
+//
+// Focus ids: "living-room-settings" (the header's Settings button),
+// "living-room-network" (the network widget, wherever it is) and
 // "tile-<row>-<col>". src/screens/living_room/mod.rs turns the focused id
 // into LivingRoomState.active-row/col, which slide the rows.
 
@@ -33,6 +40,11 @@ export global LivingRoomState {
     in property <string> weather-label: "Weather";
     // The prepared focus shadow (plan §6.4 rule 4); a pack may replace it.
     out property <image> focus-shadow: @image-url("focus-shadow.png");
+    // The widget in each slot ("" = empty): clock, date, weather, network.
+    in property <string> slot-main: "clock";
+    in property <string> slot-under: "date";
+    in property <string> slot-chips: "network";
+    in property <string> slot-side: "weather";
 }
 
 // One line of text in a CSS line box (line-height times the font size), the
@@ -96,6 +108,8 @@ component ChipFace inherits Rectangle {
     // No connection or no internet: the chip takes the warning colour (the
     // offline icon carries its own stroke).
     in property <bool> warning;
+    // Line icons take the chip's ink; a weather picture keeps its colours.
+    in property <bool> tint: true;
     property <PartStyle> css: PackStyle.chip;
     property <color> ink: warning ? Tokens.color-warning : css.set-color ? css.color : Tokens.color-text;
     height: max(LivingRoomTokens.status-button, row.preferred-height);
@@ -117,7 +131,7 @@ component ChipFace inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 source: root.icon;
-                colorize: root.ink;
+                colorize: root.tint ? root.ink : transparent;
             }
         }
 
@@ -315,6 +329,86 @@ component WeatherCard inherits Rectangle {
             font-size: Tokens.font-size-small;
             font-weight: Tokens.font-weight-regular;
             color: Tokens.color-text-muted;
+        }
+    }
+}
+
+// The big clock: the time like a clock on the mantelpiece, "PM" on its baseline.
+component BigClock inherits HorizontalLayout {
+    property <PartStyle> ccss: PackStyle.clock;
+    spacing: LivingRoomTokens.clock-gap;
+    alignment: start;
+    // CSS line-height: 1: a box one font-size tall with the glyphs centred.
+    time-text := Text {
+        height: self.font-size;
+        vertical-alignment: center;
+        text: HomeData.time;
+        font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
+        font-size: ccss.font-size > 0 ? ccss.font-size * Tokens.rem : min(Tokens.font-size-clock, LivingRoomTokens.clock-max);
+        font-weight: ccss.font-weight > 0 ? ccss.font-weight : Tokens.font-weight-strong;
+        letter-spacing: LivingRoomTokens.clock-tracking * self.font-size;
+        color: ccss.set-color ? ccss.color : Tokens.color-text;
+    }
+
+    // Baseline-aligned "PM".
+    Text {
+        text: HomeData.period;
+        height: self.preferred-height;
+        y: (time-text.font-size - time-text.font-metrics.ascent + time-text.font-metrics.descent) / 2 + time-text.font-metrics.ascent - self.font-metrics.ascent;
+        font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
+        font-size: Tokens.font-size-title;
+        font-weight: Tokens.font-weight-regular;
+        color: ccss.set-color ? ccss.color : Tokens.color-text;
+    }
+}
+
+// One widget in one slot, at the slot's size (`large`), from the left or,
+// in the right-hand slots, from the right (`right`).
+component Widget inherits HorizontalLayout {
+    in property <string> widget;
+    in property <bool> large;
+    in property <bool> right;
+    alignment: root.right ? end : start;
+    if root.widget == "clock" && root.large: BigClock { }
+    if root.widget == "clock" && !root.large: LineText {
+        text: HomeData.time + " " + HomeData.period;
+        font-family: Tokens.font-display;
+        font-size: Tokens.font-size-title;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+    }
+    if root.widget == "date" && root.large: LineText {
+        text: HomeData.date;
+        font-family: Tokens.font-display;
+        font-size: Tokens.font-size-display;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+    }
+    if root.widget == "date" && !root.large: LineText {
+        text: HomeData.date;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-title;
+        font-weight: Tokens.font-weight-regular;
+        color: Tokens.color-text;
+    }
+    if root.widget == "weather" && root.large: WeatherCard { }
+    // Small: the picture and the temperature on a chip.
+    if root.widget == "weather" && !root.large: ChipFace {
+        icon: HomeData.now-icon;
+        tint: false;
+        text: HomeData.has-weather ? HomeData.temperature : "No weather yet";
+        accessible-role: text;
+        accessible-label: HomeData.has-weather ? LivingRoomState.weather-label + ": " + HomeData.temperature + ", " + HomeData.summary : "Weather: not checked yet";
+    }
+    // The network chip opens the network screen, in any slot.
+    if root.widget == "network": Focusable {
+        fid: "living-room-network";
+        label: HomeData.network-label;
+        radius: net-chip.border-radius;
+        net-chip := ChipFace {
+            icon: HomeData.network-icon;
+            text: HomeData.network-text;
+            warning: HomeData.network-warning;
         }
     }
 }
@@ -597,7 +691,6 @@ component Dock inherits Rectangle {
 
 export component LivingRoomScreen inherits Rectangle {
     property <PartStyle> hcss: PackStyle.header;
-    property <PartStyle> ccss: PackStyle.clock;
     property <length> inset: LivingRoomTokens.dock-inset;
     property <length> pad-side: PackStyle.dock.set-padding ? PackStyle.dock.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
     property <int> across: LivingRoomTokens.tiles-across;
@@ -695,51 +788,23 @@ export component LivingRoomScreen inherits Rectangle {
             height: self.preferred-height;
             alignment: start;
             spacing: 0;
-            HorizontalLayout {
-                spacing: LivingRoomTokens.clock-gap;
-                alignment: start;
-                // CSS line-height: 1: a box one font-size tall with the glyphs centred.
-                time-text := Text {
-                    height: self.font-size;
-                    vertical-alignment: center;
-                    text: HomeData.time;
-                    font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
-                    font-size: ccss.font-size > 0 ? ccss.font-size * Tokens.rem : min(Tokens.font-size-clock, LivingRoomTokens.clock-max);
-                    font-weight: ccss.font-weight > 0 ? ccss.font-weight : Tokens.font-weight-strong;
-                    letter-spacing: LivingRoomTokens.clock-tracking * self.font-size;
-                    color: ccss.set-color ? ccss.color : Tokens.color-text;
-                }
-
-                // Baseline-aligned "PM".
-                Text {
-                    text: HomeData.period;
-                    height: self.preferred-height;
-                    y: (time-text.font-size - time-text.font-metrics.ascent + time-text.font-metrics.descent) / 2 + time-text.font-metrics.ascent - self.font-metrics.ascent;
-                    font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
-                    font-size: Tokens.font-size-title;
-                    font-weight: Tokens.font-weight-regular;
-                    color: ccss.set-color ? ccss.color : Tokens.color-text;
-                }
+            if LivingRoomState.slot-main != "": Widget {
+                widget: LivingRoomState.slot-main;
+                large: true;
             }
-
-            Rectangle {
+            if LivingRoomState.slot-main != "" && LivingRoomState.slot-under != "": Rectangle {
                 height: Tokens.space-m;
             }
-
-            LineText {
-                text: HomeData.date;
-                font-family: Tokens.font-body;
-                font-size: Tokens.font-size-title;
-                font-weight: Tokens.font-weight-regular;
-                color: Tokens.color-text;
+            if LivingRoomState.slot-under != "": Widget {
+                widget: LivingRoomState.slot-under;
             }
         }
 
-        // Top right: the status chips and Settings, then the weather card.
+        // Top right: the status chips and Settings, then the side slot (the weather card).
         right-col := VerticalLayout {
             x: parent.width - self.width;
             y: 0;
-            width: max(self.preferred-width, weather.width);
+            width: self.preferred-width;
             height: self.preferred-height;
             spacing: Tokens.space-m;
             alignment: start;
@@ -753,18 +818,10 @@ export component LivingRoomScreen inherits Rectangle {
                     accessible-label: self.text;
                 }
 
-                // The network chip opens the network screen.
-                Focusable {
-                    fid: "living-room-network";
-                    label: HomeData.network-label;
-                    radius: net-chip.border-radius;
-                    net-chip := ChipFace {
-                        icon: HomeData.network-icon;
-                        text: HomeData.network-text;
-                        warning: HomeData.network-warning;
-                    }
+                if LivingRoomState.slot-chips != "": Widget {
+                    widget: LivingRoomState.slot-chips;
+                    right: true;
                 }
-
                 Focusable {
                     fid: "living-room-settings";
                     label: "Settings";
@@ -776,9 +833,10 @@ export component LivingRoomScreen inherits Rectangle {
                 }
             }
 
-            HorizontalLayout {
-                alignment: end;
-                weather := WeatherCard { }
+            if LivingRoomState.slot-side != "": Widget {
+                widget: LivingRoomState.slot-side;
+                large: true;
+                right: true;
             }
         }
     }
