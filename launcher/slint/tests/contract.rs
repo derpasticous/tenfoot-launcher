@@ -1,0 +1,350 @@
+//! The shell contract test for the Slint build (scripts/shell-contract.mjs in
+//! the React build): every screen in the registry, every view, full and Lite.
+//!
+//! - every item can be reached with the arrows, and exactly one item is
+//!   focused (with exactly one ring) after every key;
+//! - the ring is at least 4 px wide and the focused item is on screen;
+//! - Home goes to the home screen's first item and tells the daemon `home`;
+//! - no text is clipped at 1.5× text size;
+//! - Lite animates only position, scale and opacity;
+//! - the mouse rules: hover focuses, click opens, right-click is Back, the
+//!   wheel moves between rows, the on-screen Home button shows while a mouse
+//!   is in use and goes when a key is pressed.
+//!
+//! Input is driven from inside the program: the core's entry points and Slint
+//! window events dispatched to the app's own window. Nothing reaches the desktop.
+//!
+//!   cargo test -p tenfoot-ui --test contract
+
+mod common;
+
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashSet, VecDeque};
+use std::path::Path;
+use std::rc::Rc;
+
+use i_slint_backend_testing::ElementHandle;
+use launcher_core::protocol::{Action, DaemonMessage, SessionState, UiMessage};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition};
+use tenfoot_ui::app::AppRc;
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::{Diagnostics, Focus, Tokens};
+
+const ARROWS: [Action; 4] = [Action::Up, Action::Down, Action::Left, Action::Right];
+
+/// The properties Lite may animate (plan §6.4 rule 1: transform and opacity).
+const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
+
+#[test]
+fn shell_contract() {
+    common::init();
+    let app = common::app();
+    let mut failures = Vec::new();
+
+    lite_animates_only_position_scale_and_opacity(&mut failures);
+    for (mode, lite) in common::MODES {
+        for (screen, view) in common::views() {
+            let name = format!("{} ({mode})", common::label(screen, view));
+            common::show(&app, screen, view, common::display(lite, 1.0));
+            check_view(&app, &name, screen, view, lite, &mut failures);
+        }
+    }
+    for (screen, view) in common::views() {
+        no_clipped_text(&app, screen, view, &mut failures);
+    }
+    mouse_rules(&app, &mut failures);
+    heartbeat_follows_the_session(&app, &mut failures);
+
+    assert!(failures.is_empty(), "{} contract failures:\n  {}", failures.len(), failures.join("\n  "));
+}
+
+fn check_view(app: &AppRc, name: &str, screen: &str, view: &str, lite: bool, failures: &mut Vec<String>) {
+    let items = app.borrow().items();
+    if items.is_empty() {
+        failures.push(format!("{name}: no focusable items"));
+        return;
+    }
+    one_focus(app, name, "after opening", failures);
+    if lite && app.borrow().ui().global::<Tokens>().get_shadow_opacity_focused() != 0.0 {
+        failures.push(format!("{name}: the focus shadow fades in Lite mode"));
+    }
+    reachable(app, name, screen, view, failures);
+    home_works(app, name, screen, view, failures);
+}
+
+/// Exactly one item focused, one ring, at least 4 px, the item on screen.
+fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>) {
+    // Where the items are now that every move has finished.
+    app.borrow_mut().refresh_focus(false);
+    let a = app.borrow();
+    let items = a.items();
+    let Some(focused) = a.focused() else {
+        failures.push(format!("{name}: nothing focused {when}"));
+        return;
+    };
+    let Some(item) = items.iter().find(|i| i.id == focused) else {
+        failures.push(format!("{name}: the focused item {focused} is not on screen {when}"));
+        return;
+    };
+    if a.ui().global::<Focus>().get_focused() != focused.as_str() {
+        failures.push(format!("{name}: Slint shows another focus than the core {when}"));
+    }
+    let rings = ElementHandle::find_by_element_id(a.ui(), "FocusRing::ring").collect::<Vec<_>>();
+    if rings.len() != 1 {
+        failures.push(format!("{name}: {} focus rings {when} (one expected)", rings.len()));
+        return;
+    }
+    let ring = rings[0].size();
+    let offset = a.ui().global::<Tokens>().get_focus_ring_offset();
+    let width = (ring.width - item.rect.width) / 2.0 - offset;
+    if width < 3.99 {
+        failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least 4)"));
+    }
+    let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
+    let (cx, cy) = item.rect.center();
+    if !(0.0..=w).contains(&cx) || !(0.0..=h).contains(&cy) {
+        failures.push(format!("{name}: the focused item {focused} is off screen {when}"));
+    }
+}
+
+/// Every item can be reached with the arrows from the first one.
+fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
+    let all: BTreeSet<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
+    let start = app.borrow().focused().unwrap_or_default();
+    let mut seen = HashSet::from([start.clone()]);
+    let mut queue = VecDeque::from([start]);
+    while let Some(from) = queue.pop_front() {
+        for arrow in ARROWS {
+            app.borrow_mut().focus(&from);
+            common::settle();
+            app.borrow_mut().action(arrow);
+            common::settle();
+            one_focus(app, name, &format!("after {arrow:?} from {from}"), failures);
+            let a = app.borrow();
+            if a.current_screen() != screen {
+                failures.push(format!("{name}: {arrow:?} from {from} left the screen"));
+                drop(a);
+                common::show(app, screen, view, current_display(app));
+                continue;
+            }
+            if let Some(to) = a.focused()
+                && seen.insert(to.clone())
+            {
+                queue.push_back(to);
+            }
+        }
+    }
+    let missed: Vec<&String> = all.iter().filter(|id| !seen.contains(*id)).collect();
+    if !missed.is_empty() {
+        failures.push(format!("{name}: the arrows never reach {missed:?}"));
+    }
+}
+
+fn current_display(app: &AppRc) -> tenfoot_ui::skin::Display {
+    let ui = app.borrow().ui().clone_strong();
+    let t = ui.global::<Tokens>();
+    common::display(t.get_lite(), f64::from(t.get_user_text_scale()))
+}
+
+/// Home from anywhere: the home screen, its first item, and `home` sent.
+fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
+    common::show(app, screen, view, current_display(app));
+    let before = app.borrow().sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
+    // A key press goes through Slint's capture handler like the remote's.
+    let used = app.borrow_mut().key(&KeyPress::key(Key::Home));
+    common::settle();
+    if !used {
+        failures.push(format!("{name}: the Home key was not used"));
+    }
+    let a = app.borrow();
+    if a.current_screen() != a.home_screen() {
+        failures.push(format!("{name}: Home stayed on {}", a.current_screen()));
+    }
+    let first = a.items().first().map(|i| i.id.clone());
+    if a.focused() != first {
+        failures.push(format!("{name}: Home focused {:?}, not the first item {first:?}", a.focused()));
+    }
+    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
+    if after != before + 1 {
+        failures.push(format!("{name}: Home did not tell the daemon"));
+    }
+}
+
+/// No Label is cut off at 1.5× text size (ui/core/widgets.slint reports it).
+fn no_clipped_text(app: &AppRc, screen: &str, view: &str, failures: &mut Vec<String>) {
+    let clipped = Rc::new(RefCell::new(Vec::<String>::new()));
+    let ui = app.borrow().ui().clone_strong();
+    let diagnostics = ui.global::<Diagnostics>();
+    diagnostics.set_check_text(false);
+    let sink = clipped.clone();
+    diagnostics.on_clipped(move |text| sink.borrow_mut().push(text.to_string()));
+    for (mode, lite) in common::MODES {
+        common::show(app, screen, view, common::display(lite, 1.5));
+        // The check turns on after the screen has its final size, so every
+        // Label that is cut off reports it (a change, not the first value).
+        diagnostics.set_check_text(true);
+        common::settle();
+        diagnostics.set_check_text(false);
+        common::settle();
+        let mut texts = std::mem::take(&mut *clipped.borrow_mut());
+        texts.dedup();
+        if !texts.is_empty() {
+            failures.push(format!("{} ({mode}, 1.5x): clipped text {texts:?}", common::label(screen, view)));
+        }
+    }
+}
+
+/// Every `animate` in the UI moves only position, scale or opacity.
+fn lite_animates_only_position_scale_and_opacity(failures: &mut Vec<String>) {
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let mut files = Vec::new();
+    slint_files(&ui, &mut files);
+    for file in files {
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        for (n, line) in text.lines().enumerate() {
+            let line = line.trim();
+            let Some(rest) = line.strip_prefix("animate ") else { continue };
+            let targets = rest.split('{').next().unwrap_or("");
+            for target in targets.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                if !MAY_ANIMATE.contains(&target) {
+                    failures.push(format!("{}:{}: animates {target}", file.display(), n + 1));
+                }
+            }
+        }
+    }
+}
+
+fn slint_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            slint_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "slint") {
+            out.push(path);
+        }
+    }
+}
+
+// ----- The mouse -----
+
+fn dispatch(app: &AppRc, event: WindowEvent) {
+    let ui = app.borrow().ui().clone_strong();
+    ui.window().dispatch_event(event);
+    common::settle();
+}
+
+fn center_of(app: &AppRc, id: &str) -> Option<LogicalPosition> {
+    let item = app.borrow().items().into_iter().find(|i| i.id == id)?;
+    let (x, y) = item.rect.center();
+    Some(LogicalPosition::new(x, y))
+}
+
+fn pointer_home_shown(app: &AppRc) -> bool {
+    let ui = app.borrow().ui().clone_strong();
+    ui.global::<Focus>().get_pointer() && ElementHandle::find_by_accessible_label(&ui, "Home").next().is_some()
+}
+
+fn mouse_rules(app: &AppRc, failures: &mut Vec<String>) {
+    common::show(app, "living-room", "", common::display(false, 1.0));
+    let items = app.borrow().items();
+    let Some(target) = items.iter().find(|i| i.id.starts_with("tile-") && i.id.ends_with("-1")).map(|i| i.id.clone())
+    else {
+        failures.push("mouse: no second tile in the first row".into());
+        return;
+    };
+    let Some(at) = center_of(app, &target) else { return };
+
+    // Hover focuses, and the on-screen Home button appears.
+    dispatch(app, WindowEvent::PointerMoved { position: at });
+    if app.borrow().focused().as_deref() != Some(target.as_str()) {
+        failures.push(format!("mouse: hovering {target} did not focus it"));
+    }
+    if !pointer_home_shown(app) {
+        failures.push("mouse: the on-screen Home button did not show".into());
+    }
+    one_focus(app, "mouse", "after hovering", failures);
+
+    // A key hides it again.
+    app.borrow_mut().key(&KeyPress::key(Key::LeftArrow));
+    common::settle();
+    if pointer_home_shown(app) {
+        failures.push("mouse: the on-screen Home button stayed after a key".into());
+    }
+
+    // The wheel moves between rows.
+    let row_of = |id: &str| id.split('-').nth(1).map(str::to_owned);
+    app.borrow_mut().focus(&target);
+    let row_before = row_of(&target);
+    dispatch(app, WindowEvent::PointerScrolled { position: at, delta_x: 0.0, delta_y: -120.0 });
+    let now = app.borrow().focused().unwrap_or_default();
+    if row_of(&now) == row_before {
+        failures.push(format!("mouse: the wheel did not move from {target} to another row (now {now})"));
+    }
+    one_focus(app, "mouse", "after the wheel", failures);
+
+    // Click opens.
+    common::show(app, "living-room", "", common::display(false, 1.0));
+    let Some(at) = center_of(app, &target) else { return };
+    let launches = |app: &AppRc| app.borrow().sent().iter().filter(|m| matches!(m, UiMessage::Launch { .. })).count();
+    let before = launches(app);
+    dispatch(app, WindowEvent::PointerMoved { position: at });
+    dispatch(app, WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+    dispatch(app, WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+    if launches(app) != before + 1 {
+        failures.push(format!("mouse: clicking {target} did not open it"));
+    }
+    // Back from the app ("Opening ..." covers the screen until the daemon says home).
+    app.borrow_mut().key(&KeyPress::key(Key::Home));
+    common::settle();
+
+    // Right-click is Back (Settings closes to the home screen).
+    common::show(app, "settings", "code", common::display(false, 1.0));
+    let corner = LogicalPosition::new(4.0, 4.0);
+    dispatch(app, WindowEvent::PointerMoved { position: corner });
+    dispatch(app, WindowEvent::PointerPressed { position: corner, button: PointerEventButton::Right });
+    dispatch(app, WindowEvent::PointerReleased { position: corner, button: PointerEventButton::Right });
+    if app.borrow().current_screen() != "living-room" {
+        failures.push(format!("mouse: right-click left {} open", app.borrow().current_screen()));
+    }
+
+    // The on-screen Home button goes home.
+    common::show(app, "settings", "code", common::display(false, 1.0));
+    dispatch(app, WindowEvent::PointerMoved { position: corner });
+    let home = ElementHandle::find_by_accessible_label(app.borrow().ui(), "Home").next();
+    match home {
+        Some(button) => {
+            let p = button.absolute_position();
+            let s = button.size();
+            let at = LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+            dispatch(app, WindowEvent::PointerMoved { position: at });
+            dispatch(app, WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+            dispatch(app, WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+            if app.borrow().current_screen() != "living-room" {
+                failures.push("mouse: the on-screen Home button did not go home".into());
+            }
+        }
+        None => failures.push("mouse: no on-screen Home button on Settings".into()),
+    }
+}
+
+/// The heartbeat runs whenever the daemon's session is not `app`, whether
+/// the window is visible or not (the Wyse restart-loop fix).
+fn heartbeat_follows_the_session(app: &AppRc, failures: &mut Vec<String>) {
+    let states = [
+        (SessionState::Home, true),
+        (SessionState::Launching { app_id: "stremio".into() }, true),
+        (SessionState::App { app_ids: vec!["stremio".into()] }, false),
+        (SessionState::Returning, true),
+        (SessionState::App { app_ids: vec!["stremio".into()] }, false),
+        (SessionState::Home, true),
+    ];
+    for (state, beating) in states {
+        let name = format!("{state:?}");
+        app.borrow_mut().receive(DaemonMessage::State { state });
+        common::settle();
+        if app.borrow().heartbeat() != beating {
+            failures.push(format!("heartbeat: {} during {name}", if beating { "stopped" } else { "kept going" }));
+        }
+    }
+}
