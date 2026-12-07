@@ -1,7 +1,13 @@
 # Design: Tenfoot launcher
 
-Taken from the built Living Room shell (`launcher/ui/src/shells/living-room/`), the default home
-screen. Where this file and the code disagree, the code and `theme/tokens.css` are right; update this file.
+> **Being replaced (7 December 2026):** the visual redesign in `docs/handoff/visual-redesign-prompt.md` is the
+> design direction now: the fixed "Instrument" palette for system screens, the six type roles, focus vs
+> selected, per-shell art direction. Where this file and that prompt disagree, the prompt wins. This file is
+> rewritten from the built result at the end of the redesign.
+
+Taken from the built Living Room shell (React, `launcher/ui/src/shells/living-room/`), the default home
+screen, before the Rust/Slint rebuild. Where this file and the code disagree, the code and
+`launcher/slint/ui/tokens.slint` are right.
 
 ## Direction
 

@@ -4,10 +4,11 @@
 
 ## Platform
 
-web
+native (Rust + Slint)
 
-(The interface is React in a Tauri 2 / WebView2 window, full screen on a TV, driven by remote, gamepad,
-mouse or touch. It is not a website: there is no browser chrome and no pointer by default.)
+(The interface is a native Rust program drawn with Slint, full screen on a TV, driven by remote, gamepad,
+mouse or touch; the React/Tauri build is retired in Wave 4. It is not a website: no web view, no CSS, no
+pointer by default.)
 
 ## Users
 
@@ -49,7 +50,8 @@ in real browsers with one profile each, so logins stay put.
   goes home.
 - Every colour, size and duration comes from theme tokens; motion is transform and opacity only, 150 ms
   focus moves, at most 6 % growth, no blur, Lite mode on every screen.
-- Settings and the admin menu sit behind a 4-digit code.
+- An optional 4-digit settings code; the family chooses what it protects (Settings, adding apps, Wi-Fi
+  changes, Look, on startup).
 - No brand artwork is bundled: app logos are fetched or extracted on the device.
 
 ## Brand Commitments
@@ -57,7 +59,9 @@ in real browsers with one profile each, so logins stay put.
 - **Name:** "Tenfoot" (on the installer, the setup wizard and settings). The home screen itself shows no
   product name.
 - **Voice:** short, plain, friendly sentences; no jargon, no technical terms on the TV.
-- **Focus:** the thick yellow focus outline stays in the default shell (the original brief).
+- **Focus:** a medium ring in the skin's accent colour (owner's choice C, 7 December 2026), drawn by the core;
+  the thick yellow outline remains as the "Strong focus outline" accessibility option. The accent means
+  only "where you are" (`docs/handoff/visual-redesign-prompt.md` §3.3).
 - **Originality:** all shells are original designs; no logos, wallpapers, sounds or fonts copied from
   Microsoft or anyone else. Fonts are open-licensed and bundled.
 - **Reference:** `docs/handoff/design-reference-living-room.dc.html` is the owner-approved layout and
