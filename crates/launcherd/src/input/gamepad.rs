@@ -5,7 +5,7 @@
 use launcher_core::protocol::Action;
 
 use super::Context;
-use super::map::{InputMap, PadButton};
+use super::map::{InputMap, PadButton, VoiceMode};
 use crate::state::Millis;
 
 /// XInput button bits.
@@ -65,6 +65,8 @@ const CHORD: u16 = bits::BACK | bits::START;
 
 #[derive(Clone, Debug, Default)]
 pub struct GamepadMapper {
+    /// The XInput slot (`xinput-<slot>`): its own button changes apply.
+    slot: u8,
     prev: u16,
     /// The direction held, and when it next repeats.
     held: Option<(Action, Millis)>,
@@ -76,9 +78,13 @@ pub struct GamepadMapper {
 }
 
 impl GamepadMapper {
+    pub fn for_slot(slot: u8) -> GamepadMapper {
+        GamepadMapper { slot, ..GamepadMapper::default() }
+    }
+
     /// The pad was unplugged.
     pub fn reset(&mut self) {
-        *self = GamepadMapper::default();
+        *self = GamepadMapper::for_slot(self.slot);
     }
 
     pub fn update(&mut self, s: PadState, now: Millis, ctx: Context, map: &InputMap) -> Vec<Action> {
@@ -115,6 +121,14 @@ impl GamepadMapper {
             if pressed & bit != 0 {
                 self.press(button, ctx, map, &mut out);
             }
+            // The voice button let go, when it is held to talk (at home only).
+            if released & bit != 0
+                && home_screen
+                && map.voice_mode == VoiceMode::Hold
+                && map.pad_at(self.slot, button) == Some(Action::Voice)
+            {
+                out.push(Action::VoiceEnd);
+            }
         }
 
         let direction = self.direction(s);
@@ -143,7 +157,7 @@ impl GamepadMapper {
     }
 
     fn press(&self, button: PadButton, ctx: Context, map: &InputMap, out: &mut Vec<Action>) {
-        let Some(action) = map.pad(button) else { return };
+        let Some(action) = map.pad_at(self.slot, button) else { return };
         // In an app only Home counts; in a game only the chord (handled above).
         let allowed = match ctx {
             Context::Home => true,

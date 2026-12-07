@@ -121,6 +121,9 @@ pub enum UiMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         home_widgets: Option<HomeWidgets>,
     },
+    /// The Buttons screen (`input.json`, `launcher_core::buttons`). Answered
+    /// by `buttons` (and `inputMap` after a change).
+    Buttons(ButtonsRequest),
     /// Show or hide the system's on-screen keyboard (`onScreenKeyboard:
     /// system`; Windows: the touch keyboard, else On-Screen Keyboard). The
     /// daemon opens it (rule 1); nothing is answered unless it fails (`notice`).
@@ -361,6 +364,15 @@ pub enum DaemonMessage {
         ok: bool,
         message: String,
     },
+    /// The button map (`input.json`) for the Buttons screen: the answer to
+    /// every `buttons` request. `ok` false and `message`: a change was refused
+    /// or not saved, in plain words; `message` may also say what changed.
+    Buttons {
+        file: crate::buttons::InputFile,
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
     /// The UI's own settings from config.json: after `ready` and after every
     /// `uiSettings` change.
     #[serde(rename_all = "camelCase")]
@@ -455,6 +467,12 @@ pub enum Action {
     Digit7,
     Digit8,
     Digit9,
+    // ----- Added on slint-rebuild (Buttons your way, owner, 7 December 2026) -----
+    /// The voice button: start (or, tapped again, stop) voice input. Nothing
+    /// consumes it yet; voice input is later work.
+    Voice,
+    /// The voice button was let go (only with `voiceMode: hold`).
+    VoiceEnd,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -659,6 +677,30 @@ pub struct RawPress {
     pub button: String,
     /// What the button does today, or `null`.
     pub action: Option<Action>,
+    /// The button was let go (added on slint-rebuild, for the voice button's
+    /// hold or tap). Absent: a press.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub released: bool,
+}
+
+/// The Buttons screen's requests (`buttons {action}`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum ButtonsRequest {
+    /// The map as it is.
+    Get,
+    /// Gives `button` (a `rawPress` button text) on `device` (`keyboard`,
+    /// `xinput-<n>`, or `xinput` for every controller) a new job; `to: null`
+    /// switches it off. Refused when it would leave no way out
+    /// (`InputFile::assign`).
+    Set { device: String, button: String, to: Option<Action> },
+    /// Back to how the buttons came: one device, or everything.
+    Reset {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device: Option<String>,
+    },
+    /// How the voice button works (hold, or tap to start and stop).
+    VoiceMode { mode: crate::buttons::VoiceMode },
 }
 
 /// The buttons the input test checks.
@@ -1384,6 +1426,7 @@ mod tests {
                             device_id: "keyboard".into(),
                             button: "key:38".into(),
                             action: Some(Action::Up),
+                            released: false,
                         },
                     },
                 },
@@ -1512,6 +1555,44 @@ mod tests {
             DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::System, home_widgets: widgets },
             r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
         )]);
+    }
+
+    #[test]
+    fn buttons_wire_format() {
+        use crate::buttons::{InputFile, VoiceMode};
+        ui_cases(vec![
+            (UiMessage::Buttons(ButtonsRequest::Get), r#"{"type":"buttons","action":"get"}"#),
+            (
+                UiMessage::Buttons(ButtonsRequest::Set {
+                    device: "keyboard".into(),
+                    button: "key:116".into(),
+                    to: Some(Action::Voice),
+                }),
+                r#"{"type":"buttons","action":"set","device":"keyboard","button":"key:116","to":"voice"}"#,
+            ),
+            (
+                UiMessage::Buttons(ButtonsRequest::Set { device: "xinput".into(), button: "y".into(), to: None }),
+                r#"{"type":"buttons","action":"set","device":"xinput","button":"y","to":null}"#,
+            ),
+            (UiMessage::Buttons(ButtonsRequest::Reset { device: None }), r#"{"type":"buttons","action":"reset"}"#),
+            (
+                UiMessage::Buttons(ButtonsRequest::VoiceMode { mode: VoiceMode::Hold }),
+                r#"{"type":"buttons","action":"voiceMode","mode":"hold"}"#,
+            ),
+        ]);
+        let file = InputFile { voice_mode: VoiceMode::Hold, ..InputFile::default() };
+        let text = serde_json::to_string(&DaemonMessage::Buttons { file: file.clone(), ok: true, message: None }).unwrap();
+        assert!(text.starts_with(r#"{"type":"buttons","file":{"schema":1,"keyboard":[],"#), "{text}");
+        assert!(text.contains(r#""voiceMode":"hold""#), "{text}");
+        assert_eq!(
+            serde_json::from_str::<DaemonMessage>(&text).unwrap(),
+            DaemonMessage::Buttons { file, ok: true, message: None }
+        );
+        let released = r#"{"deviceId":"keyboard","button":"key:170","action":"voice","released":true}"#;
+        let press: RawPress = serde_json::from_str(released).unwrap();
+        assert!(press.released && press.action == Some(Action::Voice));
+        assert_eq!(serde_json::to_string(&press).unwrap(), released);
+        assert_eq!(serde_json::to_string(&Action::VoiceEnd).unwrap(), r#""voiceEnd""#);
     }
 
     #[test]

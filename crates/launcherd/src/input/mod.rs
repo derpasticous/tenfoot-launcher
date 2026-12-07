@@ -55,6 +55,8 @@ pub enum RawEvent {
     Key { vk: u16, down: bool },
     /// A remote button that is not a key: a HID usage on `page`, pressed.
     Hid { page: u16, usage: u16 },
+    /// Every button on `page` was let go (an all-zero report).
+    HidRelease { page: u16 },
     /// A gamepad's state; sent on every change and on every poll while something is held.
     Pad { slot: u8, state: PadState },
     /// The gamepad was unplugged.
@@ -176,6 +178,8 @@ pub struct InputRouter {
     /// A Windows key is down and nothing else was pressed since: its release
     /// at home is Home.
     win_alone: bool,
+    /// The remote button last pressed on each page, for its release.
+    hid_held: Vec<(u16, u16)>,
 }
 
 /// Gamepad bits and their `RawPress::button` names (the D-pad cannot be remapped).
@@ -200,7 +204,15 @@ const TEST_BUTTONS: [(u16, &str, Option<PadButton>); 15] = [
 impl InputRouter {
     pub fn new(map: InputMap) -> InputRouter {
         let admin = AdminSequence::new(map.admin_sequence.clone());
-        InputRouter { map, admin, mods: 0, pads: Default::default(), test_prev: [0; PAD_SLOTS], win_alone: false }
+        InputRouter {
+            map,
+            admin,
+            mods: 0,
+            pads: std::array::from_fn(|slot| GamepadMapper::for_slot(slot as u8)),
+            test_prev: [0; PAD_SLOTS],
+            win_alone: false,
+            hid_held: Vec::new(),
+        }
     }
 
     /// After the input test wrote a new `input.json`.
@@ -209,6 +221,7 @@ impl InputRouter {
             pads: std::mem::take(&mut self.pads),
             mods: self.mods,
             test_prev: self.test_prev,
+            hid_held: std::mem::take(&mut self.hid_held),
             ..InputRouter::new(map)
         };
     }
@@ -216,32 +229,43 @@ impl InputRouter {
     /// The input test's view of one event: every newly pressed button, named,
     /// with what it does today. Call before [`InputRouter::handle`].
     pub fn raw_presses(&mut self, event: RawEvent) -> Vec<RawPress> {
-        let press =
-            |device: String, button: String, action: Option<Action>| RawPress { device_id: device, button, action };
+        let press = |device: String, button: String, action: Option<Action>, released: bool| RawPress {
+            device_id: device,
+            button,
+            action,
+            released,
+        };
         match event {
-            RawEvent::Key { vk, down: true } if modifier_bit(vk).is_none() => {
-                vec![press("keyboard".into(), format!("key:{vk}"), self.map.key(vk, self.mods))]
+            RawEvent::Key { vk, down } if modifier_bit(vk).is_none() => {
+                vec![press("keyboard".into(), format!("key:{vk}"), self.map.key(vk, self.mods), !down)]
             }
             RawEvent::Key { .. } => Vec::new(),
             RawEvent::Hid { page, usage } => {
-                vec![press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage))]
+                vec![press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage), false)]
             }
+            RawEvent::HidRelease { page } => self
+                .hid_held
+                .iter()
+                .filter(|(p, _)| *p == page)
+                .map(|&(page, usage)| press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage), true))
+                .collect(),
             RawEvent::Pad { slot, state } => {
                 let Some(prev) = self.test_prev.get_mut(usize::from(slot)) else { return Vec::new() };
                 let pressed = state.buttons & !*prev;
+                let released = *prev & !state.buttons;
                 *prev = state.buttons;
                 TEST_BUTTONS
                     .iter()
-                    .filter(|(bit, _, _)| pressed & bit != 0)
+                    .filter(|(bit, _, _)| (pressed | released) & bit != 0)
                     .map(|(bit, name, button)| {
                         let action = match (button, *bit) {
-                            (Some(b), _) => self.map.pad(*b),
+                            (Some(b), _) => self.map.pad_at(slot, *b),
                             (None, gamepad::bits::DPAD_UP) => Some(Action::Up),
                             (None, gamepad::bits::DPAD_DOWN) => Some(Action::Down),
                             (None, gamepad::bits::DPAD_LEFT) => Some(Action::Left),
                             (None, _) => Some(Action::Right),
                         };
-                        press(format!("xinput-{slot}"), (*name).into(), action)
+                        press(format!("xinput-{slot}"), (*name).into(), action, released & bit != 0)
                     })
                     .collect()
             }
@@ -275,11 +299,24 @@ impl InputRouter {
                     return Vec::new();
                 }
                 if !down {
-                    return Vec::new();
+                    // The voice button let go, when it is held to talk.
+                    let end = self.voice_released(self.map.key(vk, self.mods));
+                    (end.into_iter().collect(), Some((vk, self.mods)))
+                } else {
+                    (self.map.key(vk, self.mods).into_iter().collect(), Some((vk, self.mods)))
                 }
-                (self.map.key(vk, self.mods).into_iter().collect(), Some((vk, self.mods)))
             }
-            RawEvent::Hid { page, usage } => (self.map.hid(page, usage).into_iter().collect(), None),
+            RawEvent::Hid { page, usage } => {
+                self.hid_held.retain(|(p, _)| *p != page);
+                self.hid_held.push((page, usage));
+                (self.map.hid(page, usage).into_iter().collect(), None)
+            }
+            RawEvent::HidRelease { page } => {
+                let held: Vec<(u16, u16)> = self.hid_held.iter().filter(|(p, _)| *p == page).copied().collect();
+                self.hid_held.retain(|(p, _)| *p != page);
+                let ends = held.into_iter().filter_map(|(p, u)| self.voice_released(self.map.hid(p, u))).collect();
+                (ends, None)
+            }
             RawEvent::Pad { slot, state } => match self.pads.get_mut(usize::from(slot)) {
                 Some(pad) => (pad.update(state, now, ctx, &self.map), None),
                 None => return Vec::new(),
@@ -312,6 +349,11 @@ impl InputRouter {
 }
 
 impl InputRouter {
+    /// `voiceEnd` when a button that does `voice` is let go in hold mode.
+    fn voice_released(&self, action: Option<Action>) -> Option<Action> {
+        (action == Some(Action::Voice) && self.map.voice_mode == map::VoiceMode::Hold).then_some(Action::VoiceEnd)
+    }
+
     /// The Windows key pressed and released alone means Home while the
     /// launcher is in front (the hook keeps it from Explorer there, see
     /// `kiosk.rs`). Inside an app it stays Windows' own key.
@@ -334,10 +376,13 @@ impl InputRouter {
 /// The buttons pressed in one HID report from a remote. Consumer-control
 /// reports are a report ID followed by 16-bit usages (0 = nothing); Media
 /// Center remotes send a report ID and one button code. An all-zero report is
-/// a release and gives nothing.
+/// a release (`HidRelease`, for the voice button's hold).
 pub fn hid_report_events(page: u16, report: &[u8]) -> Vec<RawEvent> {
     let body = report.get(1..).unwrap_or(&[]);
     match page {
+        map::PAGE_CONSUMER | map::PAGE_MCE if !body.is_empty() && body.iter().all(|&b| b == 0) => {
+            vec![RawEvent::HidRelease { page }]
+        }
         map::PAGE_CONSUMER => body
             .as_chunks::<2>()
             .0
@@ -379,7 +424,7 @@ pub fn route_event(
     match event {
         RawEvent::Pad { slot, .. } => shared.pad_present(slot, true),
         RawEvent::PadGone { slot } => shared.pad_present(slot, false),
-        RawEvent::Key { .. } | RawEvent::Hid { .. } => {}
+        RawEvent::Key { .. } | RawEvent::Hid { .. } | RawEvent::HidRelease { .. } => {}
     }
     if shared.testing() {
         for press in router.raw_presses(event) {
@@ -490,12 +535,13 @@ mod tests {
             hid_report_events(map::PAGE_CONSUMER, &[0x03, 0x41, 0x00]),
             [RawEvent::Hid { page: 0x0C, usage: 0x41 }]
         );
-        assert!(hid_report_events(map::PAGE_CONSUMER, &[0x03, 0x00, 0x00]).is_empty());
+        assert_eq!(hid_report_events(map::PAGE_CONSUMER, &[0x03, 0x00, 0x00]), [RawEvent::HidRelease { page: 0x0C }]);
         assert_eq!(
             hid_report_events(map::PAGE_MCE, &[0x02, 0x0D, 0x00]),
             [RawEvent::Hid { page: 0xFFBC, usage: 0x0D }]
         );
         assert!(hid_report_events(map::PAGE_MCE, &[0x02]).is_empty());
+        assert_eq!(hid_report_events(map::PAGE_MCE, &[0x02, 0x00]), [RawEvent::HidRelease { page: 0xFFBC }]);
         assert!(hid_report_events(0x01, &[0x01, 0x02, 0x03]).is_empty());
         assert!(hid_report_events(map::PAGE_CONSUMER, &[]).is_empty());
     }
@@ -562,6 +608,55 @@ mod tests {
 
         shared.request_reload();
         assert!(shared.take_reload() && !shared.take_reload());
+    }
+
+    #[test]
+    fn the_voice_button_sends_voice_and_in_hold_mode_its_release() {
+        let up = |vk| RawEvent::Key { vk, down: false };
+        let voice_hid = RawEvent::Hid { page: map::PAGE_CONSUMER, usage: map::USAGE_VOICE_COMMAND };
+        let release = RawEvent::HidRelease { page: map::PAGE_CONSUMER };
+        let mut r = InputRouter::new(InputMap::default());
+        assert_eq!(r.handle(key(vk::BROWSER_SEARCH), Context::Home, 0), act(Action::Voice, true));
+        assert!(r.handle(up(vk::BROWSER_SEARCH), Context::Home, 10).is_empty(), "tap mode: no release");
+        assert_eq!(r.handle(voice_hid, Context::Home, 20), act(Action::Voice, true));
+        assert!(r.handle(release, Context::Home, 30).is_empty());
+
+        let file = map::InputFile {
+            voice_mode: map::VoiceMode::Hold,
+            gamepad: vec![map::PadBinding { button: PadButton::X, slot: Some(1), action: Some(Action::Voice) }],
+            ..map::InputFile::default()
+        };
+        let mut r = InputRouter::new(InputMap::from_file(&file));
+        assert_eq!(r.handle(key(vk::BROWSER_SEARCH), Context::Home, 0), act(Action::Voice, true));
+        assert_eq!(r.handle(up(vk::BROWSER_SEARCH), Context::Home, 10), act(Action::VoiceEnd, true));
+        assert!(r.handle(up(vk::ENTER), Context::Home, 15).is_empty(), "other keys' releases are nothing");
+        assert_eq!(r.handle(voice_hid, Context::Home, 20), act(Action::Voice, true));
+        assert_eq!(r.handle(release, Context::Home, 30), act(Action::VoiceEnd, true));
+        assert!(r.handle(release, Context::Home, 40).is_empty(), "once");
+        // Controller 2's X only.
+        let x = PadState { buttons: bits::X, ..PadState::default() };
+        assert!(r.handle(RawEvent::Pad { slot: 0, state: x }, Context::Home, 50).is_empty());
+        assert_eq!(r.handle(RawEvent::Pad { slot: 1, state: x }, Context::Home, 50), act(Action::Voice, true));
+        let none = PadState::default();
+        assert_eq!(r.handle(RawEvent::Pad { slot: 1, state: none }, Context::Home, 60), act(Action::VoiceEnd, true));
+        // In an app the voice button is the app's.
+        assert!(r.handle(key(vk::BROWSER_SEARCH), Context::App, 70).is_empty());
+    }
+
+    #[test]
+    fn the_input_test_reports_releases() {
+        let mut r = InputRouter::new(InputMap::default());
+        let presses = r.raw_presses(RawEvent::Key { vk: vk::BROWSER_SEARCH, down: false });
+        assert_eq!(presses.len(), 1);
+        assert!(presses[0].released && presses[0].action == Some(Action::Voice));
+        let hid = RawEvent::Hid { page: map::PAGE_CONSUMER, usage: 0x0123 };
+        r.handle(hid, Context::Home, 0);
+        let p = r.raw_presses(RawEvent::HidRelease { page: map::PAGE_CONSUMER });
+        assert_eq!((p[0].button.as_str(), p[0].released), ("hid:12:291", true));
+        let x = PadState { buttons: bits::X, ..PadState::default() };
+        assert!(!r.raw_presses(RawEvent::Pad { slot: 0, state: x })[0].released);
+        let p = r.raw_presses(RawEvent::Pad { slot: 0, state: PadState::default() });
+        assert_eq!((p[0].button.as_str(), p[0].released), ("x", true));
     }
 
     #[test]
@@ -658,7 +753,7 @@ mod tests {
         r.handle(RawEvent::Pad { slot: 0, state: a }, Context::Home, 0);
         let file = map::InputFile {
             keyboard: vec![map::KeyBinding {
-                vk: vk::DOWN,
+                vk: vk::PAGE_DOWN,
                 ctrl: false,
                 alt: false,
                 shift: false,
@@ -669,6 +764,6 @@ mod tests {
         };
         r.set_map(InputMap::from_file(&file));
         assert!(r.handle(RawEvent::Pad { slot: 0, state: a }, Context::Home, 16).is_empty());
-        assert_eq!(r.handle(key(vk::DOWN), Context::Home, 20), act(Action::Up, true));
+        assert_eq!(r.handle(key(vk::PAGE_DOWN), Context::Home, 20), act(Action::Up, true));
     }
 }
