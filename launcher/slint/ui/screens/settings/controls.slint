@@ -1,0 +1,266 @@
+// The settings controls (launcher/ui/src/settings/general/controls.tsx and
+// settings.css): the page frame, buttons, switches, choice rows and panel
+// titles. Shared by Settings and Icons (both this agent's folders). Every
+// choice is a core Focusable: the core draws the ring and owns the keys.
+
+import { Tokens } from "../../tokens.slint";
+import { Focus, Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { SettingsTokens } from "tokens.slint";
+
+// One choice of a ChoiceRow.
+export struct ChoiceData {
+    value: string,
+    label: string,
+}
+
+// A button with a label and an optional hint under it (React SettingsButton).
+// `wide` fills the column; otherwise it is at least 40 % of the column wide.
+// `primary` takes the accent colour; `quiet` the plain surface.
+export component SettingsButton inherits Focusable {
+    in property <string> text;
+    in property <string> hint;
+    in property <bool> wide;
+    in property <bool> narrow;
+    in property <bool> primary;
+    in property <bool> quiet;
+    label: hint == "" ? text : text + ". " + hint;
+    radius: Tokens.radius-card;
+    property <length> pad-x: SettingsTokens.pad-x;
+    property <length> least: narrow ? 0 : SettingsTokens.column * SettingsTokens.button-share;
+    max-width: wide ? 2 * SettingsTokens.column : max(least, max(title.preferred-width, probe.preferred-width) + 2 * pad-x);
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: root.primary ? Tokens.color-accent : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
+        VerticalLayout {
+            padding-left: root.pad-x;
+            padding-right: root.pad-x;
+            padding-top: SettingsTokens.pad-y;
+            padding-bottom: SettingsTokens.pad-y;
+            spacing: SettingsTokens.gap-xs;
+            alignment: center;
+            title := Label {
+                text: root.text;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+            }
+
+            if root.hint != "": Label {
+                text: root.hint;
+                font-size: Tokens.font-size-body;
+                color: root.primary ? Tokens.color-on-accent : Tokens.color-text-muted;
+            }
+        }
+    }
+
+    // How wide the hint would be on one line (never drawn).
+    probe := Text {
+        visible: false;
+        height: 0;
+        text: root.hint;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-body;
+        accessible-role: none;
+    }
+}
+
+// An on/off switch that says "On" or "Off" in words, not only in colour.
+export component Switch inherits Focusable {
+    in property <string> text;
+    in property <string> hint;
+    in property <bool> on;
+    label: hint == "" ? text : text + ". " + hint;
+    checkable: true;
+    checked: on;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: SettingsTokens.pad-x;
+            padding-right: SettingsTokens.pad-x;
+            padding-top: SettingsTokens.pad-y;
+            padding-bottom: SettingsTokens.pad-y;
+            spacing: SettingsTokens.gap-l;
+            VerticalLayout {
+                spacing: SettingsTokens.gap-xs;
+                alignment: center;
+                horizontal-stretch: 1;
+                Label {
+                    text: root.text;
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                }
+
+                if root.hint != "": Label {
+                    text: root.hint;
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text-muted;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Rectangle {
+                    border-radius: SettingsTokens.pill-radius;
+                    border-width: SettingsTokens.pill-border;
+                    border-color: root.on ? Tokens.color-accent : Tokens.color-text-muted;
+                    background: root.on ? Tokens.color-accent : transparent;
+                    HorizontalLayout {
+                        padding-left: SettingsTokens.pill-pad-x;
+                        padding-right: SettingsTokens.pill-pad-x;
+                        padding-top: SettingsTokens.pill-pad-y;
+                        padding-bottom: SettingsTokens.pill-pad-y;
+                        Label {
+                            text: root.on ? "On" : "Off";
+                            wrap: no-wrap;
+                            font-size: Tokens.font-size-label;
+                            font-weight: Tokens.font-weight-strong;
+                            color: root.on ? Tokens.color-on-accent : Tokens.color-text;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One option of a ChoiceRow; the chosen one is marked in words (for screen
+// readers, "chosen") and colour.
+export component ChoiceOption inherits Focusable {
+    in property <string> text;
+    in property <bool> chosen;
+    label: chosen ? text + ", chosen" : text;
+    checkable: true;
+    checked: chosen;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        border-width: SettingsTokens.option-border;
+        border-color: root.chosen ? Tokens.color-accent : transparent;
+        background: root.chosen ? Tokens.color-accent : Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: SettingsTokens.pad-x;
+            padding-right: SettingsTokens.pad-x;
+            padding-top: SettingsTokens.option-pad-y;
+            padding-bottom: SettingsTokens.option-pad-y;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-size: Tokens.font-size-label;
+                font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+                color: root.chosen ? Tokens.color-on-accent : Tokens.color-text;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// A label over a few options side by side (React ChoiceRow). Option ids are
+// `<fid-prefix>-<value>`.
+export component ChoiceRow inherits VerticalLayout {
+    in property <string> text;
+    in property <string> fid-prefix;
+    in property <[ChoiceData]> choices;
+    in property <string> value;
+    spacing: SettingsTokens.gap-s;
+    Text {
+        text: root.text;
+        wrap: word-wrap;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+    }
+
+    HorizontalLayout {
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+        for c in root.choices: ChoiceOption {
+            fid: root.fid-prefix + "-" + c.value;
+            text: c.label;
+            chosen: c.value == root.value;
+        }
+    }
+}
+
+// A panel's title (React .settings-panel-title).
+export component PanelTitle inherits Text {
+    wrap: word-wrap;
+    font-family: Tokens.font-display;
+    font-size: Tokens.font-size-title;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+}
+
+// Muted body text (React .settings-note and .settings-hint).
+export component Note inherits Text {
+    wrap: word-wrap;
+    font-family: Tokens.font-body;
+    font-size: Tokens.font-size-body;
+    font-weight: Tokens.font-weight-regular;
+    color: Tokens.color-text-muted;
+}
+
+// Body text in the text colour, bold (React .settings-strong).
+export component Strong inherits Text {
+    wrap: word-wrap;
+    font-family: Tokens.font-body;
+    font-size: Tokens.font-size-body;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+}
+
+// The settings page (React .settings): the background, a title with an
+// optional Back button before it (a section), and the content under it, in
+// the React column (12 % in from each side). The core scrolls it through
+// Focus.scroll-y so the focused item is always on screen, as ScreenFrame.
+export component SettingsFrame inherits Rectangle {
+    in property <string> title;
+    // A section: a Back button before the title (focus id `back-fid`).
+    in property <bool> back;
+    in property <string> back-fid: "settings-back";
+    background: Tokens.color-background;
+    accessible-role: none;
+    // As ScreenFrame. Known core limit (reported to the lead): the core's look
+    // at the screen skips items clipped out of view, so the arrows cannot
+    // yet reach items below the fold (General's weather and apps).
+    clip: true;
+
+    VerticalLayout {
+        y: -Focus.scroll-y;
+        height: max(root.height, self.preferred-height);
+        padding-top: SettingsTokens.page-top;
+        padding-bottom: SettingsTokens.page-bottom;
+        padding-left: root.width * SettingsTokens.side-share;
+        padding-right: self.padding-left;
+        spacing: SettingsTokens.gap-l;
+        alignment: start;
+        HorizontalLayout {
+            spacing: SettingsTokens.gap-l;
+            alignment: start;
+            if root.back: VerticalLayout {
+                alignment: center;
+                SettingsButton {
+                    fid: root.back-fid;
+                    text: "Back";
+                    narrow: true;
+                }
+            }
+            Text {
+                text: root.title;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+        }
+
+        @children
+    }
+}

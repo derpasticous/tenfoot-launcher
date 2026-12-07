@@ -1,50 +1,744 @@
-// Themes (launcher/ui/src/settings/themes/): shell picker, colour editor,
-// live preview, theme codes. PLACEHOLDER from Wave 1. Reached from the
-// settings list.
+// Settings -> Look and colours (launcher/ui/src/settings/themes/): choose the
+// look (shell), change its colours with a live preview, the text size, save,
+// undo or reset, and theme codes. Changes are a draft shown only in the
+// preview until Save sends them to the daemon (CLAUDE.md rule 1).
+// src/screens/themes/mod.rs fills ThemesState.
 //
-// Focus ids: "themes-shell-living-room", "themes-shell-big-clear", "themes-back".
+// Focus ids: "themes-back", "themes-shell-<shell id>", "themes-role-<role>",
+// "themes-swatch-<1..24>", "themes-lighter", "themes-darker",
+// "themes-text-<1|1.25|1.5>", "themes-save", "themes-undo", "themes-reset",
+// "themes-export", "themes-copy", "themes-code-input", "themes-paste",
+// "themes-import".
 
 import { Tokens } from "../../tokens.slint";
-import { ScreenFrame, ListButton, Button, Paragraph } from "../../core/widgets.slint";
+import { Focusable } from "../../core/focus.slint";
+import { ScreenFrame, Label } from "../../core/widgets.slint";
 import { ThemesTokens } from "tokens.slint";
+import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
+import { RowData, TileData } from "../../core/data.slint";
 
-export { ThemesTokens }
+export { ThemesTokens, PreviewLook }
+
+// One look (shell) card.
+export struct ShellCard {
+    id: string,
+    name: string,
+    description: string,
+    in-use: bool,
+    // The look as it is now (the saved colours for the look in use).
+    look: PreviewLook,
+}
+
+// One colour role of the skin, in plain words.
+export struct RoleItem {
+    key: string,
+    name: string,
+    colour: color,
+    chosen: bool,
+}
+
+export struct RoleRow {
+    items: [RoleItem],
+}
 
 export global ThemesState {
-    in property <string> active-shell: "living-room";
+    in property <[ShellCard]> shells;
+    in property <[RoleRow]> role-rows;
+    // The role being changed, in plain words.
+    in property <string> role-name;
+    // The swatch that is the role's colour now (0-based), or -1.
+    in property <int> swatch-chosen: -1;
+    // The draft's text size.
+    in property <float> text-scale: 1;
+    // The draft differs from the saved look.
+    in property <bool> changed;
+    // The line under Save (Saved, Not saved yet, an error).
+    in property <string> status;
+    in property <bool> status-warning;
+    // Contrast problems, in plain words (never block saving).
+    in property <[string]> warnings;
+    // Safe theme mode: the chosen theme did not start.
+    in property <bool> safe;
+    // Theme codes: the code shown for sharing, and the share section's line.
+    in property <string> code;
+    in-out property <string> share-status;
+    in-out property <bool> share-warning;
+    // The code from someone else (typed, or pasted with the Paste button).
+    in-out property <string> pasted;
+    // Bumped by Rust: paste the clipboard into the box / copy the shown code.
+    in property <int> paste-request;
+    in property <int> copy-request;
+    // The preview and its caption.
+    in property <PreviewLook> preview;
+    in property <string> caption;
+    // The tiles the previews show: the Living Room's rows (without the
+    // Settings tile) and Big and Clear's line.
+    in property <[RowData]> pv-rows;
+    in property <[TileData]> pv-line;
+}
+
+// The tick on a chosen button: a white border and a tick, so a choice never
+// looks like the yellow focus ring.
+component Tick inherits Path {
+    width: ThemesTokens.tick-size;
+    height: ThemesTokens.tick-size;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 1 6.5 L 4.5 10 L 11 2";
+    stroke: Tokens.color-text;
+    stroke-width: ThemesTokens.tick-stroke;
+    fill: transparent;
+    accessible-role: none;
+}
+
+// A button of the themes screen (themes.css .themes-button): a bordered
+// panel; `checked` (with `checkable`) is a choice that is on.
+component ThemeButton inherits Focusable {
+    in property <string> text;
+    in property <bool> primary;
+    // No border (the page's Back button, as in the settings pages).
+    in property <bool> plain;
+    // 0: as wide as its words; otherwise this wide, the words wrapping inside.
+    in property <length> fixed-width;
+    property <length> pad-x: root.plain ? Tokens.space-l : ThemesTokens.button-pad-x;
+    property <bool> chosen: root.checkable && root.checked;
+    label: text;
+    radius: Tokens.radius-card;
+    Rectangle {
+        min-height: ThemesTokens.button-min-height;
+        border-radius: Tokens.radius-card;
+        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
+        border-width: root.plain ? 0 : ThemesTokens.border;
+        border-color: root.primary ? Tokens.color-accent : root.chosen ? Tokens.color-text : Tokens.color-text-muted;
+        if root.chosen: Rectangle {
+            x: ThemesTokens.border;
+            y: ThemesTokens.border;
+            width: parent.width - 2 * ThemesTokens.border;
+            height: parent.height - 2 * ThemesTokens.border;
+            border-radius: Tokens.radius-card - ThemesTokens.border;
+            border-width: ThemesTokens.border;
+            border-color: Tokens.color-text;
+        }
+        HorizontalLayout {
+            padding-left: root.pad-x;
+            padding-right: root.pad-x;
+            padding-top: root.plain ? Tokens.space-m : ThemesTokens.button-pad-y;
+            padding-bottom: self.padding-top;
+            spacing: Tokens.space-s;
+            alignment: start;
+            if root.chosen: Tick {
+                y: (parent.height - self.height) / 2;
+            }
+            Label {
+                width: root.fixed-width > 0 ? root.fixed-width - 2 * root.pad-x - (root.chosen ? ThemesTokens.tick-size + Tokens.space-s : 0) : self.preferred-width;
+                text: root.text;
+                vertical-alignment: center;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+            }
+        }
+    }
+}
+
+// A look: its picture, its name (and "In use") and what it is like.
+component LookCard inherits Focusable {
+    in property <ShellCard> card;
+    label: card.in-use ? card.name + ", in use. " + card.description : card.name + ". " + card.description;
+    checkable: true;
+    checked: card.in-use;
+    width: ThemesTokens.card-width;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        border-width: ThemesTokens.border;
+        border-color: card.in-use ? Tokens.color-text : Tokens.color-text-muted;
+        if card.in-use: Rectangle {
+            x: ThemesTokens.border;
+            y: ThemesTokens.border;
+            width: parent.width - 2 * ThemesTokens.border;
+            height: parent.height - 2 * ThemesTokens.border;
+            border-radius: Tokens.radius-card - ThemesTokens.border;
+            border-width: ThemesTokens.border;
+            border-color: Tokens.color-text;
+        }
+        VerticalLayout {
+            padding: ThemesTokens.card-pad;
+            spacing: Tokens.space-xs;
+            alignment: start;
+            // A small copy of the look's home screen; "In use" sits on it.
+            Rectangle {
+                height: ThemesTokens.card-picture-height;
+                border-radius: Tokens.radius-tile;
+                clip: true;
+                MiniHome {
+                    width: parent.width;
+                    height: parent.height;
+                    look: card.look;
+                    r: self.width / 96;
+                    user-scale: 1;
+                    rows: ThemesState.pv-rows;
+                    line: ThemesState.pv-line;
+                }
+                if card.in-use: Rectangle {
+                    x: ThemesTokens.card-pad;
+                    y: ThemesTokens.card-pad;
+                    width: tag.preferred-width;
+                    height: tag.preferred-height;
+                    border-radius: Tokens.radius-tile;
+                    background: Tokens.color-accent;
+                    tag := HorizontalLayout {
+                        padding-left: ThemesTokens.tag-pad-x;
+                        padding-right: ThemesTokens.tag-pad-x;
+                        Label {
+                            text: "In use";
+                            wrap: no-wrap;
+                            font-size: Tokens.font-size-body;
+                            font-weight: Tokens.font-weight-strong;
+                            color: Tokens.color-on-accent;
+                        }
+                    }
+                }
+            }
+
+            Label {
+                text: card.name;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            Label {
+                text: card.description;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+        }
+    }
+}
+
+// A colour role: its colour in a chip, and its name.
+component RoleButton inherits Focusable {
+    in property <RoleItem> role;
+    // The grid cell's width (labels wrap inside it).
+    in property <length> cell-width;
+    // The row's height (both buttons of a row are as tall as the taller name).
+    in property <length> cell-height;
+    property <length> pad: ThemesTokens.button-pad-x * 0.6;
+    width: cell-width;
+    label: role.name;
+    checkable: true;
+    checked: role.chosen;
+    radius: Tokens.radius-card;
+    Rectangle {
+        height: root.cell-height;
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        border-width: ThemesTokens.border;
+        border-color: role.chosen ? Tokens.color-text : Tokens.color-text-muted;
+        if role.chosen: Rectangle {
+            x: ThemesTokens.border;
+            y: ThemesTokens.border;
+            width: parent.width - 2 * ThemesTokens.border;
+            height: parent.height - 2 * ThemesTokens.border;
+            border-radius: Tokens.radius-card - ThemesTokens.border;
+            border-width: ThemesTokens.border;
+            border-color: Tokens.color-text;
+        }
+        HorizontalLayout {
+            padding-left: root.pad;
+            padding-right: root.pad;
+            padding-top: ThemesTokens.button-pad-y;
+            padding-bottom: ThemesTokens.button-pad-y;
+            spacing: Tokens.space-s;
+            alignment: start;
+            Rectangle {
+                width: ThemesTokens.chip-size;
+                height: ThemesTokens.chip-size;
+                y: (parent.height - self.height) / 2;
+                border-radius: Tokens.radius-tile;
+                border-width: ThemesTokens.border;
+                border-color: Tokens.color-text;
+                background: role.colour;
+            }
+
+            Label {
+                width: root.cell-width - 2 * root.pad - ThemesTokens.chip-size - Tokens.space-s;
+                height: root.cell-height - 2 * ThemesTokens.button-pad-y;
+                text: role.name;
+                vertical-alignment: center;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+        }
+    }
+}
+
+// One swatch of tokens.slint `swatches`.
+component Swatch inherits Focusable {
+    in property <int> index;
+    in property <color> colour;
+    label: "Colour " + (index + 1);
+    checkable: true;
+    checked: ThemesState.swatch-chosen == index;
+    width: ThemesTokens.swatch-size;
+    height: ThemesTokens.swatch-size;
+    radius: Tokens.radius-tile;
+    Rectangle {
+        border-radius: Tokens.radius-tile;
+        background: Tokens.color-surface-strong;
+        border-width: ThemesTokens.border;
+        border-color: root.checked ? Tokens.color-text : Tokens.color-text-muted;
+        Rectangle {
+            x: ThemesTokens.swatch-pad;
+            y: ThemesTokens.swatch-pad;
+            width: parent.width - 2 * ThemesTokens.swatch-pad;
+            height: parent.height - 2 * ThemesTokens.swatch-pad;
+            border-radius: Tokens.radius-tile * 0.7;
+            background: root.colour;
+            border-width: root.checked ? ThemesTokens.border : 0;
+            border-color: Tokens.color-text;
+        }
+    }
+}
+
+// A section heading (themes.css .themes-heading).
+component SectionHeading inherits Text {
+    font-family: Tokens.font-display;
+    font-size: Tokens.font-size-title;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+    wrap: word-wrap;
+}
+
+// A message line that screen readers can read.
+component Status inherits Text {
+    in property <bool> warning;
+    font-family: Tokens.font-body;
+    font-size: Tokens.font-size-body;
+    color: warning ? Tokens.color-warning : Tokens.color-text;
+    wrap: word-wrap;
+    min-height: Tokens.font-size-body * Tokens.line-height;
+}
+
+// A panel with the warning colour on its left edge (safe mode, contrast).
+component WarningPanel inherits Rectangle {
+    border-radius: Tokens.radius-card;
+    background: Tokens.color-surface-strong;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: ThemesTokens.warning-edge;
+        background: Tokens.color-warning;
+    }
+
+    VerticalLayout {
+        padding-left: ThemesTokens.warning-edge + Tokens.space-m;
+        padding-right: Tokens.space-m;
+        padding-top: Tokens.space-s;
+        padding-bottom: Tokens.space-s;
+        spacing: Tokens.space-xs;
+        @children
+    }
 }
 
 export component ThemesScreen inherits ScreenFrame {
-    title: "Look and colours";
-    VerticalLayout {
-        spacing: Tokens.space-m;
+    title: "";
+    // The controls column's width (from the frame, not the layout: no loop).
+    property <length> controls-w: root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
+
+    // Paste and Copy use the text boxes' own clipboard functions; Rust asks
+    // for them by bumping a number.
+    property <int> paste-req: ThemesState.paste-request;
+    property <int> copy-req: ThemesState.copy-request;
+    changed paste-req => {
+        code-input.text = "";
+        code-input.paste();
+        code-input.clear-selection();
+        ThemesState.pasted = code-input.text;
+        if code-input.text == "" {
+            ThemesState.share-status = "Nothing to paste. Copy a theme code first.";
+            ThemesState.share-warning = true;
+        } else {
+            ThemesState.share-status = "Pasted. Choose \"Use this code\".";
+            ThemesState.share-warning = false;
+        }
+    }
+    changed copy-req => {
+        code-copy.select-all();
+        code-copy.copy();
+        code-copy.clear-selection();
+    }
+
+    // The header: Back, then the page's name (as in the settings pages).
+    HorizontalLayout {
+        spacing: Tokens.space-l;
         alignment: start;
-        Paragraph {
-            text: "Choose how the home screen looks.";
-            color: Tokens.color-text-muted;
-        }
-
-        ListButton {
-            fid: "themes-shell-living-room";
-            title: "Living Room";
-            detail: ThemesState.active-shell == "living-room" ? "In use" : "Clock, weather and apps on floating docks";
-            checkable: true;
-            checked: ThemesState.active-shell == "living-room";
-        }
-
-        ListButton {
-            fid: "themes-shell-big-clear";
-            title: "Big and Clear";
-            detail: ThemesState.active-shell == "big-clear" ? "In use" : "One line of large tiles";
-            checkable: true;
-            checked: ThemesState.active-shell == "big-clear";
-        }
-
-        HorizontalLayout {
-            alignment: start;
-            Button {
+        VerticalLayout {
+            alignment: center;
+            ThemeButton {
                 fid: "themes-back";
-                text: "Back to settings";
+                text: "Back";
+                plain: true;
+            }
+        }
+
+        Text {
+            text: "Look and colours";
+            vertical-alignment: center;
+            wrap: word-wrap;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: ThemesTokens.section-pad;
+        padding-right: ThemesTokens.section-pad;
+        spacing: ThemesTokens.column-gap;
+        alignment: stretch;
+
+        controls := VerticalLayout {
+            width: root.controls-w;
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: ThemesTokens.row-gap;
+
+            if ThemesState.safe: WarningPanel {
+                Text {
+                    text: "The launcher is using its own colours because the chosen theme did not start. Choose a theme again to try it.";
+                    wrap: word-wrap;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text;
+                }
+            }
+
+            // ----- Look -----
+            SectionHeading {
+                text: "Look";
+            }
+
+            HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                for s in ThemesState.shells: LookCard {
+                    fid: "themes-shell-" + s.id;
+                    card: s;
+                }
+            }
+
+            // ----- Colours -----
+            Rectangle {
+                height: ThemesTokens.heading-top - ThemesTokens.row-gap;
+            }
+
+            SectionHeading {
+                text: "Colours";
+            }
+
+            VerticalLayout {
+                spacing: ThemesTokens.grid-gap;
+                // Two per row, each row as tall as its taller button (a
+                // wrapped name makes a button taller).
+                for row in ThemesState.role-rows: Rectangle {
+                    // One per row with large text, so the names stay on one line.
+                    property <length> cell: Tokens.large-text ? root.controls-w : (root.controls-w - ThemesTokens.grid-gap) / 2;
+                    property <length> text-w: self.cell - 1.2 * ThemesTokens.button-pad-x - ThemesTokens.chip-size - Tokens.space-s;
+                    height: max(ThemesTokens.button-min-height, max(probe-a.preferred-height, probe-b.preferred-height) + 2 * ThemesTokens.button-pad-y);
+                    // How tall the two names are when wrapped (never drawn).
+                    probe-a := Text {
+                        visible: false;
+                        width: parent.text-w;
+                        text: row.items[0].name;
+                        wrap: word-wrap;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-label;
+                        font-weight: Tokens.font-weight-strong;
+                        accessible-role: none;
+                    }
+                    probe-b := Text {
+                        visible: false;
+                        width: parent.text-w;
+                        text: row.items[1].name;
+                        wrap: word-wrap;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-label;
+                        font-weight: Tokens.font-weight-strong;
+                        accessible-role: none;
+                    }
+                    first := RoleButton {
+                        x: 0;
+                        y: 0;
+                        cell-width: parent.cell;
+                        cell-height: parent.height;
+                        fid: "themes-role-" + row.items[0].key;
+                        role: row.items[0];
+                    }
+                    second := RoleButton {
+                        x: parent.cell + ThemesTokens.grid-gap;
+                        y: 0;
+                        visible: row.items.length > 1;
+                        cell-width: parent.cell;
+                        cell-height: parent.height;
+                        fid: row.items.length > 1 ? "themes-role-" + row.items[1].key : "";
+                        role: row.items[1];
+                    }
+                }
+            }
+
+            Text {
+                text: "Changing: " + ThemesState.role-name;
+                wrap: word-wrap;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-body;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+
+            VerticalLayout {
+                spacing: ThemesTokens.grid-gap;
+                alignment: start;
+                for r in Tokens.swatches.length / ThemesTokens.swatch-columns: HorizontalLayout {
+                    spacing: ThemesTokens.grid-gap;
+                    alignment: start;
+                    for c in ThemesTokens.swatch-columns: Swatch {
+                        fid: "themes-swatch-" + (r * ThemesTokens.swatch-columns + c + 1);
+                        index: r * ThemesTokens.swatch-columns + c;
+                        colour: Tokens.swatches[r * ThemesTokens.swatch-columns + c];
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-lighter";
+                    text: "Lighter";
+                }
+
+                ThemeButton {
+                    fid: "themes-darker";
+                    text: "Darker";
+                }
+            }
+
+            if ThemesState.warnings.length > 0: WarningPanel {
+                Text {
+                    text: "Some text may be hard to read. You can still save.";
+                    wrap: word-wrap;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-body;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                }
+
+                for w in ThemesState.warnings: Text {
+                    text: "• " + w;
+                    wrap: word-wrap;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text;
+                }
+            }
+
+            // ----- Text size -----
+            Rectangle {
+                height: ThemesTokens.heading-top - ThemesTokens.row-gap;
+            }
+
+            SectionHeading {
+                text: "Text size";
+            }
+
+            // In a row; one under the other with large text, so they fit the column.
+            if !Tokens.large-text: HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                for size in [{ name: "Normal", scale: 1.0, id: "1" }, { name: "Large", scale: 1.25, id: "1.25" }, { name: "Larger", scale: 1.5, id: "1.5" }]: ThemeButton {
+                    fid: "themes-text-" + size.id;
+                    text: size.name;
+                    checkable: true;
+                    checked: ThemesState.text-scale == size.scale;
+                }
+            }
+            if Tokens.large-text: VerticalLayout {
+                spacing: ThemesTokens.row-gap;
+                for size in [{ name: "Normal", scale: 1.0, id: "1" }, { name: "Large", scale: 1.25, id: "1.25" }, { name: "Larger", scale: 1.5, id: "1.5" }]: HorizontalLayout {
+                    alignment: start;
+                    ThemeButton {
+                        fid: "themes-text-" + size.id;
+                        text: size.name;
+                        checkable: true;
+                        checked: ThemesState.text-scale == size.scale;
+                    }
+                }
+            }
+
+            // ----- Save, undo, reset -----
+            Rectangle {
+                height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
+            }
+
+            HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-save";
+                    text: "Save";
+                    primary: true;
+                }
+
+                if ThemesState.changed: ThemeButton {
+                    fid: "themes-undo";
+                    text: "Undo changes";
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-reset";
+                    text: "Reset to the look's own colours";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            Status {
+                text: ThemesState.status;
+                warning: ThemesState.status-warning;
+            }
+
+            // ----- Share a theme -----
+            Rectangle {
+                height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
+            }
+
+            SectionHeading {
+                text: "Share a theme";
+            }
+
+            HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-export";
+                    text: "Show my theme code";
+                }
+            }
+
+            if ThemesState.code != "": HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-copy";
+                    text: "Copy the code";
+                }
+            }
+
+            if ThemesState.code != "": Rectangle {
+                border-radius: Tokens.radius-card;
+                background: Tokens.color-surface-strong;
+                VerticalLayout {
+                    padding: Tokens.space-m;
+                    // The whole code is copied; the box shows its start.
+                    Text {
+                        text: ThemesState.code;
+                        wrap: char-wrap;
+                        max-lines: ThemesTokens.code-lines;
+                        overflow: elide;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text;
+                    }
+                }
+            }
+
+            // Never drawn: holds the whole code for Copy.
+            code-copy := TextInput {
+                visible: false;
+                height: 0;
+                read-only: true;
+                text: ThemesState.code;
+            }
+
+            Text {
+                text: "Theme code from someone else";
+                wrap: word-wrap;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+
+            Focusable {
+                fid: "themes-code-input";
+                label: ThemesState.pasted == "" ? "Theme code from someone else. Empty: press OK to paste a code." : "Theme code from someone else: " + ThemesState.pasted;
+                radius: Tokens.radius-card;
+                Rectangle {
+                    height: ThemesTokens.code-height;
+                    border-radius: Tokens.radius-card;
+                    border-width: ThemesTokens.border;
+                    border-color: Tokens.color-text-muted;
+                    background: Tokens.color-surface-strong;
+                    clip: true;
+                    if ThemesState.pasted == "": Text {
+                        x: Tokens.space-m;
+                        y: Tokens.space-m;
+                        text: "TVL1-...";
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text-muted;
+                        accessible-role: none;
+                    }
+                    code-input := TextInput {
+                        x: Tokens.space-m;
+                        y: Tokens.space-m;
+                        width: parent.width - 2 * Tokens.space-m;
+                        height: parent.height - 2 * Tokens.space-m;
+                        text <=> ThemesState.pasted;
+                        wrap: char-wrap;
+                        single-line: false;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text;
+                        accessible-role: none;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: ThemesTokens.row-gap;
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-paste";
+                    text: "Paste";
+                }
+
+                ThemeButton {
+                    fid: "themes-import";
+                    text: "Use this code";
+                }
+            }
+
+            Status {
+                text: ThemesState.share-status;
+                warning: ThemesState.share-warning;
+            }
+        }
+
+        // The preview stays in view while the controls scroll (React: sticky).
+        pane := Rectangle {
+            width: ThemesTokens.preview-width;
+            preview := LivePreview {
+                x: 0;
+                y: clamp(ThemesTokens.preview-top - pane.absolute-position.y, 0, max(0, pane.height - self.preferred-height));
+                look: ThemesState.preview;
+                caption: ThemesState.caption;
+                rows: ThemesState.pv-rows;
+                line: ThemesState.pv-line;
             }
         }
     }

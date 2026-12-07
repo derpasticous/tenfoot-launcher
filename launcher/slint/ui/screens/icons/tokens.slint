@@ -1,5 +1,35 @@
-// Icons screen sizes (none of its own yet; Wave 2 adds them here).
+// Icons screen sizes (launcher/ui/src/settings/icons/icons.css), derived from
+// the shared tokens and kept compact like the rest of Settings
+// (SettingsTokens.compact, about 18 % smaller chrome than React; text keeps
+// the shared sizes).
+
+import { Tokens } from "../../tokens.slint";
+import { SettingsTokens } from "../settings/tokens.slint";
 
 export global IconsTokens {
-    out property <float> unused: 0;
+    // The section inside the page (React .icons padding).
+    out property <length> section-pad-y: Tokens.space-l * SettingsTokens.compact;
+    out property <length> section-pad-x: Tokens.space-xl * SettingsTokens.compact;
+
+    // A tile as the home screen draws it, and the large one in the menu.
+    out property <length> tile: 2 * Tokens.space-xxl * SettingsTokens.compact;
+    out property <length> tile-large: 3.5 * Tokens.space-xxl * SettingsTokens.compact;
+    // Monogram letters: the display size, but never wider than the tile allows.
+    out property <float> letters-share: 0.5;
+
+    // Grid choices (tiles, pictures, colours).
+    out property <length> choice-min: 2.5 * Tokens.space-xxl * SettingsTokens.compact;
+    out property <length> choice-pad: Tokens.space-s * SettingsTokens.compact;
+    out property <length> choice-border: Tokens.focus-inner-width;
+
+    // The menu's list of actions, and its rows.
+    out property <length> list-min: 8 * Tokens.space-xxl * SettingsTokens.compact;
+    out property <length> list-max: 14 * Tokens.space-xxl * SettingsTokens.compact;
+    out property <length> action-min-height: 1.5 * Tokens.space-xl * SettingsTokens.compact;
+    out property <length> current-max: 4 * Tokens.space-xxl;
+    out property <length> kind-width: 2 * Tokens.space-xxl;
+    out property <length> hint-max: 16 * Tokens.space-xxl;
+
+    // The swatch's hairline edge (keeps a swatch close to the button colour visible).
+    out property <length> swatch-edge: Tokens.hairline;
 }
