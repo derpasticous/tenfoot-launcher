@@ -1021,10 +1021,18 @@ impl<D: Desktop> Daemon<D> {
         // Apps: exits and the end of the tree.
         let current = apps_of(self.session.state());
         if matches!(self.session.state(), State::Launching { .. } | State::App { .. }) {
+            let launching = matches!(self.session.state(), State::Launching { .. });
             for app in &current {
-                let window_left = self.takeover.target().is_some_and(|(a, id)| a == app && self.window_alive(id));
+                // A launcher stub that ends once it has started the real
+                // program is not an exit: not while a window of the app is
+                // left, and not while it starts and its tree still runs (the
+                // window may come in the same tick, or later; the launch
+                // timeout covers one that never comes).
+                let window_left = !self.app_windows(app).is_empty();
+                let starting = launching && !self.desk.pids(app).is_empty();
                 if let Some(code) = self.desk.exit_code(app)
                     && !window_left
+                    && !starting
                     && self.exit_reported.insert(app.clone())
                 {
                     self.log(format!("{app}: ended by itself (exit code {code})"));
