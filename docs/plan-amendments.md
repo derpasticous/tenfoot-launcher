@@ -569,8 +569,9 @@ Glow and orb effects become static images in Lite mode.
   is chosen in the setup wizard and in Settings. Either place is reachable by remote, so a keyboard turned off by
   mistake can be turned back on without one. A physical keyboard always types into the focused field.
   Opening the system keyboard is the daemon's job (rule 1), behind a platform trait. "System" means the
-  Windows on-screen keyboard on Windows. On the later Linux/Debian build it means whatever keyboard the person
-  installs (Maliit, Squeekboard, Onboard and so on), set by a command in the config. Only the Windows side is
+  Windows on-screen keyboard on Windows. On Linux it means whatever keyboard the person
+  installs (Maliit, Squeekboard, Onboard and so on), set by a command in the config. Linux covers both later
+  forms: the Debian appliance, and Tenfoot as an ordinary program on someone's existing Linux desktop. Only the Windows side is
   built now (CLAUDE.md: no Linux versions yet). Light first: nothing extra runs while the keyboard is closed.
 - **A subtler focus indicator:** the owner finds the thick yellow ring on every item too strong. The focus
   stays unmistakable from across the room (WCAG 2.2 Focus Appearance: at least 3:1 against the unfocused
@@ -578,3 +579,12 @@ Glow and orb effects become static images in Lite mode.
   ring stays as an accessibility option ("Strong focus outline"). This overrides PRODUCT.md's "the thick
   yellow focus outline stays in the default shell"; that line and DESIGN.md are updated once the owner
   picks a style from the prototypes.
+
+## Tenfoot as an ordinary Linux program (owner, 7 December 2026)
+
+Besides the Debian appliance (boots straight into Tenfoot), Tenfoot is meant to run eventually as an ordinary
+program on an existing Linux desktop, for people who don't want the whole appliance. Keep the `platform`
+seams general enough for both: the daemon must not assume it owns the session, and features such as the
+system keyboard, autolaunch and the shell are per platform. Not built now (CLAUDE.md: Windows first). Note for
+the licence question: as a normal desktop program on Linux it falls under Slint's Royalty-free 2.0 "desktop"
+case, like the Windows build. Only the appliance raises the "embedded" question.
