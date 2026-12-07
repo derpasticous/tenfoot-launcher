@@ -10,6 +10,7 @@ pub mod fullscreen;
 pub mod input;
 pub mod ipc;
 pub mod jellyfin;
+pub mod network;
 pub mod platform;
 pub mod session;
 pub mod setup;

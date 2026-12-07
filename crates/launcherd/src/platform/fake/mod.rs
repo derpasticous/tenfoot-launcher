@@ -3,7 +3,9 @@
 //! and record every call so tests can assert on what the daemon did.
 //!
 //! `windows.rs` belongs to the launch-and-fullscreen agent, `session.rs` to the
-//! autolaunch-and-shell-mode agent; each may extend only its own file.
+//! autolaunch-and-shell-mode agent, `network.rs` to the network agent; each may
+//! extend only its own file.
 
+pub mod network;
 pub mod session;
 pub mod windows;

@@ -107,6 +107,10 @@ pub enum UiMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
+    // ----- Added on slint-rebuild (owner's request, 7 December 2026) -----
+    /// The network screen: scan, join, forget or leave a Wi-Fi network.
+    /// Answered with `wifiNetworks` (scan) and `wifiResult` (the others).
+    Wifi(WifiRequest),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -309,6 +313,23 @@ pub enum DaemonMessage {
         url: String,
     },
     HelpFailed {
+        message: String,
+    },
+    // ----- Added on slint-rebuild (owner's request, 7 December 2026) -----
+    /// How the TV is connected: after `ready` and whenever it changes (at most
+    /// about once a second).
+    Network {
+        status: NetworkStatus,
+    },
+    /// Answer to `wifi {action: scan}` (sent again after a join or forget),
+    /// strongest first.
+    WifiNetworks {
+        networks: Vec<WifiNetwork>,
+    },
+    /// Answer to `wifi {action: connect / forget / disconnect}`, or a scan
+    /// that failed: a plain sentence for the TV ("Connected to Home-5G").
+    WifiResult {
+        ok: bool,
         message: String,
     },
 }
@@ -907,6 +928,80 @@ pub enum CatalogReply {
     },
 }
 
+// ----- network (added on slint-rebuild, owner's request) --------------------------
+
+/// How the TV reaches the network.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConnectionKind {
+    Wired,
+    Wifi,
+    /// Not connected.
+    #[default]
+    None,
+}
+
+/// The `network` message and `DaemonStatus.network`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkStatus {
+    pub kind: ConnectionKind,
+    /// Windows can reach the internet (not only the home network).
+    pub internet: bool,
+    /// The Wi-Fi network's name, when `kind` is `wifi`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssid: Option<String>,
+    /// 0–100, when `kind` is `wifi`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal: Option<u8>,
+    /// This computer has a Wi-Fi adapter the launcher can use (false also
+    /// when the Windows WLAN service is missing).
+    #[serde(default)]
+    pub wifi_adapter: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum WifiRequest {
+    /// Look for networks (a few seconds): answered with `wifiNetworks`.
+    Scan,
+    /// Join a network; `password` for a secured network the TV does not know yet.
+    Connect {
+        ssid: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+    },
+    /// Forget a known network (and its saved password).
+    Forget { ssid: String },
+    /// Leave the Wi-Fi network the TV is on.
+    Disconnect,
+}
+
+/// One Wi-Fi network in reach.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WifiNetwork {
+    pub ssid: String,
+    /// 0–100.
+    pub signal: u8,
+    /// Needs a password.
+    pub secure: bool,
+    /// Windows remembers it (joins without asking for the password).
+    pub known: bool,
+    pub connected: bool,
+}
+
+/// Signal 0–100 as 0–4 bars (the icons and the list).
+pub fn signal_bars(signal: u8) -> u8 {
+    match signal {
+        0..=9 => 0,
+        10..=34 => 1,
+        35..=59 => 2,
+        60..=79 => 3,
+        _ => 4,
+    }
+}
+
 // ----- launcherctl ----------------------------------------------------------------
 
 /// `launcherctl` to the running daemon, on its own pipe. Plan §9.6: the
@@ -968,6 +1063,9 @@ pub struct DaemonStatus {
     pub safe_theme: bool,
     pub autolaunch: AutolaunchStatus,
     pub shell_mode: ShellModeStatus,
+    /// Added on slint-rebuild (owner's request): how the TV is connected.
+    #[serde(default)]
+    pub network: NetworkStatus,
 }
 
 /// Named pipes (Windows). Linux would use sockets in the runtime directory.
@@ -1297,6 +1395,74 @@ mod tests {
         .unwrap();
         assert_eq!(e.kind, CatalogKind::WindowsApp);
         assert_eq!(e.github.unwrap().tag_prefix, None);
+    }
+
+    #[test]
+    fn network_wire_format() {
+        ui_cases(vec![
+            (UiMessage::Wifi(WifiRequest::Scan), r#"{"type":"wifi","action":"scan"}"#),
+            (
+                UiMessage::Wifi(WifiRequest::Connect { ssid: "Home-5G".into(), password: Some("pa ss".into()) }),
+                r#"{"type":"wifi","action":"connect","ssid":"Home-5G","password":"pa ss"}"#,
+            ),
+            (
+                UiMessage::Wifi(WifiRequest::Connect { ssid: "Cafe".into(), password: None }),
+                r#"{"type":"wifi","action":"connect","ssid":"Cafe"}"#,
+            ),
+            (
+                UiMessage::Wifi(WifiRequest::Forget { ssid: "Home-5G".into() }),
+                r#"{"type":"wifi","action":"forget","ssid":"Home-5G"}"#,
+            ),
+            (UiMessage::Wifi(WifiRequest::Disconnect), r#"{"type":"wifi","action":"disconnect"}"#),
+        ]);
+        daemon_cases(vec![
+            (
+                DaemonMessage::Network {
+                    status: NetworkStatus {
+                        kind: ConnectionKind::Wifi,
+                        internet: true,
+                        ssid: Some("Home-5G".into()),
+                        signal: Some(72),
+                        wifi_adapter: true,
+                    },
+                },
+                r#"{"type":"network","status":{"kind":"wifi","internet":true,"ssid":"Home-5G","signal":72,"wifiAdapter":true}}"#,
+            ),
+            (
+                DaemonMessage::Network {
+                    status: NetworkStatus { kind: ConnectionKind::Wired, internet: false, ..NetworkStatus::default() },
+                },
+                r#"{"type":"network","status":{"kind":"wired","internet":false,"wifiAdapter":false}}"#,
+            ),
+            (
+                DaemonMessage::WifiNetworks {
+                    networks: vec![WifiNetwork {
+                        ssid: "Home-5G".into(),
+                        signal: 80,
+                        secure: true,
+                        known: true,
+                        connected: false,
+                    }],
+                },
+                r#"{"type":"wifiNetworks","networks":[{"ssid":"Home-5G","signal":80,"secure":true,"known":true,"connected":false}]}"#,
+            ),
+            (
+                DaemonMessage::WifiResult { ok: false, message: "The password is not right. Try again.".into() },
+                r#"{"type":"wifiResult","ok":false,"message":"The password is not right. Try again."}"#,
+            ),
+        ]);
+        // A missing `wifiAdapter` reads as none.
+        let status: NetworkStatus = serde_json::from_str(r#"{"kind":"none","internet":false}"#).unwrap();
+        assert_eq!(status, NetworkStatus::default());
+        assert_eq!([0, 9, 10, 34, 35, 59, 60, 79, 80, 100].map(signal_bars), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    }
+
+    #[test]
+    fn daemon_status_reads_without_network() {
+        let json = r#"{"state":{"name":"home"},"foreground":null,"running":[],"uiFailures":0,"safeTheme":false,
+            "autolaunch":{"enabled":false,"method":"none","autoSignIn":null},"shellMode":{"state":"off"}}"#;
+        let status: DaemonStatus = serde_json::from_str(json).unwrap();
+        assert_eq!(status.network, NetworkStatus::default());
     }
 
     #[test]

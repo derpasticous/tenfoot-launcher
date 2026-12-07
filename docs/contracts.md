@@ -102,6 +102,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
 | *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
+| `wifi {action: scan / connect{ssid, password?} / forget{ssid} / disconnect}` | *added on slint-rebuild, owner's request (7 December 2026).* The network screen. `scan` is answered by `wifiNetworks`, the others by `wifiResult` (plus `network` and `wifiNetworks` when something changed). Runs as a background job, one request at a time (`launcherd/src/network.rs`) |
 
 | Daemon → UI | |
 |---|---|
@@ -116,6 +117,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `setupReply {id, ok, result?, message?}`, `setupEvent {event}` | `result` is present (maybe `null`) when `ok`; `message` otherwise |
 | *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | |
 | *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | |
+| `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
+| `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
 
@@ -157,7 +160,7 @@ wizard).
 `launcherctl` ↔ daemon: `CtlRequest` (`status`, `inject {action}`, `launch {appId}`, `reload {what}`,
 `autolaunch`, `shellMode`, *Wave 2b:* `cec {action: status / on / standby}`) → `CtlResponse {ok, message?,
 status?: DaemonStatus}`. `DaemonStatus` (state, foreground, running, background, uiFailures, safeTheme,
-autolaunch, shellMode) is what the verification skill reads.
+autolaunch, shellMode, and *added on slint-rebuild, owner's request:* network) is what the verification skill reads.
 
 ## 5. Browsers: `crates/core/src/browsers.rs`
 
@@ -228,6 +231,15 @@ behind `SessionControl`, so the Windows edition decision changes no other code. 
 `setup::Scripts` (PowerShell runner and "open this page"), `jellyfin::Network` (UDP broadcast, HTTP GET),
 `weather::http_get`. Unsafe code lives only in `platform/windows/` (`process.rs`: single instance, parent
 console).
+
+*Added on slint-rebuild, owner's request (7 December 2026):* `NetworkControl` (status, scan, networks,
+connect, forget, disconnect, missing; `Send + Sync`, `&self`, called only off the run loop) with
+`WifiError` (`NoAdapter`, `ServiceMissing`, `RadioOff`, `NotFound`, `NeedsPassword`, `WrongPassword`,
+`TimedOut`, `Unsupported`, `Failed`). `NoNetworkControl` stands in by default, `fake/network.rs`
+(`FakeNetwork`) records every call, and `windows/network.rs` (`WinNetwork`) uses `GetAdaptersAddresses`, the
+Network List Manager and the WLAN API (`wlanapi.dll` loaded at run time). Plugged in through
+`Hooks::network` and `Services::wifi`; `launcherctl network status` and `wifi scan` (read only) are in
+`cli/network.rs`.
 
 ## 9. `launcherctl`: `crates/launcherd/src/cli/`
 
