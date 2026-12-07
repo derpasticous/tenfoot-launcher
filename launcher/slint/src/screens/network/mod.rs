@@ -165,7 +165,6 @@ impl Network {
                 .iter()
                 .map(|n| {
                     let bars = signal_bars(n.signal);
-                    let lock = if n.secure { ", needs a password" } else { "" };
                     NetRow {
                         ssid: n.ssid.as_str().into(),
                         detail: detail(n).into(),
@@ -173,7 +172,7 @@ impl Network {
                         secure: n.secure,
                         known: n.known,
                         connected: n.connected,
-                        label: format!("{}, {}{lock}. {}", n.ssid, signal_words(bars), detail(n)).into(),
+                        label: format!("{}, {}. {}", n.ssid, signal_words(bars), detail(n)).into(),
                     }
                 })
                 .collect()

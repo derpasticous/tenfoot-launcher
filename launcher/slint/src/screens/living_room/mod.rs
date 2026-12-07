@@ -1,7 +1,8 @@
 //! The Living Room home (launcher/ui/src/shells/living-room/Home.tsx). Owns
 //! ui/screens/living-room/ and this folder.
 //!
-//! Focus ids: "living-room-settings" and "tile-<row>-<col>" (rows as shown:
+//! Focus ids: "living-room-network", "living-room-settings" and
+//! "tile-<row>-<col>" (rows as shown:
 //! without the Settings tile, empty rows left out).
 
 use launcher_core::weather::UiWeather;
@@ -13,6 +14,7 @@ use crate::skin::{Look, token_color, token_rem};
 use crate::{LivingRoomState, LivingRoomTokens};
 
 pub const SETTINGS: &str = "living-room-settings";
+pub const NETWORK: &str = "living-room-network";
 
 pub fn make() -> Box<dyn Screen> {
     Box::new(LivingRoom::default())
@@ -101,7 +103,7 @@ impl Screen for LivingRoom {
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
         let state = ctx.ui.global::<LivingRoomState>();
-        if item == SETTINGS {
+        if item == SETTINGS || item == NETWORK {
             state.set_active_row(-1);
         } else if let Some((r, c)) = tile_position(item) {
             state.set_active_row(r as i32);
@@ -110,9 +112,10 @@ impl Screen for LivingRoom {
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
-        if item == SETTINGS {
-            ctx.open("settings", "");
-            return;
+        match item {
+            SETTINGS => return ctx.open("settings", ""),
+            NETWORK => return ctx.open("network", ""),
+            _ => {}
         }
         let tile = tile_position(item).and_then(|(r, c)| self.rows.get(r)?.tiles.get(c)).cloned();
         if let Some(tile) = tile {

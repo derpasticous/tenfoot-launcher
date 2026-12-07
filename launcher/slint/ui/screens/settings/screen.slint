@@ -6,7 +6,7 @@
 // Views (SettingsState.view): "code", "list", "general".
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
-//   list:    "settings-general", "settings-icons", "settings-themes",
+//   list:    "settings-general", "settings-network", "settings-icons", "settings-themes",
 //            "settings-setup", "settings-close"
 //   general: "settings-back", "general-autolaunch", "general-signin",
 //            "general-text-<1|1.25|1.5>", "general-lite", "general-motion",
@@ -376,6 +376,13 @@ export component SettingsScreen inherits SettingsFrame {
             fid: "settings-general";
             text: "General";
             hint: "Starting up, text size, movement, how apps fill the screen";
+            wide: true;
+        }
+
+        SettingsButton {
+            fid: "settings-network";
+            text: "Network";
+            hint: "Cable or Wi-Fi, join a Wi-Fi network";
             wide: true;
         }
 

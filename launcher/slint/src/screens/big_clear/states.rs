@@ -1,6 +1,6 @@
 //! Pictures of Big & Clear in the states the shared screenshots do not reach
 //! (Settings focused, a long line with the "more" arrows, an app in use,
-//! offline with a USB stick, a notice). Ignored by default; run with
+//! the network chip on Wi-Fi and focused, offline with a USB stick, a notice). Ignored by default; run with
 //!
 //!   cargo test -p tenfoot-ui --lib big_clear::states -- --ignored
 //!
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
-use launcher_core::protocol::{Action, DaemonMessage};
+use launcher_core::protocol::{Action, ConnectionKind, DaemonMessage, NetworkStatus};
 use slint::ComponentHandle;
 
 use crate::BigClearState;
@@ -19,6 +19,20 @@ use crate::HomeData;
 use crate::app::{AppRc, Options};
 use crate::data::{line_model, sample_rows};
 use crate::skin::Display;
+
+/// A `network` message from the daemon (the chip's icon and words).
+fn network(app: &AppRc, kind: ConnectionKind, internet: bool) {
+    let wifi = kind == ConnectionKind::Wifi;
+    let status = NetworkStatus {
+        kind,
+        internet,
+        ssid: wifi.then(|| "Home-5G".into()),
+        signal: wifi.then_some(55),
+        wifi_adapter: true,
+    };
+    app.borrow_mut().receive(DaemonMessage::Network { status });
+    settle();
+}
 
 fn settle() {
     for _ in 0..4 {
@@ -63,10 +77,12 @@ fn big_clear_states() {
         settle();
         app.borrow_mut().refresh_focus(false);
         settle();
-        // Up from the line reaches Settings, top right.
+        // Up from the line reaches the network chip, then Right Settings, top right.
         assert!(app.borrow_mut().focus("tile-0"));
         settle();
         press(&app, Action::Up);
+        assert_eq!(app.borrow().focused().as_deref(), Some(super::NETWORK));
+        press(&app, Action::Right);
         assert_eq!(app.borrow().focused().as_deref(), Some(super::SETTINGS));
         save(&app, &format!("big-clear-state-settings-{scale}"));
         press(&app, Action::Down);
@@ -84,22 +100,20 @@ fn big_clear_states() {
     app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec![], background: vec![] });
     settle();
 
+    // On Wi-Fi with the network chip focused.
+    network(&app, ConnectionKind::Wifi, true);
+    assert!(app.borrow_mut().focus(super::NETWORK));
+    settle();
+    save(&app, "big-clear-state-wifi-chip");
+
     // Offline with a USB stick, and a notice in the weather's place.
-    {
-        let a = app.borrow();
-        let home = a.ui().global::<HomeData>();
-        home.set_online(false);
-        home.set_usb(true);
-    }
+    network(&app, ConnectionKind::None, false);
+    app.borrow().ui().global::<HomeData>().set_usb(true);
     app.borrow_mut().receive(DaemonMessage::Notice { message: "YouTube did not open.".into() });
     settle();
     save(&app, "big-clear-state-offline-notice");
-    {
-        let a = app.borrow();
-        let home = a.ui().global::<HomeData>();
-        home.set_online(true);
-        home.set_usb(false);
-    }
+    app.borrow().ui().global::<HomeData>().set_usb(false);
+    network(&app, ConnectionKind::Wired, true);
 
     // A long line: the line jumps to keep the focused tile in view, and the arrows show.
     // (One group: the screen's own line, which focus_changed reads, still holds the sample.)

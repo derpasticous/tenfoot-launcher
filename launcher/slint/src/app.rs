@@ -686,8 +686,9 @@ impl App {
                 Command::Capture(on) => self.captured = on.then_some(from),
                 Command::RequestText(request) => {
                     self.request_text(from, request);
-                    // The keyboard takes the focus.
+                    // The keyboard takes the focus (and `open` must not move it).
                     focus = None;
+                    self.focus_asked = self.keyboard.is_open();
                 }
             }
         }
@@ -789,9 +790,11 @@ impl App {
         self.keyboard_return = self.core.focused().map(str::to_owned);
         self.keyboard_owner = Some(from);
         self.keyboard.open(request);
+        // Before the refresh: it puts the focus on the first key, which the
+        // keyboard would then remember as the last key used.
+        let start = self.keyboard.start_key();
         self.publish_keyboard();
         self.refresh_focus(false);
-        let start = self.keyboard.start_key();
         if self.core.focus(&start) {
             self.focus_moved();
         }
@@ -1204,6 +1207,9 @@ impl App {
         if screens::find(screen).is_some_and(|d| !d.home) {
             self.open(screen, view);
         }
+        // The answers to what the screen sent on opening (a network scan), as
+        // the next turn of the event loop would handle them.
+        self.pump();
     }
 
     /// Switches the home screen to another shell (as a `skin` message does).

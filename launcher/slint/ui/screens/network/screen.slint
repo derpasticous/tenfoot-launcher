@@ -236,10 +236,14 @@ export component NetworkScreen inherits ScreenFrame {
                 horizontal-stretch: 1;
             }
 
-            if row.known: Button {
-                fid: "network-forget-" + i;
-                text: "Forget";
-                label: "Forget " + row.ssid;
+            // Its own height, centred beside the row.
+            if row.known: VerticalLayout {
+                alignment: center;
+                Button {
+                    fid: "network-forget-" + i;
+                    text: "Forget";
+                    label: "Forget " + row.ssid;
+                }
             }
         }
     }

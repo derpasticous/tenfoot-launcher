@@ -1,6 +1,6 @@
 //! Pictures of the Living Room in the states the shared screenshots do not
-//! reach (a lower row, a wide row slid sideways, an app still open, offline
-//! with a USB stick and no weather yet, a notice), for comparing with the
+//! reach (a lower row, a wide row slid sideways, an app still open, the
+//! network chip on Wi-Fi and focused, offline with a USB stick and no weather yet, a notice), for comparing with the
 //! React screen. Ignored by default; run with
 //!
 //!   cargo test -p tenfoot-ui --lib living_room::states -- --ignored
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapsed_time};
-use launcher_core::protocol::DaemonMessage;
+use launcher_core::protocol::{ConnectionKind, DaemonMessage, NetworkStatus};
 use slint::ComponentHandle;
 
 use crate::app::{AppRc, Options};
@@ -25,6 +25,20 @@ fn settle() {
         mock_elapsed_time(Duration::from_millis(150));
         slint::platform::update_timers_and_animations();
     }
+}
+
+/// A `network` message from the daemon (the chip's icon and words).
+fn network(app: &AppRc, kind: ConnectionKind, internet: bool) {
+    let wifi = kind == ConnectionKind::Wifi;
+    let status = NetworkStatus {
+        kind,
+        internet,
+        ssid: wifi.then(|| "Home-5G".into()),
+        signal: wifi.then_some(55),
+        wifi_adapter: true,
+    };
+    app.borrow_mut().receive(DaemonMessage::Network { status });
+    settle();
 }
 
 fn save(app: &AppRc, name: &str) {
@@ -72,9 +86,12 @@ fn living_room_states() {
         // Down from the first row: the second row takes its place, the header steps back.
         focus(&app, "tile-1-0");
         save(&app, &format!("living-room-state-row2-{scale}"));
-        // Up from the first row reaches Settings.
+        // Up from the first row reaches the network chip, then Right Settings.
         focus(&app, "tile-0-0");
         app.borrow_mut().action(launcher_core::protocol::Action::Up);
+        settle();
+        assert_eq!(app.borrow().focused().as_deref(), Some(super::NETWORK));
+        app.borrow_mut().action(launcher_core::protocol::Action::Right);
         settle();
         assert_eq!(app.borrow().focused().as_deref(), Some(super::SETTINGS));
         save(&app, &format!("living-room-state-settings-{scale}"));
@@ -89,11 +106,16 @@ fn living_room_states() {
     app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec![], background: vec![] });
     settle();
 
+    // On Wi-Fi with the network chip focused.
+    network(&app, ConnectionKind::Wifi, true);
+    focus(&app, super::NETWORK);
+    save(&app, "living-room-state-wifi-chip");
+
     // Offline, a USB stick, no weather yet, and a notice.
+    network(&app, ConnectionKind::None, false);
     {
         let a = app.borrow();
         let home = a.ui().global::<HomeData>();
-        home.set_online(false);
         home.set_usb(true);
         home.set_has_weather(false);
     }
@@ -104,10 +126,10 @@ fn living_room_states() {
     {
         let a = app.borrow();
         let home = a.ui().global::<HomeData>();
-        home.set_online(true);
         home.set_usb(false);
         home.set_has_weather(true);
     }
+    network(&app, ConnectionKind::Wired, true);
 
     // A wide row slides sideways only as far as the focused tile needs.
     let mut rows: Vec<Row> = sample_rows();

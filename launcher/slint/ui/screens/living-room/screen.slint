@@ -93,7 +93,8 @@ component BoxedLabel {
 component ChipFace inherits Rectangle {
     in property <image> icon;
     in property <string> text;
-    // Offline: the chip turns the warning colour and the icon is struck through.
+    // No connection or no internet: the chip takes the warning colour (the
+    // offline icon carries its own stroke).
     in property <bool> warning;
     property <PartStyle> css: PackStyle.chip;
     property <color> ink: warning ? Tokens.color-warning : css.set-color ? css.color : Tokens.color-text;
@@ -117,17 +118,6 @@ component ChipFace inherits Rectangle {
                 height: parent.height;
                 source: root.icon;
                 colorize: root.ink;
-            }
-
-            if root.warning: Path {
-                width: parent.width;
-                height: parent.height;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                commands: "M4 3.5l16 17";
-                stroke: root.ink;
-                stroke-width: LivingRoomTokens.off-stroke;
-                stroke-line-cap: round;
             }
         }
 
@@ -774,12 +764,16 @@ export component LivingRoomScreen inherits Rectangle {
                     accessible-label: self.text;
                 }
 
-                ChipFace {
-                    icon: HomeData.network-icon;
-                    text: HomeData.online ? "" : "No internet";
-                    warning: !HomeData.online;
-                    accessible-role: text;
-                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
+                // The network chip opens the network screen.
+                Focusable {
+                    fid: "living-room-network";
+                    label: HomeData.network-label;
+                    radius: net-chip.border-radius;
+                    net-chip := ChipFace {
+                        icon: HomeData.network-icon;
+                        text: HomeData.network-text;
+                        warning: HomeData.network-warning;
+                    }
                 }
 
                 Focusable {

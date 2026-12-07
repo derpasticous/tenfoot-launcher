@@ -412,6 +412,7 @@ impl Screen for Settings {
                 self.show(ctx, "code");
             }
             "settings-general" => self.open_general(ctx),
+            "settings-network" => ctx.open("network", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => ctx.open("themes", ""),
             "settings-setup" => ctx.open("setup", ""),

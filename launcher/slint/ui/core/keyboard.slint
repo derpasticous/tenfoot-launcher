@@ -96,6 +96,9 @@ export component OnScreenKeyboard inherits Rectangle {
             background: Tokens.color-surface-strong;
             accessible-role: text;
             accessible-label: Keyboard.spoken;
+            accessible-description: hint.text;
+            // The focus stays on the keys: each change of the field is announced.
+            accessible-live-region: polite;
             HorizontalLayout {
                 padding-left: Tokens.space-l;
                 padding-right: Tokens.space-l;
@@ -113,7 +116,7 @@ export component OnScreenKeyboard inherits Rectangle {
             }
         }
 
-        Text {
+        hint := Text {
             text: "Type with the keys below or a keyboard. Back keeps what you typed.";
             font-family: Tokens.font-body;
             font-size: Tokens.font-size-body;
