@@ -413,8 +413,11 @@ fn items_below_the_fold_are_reachable() {
         "the test needs a screen taller than the window: {:?}",
         items.iter().map(|i| i.rect.y).collect::<Vec<_>>()
     );
-    // The lowest item on the page.
-    let last = items.iter().max_by(|a, b| a.rect.y.total_cmp(&b.rect.y)).map(|i| i.id.clone()).unwrap_or_default();
+    // The lowest row on the page (Down lands on one of its items, not
+    // necessarily the rightmost).
+    let bottom = items.iter().map(|i| i.rect.y).fold(f32::MIN, f32::max);
+    let last_row: Vec<String> =
+        items.iter().filter(|i| (i.rect.y - bottom).abs() < 1.0).map(|i| i.id.clone()).collect();
     for step in 0..items.len() * 2 {
         let a = app.borrow();
         let id = a.focused().unwrap_or_default();
@@ -422,13 +425,17 @@ fn items_below_the_fold_are_reachable() {
         let (_, cy) = item.rect.center();
         assert!((0.0..=height).contains(&cy), "{id} is off screen after {step} presses of Down");
         drop(a);
-        if id == last {
+        if last_row.contains(&id) {
             break;
         }
         press(&app, Key::DownArrow);
         app.borrow_mut().refresh_focus(false);
     }
-    assert_eq!(focused(&app), last, "Down reaches the last item");
+    assert!(
+        last_row.contains(&focused(&app)),
+        "Down reaches the bottom row {last_row:?}, stopped at {}",
+        focused(&app)
+    );
     one_focus(&app, "at the bottom of a tall screen");
     app.borrow_mut().set_display(common::display(false, 1.0));
 }
