@@ -1,5 +1,32 @@
 # Status: what has been done and what is left (6 December 2026)
 
+## Slint rebuild (branch `slint-rebuild`, owner's gaming PC; `docs/handoff/slint-rebuild.md`)
+
+Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
+
+- **Wave 1 (foundation) done:** crate `launcher/slint` (package `tenfoot-ui`, binary `tenfoot.exe`,
+  software renderer by default, `femtovg` as a feature; `--safe-theme` always uses software). It
+  replaces `launcher/src-tauri` in the workspace; that folder stays until Wave 4.
+  - Core focus and input in plain Rust (`src/core/`): geometry, one item always focused, Back stack,
+    Home caught before any screen, mouse rules.
+  - Daemon pipe client (`src/link/`) on its own thread. The heartbeat follows the daemon's session
+    (every 2 s unless an app is in front). There is also an offline sample mode.
+  - Skins, pack.css, icons and fonts ported from spike 0.13. A `Tokens` global; `check_tokens.py`
+    now also checks `.slint` files.
+  - Screen registry with one folder per screen; placeholders for every screen
+    (`launcher/slint/README.md`).
+  - Slint contract test (`cargo test -p tenfoot-ui --test contract`) over every screen, full and Lite.
+    Screenshots: `cargo test -p tenfoot-ui --test shots -- --ignored` writes them to `shots/slint/`.
+  - Screen readers: `accessible-delegate-focus` is wired to the focused item. Not yet tried with
+    Narrator or NVDA: needs device test.
+- **Wave 2 (screens, parallel) next:** Living Room + Big & Clear, Settings + Icons, Themes, setup wizard.
+- **Open:**
+  - The heartbeat comes from the pipe thread, so it doesn't prove the UI thread is alive (lead fix in
+    Wave 2).
+  - `launcher_core::theme` embeds shell JSON from `launcher/ui` (must move before Wave 4).
+  - `i-slint-backend-testing` ships in the release build (the focus walk uses it).
+- **Needs device test:** all of it.
+
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
 
 - **Wave 1 (foundation) done:** contracts frozen in `docs/contracts.md`: app registry with icon,
