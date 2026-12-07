@@ -13,8 +13,9 @@ Tenfoot becomes **Rust only**: the screens are rebuilt in Slint, and the Tauri +
 (`crates/core`) stay as they are. **The lighter the better**: the spike's software-renderer home used
 one process and about 42 MB, against seven processes and about 430 MB for WebView2.
 
-- **Work on the `slint-rebuild` branch.** Push it after every wave. Never merge into `main`: the owner
-  merges once the Wyse test passes (gate below).
+- **Work on the `slint-rebuild` branch.** Push it after every wave. (Changed 7 December 2026: the owner had
+  it merged into `main` before the gate; after each wave, with every check passing, `slint-rebuild` is merged
+  into `main` and pushed. The gate items below stay open checks; see plan-amendments.)
 - **Nothing may look worse.** The React screens are the visual reference: compare screenshots of every
   screen, side by side, as the spike did for home.
 - **Behaviour doesn't change.** Same messages to the daemon, same config files, same keys, same rules.
