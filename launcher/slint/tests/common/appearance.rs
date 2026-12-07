@@ -28,7 +28,7 @@ pub struct Appearance {
     pub area: f32,
     /// A 2 px perimeter of the unfocused item.
     pub needed: f32,
-    /// The ring colour's contrast with the unfocused pixels under it
+    /// The ring colour's contrast with the unfocused pixels it replaced
     /// (its adjacent colours): the lowest and the median.
     pub ring_min: f64,
     pub ring_median: f64,
@@ -117,7 +117,7 @@ pub fn measure(app: &AppRc, id: &str) -> Option<Appearance> {
             if contrast(a, b) >= MIN_CONTRAST {
                 area += 1.0;
             }
-            if a.iter().zip(ring).all(|(p, q)| (i32::from(*p) - i32::from(q)).abs() <= RING_TOLERANCE) {
+            if a != b && a.iter().zip(ring).all(|(p, q)| (i32::from(*p) - i32::from(q)).abs() <= RING_TOLERANCE) {
                 under_ring.push(contrast(ring, b));
             }
         }
