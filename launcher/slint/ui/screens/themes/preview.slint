@@ -1,0 +1,599 @@
+// The live preview (launcher/ui/src/settings/themes/LivePreview.tsx): a small
+// copy of the home screen drawn with the skin being edited, so the real look
+// never changes before Save. React showed the real home page in an inert
+// frame; Slint has one set of Tokens per window, so the preview draws the
+// home's main parts itself, in `pv-rem` units (a 1920-pixel home is 96 rem),
+// from the same data (HomeData) and the preview's own colours (PreviewLook).
+//
+// Nothing here can take the focus, and nothing moves.
+
+import { Tokens } from "../../tokens.slint";
+import { HomeData, TileData, RowData } from "../../core/data.slint";
+import { ThemesTokens } from "tokens.slint";
+
+// The skin the preview shows (src/screens/themes/preview.rs fills it).
+export struct PreviewLook {
+    // "living-room" or "big-clear".
+    shell: string,
+    background: color,
+    surface: color,
+    surface-strong: color,
+    text: color,
+    text-muted: color,
+    accent: color,
+    on-accent: color,
+    // The scrim colour (opaque) and its strength against the default #00000080.
+    scrim: color,
+    scrim-strength: float,
+    font-body: string,
+    font-display: string,
+    text-scale: float,
+    radius-tile: float,
+    radius-card: float,
+    radius-dock: float,
+    has-wallpaper: bool,
+    // The live wallpaper (Tokens.wallpaper) is the right picture: no second copy is loaded.
+    live-wallpaper: bool,
+    wallpaper: image,
+}
+
+component MiniTile inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <TileData> data;
+    in property <length> r;
+    in property <float> ts;
+    border-radius: look.radius-tile * r;
+    background: look.surface-strong;
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: data.face;
+        border-width: Tokens.hairline;
+        border-color: ThemesTokens.pv-tile-edge;
+    }
+
+    VerticalLayout {
+        padding: 1.2 * r;
+        spacing: 0.8 * r;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5.6 * r;
+                height: 5.6 * r;
+                border-radius: 1.1 * r;
+                border-width: 0.15 * r;
+                border-color: data.kind == 0 ? data.fg.with-alpha(ThemesTokens.pv-badge-edge) : transparent;
+                background: data.kind == 0 ? data.fg.with-alpha(ThemesTokens.pv-badge-fill) : transparent;
+                if data.kind == 0: Text {
+                    text: data.letters;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-family: look.font-display;
+                    font-size: 2.24 * r;
+                    font-weight: Tokens.font-weight-strong;
+                    color: data.fg;
+                    accessible-role: none;
+                }
+                if data.kind == 1: Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 4.4 * r;
+                    height: 4.4 * r;
+                    source: data.icon;
+                    colorize: data.fg;
+                    accessible-role: none;
+                }
+                if data.kind == 2: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: data.icon;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Text {
+            text: data.name;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            max-lines: 2;
+            overflow: elide;
+            font-family: look.font-body;
+            font-size: 1.7 * r * ts;
+            font-weight: Tokens.font-weight-strong;
+            color: data.fg;
+            accessible-role: none;
+        }
+    }
+}
+
+// The Living Room: the picture, the clock and the date, the weather card and
+// the floating docks.
+component MiniLivingRoom inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    property <bool> large: ts >= 1.25;
+    property <length> inset: 3.6 * r;
+    property <length> pad-side: 1.6 * r;
+    property <length> tile-gap: 1.6 * r;
+    property <length> hairline: Tokens.hairline;
+    property <length> tile-w: (self.width - 2 * inset - 2 * pad-side - 3 * tile-gap) / 4;
+    property <length> dock-top: max((large ? 26.5 : 28) * r, header.preferred-height + 3.2 * r + 2 * r);
+    background: look.background;
+    clip: true;
+
+    if look.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: look.live-wallpaper ? Tokens.wallpaper : look.wallpaper;
+        image-fit: cover;
+        accessible-role: none;
+    }
+    Rectangle {
+        background: @linear-gradient(180deg, look.scrim.with-alpha(ThemesTokens.pv-scrim-top * look.scrim-strength) 0%, look.scrim.with-alpha(ThemesTokens.pv-scrim-mid * look.scrim-strength) 32%, look.scrim.with-alpha(0) 48%, look.scrim.with-alpha(ThemesTokens.pv-scrim-bottom * look.scrim-strength) 100%);
+    }
+
+    header := HorizontalLayout {
+        x: 4 * r;
+        y: 3.2 * r;
+        width: parent.width - 8 * r;
+        height: self.preferred-height;
+        spacing: 2 * r;
+        VerticalLayout {
+            alignment: start;
+            spacing: 0.8 * r;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 0.8 * r;
+                Text {
+                    text: HomeData.time;
+                    font-family: look.font-display;
+                    font-size: min(7.4 * r * ts, 8.8 * r);
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    vertical-alignment: bottom;
+                    accessible-role: none;
+                }
+
+                Text {
+                    text: HomeData.period;
+                    font-family: look.font-display;
+                    font-size: 2.2 * r * ts;
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    vertical-alignment: bottom;
+                    accessible-role: none;
+                }
+            }
+
+            Text {
+                text: HomeData.date;
+                font-family: look.font-body;
+                font-size: 2.2 * r * ts;
+                color: look.text;
+                accessible-role: none;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 2 * r;
+                Rectangle {
+                    width: 4.6 * r;
+                    height: 3.4 * r;
+                    border-radius: self.height / 2;
+                    border-width: hairline;
+                    border-color: ThemesTokens.pv-hairline;
+                    background: look.surface;
+                    Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 2.2 * r;
+                        height: 2.2 * r;
+                        source: HomeData.network-icon;
+                        colorize: look.text;
+                        accessible-role: none;
+                    }
+                }
+
+                Rectangle {
+                    height: 3.4 * r;
+                    border-radius: self.height / 2;
+                    border-width: hairline;
+                    border-color: ThemesTokens.pv-hairline;
+                    background: look.surface;
+                    HorizontalLayout {
+                        padding-left: 1.2 * r;
+                        padding-right: 1.2 * r;
+                        spacing: 0.8 * r;
+                        Image {
+                            width: 2.2 * r;
+                            height: 2.2 * r;
+                            y: (parent.height - self.height) / 2;
+                            source: HomeData.gear-icon;
+                            colorize: look.text;
+                            accessible-role: none;
+                        }
+
+                        Text {
+                            text: "Settings";
+                            vertical-alignment: center;
+                            font-family: look.font-body;
+                            font-size: 1.2 * r * ts;
+                            font-weight: Tokens.font-weight-strong;
+                            color: look.text;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+
+        // The weather card.
+        Rectangle {
+            width: (large ? 36 : 30) * r;
+            clip: true;
+            height: card.preferred-height;
+            border-radius: look.radius-card * r;
+            border-width: hairline;
+            border-color: ThemesTokens.pv-hairline;
+            background: look.surface;
+            card := VerticalLayout {
+                padding: 2 * r;
+                padding-top: 1.2 * r;
+                spacing: 1.2 * r;
+                HorizontalLayout {
+                    spacing: 2 * r;
+                    alignment: start;
+                    Image {
+                        width: 4 * r;
+                        height: 4 * r;
+                        y: (parent.height - self.height) / 2;
+                        source: HomeData.now-icon;
+                        accessible-role: none;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: HomeData.has-weather ? HomeData.temperature : "";
+                            font-family: look.font-display;
+                            font-size: min(3.2 * r * ts, 3.8 * r);
+                            font-weight: Tokens.font-weight-strong;
+                            color: look.text;
+                            accessible-role: none;
+                        }
+
+                        Text {
+                            text: HomeData.has-weather ? HomeData.summary : "The weather will show here once the TV is online.";
+                            wrap: word-wrap;
+                            font-family: look.font-body;
+                            font-size: 1.5 * r * ts;
+                            color: look.text;
+                            accessible-role: none;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: hairline;
+                    background: ThemesTokens.pv-hairline;
+                }
+
+                HorizontalLayout {
+                    spacing: 0.8 * r;
+                    for day in HomeData.days: VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 0.4 * r;
+                        Text {
+                            text: day.name;
+                            horizontal-alignment: center;
+                            font-family: look.font-body;
+                            font-size: 1.2 * r * ts;
+                            font-weight: Tokens.font-weight-strong;
+                            color: look.text;
+                            accessible-role: none;
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            Image {
+                                width: 2.4 * r;
+                                height: 2.4 * r;
+                                source: day.icon;
+                                accessible-role: none;
+                            }
+                        }
+
+                        Text {
+                            text: day.high + " " + day.low;
+                            horizontal-alignment: center;
+                            font-family: look.font-body;
+                            font-size: 1.2 * r * ts;
+                            color: look.text-muted;
+                            accessible-role: none;
+                        }
+                    }
+                }
+
+                Text {
+                    text: HomeData.credit;
+                    font-family: look.font-body;
+                    font-size: 1.2 * r * ts;
+                    color: look.text-muted;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    // The docks: the first row and the top of the second.
+    VerticalLayout {
+        x: inset;
+        y: root.dock-top;
+        width: parent.width - 2 * inset;
+        height: self.preferred-height;
+        spacing: (large ? 1.2 : 2.4) * r;
+        for row in [root.rows[0], root.rows[1]]: Rectangle {
+            height: dock.preferred-height;
+            border-radius: look.radius-dock * r;
+            border-width: hairline;
+            border-color: ThemesTokens.pv-hairline;
+            background: look.surface;
+            clip: true;
+            dock := VerticalLayout {
+                padding-top: 1.3 * r;
+                padding-left: pad-side;
+                padding-right: pad-side;
+                padding-bottom: (large ? 1.2 : 1.8) * r;
+                spacing: 1.2 * r;
+                Text {
+                    text: row.title;
+                    font-family: look.font-display;
+                    font-size: 2.2 * r * ts;
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    accessible-role: none;
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: tile-gap;
+                    for t[i] in row.tiles: MiniTile {
+                        width: root.tile-w;
+                        height: (root.large ? 15 : 11) * root.r;
+                        visible: i < 4;
+                        look: root.look;
+                        data: t;
+                        r: root.r;
+                        ts: root.ts;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Big and Clear: the clock, the weather in words and one line of large tiles.
+component MiniBigClear inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[TileData]> line;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    background: look.background;
+    clip: true;
+
+    VerticalLayout {
+        padding-top: 2 * r;
+        padding-bottom: 2 * r;
+        padding-left: 4 * r;
+        padding-right: 4 * r;
+        HorizontalLayout {
+            spacing: 2 * r;
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: HomeData.time + " " + HomeData.period;
+                    font-family: look.font-display;
+                    font-size: min(7.4 * r * ts, 9 * r);
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    accessible-role: none;
+                }
+
+                Text {
+                    text: HomeData.date;
+                    font-family: look.font-body;
+                    font-size: 2.2 * r * ts;
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    accessible-role: none;
+                }
+            }
+
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: HomeData.has-weather ? HomeData.temperature + " " + HomeData.summary : "";
+                    horizontal-alignment: right;
+                    wrap: word-wrap;
+                    font-family: look.font-display;
+                    font-size: 2.2 * r * ts;
+                    font-weight: Tokens.font-weight-strong;
+                    color: look.text;
+                    accessible-role: none;
+                }
+
+                Text {
+                    text: HomeData.credit;
+                    horizontal-alignment: right;
+                    font-family: look.font-body;
+                    font-size: 1.2 * r * ts;
+                    color: look.text-muted;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            HorizontalLayout {
+                y: (parent.height - self.preferred-height) / 2;
+                height: self.preferred-height;
+                spacing: 2 * r;
+                alignment: start;
+                for t[i] in root.line: Rectangle {
+                    width: 19 * r * ts;
+                    height: col.preferred-height;
+                    visible: i < 4;
+                    border-radius: look.radius-tile * r;
+                    border-width: 0.15 * r;
+                    border-color: ThemesTokens.pv-big-clear-edge;
+                    background: look.surface;
+                    col := VerticalLayout {
+                        padding: 1.2 * r;
+                        spacing: 1.2 * r;
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8 * r;
+                                height: 8 * r;
+                                border-radius: 1 * r;
+                                background: t.face;
+                                if t.kind == 0: Text {
+                                    text: t.letters;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    font-family: look.font-display;
+                                    font-size: 3.2 * r * ts;
+                                    font-weight: Tokens.font-weight-strong;
+                                    color: t.fg;
+                                    accessible-role: none;
+                                }
+                                if t.kind != 0: Image {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 5 * r;
+                                    height: 5 * r;
+                                    source: t.icon;
+                                    colorize: t.kind == 1 ? t.fg : transparent;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: t.name;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            font-family: look.font-body;
+                            font-size: 2.2 * r * ts;
+                            font-weight: Tokens.font-weight-strong;
+                            color: look.text;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: root.line[0].name;
+            horizontal-alignment: center;
+            font-family: look.font-display;
+            font-size: 3.2 * r * ts;
+            font-weight: Tokens.font-weight-strong;
+            color: look.text;
+            accessible-role: none;
+        }
+
+        Text {
+            text: "Press OK to open.";
+            horizontal-alignment: center;
+            font-family: look.font-body;
+            font-size: 1.5 * r * ts;
+            color: look.text-muted;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            height: 4 * r;
+        }
+    }
+}
+
+// A small copy of a home screen, `r` = its rem.
+export component MiniHome inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    // The owner's text size (the look cards' thumbnails keep 1).
+    in property <float> user-scale: Tokens.user-text-scale;
+    in property <[RowData]> rows;
+    in property <[TileData]> line;
+    clip: true;
+    if look.shell == "big-clear": MiniBigClear {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        line: root.line;
+    }
+    if look.shell != "big-clear": MiniLivingRoom {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+}
+
+// The framed picture and its caption.
+export component LivePreview {
+    in property <PreviewLook> look;
+    in property <string> caption;
+    in property <[RowData]> rows;
+    in property <[TileData]> line;
+    width: ThemesTokens.preview-width;
+    VerticalLayout {
+        spacing: Tokens.space-s;
+        Rectangle {
+            width: ThemesTokens.preview-width;
+            height: ThemesTokens.preview-height;
+            border-radius: Tokens.radius-card;
+            background: Tokens.color-background;
+            clip: true;
+            MiniHome {
+                width: parent.width;
+                height: parent.height;
+                look: root.look;
+                r: ThemesTokens.pv-rem;
+                rows: root.rows;
+                line: root.line;
+            }
+            // The frame, drawn over the picture.
+            Rectangle {
+                border-radius: Tokens.radius-card;
+                border-width: ThemesTokens.border;
+                border-color: Tokens.color-text-muted;
+            }
+        }
+
+        Text {
+            text: root.caption;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+        }
+    }
+}
