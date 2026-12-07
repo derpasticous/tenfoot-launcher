@@ -564,12 +564,14 @@ Glow and orb effects become static images in Lite mode.
 - **Tenfoot's own on-screen keyboard,** built once in the core (`launcher/slint/ui/core/keyboard.slint`) and used
   by every text field (Wi-Fi password, Jellyfin address, weather town, theme code). Remote first: QWERTY,
   Shift and Caps, symbols, Space, Backspace, Done, "Show password".
-- **The keyboard is a choice:** Tenfoot's keyboard, the Windows on-screen keyboard, or none (a physical
-  keyboard and trackpad, as some people use). A new config field, `onScreenKeyboard: tenfoot | windows | off`,
+- **The keyboard is a choice:** Tenfoot's keyboard, the system's on-screen keyboard, or none (a physical
+  keyboard and trackpad, as some people use). A new config field, `onScreenKeyboard: tenfoot | system | off`,
   is chosen in the setup wizard and in Settings. Either place is reachable by remote, so a keyboard turned off by
   mistake can be turned back on without one. A physical keyboard always types into the focused field.
-  Opening the Windows keyboard is the daemon's job (rule 1). Light first: nothing extra runs while the keyboard
-  is closed.
+  Opening the system keyboard is the daemon's job (rule 1), behind a platform trait. "System" means the
+  Windows on-screen keyboard on Windows. On the later Linux/Debian build it means whatever keyboard the person
+  installs (Maliit, Squeekboard, Onboard and so on), set by a command in the config. Only the Windows side is
+  built now (CLAUDE.md: no Linux versions yet). Light first: nothing extra runs while the keyboard is closed.
 - **A subtler focus indicator:** the owner finds the thick yellow ring on every item too strong. The focus
   stays unmistakable from across the room (WCAG 2.2 Focus Appearance: at least 3:1 against the unfocused
   state and the neighbouring colours, at least a 2 px perimeter), but it gets a quieter default. The bold yellow
