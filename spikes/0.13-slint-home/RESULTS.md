@@ -110,7 +110,7 @@ Since then, the project rules forbid GPU renderer benchmarks and parallel heavy 
 
 ## Screenshots
 
-All under `C:\Users\fertigq\Projects\tenfoot-launcher\.claude\worktrees\agent-aeeef2093ddc56ad5\spikes\0.13-slint-home\shots\`
+All under `spikes\0.13-slint-home\shots\` in the worktree the spike ran in
 (gitignored). Slint pictures come from the app's own `take_snapshot()` at 1920×1080; React pictures
 from headless Edge (Playwright, 1920×1080) serving the main checkout's built `launcher/ui/dist`
 (read-only), with the sample data.
