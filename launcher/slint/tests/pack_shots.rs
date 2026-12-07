@@ -36,6 +36,12 @@ fn shoot(app: &AppRc, screen: &str, out: &Path, name: &str, moves: &[Action]) {
         let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
         save_png(&out.join(format!("{name}-{mode}.png")), &buf);
     }
+    {
+        let mut a = app.borrow_mut();
+        a.set_display(common::display(false, 1.0));
+        a.show_view(screen, "");
+    }
+    common::settle();
     for (i, action) in moves.iter().enumerate() {
         app.borrow_mut().action(*action);
         common::settle();

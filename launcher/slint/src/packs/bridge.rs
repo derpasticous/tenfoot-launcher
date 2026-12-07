@@ -19,6 +19,8 @@ use slint_interpreter::{ComponentInstance, Struct, Value};
 use crate::{AppWindow, DayData, Diagnostics, Focus, HomeData, Nav, RowData, TileData, Tokens};
 
 type Eval = Box<dyn Fn(&AppWindow) -> Value>;
+/// A pack callback answered by the core's `Focus` global.
+type FocusCall = Box<dyn Fn(&Focus, &[Value]) -> Value>;
 
 pub struct Bridge {
     trackers: Vec<ChangeTracker>,
@@ -199,7 +201,7 @@ pub fn connect(ui: &AppWindow, pack: &ComponentInstance) -> Bridge {
         tracker.init(link, Link::read, Link::write);
         trackers.push(tracker);
     }
-    let forward = |name: &str, f: Box<dyn Fn(&Focus, &[Value]) -> Value>| {
+    let forward = |name: &str, f: FocusCall| {
         let weak = ui.as_weak();
         let set = pack.set_global_callback("Focus", name, move |args| match weak.upgrade() {
             Some(ui) => f(&ui.global::<Focus>(), args),
