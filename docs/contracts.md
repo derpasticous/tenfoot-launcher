@@ -46,6 +46,16 @@ Each section names the code that is the source of truth; the tests named there p
   payload `{skin, packHint?}`; at most 8 192 characters and 32 KiB of JSON; errors `NotACode`,
   `NewerVersion(n)`, `TooLong`, `Damaged`, `InvalidSkin` each with a plain message. Encoding and decoding
   are the theme agent's (`crates/core/src/theme.rs`).
+- *Added on slint-rebuild (7 December 2026):* **TVL2 codes** (`crates/core/src/theme/share.rs`), what export now
+  writes: `TVL2-` + Crockford base32 in groups of 5 (case, spaces and dashes ignored) of a form byte (0 raw,
+  1 deflate), JSON and a big-endian CRC-32. The JSON is `{s: shell, p?: merge patch against the shell's
+  default look, o?: shell settings, h?: pack hint}` with field names shortened by a fixed table (keys under
+  `shellTokens` keep theirs). TVL1 still reads; a newer version is refused as "made by a newer Tenfoot".
+  Import refuses unknown fields, out-of-range values, paths, URLs and damaged codes; colours under the floor
+  (text 7:1, labels and on-accent 4.5:1, focus 3:1) are raised, not refused; a `user:` wallpaper becomes the
+  shell's own.
+- *Added on slint-rebuild:* `shell.json` **options** `[{id, name, hint, choices: [[value, label]…]}]`; the
+  first choice is the default.
 - **Skin delivery:** the daemon sends `skin {shell, skin, safe}` after `ready` and after every theme change
   (`skin: null` = the shell's own default skin; `safe` = safe theme mode). The UI never reads skin files.
 - **Wallpaper** (UI): `theme/apply.ts` sets `--wallpaper-image` from the skin's `wallpaper.ref`;
@@ -90,6 +100,9 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   a shell, ids `a-z 0-9 -` up to 40 characters, each widget once; `clean_home_widgets`). Absent = the
   defaults, so older files read the same. The UI owns what the ids mean (`launcher/slint/src/core/widgets.rs`):
   a shell's slots, and which widget sits where when nothing is stored.
+- *Added on slint-rebuild (7 December 2026):* `config.json` **shellSkins** (`{<shell id>: <skin name>}`) and
+  **shellOptions** (`{<shell id>: {<option id>: <value>}}`): each shell keeps its own look, settings and
+  widgets; switching shells restores them. Absent = the shells' defaults.
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -105,6 +118,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `ready {protocol, shell}`, `heartbeat {frameMs}` | plan §3.7; heartbeat every 2 s while visible |
 | `launch {appId}`, `home`, `running`, `eject {drive}` | plan §3.7 |
 | `theme {action: set{skin} / lite{on} / reset / save{skin} / shell{shell} / export / import{code}}` | answered by `skin`, `themeCode` or `themeError` |
+| `theme {action: resetShell{shell} / exportFile / codeFiles / importFile{file}}` | *added on slint-rebuild (7 December 2026).* `resetShell` clears that shell's skin, settings and widgets; `exportFile` saves the code to `<config>/theme-codes`; `codeFiles` lists the `.txt` files there (newest first, at most 20, each at most 16 KB; path-like names refused); answered by `themeCodeFiles`, `skin` or `themeError` |
+| `shellSettings {shell, options}` | *added on slint-rebuild (7 December 2026).* A shell's own settings; saved to `shellOptions`, answered by `shellSettings` |
 | `icons {request}` | feature A; `request.action`: describe, browse, preview, set, reset, refresh, background; answered by `icons {reply}` (`reply.kind`: tile, folder, preview, done, failed). Refresh and preview run off the run loop; changes also send `configChanged {what: apps}` |
 | `display {textScale?, reduceMotion?, lite?}` | only the fields given change; answered by `display` |
 | `weather {action: search{name, country?} / set{place} / unit{unit}}` | search answered by `weatherPlaces` |
@@ -144,6 +159,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
 | `buttons {file, ok, message?}` | *added on slint-rebuild, owner's request (7 December 2026).* The answer to every `buttons` request: `file` is `input.json` as it now is (the defaults, with `message`, when the file could not be used); `ok: false` with `message` when a change was refused or not saved |
 | `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
+| `shellSettings {options, skins}` | *added on slint-rebuild (7 December 2026).* After `ready` and after every theme change |
+| `themeCodeFiles {folder, files, saved?}` | *added on slint-rebuild (7 December 2026).* The theme-code folder's files; `saved` names the file `exportFile` wrote |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
 
@@ -286,3 +303,4 @@ unsafe code; with `TV_LAUNCHER_LAPTOP_TEST` set it only logs). Plugged in throug
 status/inject/launch/weather/doctor) is one file with one owner, exposing `HELP` and `run(args)`. Commands
 that change config files (`theme`, `icons`, `apps`) tell a running daemon with `reload {what}`, which
 sends `configChanged` (and `skin`/`display`) to the UI. *Wave 2b:* `help set-token` and `cec`.
+*Added on slint-rebuild (7 December 2026):* `theme reset-shell <id>`.
