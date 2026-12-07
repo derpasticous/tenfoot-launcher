@@ -635,3 +635,25 @@ can be exported to a file and imported from a file or a USB stick in Themes, alo
 Free-form CSS can't drive a Slint UI, so "custom CSS" means the `pack.css` subset (spike 0.13): named parts,
 an allow-list of properties, and a plain refusal message for anything else. The focus indicator can never be
 changed by a pack. Imported packs are checked before they apply: size limits, no `..` paths, valid pictures.
+
+## Home-screen widgets (lead's call, owner agreed, 7 December 2026)
+
+Each shell keeps its own fixed layout. Settings gets per-shell switches to show or hide the clock, the
+weather and the status chips. Free arrangement (moving widgets around) is recorded for later; the shells
+differ too much for one drag-around system to be worth its cost now.
+
+## Windows updater, signed (owner asked, 7 December 2026; moved into the Slint rebuild, with Wave 4)
+
+- Source: the project's GitHub Releases (`releases/latest`), with no Store or winget, which Tiny10 may lack.
+- Every release has a manifest (version, file, size, SHA-256) signed with Ed25519 (minisign format). The
+  public key is built into `launcherd`. The private key stays with the owner, offline, never in the
+  repository. A bad signature or hash means the download is refused and deleted.
+- The daemon owns it (rule 1). Download and checks run as a background job, never on the run loop. It
+  installs only at home with no app open, by running the installer silently, then restarts Tenfoot.
+- Settings has "Check for updates", with progress and the result in plain words, and an optional automatic
+  check at most once a day (off by default). Nothing runs in between.
+- Rollback: the previous version is kept. If the new UI fails to start 3 times in a row (the supervisor's
+  existing count), it rolls back on its own. "Go back to the previous version" is in Settings.
+- Tests against a local fake release: bad signature, bad hash, interrupted download, no network, no update
+  while an app is open, automatic rollback. Never a real install on a build PC.
+- The Debian appliance keeps its own plan (apt, a snapshot first, "Go back to yesterday").
