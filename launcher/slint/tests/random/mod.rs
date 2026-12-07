@@ -381,6 +381,9 @@ pub const KEYS: [Key; 9] = [
     Key::PageDown,
 ];
 
+/// Every built-in home shell (a skin message switches between them).
+pub const HOME_SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
+
 #[derive(Clone, Debug)]
 pub enum Op {
     Key(usize),
@@ -412,7 +415,8 @@ pub enum Op {
     Running(bool),
     Rows(usize),
     Skin {
-        big: bool,
+        /// An index of [`HOME_SHELLS`].
+        shell: usize,
         safe: bool,
     },
     Display {
@@ -453,7 +457,7 @@ pub fn op() -> impl Strategy<Value = Op> {
         2 => Just(Op::PipeUp),
         1 => any::<bool>().prop_map(Op::Running),
         2 => (0..ROW_SETS).prop_map(Op::Rows),
-        1 => (any::<bool>(), prop::bool::weighted(0.2)).prop_map(|(big, safe)| Op::Skin { big, safe }),
+        1 => (0..HOME_SHELLS.len(), prop::bool::weighted(0.2)).prop_map(|(shell, safe)| Op::Skin { shell, safe }),
         2 => (0..SCALES.len(), any::<bool>(), any::<bool>())
             .prop_map(|(scale, lite, reduce)| Op::Display { scale, lite, reduce }),
         1 => (0..NOTICES.len()).prop_map(Op::Notice),
@@ -628,8 +632,8 @@ pub fn run(rig: &Rig, op: &Op) -> Did {
             write_rows(&rig.root, *set);
             model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
         }
-        Op::Skin { big, safe } => {
-            let shell = if *big { "big-clear" } else { "living-room" };
+        Op::Skin { shell, safe } => {
+            let shell = HOME_SHELLS[*shell];
             model.borrow().say(DaemonMessage::Skin { shell: shell.into(), skin: None, safe: *safe });
         }
         Op::Display { scale, lite, reduce } => {

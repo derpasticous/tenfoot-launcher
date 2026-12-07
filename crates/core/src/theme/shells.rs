@@ -30,6 +30,20 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/ui/src/shells/big-clear/shell.json"),
         skin_json: include_str!("../../../../launcher/ui/src/shells/big-clear/skin.json"),
     },
+    // Shells built for the Slint UI only (no React version): their files
+    // live with their screens in launcher/slint/ui/screens.
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/reactor/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/reactor/skin.json"),
+    },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/meadow/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/meadow/skin.json"),
+    },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/marquee/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/marquee/skin.json"),
+    },
 ];
 
 #[derive(Deserialize)]
@@ -145,12 +159,22 @@ mod tests {
 
     #[test]
     fn every_ui_shell_is_known() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../launcher/ui/src/shells");
-        for entry in std::fs::read_dir(dir).unwrap().flatten() {
-            if entry.path().join("shell.json").is_file() {
-                let id = entry.file_name().to_string_lossy().into_owned();
-                assert!(is_shell(&id), "add shell {id} to BUILTIN in theme/shells.rs");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for dir in ["launcher/ui/src/shells", "launcher/slint/ui/screens"] {
+            for entry in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
+                if entry.path().join("shell.json").is_file() {
+                    let id = entry.file_name().to_string_lossy().into_owned();
+                    assert!(is_shell(&id), "add shell {id} to BUILTIN in theme/shells.rs");
+                }
             }
+        }
+    }
+
+    #[test]
+    fn every_builtin_skin_meets_the_contrast_floor() {
+        for shell in shells() {
+            let skin = default_skin(&shell.id).expect("a valid skin");
+            assert_eq!(skin.contrast_warnings(), Vec::<String>::new(), "{}", shell.id);
         }
     }
 

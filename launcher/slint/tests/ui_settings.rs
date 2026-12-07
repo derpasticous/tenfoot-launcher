@@ -27,7 +27,7 @@ use slint::platform::Key;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::core::keyboard::{self, KeyAct};
-use tenfoot_ui::{BigClearState, Keyboard, LivingRoomState, SettingsState, SetupState, ThemesState};
+use tenfoot_ui::{BigClearState, Keyboard, LivingRoomState, MenuShellState, SettingsState, SetupState, ThemesState};
 
 #[test]
 fn ui_settings() {
@@ -332,17 +332,23 @@ fn slots(app: &AppRc, shell: &str) -> [String; 4] {
     if shell == "living-room" {
         let s = ui.global::<LivingRoomState>();
         [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
-    } else {
+    } else if shell == "big-clear" {
         let s = ui.global::<BigClearState>();
+        [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
+    } else {
+        let s = ui.global::<MenuShellState>();
         [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
     }
 }
 
 const DEFAULTS: [&str; 4] = ["clock", "date", "network", "weather"];
 
+/// Every built-in home shell with widget slots.
+const HOME_SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
+
 fn widget_defaults_are_the_old_home_screens() {
     let app = common::app();
-    for shell in ["living-room", "big-clear"] {
+    for shell in HOME_SHELLS {
         app.borrow_mut().set_home(shell);
         common::settle();
         assert_eq!(slots(&app, shell), DEFAULTS.map(String::from), "{shell} shows what it showed before");
@@ -373,7 +379,7 @@ fn placed(app: &AppRc, shell: &str, widget: &str) -> (String, bool) {
 fn widgets_on_off_and_moved() {
     let app = common::app();
     let ui = app.borrow().ui().clone_strong();
-    for shell in ["living-room", "big-clear"] {
+    for shell in HOME_SHELLS {
         app.borrow_mut().set_home(shell);
         common::settle();
         app.borrow_mut().show_view("settings", "widgets");

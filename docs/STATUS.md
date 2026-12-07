@@ -133,6 +133,31 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     catalog path matches a real install (Steam, Playnite, Kodi, Jellyfin Media Player `--tv
     --fullscreen`, RetroArch), the Xbox app's ID, starting a Store app and a `.url` from a tile, and the
     library with the family's remote at 1.5× text.
+- **Three more shells: Reactor, Meadow, Marquee (7 December 2026; `launcher/slint/README.md`):**
+  - Built in, not packs (packs are an optional build feature, and their draft API has no sub-menu
+    state or widget slots). Each has its own layout, movement and original pictures
+    (`scripts/make_shell_art.py`); they share the core walk, `Glide`/`Fade`, the core ring, the
+    widgets in four slots and one Rust module (`src/screens/menu_shell/`). Selectable in Themes (with
+    a miniature in the live preview) and in the setup wizard's Look step; `launcher-core` lists them
+    with their default skins (`launcher/slint/ui/screens/<id>/skin.json`).
+    - Reactor (early-2000s console feel): blades turn around a glowing orb's centre line; the row on
+      show slides out to a glowing panel of its apps; glows are prepared images, off in Lite.
+    - Meadow (early-2000s desktop feel): original hills picture, glossy blue bar with a round Settings
+      button, a start panel with the clock and groups, each group's apps in a cascading fly-out.
+    - Marquee (media-centre feel): big words glide through a fixed band; the row's apps slide out
+      beside it; the stage is lit in the focused app's colour.
+  - Meadow and Marquee follow the owner's plan-amendments (Meadow is the XP-era shell, Marquee the
+    media-centre one).
+  - Tests: the contract test covers all three (registry); stress, races, random input, widgets and the
+    network chip now include them; `tests/menu_shells.rs` checks rows, Settings, the chip, the menu
+    walk and no clipped text at 2x. Text contrast measured from the tokens: 7:1 or more for text,
+    4.5:1 or more for labels. The three share one Slint state, so only the current home shell
+    writes it, and a home switched under another screen redraws itself. The contract test's focus
+    sampling now shows the screen again when an earlier sample lit another row.
+  - Needs device test: frame times of the blade, word and fly-out glides and of the tinted spotlight
+    on the Wyse (software renderer); the orb and glow pictures on the TV; all three with the family's
+    remote, at 1.5x and 2x from across the room; `better-accessibility` and Impeccable `critique`
+    passes on the screenshots (not run yet).
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

@@ -41,11 +41,14 @@ const SAVED: &str = "Saved. The new colours are in use.";
 const RESET: &str = "The colours are back to the look's own.";
 const NEW_LOOK: &str = "The new look is in use.";
 
-/// What each look is like (the shells' manifests in launcher/ui/src/shells).
-fn description(shell: &str) -> &'static str {
+/// What each look is like, in Themes and in the setup wizard's Look step.
+pub(crate) fn description(shell: &str) -> &'static str {
     match shell {
         "living-room" => "Your apps in a floating row over a calm picture, with the time and the weather.",
         "big-clear" => "Very large tiles and text, strong contrast, and nothing moves.",
+        "reactor" => "A glowing orb and big green menu blades on a dark background, each row's apps beside them.",
+        "meadow" => "Green hills, a blue sky, a start panel with your rows, and each row's apps in a menu beside it.",
+        "marquee" => "Your rows as big words on a dark stage, their apps sliding out beside them in each app's colour.",
         _ => "",
     }
 }

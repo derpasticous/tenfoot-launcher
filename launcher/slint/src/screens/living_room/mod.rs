@@ -64,7 +64,7 @@ fn fallback_rows() -> Vec<Row> {
 
 /// The rows as the Living Room shows them: the header has its own Settings
 /// button, so the Settings tile is left out, and so are rows left empty.
-fn shown_rows(rows: &[Row]) -> Vec<Row> {
+pub(crate) fn shown_rows(rows: &[Row]) -> Vec<Row> {
     let shown: Vec<Row> = rows
         .iter()
         .map(|r| Row { tiles: r.tiles.iter().filter(|t| !is_settings_tile(t)).cloned().collect(), ..r.clone() })
@@ -75,7 +75,7 @@ fn shown_rows(rows: &[Row]) -> Vec<Row> {
 
 /// The weather card's last line: "Last checked at 7:05 PM. " while the
 /// forecast is stale, then the credit (Header.tsx `Forecast`).
-fn credit(weather: &UiWeather) -> String {
+pub(crate) fn credit(weather: &UiWeather) -> String {
     let checked = chrono::DateTime::parse_from_rfc3339(&weather.fetched_at)
         .ok()
         .map(|t| t.with_timezone(&chrono::Local).format("%-I:%M %p").to_string());

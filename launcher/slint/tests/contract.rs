@@ -160,6 +160,12 @@ fn focus_appearance(app: &AppRc, failures: &mut Vec<String>) {
                 let items = app.borrow().items();
                 let step = (items.len() / APPEARANCE_SAMPLES).max(1);
                 for item in items.iter().step_by(step).take(APPEARANCE_SAMPLES) {
+                    // A menu shell shows one row's apps at a time: an earlier
+                    // sample may have lit another row, so start again from the
+                    // screen as it opens.
+                    if !app.borrow().items().iter().any(|i| i.id == item.id) {
+                        common::show(app, screen, view, common::display(lite, 1.0));
+                    }
                     appearance_of(app, &name, &item.id, failures);
                 }
                 if screen == "living-room" {

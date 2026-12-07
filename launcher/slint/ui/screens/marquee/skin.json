@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Marquee",
+  "shell": "marquee",
+  "colors": {
+    "background": "#0b0d14",
+    "surface": "#161a26cc",
+    "surfaceStrong": "#161a26",
+    "text": "#ffffff",
+    "textMuted": "#cfd5e4",
+    "accent": "#f2b53c",
+    "onAccent": "#1a1206",
+    "focus": "#ffd23f",
+    "focusInner": "#0b0d14",
+    "scrim": "#000000b3",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.6, "card": 0.8, "dock": 0.8 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1.06, "shadows": true },
+  "shellTokens": {}
+}

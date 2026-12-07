@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Reactor",
+  "shell": "reactor",
+  "colors": {
+    "background": "#03100a",
+    "surface": "#062814cc",
+    "surfaceStrong": "#0b3a1c",
+    "text": "#ffffff",
+    "textMuted": "#c4ecce",
+    "accent": "#7cf08a",
+    "onAccent": "#03160a",
+    "focus": "#ffd23f",
+    "focusInner": "#03100a",
+    "scrim": "#000000b3",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 1.6, "card": 2.4, "dock": 2.6 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1.06, "shadows": true },
+  "shellTokens": {}
+}

@@ -1,0 +1,371 @@
+// Marquee: an original home shell that evokes the media-centre programs of
+// the mid-2000s. The rows are a main menu of big words on a dark stage. The
+// words glide up and down through a fixed highlight band, so the chosen word
+// is always in the same place; the row's apps slide out beside it as a
+// sub-menu whose focused app sits on the same line. Behind them the stage is
+// lit in the focused app's colour, with its picture large and faint.
+//
+// Pictures are prepared (scripts/make_shell_art.py): the spotlight is an
+// image tinted at run time, never blur. In Lite mode the words and the
+// sub-menu still glide (position only); nothing glows.
+//
+// Widgets in slots (src/core/widgets.rs): "main" (top right, big), "under"
+// (below it, small), "chips" (top left, small) and "side" (bottom right, big).
+//
+// Focus ids: "marquee-row-<r>", "marquee-settings", "marquee-network" and
+// "tile-<r>-<c>" (src/screens/menu_shell/mod.rs).
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable, Glide, Fade } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { MenuShellState, AppPlate, ChipFace, StillOpen, ShellWidget, WidgetInk } from "../menu-shell/parts.slint";
+import { MarqueeTokens } from "tokens.slint";
+
+export { MarqueeTokens }
+
+// A word of the main menu. On the band it takes the band's ink.
+component Word inherits Focusable {
+    in property <string> text;
+    // It is on the band (its row is on show).
+    in property <bool> lit;
+    radius: MarqueeTokens.item-radius;
+    HorizontalLayout {
+        padding-left: MarqueeTokens.word-pad;
+        padding-right: MarqueeTokens.word-pad;
+        padding-top: MarqueeTokens.word-gap;
+        padding-bottom: MarqueeTokens.word-gap;
+        Label {
+            text: root.text;
+            font-family: Tokens.font-display;
+            font-size: MarqueeTokens.word-size;
+            font-weight: Tokens.font-weight-strong;
+            color: root.lit && MenuShellState.on-menu ? MarqueeTokens.word-on : MarqueeTokens.text;
+        }
+    }
+}
+
+// A word in the menu column: on the band it steps towards its apps, which
+// also makes it the nearest word to the left of them.
+component WordSlot {
+    in property <string> fid;
+    in property <string> text;
+    in property <bool> lit;
+    min-height: word.min-height;
+    preferred-height: word.preferred-height;
+    Glide {
+        to-x: root.lit ? MarqueeTokens.word-step : 0;
+        to-y: 0;
+        duration: Tokens.motion-focus;
+        width: root.width;
+        height: root.height;
+        word := Word {
+            width: parent.width;
+            height: parent.height;
+            fid: root.fid;
+            label: root.text;
+            text: root.text;
+            lit: root.lit;
+        }
+    }
+}
+
+// An app in the sub-menu.
+component SubItem inherits Focusable {
+    in property <TileData> data;
+    property <bool> on: self.has-focus;
+    label: data.running ? data.name + ", still open" : data.name;
+    radius: MarqueeTokens.item-radius;
+    Rectangle {
+        border-radius: MarqueeTokens.item-radius;
+        background: root.on ? MarqueeTokens.item-on : transparent;
+        HorizontalLayout {
+            padding: MarqueeTokens.item-pad;
+            spacing: Tokens.space-m;
+            AppPlate {
+                data: root.data;
+                size: MarqueeTokens.plate-size;
+                radius: MarqueeTokens.plate-radius;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Label {
+                    text: root.data.name;
+                    max-lines: 2;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                    color: root.on ? MarqueeTokens.item-on-text : MarqueeTokens.text;
+                }
+
+            }
+
+            // At the end of the row, so every item is as tall as the others.
+            if root.data.running: VerticalLayout {
+                alignment: center;
+                StillOpen {
+                    ink: root.on ? MarqueeTokens.item-on-text : MarqueeTokens.text;
+                    dot: root.on ? MarqueeTokens.item-on-text : MarqueeTokens.running;
+                }
+            }
+        }
+    }
+}
+
+export component MarqueeScreen inherits Rectangle {
+    property <int> count: MenuShellState.rows.length;
+    property <WidgetInk> ink: {
+        text: MarqueeTokens.text,
+        muted: MarqueeTokens.muted,
+        warning: MarqueeTokens.warning,
+        chip-fill: MarqueeTokens.chip-fill,
+        chip-edge: MarqueeTokens.chip-edge,
+        chip-radius: MarqueeTokens.item-radius,
+    };
+    property <length> line-y: self.height * MarqueeTokens.line-at;
+    // The word on the band: its middle in the menu (reported by it).
+    property <length> word-mid;
+    property <length> word-h: MarqueeTokens.word-size * Tokens.line-height + 2 * MarqueeTokens.word-gap;
+    property <length> sub-x: MarqueeTokens.menu-left + MarqueeTokens.menu-width + MarqueeTokens.sub-gap;
+    property <length> sub-w: min(MarqueeTokens.sub-width, self.width - sub-x - MarqueeTokens.edge);
+    property <length> top-h: max(chips.preferred-height, clock-col.preferred-height) + MarqueeTokens.edge-top + Tokens.space-m;
+    property <bool> has-side: MenuShellState.slot-side != "";
+    property <TileData> feature: MenuShellState.feature;
+    background: MarqueeTokens.stage;
+
+    if Tokens.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.wallpaper;
+        image-fit: cover;
+    }
+    if Tokens.has-wallpaper: Rectangle {
+        background: MarqueeTokens.stage.with-alpha(MarqueeTokens.wallpaper-dim);
+    }
+
+    // The stage lit in the focused app's colour, its picture large and faint.
+    Image {
+        x: parent.width - self.width / 2 - MarqueeTokens.edge;
+        y: root.line-y - self.height / 2;
+        width: MarqueeTokens.spot-size;
+        height: self.width;
+        source: @image-url("spot.png");
+        colorize: root.feature.face.brighter(MarqueeTokens.spot-lift);
+        opacity: MarqueeTokens.spot-opacity;
+    }
+
+    AppPlate {
+        x: parent.width - self.width - MarqueeTokens.art-right;
+        y: root.line-y - self.height / 2;
+        data: root.feature;
+        size: MarqueeTokens.art-size;
+        radius: 0;
+        bare: true;
+        opacity: MarqueeTokens.art-opacity;
+        accessible-role: none;
+    }
+
+    // The shade that keeps the words readable over any colour.
+    Rectangle {
+        background: @linear-gradient(90deg, MarqueeTokens.stage.with-alpha(MarqueeTokens.shade-left) 0%, MarqueeTokens.stage.with-alpha(MarqueeTokens.shade-mid) 55%, MarqueeTokens.stage.with-alpha(0) 100%);
+    }
+
+    // The band on the focus line: the accent while a word has the focus,
+    // dark with an accent edge while an app or a chip has it.
+    Rectangle {
+        x: 0;
+        y: root.line-y - root.word-h / 2;
+        width: root.sub-x - MarqueeTokens.sub-gap / 2;
+        height: root.word-h;
+        background: MenuShellState.on-menu ? @linear-gradient(90deg, MarqueeTokens.band 0%, MarqueeTokens.band MarqueeTokens.band-fade * 100%, MarqueeTokens.band.with-alpha(0) 100%) : MarqueeTokens.band-off;
+        Rectangle {
+            x: 0;
+            width: MarqueeTokens.band-edge-width;
+            background: MarqueeTokens.band-edge;
+        }
+    }
+
+    // The main menu. It comes first in the tree, so Home lands on the first row.
+    Rectangle {
+        x: 0;
+        y: root.top-h;
+        width: root.sub-x - MarqueeTokens.sub-gap / 2;
+        height: parent.height - self.y;
+        clip: true;
+        Glide {
+            to-x: MarqueeTokens.menu-left;
+            to-y: root.line-y - parent.y - root.word-mid;
+            duration: Tokens.motion-screen;
+            width: MarqueeTokens.menu-width;
+            height: words.preferred-height;
+            words := VerticalLayout {
+                for row[r] in MenuShellState.rows: WordSlot {
+                    fid: "marquee-row-" + r;
+                    text: row.title;
+                    lit: MenuShellState.menu-index == r;
+                    function report() {
+                        if self.lit {
+                            root.word-mid = self.y + self.height / 2;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed lit => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+                WordSlot {
+                    fid: "marquee-settings";
+                    text: "Settings";
+                    lit: MenuShellState.menu-index == root.count;
+                    function report() {
+                        if self.lit {
+                            root.word-mid = self.y + self.height / 2;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed lit => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+            }
+        }
+    }
+
+    // The sub-menu's panel, from top to bottom.
+    Rectangle {
+        x: root.sub-x - MarqueeTokens.sub-pad;
+        width: root.sub-w + 2 * MarqueeTokens.sub-pad;
+        background: MarqueeTokens.sub-panel;
+        Rectangle {
+            x: 0;
+            width: Tokens.hairline;
+            background: MarqueeTokens.sub-panel-edge;
+        }
+    }
+
+    // The row's apps, sliding out as the row comes onto the band.
+    sub-area := Rectangle {
+        x: root.sub-x - MarqueeTokens.sub-pad;
+        y: root.top-h;
+        width: root.sub-w + 2 * MarqueeTokens.sub-pad;
+        height: (root.has-side && Tokens.large-text ? side.y - Tokens.space-m : parent.height) - self.y;
+        clip: true;
+        for row[r] in MenuShellState.rows: sub := Fade {
+            property <bool> shown: r == MenuShellState.active-row && MenuShellState.menu-index != root.count;
+            // The app on the line (the focused one, else the first), reported by it.
+            property <length> item-mid;
+            visible: self.shown;
+            to-opacity: self.shown ? 1 : 0;
+            width: parent.width;
+            height: parent.height;
+            Glide {
+                to-x: MarqueeTokens.sub-pad - (sub.shown ? 0 : MarqueeTokens.sub-slide);
+                to-y: root.line-y - sub-area.y - sub.item-mid;
+                duration: Tokens.motion-screen;
+                width: root.sub-w;
+                height: items.preferred-height;
+                items := VerticalLayout {
+                    spacing: MarqueeTokens.item-gap;
+                    for t[i] in row.tiles: SubItem {
+                        property <bool> on-line: i == max(0, MenuShellState.active-col);
+                        fid: "tile-" + r + "-" + i;
+                        data: t;
+                        function report() {
+                            if self.on-line {
+                                sub.item-mid = self.y + self.height / 2;
+                            }
+                        }
+                        init => {
+                            report();
+                        }
+                        changed on-line => {
+                            report();
+                        }
+                        changed y => {
+                            report();
+                        }
+                        changed height => {
+                            report();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Top left: the chips.
+    chips := HorizontalLayout {
+        x: MarqueeTokens.edge;
+        y: MarqueeTokens.edge-top;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: Tokens.space-m;
+        if HomeData.usb: ChipFace {
+            icon: HomeData.usb-icon;
+            text: "USB stick plugged in";
+            ink: root.ink;
+            accessible-role: text;
+            accessible-label: self.text;
+        }
+        if MenuShellState.slot-chips != "": ShellWidget {
+            widget: MenuShellState.slot-chips;
+            ink: root.ink;
+            network-fid: "marquee-network";
+        }
+    }
+
+    // Top right: the big slot and the one under it.
+    clock-col := VerticalLayout {
+        x: parent.width - self.width - MarqueeTokens.edge;
+        y: MarqueeTokens.edge-top;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: Tokens.space-xs;
+        if MenuShellState.slot-main != "": ShellWidget {
+            widget: MenuShellState.slot-main;
+            large: true;
+            right: true;
+            ink: root.ink;
+            network-fid: "marquee-network";
+        }
+        if MenuShellState.slot-under != "": ShellWidget {
+            widget: MenuShellState.slot-under;
+            right: true;
+            ink: root.ink;
+            network-fid: "marquee-network";
+        }
+    }
+
+    // Bottom right: the side slot (small with large text, so the apps keep their room).
+    side := VerticalLayout {
+        x: parent.width - self.width - MarqueeTokens.edge;
+        y: parent.height - self.height - MarqueeTokens.edge-top;
+        width: Tokens.large-text ? self.preferred-width : min(self.preferred-width, parent.width - root.sub-x - root.sub-w - MarqueeTokens.sub-pad - MarqueeTokens.edge - Tokens.space-m);
+        height: self.preferred-height;
+        if root.has-side: ShellWidget {
+            widget: MenuShellState.slot-side;
+            large: !Tokens.large-text;
+            right: true;
+            ink: root.ink;
+            network-fid: "marquee-network";
+        }
+    }
+}

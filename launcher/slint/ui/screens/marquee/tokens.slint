@@ -1,0 +1,69 @@
+// Marquee tokens: a dark stage, a main menu of big words that glides through
+// a fixed highlight band, a sub-menu that slides out beside it, and a
+// backdrop lit in the focused app's colour. Sizes for a 1920-pixel-wide
+// screen (1 rem = 20 px).
+
+import { Tokens } from "../../tokens.slint";
+
+export global MarqueeTokens {
+    out property <float> grow: max(1, Tokens.text-scale * 0.75);
+
+    // The stage: the background, a spotlight in the focused app's colour,
+    // and the app's own picture, large and faint, on the right.
+    out property <color> stage: #0b0d14;
+    out property <length> spot-size: 80 * Tokens.rem;
+    out property <float> spot-opacity: 0.5;
+    // Dark app colours are lifted so the light still shows.
+    out property <float> spot-lift: 0.8;
+    out property <length> art-size: 44 * Tokens.rem;
+    out property <float> art-opacity: 0.14;
+    out property <length> art-right: -6 * Tokens.rem;
+    // The shade over the stage's left side, where the words are.
+    out property <float> shade-left: 0.94;
+    out property <float> shade-mid: 0.7;
+    out property <float> wallpaper-dim: 0.75;
+
+    // The focus line (a share of the height) and the band on it.
+    out property <float> line-at: 0.5;
+    out property <color> band: #f2b53c;
+    out property <color> band-off: #1d2232;
+    out property <color> band-edge: #f2b53c;
+    out property <length> band-edge-width: 0.5 * Tokens.rem;
+    out property <float> band-fade: 0.85;
+
+    // The main menu: big words.
+    out property <length> menu-left: 4 * Tokens.rem;
+    out property <length> menu-width: 26 * Tokens.rem * grow;
+    out property <length> word-size: min(Tokens.font-size-display, 4.6 * Tokens.rem);
+    out property <length> word-pad: 1.2 * Tokens.rem;
+    out property <length> word-gap: 0.4 * Tokens.rem;
+    // The word on the band steps this far towards its apps.
+    out property <length> word-step: 1.2 * Tokens.rem;
+    out property <color> word-on: #1a1206;
+
+    // The sub-menu: the row's apps beside it.
+    out property <length> sub-gap: 3 * Tokens.rem;
+    out property <length> sub-width: 32 * Tokens.rem * grow;
+    out property <length> sub-pad: 1.2 * Tokens.rem;
+    out property <length> sub-slide: 4 * Tokens.rem;
+    out property <color> sub-panel: #161a26d9;
+    out property <color> sub-panel-edge: #2c3346;
+    out property <length> item-pad: 0.8 * Tokens.rem;
+    out property <length> item-gap: 0.4 * Tokens.rem;
+    out property <length> plate-size: 4.4 * Tokens.rem;
+    out property <length> plate-radius: 0.6 * Tokens.rem;
+    out property <length> item-radius: 0.6 * Tokens.rem;
+    out property <color> item-on: #f2b53c;
+    out property <color> item-on-text: #1a1206;
+    out property <color> running: #8fd6b5;
+
+    // Text on the stage.
+    out property <color> text: #ffffff;
+    out property <color> muted: #cfd5e4;
+    out property <color> warning: #ffb4a8;
+    out property <color> chip-fill: #161a26;
+    out property <color> chip-edge: #3a4258;
+
+    out property <length> edge: 3.2 * Tokens.rem;
+    out property <length> edge-top: 2.4 * Tokens.rem;
+}

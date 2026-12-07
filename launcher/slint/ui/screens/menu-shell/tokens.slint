@@ -1,0 +1,21 @@
+// Sizes of the parts the menu shells share (Reactor, Meadow, Marquee):
+// chips, the clock, the weather block and the app plates. Each shell's own
+// colours and layout are in its own tokens.slint.
+
+import { Tokens } from "../../tokens.slint";
+
+export global MenuShellTokens {
+    out property <length> chip-height: 3.2 * Tokens.rem;
+    out property <length> chip-icon: 1.8 * Tokens.rem;
+    out property <length> chip-pad: 1 * Tokens.rem;
+    out property <length> chip-border: max(1px, 0.1 * Tokens.rem);
+    out property <length> weather-icon: 4.6 * Tokens.rem;
+    // The clock is the largest text already; past this it stops growing.
+    out property <length> clock-max: 6.4 * Tokens.rem;
+    out property <length> temperature-max: 3.6 * Tokens.rem;
+    // A monogram's letters and a line symbol, as a share of the plate.
+    out property <float> letters-scale: 0.4;
+    out property <float> symbol-scale: 0.55;
+    // The "Still open" dot.
+    out property <length> running-dot: 0.8 * Tokens.rem;
+}

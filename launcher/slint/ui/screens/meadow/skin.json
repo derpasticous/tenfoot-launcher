@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Meadow",
+  "shell": "meadow",
+  "colors": {
+    "background": "#12306e",
+    "surface": "#0b2456cc",
+    "surfaceStrong": "#0b2456",
+    "text": "#ffffff",
+    "textMuted": "#d4e2fb",
+    "accent": "#7ad957",
+    "onAccent": "#0a2006",
+    "focus": "#ffd23f",
+    "focusInner": "#0b2456",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 1.0, "card": 1.6, "dock": 1.6 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1.06, "shadows": true },
+  "shellTokens": {}
+}
