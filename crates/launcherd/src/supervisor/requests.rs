@@ -252,7 +252,7 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    fn save_config_and_tell(&mut self) {
+    pub(super) fn save_config_and_tell(&mut self) {
         match self.opts.paths.save_config(&self.config) {
             Ok(()) => self.config_changed(ConfigFile::Config),
             Err(e) => self.notice(format!("The settings could not be saved ({e}).")),

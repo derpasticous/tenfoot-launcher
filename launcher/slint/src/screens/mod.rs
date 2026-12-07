@@ -97,6 +97,10 @@ pub struct Shared {
     pub shell_options: launcher_core::config::ShellOptions,
     /// The saved skin each shell comes back with (the daemon's `shellSettings`).
     pub shell_skins: std::collections::BTreeMap<String, launcher_core::skin::SkinV1>,
+    /// Voice to text: the daemon's last `voiceStatus` (`None` before the first).
+    pub voice: Option<launcher_core::protocol::VoiceStatus>,
+    /// "search <words>" said aloud: the app library takes the words when it opens.
+    pub voice_search: std::cell::RefCell<Option<String>>,
 }
 
 impl Shared {

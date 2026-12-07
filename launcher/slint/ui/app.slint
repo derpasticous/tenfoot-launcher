@@ -16,6 +16,7 @@ import { Nav, HomeData } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
+import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { BigClearScreen } from "screens/big-clear/screen.slint";
 import { ReactorScreen } from "screens/reactor/screen.slint";
@@ -31,7 +32,7 @@ import { ButtonsScreen } from "screens/buttons/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData, PackHostData }
+export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData, PackHostData, Voice }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
@@ -40,7 +41,7 @@ export { MenuShellState, MenuShellTokens } from "screens/menu-shell/parts.slint"
 export { ReactorTokens } from "screens/reactor/screen.slint";
 export { MeadowTokens } from "screens/meadow/screen.slint";
 export { MarqueeTokens } from "screens/marquee/screen.slint";
-export { SettingsState, SettingsTokens } from "screens/settings/screen.slint";
+export { SettingsState, SettingsTokens, VoiceSettings } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
 export { SetupState, SetupTokens } from "screens/setup/screen.slint";
@@ -178,6 +179,12 @@ export component AppWindow inherits Window {
         Notice {
             area-width: parent.width;
             area-height: parent.height;
+        }
+
+        // Voice to text: listening (always shown while the microphone is
+        // open), working, and what was heard.
+        VoiceOverlay {
+            area-width: parent.width;
         }
 
         PointerHome {

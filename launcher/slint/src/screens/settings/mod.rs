@@ -11,10 +11,12 @@
 //! the shell's slots (`core::widgets`). Both are stored by the daemon
 //! (`uiSettings`), like the text size.
 //!
-//! Views: "code", "list", "general", "widgets". The start ("") opens the list
+//! Views: "code", "list", "general", "widgets", "voice" (`voice.rs`). The start ("") opens the list
 //! straight away when no code is set yet, as React did; "code-then-themes"
 //! and "code-then-add-app" open the colours screen or the app library once the
 //! code is right (the home screen's Themes and Add an app tiles).
+
+mod voice;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -35,7 +37,7 @@ use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
-pub const VIEWS: &[&str] = &["code", "list", "general", "widgets"];
+pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", voice::VIEW];
 
 const CODE_LENGTH: usize = 4;
 /// The code in offline mode (`--sample`, tests), as the React browser preview.
@@ -211,6 +213,21 @@ impl Settings {
             state(ctx).set_keyboard(value.into());
             ctx.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None });
         }
+    }
+
+    // ----- Voice (voice.rs) -----
+
+    fn open_voice(&mut self, ctx: &mut Ctx) {
+        voice::open(ctx);
+        self.show(ctx, voice::VIEW);
+        ctx.push_back(voice::VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_voice(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(voice::VIEW);
+        self.show(ctx, "list");
+        ctx.focus_item("settings-voice");
     }
 
     // ----- Home screen widgets -----
@@ -526,6 +543,7 @@ impl Screen for Settings {
             "list" => self.show(ctx, "list"),
             GENERAL => self.open_general(ctx),
             WIDGETS_VIEW => self.open_widgets(ctx),
+            voice::VIEW => self.open_voice(ctx),
             "code" => self.show(ctx, "code"),
             // No code set yet (before setup): nothing to protect, open straight away.
             _ if !ctx.shared.offline && ctx.shared.admin_code_hash.is_none() => self.unlock(ctx),
@@ -552,6 +570,9 @@ impl Screen for Settings {
             "settings-general" => self.open_general(ctx),
             "settings-widgets" => self.open_widgets(ctx),
             "settings-back" if state(ctx).get_view() == WIDGETS_VIEW => self.leave_widgets(ctx),
+            "settings-voice" => self.open_voice(ctx),
+            "settings-back" if state(ctx).get_view() == voice::VIEW => self.leave_voice(ctx),
+            _ if item.starts_with("voice-") && voice::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
@@ -572,6 +593,7 @@ impl Screen for Settings {
         match key {
             GENERAL => self.leave_general(ctx),
             WIDGETS_VIEW => self.leave_widgets(ctx),
+            voice::VIEW => self.leave_voice(ctx),
             _ => {}
         }
     }
@@ -626,6 +648,7 @@ impl Screen for Settings {
                 self.checks = Some(items.clone());
                 self.show_shell(ctx);
             }
+            DaemonMessage::VoiceStatus { .. } => voice::show(ctx),
             DaemonMessage::WeatherPlaces { places } => {
                 self.places = places.clone();
                 self.show_town(ctx);

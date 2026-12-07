@@ -6,6 +6,8 @@
 #   npm run dist -- -TestMedia        also make 1080p test videos for spike 0.11 (needs ffmpeg)
 #   npm run dist -- -Zip              also make dist-phase0.zip
 #   npm run dist -- -SkipBuild        collect what is already built
+#   npm run dist -- -Voice            build launcherd with speech recognition (whisper.cpp; needs
+#                                     CMake and libclang named by CMAKE and LIBCLANG_PATH)
 #
 # Layout of dist\:
 #   run-spike.cmd 0.5        one command to run any spike
@@ -17,7 +19,7 @@
 #   RESULTS-TEMPLATE.md      the sheet to fill in
 #   RUNBOOK.md               how to run Phase 0 on the Wyse
 #   tenfoot\                 the installer's stage folder (installer\README.md)
-param([switch]$TestMedia, [switch]$Zip, [switch]$SkipBuild)
+param([switch]$TestMedia, [switch]$Zip, [switch]$SkipBuild, [switch]$Voice)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -52,7 +54,8 @@ if (-not $SkipBuild) {
     }
     Invoke-Step 'Building the Tenfoot page' { npm run --silent build:ui }
     Invoke-Step 'Building Tenfoot, launcherd and launcherctl (release)' {
-        cargo build --release -p tv-launcher -p launcherd
+        if ($Voice) { cargo build --release -p tv-launcher -p launcherd --features launcherd/voice }
+        else { cargo build --release -p tv-launcher -p launcherd }
     }
 }
 

@@ -103,6 +103,12 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
 - *Added on slint-rebuild (7 December 2026):* `config.json` **shellSkins** (`{<shell id>: <skin name>}`) and
   **shellOptions** (`{<shell id>: {<option id>: <value>}}`): each shell keeps its own look, settings and
   widgets; switching shells restores them. Absent = the shells' defaults.
+- *Added on slint-rebuild, owner's request (7 December 2026, voice to text):* `config.json` **voice**
+  `{enabled (default true), microphone?}` (`launcher_core::voice::VoiceSettings`; `microphone` is a capture
+  device's name, absent = automatic: a USB microphone first, then the system's default). The speech model is
+  `voice/<file>` in the config folder (`launcher_core::voice::MODEL`: a pinned URL, SHA-256 and size); it is
+  never bundled and only ever downloaded on request, written as `.part` and renamed only after the size and
+  hash match. Nothing downloaded is ever run.
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -137,13 +143,14 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
 | `uiSettings {onScreenKeyboard?, homeWidgets?}` | *added on slint-rebuild, owner's request (7 December 2026).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
 | `buttons {action: get / set{device, button, to} / reset{device?} / voiceMode{mode}}` | *added on slint-rebuild, owner's request (7 December 2026).* The Buttons screen. `device`: `keyboard`, `xinput-<n>` or `xinput` (every controller); `button`: a `rawPress` button text; `to`: an action or `null` (off). Refusals follow `InputFile::assign`. Answered by `buttons`, and `inputMap` when the keys the UI must leave alone changed |
+| `voice {action: status / start / stop / cancel / download / settings{enabled?, microphone?}}` | *added on slint-rebuild, owner's request (7 December 2026, voice to text).* The daemon owns the microphone (rule 1). `start` opens it (tap mode: it closes after a pause, 6 s of nothing or 15 s; it never stays open otherwise), `stop` closes it and recognizes what was said, `cancel` closes it and drops the sound. `settings`: `microphone: ""` is automatic. Answered by `voice {state}` and `voiceStatus`. The voice button (`input {action: voice / voiceEnd}`) does the same on Home without the UI asking; `voiceEnd` stops in hold mode |
 | `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
 | `wifi {action: scan / connect{ssid, password?} / forget{ssid} / disconnect}` | *added on slint-rebuild, owner's request (7 December 2026).* The network screen. `scan` is answered by `wifiNetworks`, the others by `wifiResult` (plus `network` and `wifiNetworks` when something changed). Runs as a background job, one request at a time (`launcherd/src/network.rs`) |
 
 | Daemon → UI | |
 |---|---|
 | `state {state: {name: booting / home / launching{appId} / app{appIds} / returning}}` | |
-| `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9; *added on slint-rebuild:* **voice** (the voice button pressed) and **voiceEnd** (let go, only with `voiceMode: hold`), sent only while the launcher is in front; nothing consumes them yet |
+| `input {action}` | actions: up, down, left, right, ok, back, home, menu, **rowPrev, rowNext**, playPause, stop, fastForward, rewind, volumeUp, volumeDown, mute, digit0–9; *added on slint-rebuild:* **voice** (the voice button pressed) and **voiceEnd** (let go, only with `voiceMode: hold`), sent only while the launcher is in front; the daemon also starts and stops listening on them (`voice` below) |
 | `usb`, `running {appIds, background}`, `appExited`, `launchFailed {appId, message}`, `configChanged {what}`, `themeReset` | `background`: apps kept open behind Home (Wave 2b; empty until then) |
 | `autolaunch {status}`, `shellMode {status: off / pendingConfirm{secondsLeft, method} / on{method}}`, `selfCheck {items}`, `adminMenu` | features B, D |
 | `notice {message}` | a plain sentence for a short on-screen notice (a failed save, "not built yet") |
@@ -160,6 +167,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `buttons {file, ok, message?}` | *added on slint-rebuild, owner's request (7 December 2026).* The answer to every `buttons` request: `file` is `input.json` as it now is (the defaults, with `message`, when the file could not be used); `ok: false` with `message` when a change was refused or not saved |
 | `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
 | `shellSettings {options, skins}` | *added on slint-rebuild (7 December 2026).* After `ready` and after every theme change |
+| `voice {state: {kind: idle / listening{hold} / recognizing / heard{text} / failed{message}}}` | *added on slint-rebuild, owner's request (7 December 2026).* While `listening` the UI shows "Listening…" on every screen (the microphone is open only then). `heard.text` is what was said, as recognized; the UI decides what it does (a focused text field gets it, otherwise `launcher_core::voice::interpret`). `failed.message` is a plain sentence (no microphone, no model, voice off, nothing heard) |
+| `voiceStatus {status: {enabled, engine, model: missing / downloading{percent} / ready / failed{message}, modelMb, microphones: [{id, name, usb}], microphone?, listeningWith?}}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready`, after every `voice {action: status / settings / download}` and during a download (every 2 %). `engine: false`: this build has no recognizer (`launcherd` feature `voice`) |
 | `themeCodeFiles {folder, files, saved?}` | *added on slint-rebuild (7 December 2026).* The theme-code folder's files; `saved` names the file `exportFile` wrote |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
@@ -190,7 +199,8 @@ tests; tests never run an installer). The folder is found by `setup::find_script
 app's media session are never heard together. Starting one pauses (media) or stops (radio) the other.
 
 **Run-loop seam** (`launcherd/src/ipc/mod.rs`): the pipe servers send `Incoming` (`UiConnected`, `Ui(msg)`,
-`UiDisconnected`, `Ctl {request, reply}`, `Input(Action)` from the input reader, `AdminMenu` after the admin
+`UiDisconnected`, `Ctl {request, reply}`, `Input(Action)` from the input reader, *added on slint-rebuild:*
+`Voice(VoiceEvent)` from the listener, recognition and download threads (`launcherd/src/voice`), `AdminMenu` after the admin
 sequence, `RawPress` during the input test, `JobDone {messages, changed, rescanBrowsers}` from background
 jobs) on one `mpsc` channel to the run loop, which writes to the UI through `UiOutbox`
 (`Sender<DaemonMessage>`). The input reader reads the context (home or app, test on/off) through

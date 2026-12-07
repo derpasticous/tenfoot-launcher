@@ -3,12 +3,13 @@
 // screen, then lists the sections. Rust (src/screens/settings) holds the
 // state; this file only draws it.
 //
-// Views (SettingsState.view): "code", "list", "general", "widgets".
+// Views (SettingsState.view): "code", "list", "general", "widgets", "voice"
+// (voice.slint).
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-keyboard-<tenfoot|system|off>",
 //            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
-//            "settings-widgets", "settings-setup", "settings-close"
+//            "settings-widgets", "settings-voice", "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
 //   general: "settings-back", "general-autolaunch", "general-signin",
 //            "general-text-<1|1.25|1.5>", "general-lite", "general-motion",
@@ -24,8 +25,9 @@ import { Label } from "../../core/widgets.slint";
 import { ChoiceData, ChoiceRow, KeyboardChoiceRow, SectionHeader, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
+import { VoiceSettings, VoiceView } from "voice.slint";
 
-export { SettingsTokens }
+export { SettingsTokens, VoiceSettings }
 
 export struct PlaceData {
     name: string,
@@ -218,8 +220,8 @@ component ShellPanel inherits Panel {
 }
 
 export component SettingsScreen inherits SettingsFrame {
-    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : "Settings";
-    back: SettingsState.view == "general" || SettingsState.view == "widgets";
+    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : SettingsState.view == "voice" ? "Voice" : "Settings";
+    back: SettingsState.view == "general" || SettingsState.view == "widgets" || SettingsState.view == "voice";
     // One key of the number pad: three equal columns, as the React grid,
     // growing with the text so the word keys keep their words.
     property <length> key-cell: (SettingsTokens.column * SettingsTokens.keypad-share * max(1, Tokens.text-scale) - 2 * SettingsTokens.gap-m) / 3;
@@ -419,6 +421,13 @@ export component SettingsScreen inherits SettingsFrame {
         }
 
         SettingsButton {
+            fid: "settings-voice";
+            text: "Voice";
+            hint: "Speak instead of typing; the speech model and the microphone";
+            wide: true;
+        }
+
+        SettingsButton {
             fid: "settings-setup";
             text: "Run setup again";
             hint: "Go through the first-time steps once more";
@@ -551,6 +560,9 @@ export component SettingsScreen inherits SettingsFrame {
 
         if SettingsState.shell != "pending": ShellPanel { }
     }
+
+    // ----- Voice (voice.slint) -----
+    if SettingsState.view == "voice": VoiceView { }
 
     // ----- Home screen widgets -----
     if SettingsState.view == "widgets": VerticalLayout {

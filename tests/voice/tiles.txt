@@ -1,0 +1,15 @@
+# The tiles the voice test matches against: id | name, as on a home screen.
+youtube | YouTube
+netflix | Netflix
+jellyfin | Jellyfin
+plex | Plex
+spotify | Spotify
+kodi | Kodi
+twitch | Twitch
+disney-plus | Disney+
+prime-video | Prime Video
+bbc-iplayer | BBC iPlayer
+steam | Steam
+radio | Radio
+weather | Weather
+add-app | Add an app

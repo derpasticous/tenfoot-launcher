@@ -72,6 +72,9 @@ pub struct Config {
     /// Each shell's own settings (its `shell.json` `options`), by shell id.
     /// A shell or option that is not here uses the default.
     pub shell_options: ShellOptions,
+    /// Voice to text (owner, 7 December 2026): on or off, and the microphone
+    /// chosen in Settings (`launcher_core::voice`).
+    pub voice: crate::voice::VoiceSettings,
 }
 
 /// Shell id -> option id -> value (config.json `shellOptions`).
@@ -278,6 +281,7 @@ impl Default for Config {
             home_widgets: HomeWidgets::new(),
             shell_skins: BTreeMap::new(),
             shell_options: ShellOptions::new(),
+            voice: crate::voice::VoiceSettings::default(),
         }
     }
 }

@@ -23,7 +23,19 @@ launcher-core = { path = "../core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+[features]
+# Voice to text's recognizer, whisper.cpp (MIT), built in. Needs CMake and
+# libclang at build time (docs/STATUS.md "Voice to text"); `npm run dist`
+# turns it on. Without it the daemon says "built without speech recognition".
+voice = ["dep:whisper-rs"]
+
+[dependencies.whisper-rs]
+version = "0.16"
+optional = true
+
 [target.'cfg(windows)'.dependencies]
+# The microphone (WASAPI), opened only while someone talks (voice to text).
+cpal = "0.18"
 windows-sys = { workspace = true, features = [
     "Wdk_System_Threading",
     "Win32_Foundation",

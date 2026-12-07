@@ -1,0 +1,22 @@
+// Sizes of the voice overlay (core/voice/overlay.slint). Derived from the
+// shared tokens; the microphone mark is drawn from rectangles, so it scales
+// with the window and the text size like everything else.
+
+import { Tokens } from "../../tokens.slint";
+
+export global VoiceTokens {
+    // The panel: centred at the top, never wider than this.
+    out property <length> panel-max-width: 56 * Tokens.rem;
+    out property <length> panel-top: 3 * Tokens.rem;
+    out property <length> border-width: 0.2 * Tokens.rem;
+    // The microphone mark in its disc.
+    out property <length> disc: 4.2 * Tokens.rem * min(Tokens.text-scale, 1.5);
+    out property <length> mic-width: 0.3 * self.disc;
+    out property <length> mic-height: 0.48 * self.disc;
+    out property <length> stem-width: 0.07 * self.disc;
+    out property <length> stem-height: 0.14 * self.disc;
+    out property <length> base-width: 0.3 * self.disc;
+    out property <length> base-height: 0.07 * self.disc;
+    // Lines of the hint under the title.
+    out property <length> text-gap: 0.4 * Tokens.rem;
+}

@@ -1,0 +1,99 @@
+// Settings, Voice (view "voice"): voice to text on or off, the speech model
+// (an optional download), and which microphone to use. Rust
+// (src/screens/settings/voice.rs) holds the state from the daemon's
+// `voiceStatus`; this file only draws it.
+//
+// Focus ids: "voice-on", "voice-model", "voice-mic-<auto|0|1|...>",
+// "voice-buttons" (opens Buttons, where hold or tap is chosen).
+
+import { ChoiceData, ChoiceRow, ToggleRow } from "../../core/controls.slint";
+import { SettingsTokens } from "tokens.slint";
+import { SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
+
+export global VoiceSettings {
+    in property <bool> enabled: true;
+    // "missing", "downloading", "ready", "failed", "none" (built without an engine)
+    in property <string> model: "missing";
+    in property <string> model-line;
+    in property <string> model-button: "Download the speech model";
+    in property <[ChoiceData]> microphones;
+    in property <string> microphone: "auto";
+    in property <string> microphone-line;
+}
+
+export component VoiceView inherits VerticalLayout {
+    spacing: SettingsTokens.gap-xl;
+    alignment: start;
+
+    VerticalLayout {
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+        Note {
+            text: "Say what you want instead of typing it: the words go into the box you are typing in, or say “open” and an app name. Everything stays on this computer; nothing is sent over the internet.";
+        }
+
+        ToggleRow {
+            fid: "voice-on";
+            text: "Voice to text";
+            on: VoiceSettings.enabled;
+        }
+    }
+
+    VerticalLayout {
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+        PanelTitle {
+            text: "Speech model";
+        }
+
+        Strong {
+            text: VoiceSettings.model-line;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+
+        if VoiceSettings.model == "missing" || VoiceSettings.model == "failed": SettingsButton {
+            fid: "voice-model";
+            text: VoiceSettings.model-button;
+            hint: "It comes from a fixed address and is checked before it is used.";
+        }
+    }
+
+    VerticalLayout {
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+        PanelTitle {
+            text: "Microphone";
+        }
+
+        if VoiceSettings.microphones.length <= 1: Note {
+            text: "No microphone was found. Plug one in (a USB microphone or a remote with a microphone), then come back here.";
+        }
+        if VoiceSettings.microphones.length > 1: ChoiceRow {
+            text: "Use this microphone";
+            fid-prefix: "voice-mic";
+            choices: VoiceSettings.microphones;
+            value: VoiceSettings.microphone;
+            stack: true;
+        }
+        if VoiceSettings.microphone-line != "": Note {
+            text: VoiceSettings.microphone-line;
+        }
+    }
+
+    VerticalLayout {
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+        PanelTitle {
+            text: "The voice button";
+        }
+
+        SettingsButton {
+            fid: "voice-buttons";
+            text: "Choose the voice button";
+            hint: "On Buttons: which button starts listening, and whether you hold it or press it once";
+            wide: true;
+        }
+    }
+}
