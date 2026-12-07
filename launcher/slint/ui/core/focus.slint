@@ -6,7 +6,7 @@
 // are and draws the ring, which no screen can switch off: it is drawn here,
 // last, on top of the item's own content.
 
-import { Tokens } from "../tokens.slint";
+import { Tokens, FocusStyle } from "../tokens.slint";
 
 export global Focus {
     // The focused item's id (one item is always focused; set by the core).
@@ -37,29 +37,31 @@ export global Diagnostics {
     callback clipped(string);
 }
 
-// The core's focus ring around a parent of the given radius: a dark inner
-// ring, then the thick outline in --color-focus (core.css in the React build).
+// The core's focus mark around a parent of the given radius, in the style
+// Tokens.focus-style chooses: an optional inner line against the item, then
+// the ring `Tokens.focus-gap` away from it (bold: the dark inner ring and the
+// thick outline in --color-focus, core.css in the React build).
 export component FocusRing {
     in property <length> radius;
-    in property <length> ring: Tokens.focus-ring-width;
-    inner := Rectangle {
-        x: -Tokens.focus-inner-width;
-        y: -Tokens.focus-inner-width;
-        width: parent.width + 2 * Tokens.focus-inner-width;
-        height: parent.height + 2 * Tokens.focus-inner-width;
-        border-width: Tokens.focus-inner-width;
-        border-color: Tokens.color-focus-inner;
-        border-radius: root.radius + Tokens.focus-inner-width;
+    in property <length> ring: Tokens.focus-width;
+    if Tokens.focus-inner > 0: inner := Rectangle {
+        x: -Tokens.focus-inner;
+        y: -Tokens.focus-inner;
+        width: parent.width + 2 * Tokens.focus-inner;
+        height: parent.height + 2 * Tokens.focus-inner;
+        border-width: Tokens.focus-inner;
+        border-color: Tokens.focus-inner-color;
+        border-radius: root.radius + Tokens.focus-inner;
     }
 
     ring := Rectangle {
-        x: -(Tokens.focus-ring-offset + root.ring);
-        y: -(Tokens.focus-ring-offset + root.ring);
-        width: parent.width + 2 * (Tokens.focus-ring-offset + root.ring);
-        height: parent.height + 2 * (Tokens.focus-ring-offset + root.ring);
+        x: -(Tokens.focus-gap + root.ring);
+        y: -(Tokens.focus-gap + root.ring);
+        width: parent.width + 2 * (Tokens.focus-gap + root.ring);
+        height: parent.height + 2 * (Tokens.focus-gap + root.ring);
         border-width: root.ring;
-        border-color: Tokens.color-focus;
-        border-radius: root.radius + Tokens.focus-ring-offset + root.ring;
+        border-color: Tokens.focus-color;
+        border-radius: root.radius + Tokens.focus-gap + root.ring;
     }
 }
 
@@ -78,7 +80,8 @@ export component Focusable {
     in property <bool> checked;
     // The ring follows this radius (the item's own corner radius).
     in property <length> radius: Tokens.radius-card;
-    // A shell may ask for a thicker ring, never a thinner one.
+    // A shell may ask for a thicker ring, never a thinner one (the bold
+    // style only: the subtler styles keep one width everywhere).
     in property <length> ring-width: Tokens.focus-ring-width;
     out property <bool> has-focus: fid != "" && Focus.focused == fid;
     out property <bool> has-hover: touch.has-hover;
@@ -123,6 +126,12 @@ export component Focusable {
         }
     }
 
+    // The lift style brightens the focused item a little (no movement).
+    if has-focus && Tokens.focus-brighten > 0: Rectangle {
+        border-radius: root.radius;
+        background: Tokens.color-text.with-alpha(Tokens.focus-brighten);
+    }
+
     // Drawn last: nothing in the item can cover or hide it.
     if has-focus: FocusRing {
         x: 0;
@@ -130,7 +139,7 @@ export component Focusable {
         width: parent.width;
         height: parent.height;
         radius: root.radius;
-        ring: max(Tokens.focus-ring-width, root.ring-width);
+        ring: Tokens.focus-style == FocusStyle.bold ? max(Tokens.focus-ring-width, root.ring-width) : Tokens.focus-width;
     }
 }
 

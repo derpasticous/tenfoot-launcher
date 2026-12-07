@@ -14,7 +14,7 @@ use launcher_core::skin::{HexColor, SkinV1, WallpaperRef};
 use launcher_core::theme::{code, safe_skin, validate_skin};
 use slint::{Color, ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
-use crate::{AppWindow, PackStyle, Tokens, style};
+use crate::{AppWindow, FocusStyle, PackStyle, Tokens, style};
 
 /// The bundled font families (ui/fonts, embedded in tenfoot.exe).
 pub const FONTS: [&str; 2] = ["Atkinson Hyperlegible Next", "Lexend"];
@@ -102,6 +102,40 @@ fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Res
     Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
 }
 
+/// The focus ring needs this contrast with what lies around it (WCAG 2.2
+/// Focus Appearance).
+pub const FOCUS_CONTRAST: f64 = 3.0;
+
+/// The accent focus style's colour: the skin's accent where it keeps 3:1
+/// against the background and the surface laid over it (what lies around a
+/// focused item), otherwise the text colour (at least 7:1 by the skin rules).
+pub fn focus_soft(skin: &SkinV1) -> HexColor {
+    let c = &skin.colors;
+    let over = blend(&c.surface, &c.background);
+    let fits = |bg: &HexColor| c.accent.contrast(bg) >= FOCUS_CONTRAST;
+    if fits(&c.background) && fits(&over) { c.accent.clone() } else { c.text.clone() }
+}
+
+/// A colour with alpha laid over an opaque one.
+fn blend(top: &HexColor, under: &HexColor) -> HexColor {
+    let a = f64::from(color(top).alpha()) / 255.0;
+    let ((r1, g1, b1), (r2, g2, b2)) = (top.rgb(), under.rgb());
+    let mix = |x: u8, y: u8| (f64::from(x) * a + f64::from(y) * (1.0 - a)).round() as u8;
+    let hex = format!("#{:02x}{:02x}{:02x}", mix(r1, r2), mix(g1, g2), mix(b1, b2));
+    HexColor::parse(&hex).unwrap_or_else(|| under.clone())
+}
+
+/// How the core marks the focused item: `--focus-style a|b|c|bold`.
+pub fn parse_focus_style(name: &str) -> Option<FocusStyle> {
+    match name {
+        "a" | "soft" => Some(FocusStyle::Soft),
+        "b" | "lift" => Some(FocusStyle::Lift),
+        "c" | "accent" => Some(FocusStyle::Accent),
+        "bold" => Some(FocusStyle::Bold),
+        _ => None,
+    }
+}
+
 /// Device settings that are not part of the skin (`display` from the daemon).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Display {
@@ -139,6 +173,7 @@ pub fn apply(ui: &AppWindow, look: &Look, assets: Option<&Path>) -> Vec<String> 
     t.set_color_on_accent(color(&c.on_accent));
     t.set_color_focus(color(&c.focus));
     t.set_color_focus_inner(color(&c.focus_inner));
+    t.set_color_focus_soft(color(&focus_soft(skin)));
     t.set_color_scrim(color(&c.scrim));
     t.set_color_warning(color(&c.warning));
     // The shells' scrims take the skin's scrim colour; the default (#00000080)
@@ -320,6 +355,16 @@ mod tests {
             assert!(props.contains_key(must), "ui/tokens.slint has no {must}");
         }
         assert!(checked >= 30, "only {checked} tokens compared");
+    }
+
+    #[test]
+    fn accent_focus_falls_back_to_the_text_colour() {
+        let mut skin = safe_skin("living-room");
+        assert_eq!(focus_soft(&skin), skin.colors.accent, "the default accent keeps 3:1");
+        skin.colors.accent = HexColor::parse("#20264a").expect("colour");
+        assert_eq!(focus_soft(&skin), skin.colors.text);
+        assert_eq!(parse_focus_style("a"), Some(FocusStyle::Soft));
+        assert_eq!(parse_focus_style("x"), None);
     }
 
     #[test]

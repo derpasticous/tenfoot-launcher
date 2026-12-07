@@ -7,13 +7,15 @@
 //!
 //! tenfoot [--setup] [--safe-theme] [--sample] [--shell living-room|big-clear]
 //!         [--skin <skin.json | theme code file>] [--text 1.5] [--lite] [--reduce-motion]
-//!         [--size 1920x1080]
+//!         [--size 1920x1080] [--focus-style a|b|c|bold]
 //!
 //!   --setup        open the setup wizard (launcherd --setup passes it on)
 //!   --safe-theme   the default shell with its own look, always on the
 //!                  software renderer, even in a femtovg build (launcherd adds
 //!                  it after three failed starts in a row)
 //!   --sample       offline mode: the sample data, no daemon (screens, demos)
+//!   --focus-style  the focus mark (prototypes for the owner): a soft ring,
+//!                  b lift, c accent ring, bold the thick yellow (default)
 //!
 //! Environment:
 //!   TV_LAUNCHER_WINDOWED  a 1280x720 window instead of full screen (laptop checks)
@@ -60,6 +62,9 @@ fn args() -> Result<Args, String> {
             "--text" => display.text_scale = value()?.parse().map_err(|_| "--text takes a number such as 1.5")?,
             "--lite" => display.lite = true,
             "--reduce-motion" => display.reduce_motion = true,
+            "--focus-style" => {
+                o.focus_style = skin::parse_focus_style(&value()?).ok_or("--focus-style takes a, b, c or bold")?;
+            }
             "--size" => {
                 let v = value()?;
                 let (w, h) = v.split_once('x').ok_or("--size takes WIDTHxHEIGHT")?;

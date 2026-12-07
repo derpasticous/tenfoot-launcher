@@ -11,6 +11,15 @@
 // in the React build. Use them as `1.2 * Tokens.rem` only inside tokens files;
 // screens use the named sizes below.
 
+// How the core marks the focused item (ui/core/focus.slint). `bold` is
+// today's thick yellow outline and stays the default until the owner picks;
+// it remains as the "Strong focus outline" accessibility choice.
+//   soft:   a thin ring in the text colour, a gap away from the item
+//   lift:   a thin rim hugging the item, the item brightened
+//   accent: a medium ring in the skin's accent (the text colour if that is
+//           under 3:1 on the background)
+export enum FocusStyle { bold, soft, lift, accent }
+
 export global Tokens {
     // One rem: the window width / 96 (set by the core, app.slint).
     in-out property <length> rem: 20px;
@@ -75,6 +84,29 @@ export global Tokens {
     out property <length> focus-ring-width: max(4px, 0.3 * rem);
     out property <length> focus-inner-width: 0.2 * rem;
     out property <length> focus-ring-offset: 0.25 * rem;
+
+    // ----- Focus style (owner, 7 December 2026: a subtler focus; prototypes) -----
+    // Every style keeps WCAG 2.2 Focus Appearance: at least 3:1 against the
+    // unfocused pixels over at least a 2 px perimeter (tests/contract.rs).
+    in property <FocusStyle> focus-style: FocusStyle.bold;
+    // The accent ring's colour: the skin's accent, or the text colour where
+    // the accent is under 3:1 on the background (src/skin.rs).
+    in property <color> color-focus-soft: #e9b872;
+    out property <length> focus-soft-width: max(3px, 0.15 * rem);
+    out property <length> focus-soft-gap: 0.2 * rem;
+    out property <length> focus-lift-width: max(3px, 0.15 * rem);
+    out property <float> focus-lift-brighten: 0.12;
+    out property <length> focus-accent-width: max(4px, 0.2 * rem);
+    out property <length> focus-accent-gap: 0.15 * rem;
+    // What the core draws for the chosen style: an inner line against the
+    // item (width 0 = none), then the ring `focus-gap` away from the item.
+    out property <length> focus-inner: focus-style == FocusStyle.bold ? focus-inner-width : focus-style == FocusStyle.lift ? hairline : 0;
+    out property <color> focus-inner-color: color-focus-inner;
+    out property <length> focus-gap: focus-style == FocusStyle.bold ? focus-ring-offset : focus-style == FocusStyle.soft ? focus-soft-gap : focus-style == FocusStyle.lift ? hairline : focus-accent-gap;
+    out property <length> focus-width: focus-style == FocusStyle.bold ? focus-ring-width : focus-style == FocusStyle.soft ? focus-soft-width : focus-style == FocusStyle.lift ? focus-lift-width : focus-accent-width;
+    out property <color> focus-color: focus-style == FocusStyle.bold ? color-focus : focus-style == FocusStyle.accent ? color-focus-soft : color-text;
+    // Lift only: the text colour laid over the focused item, faintly.
+    out property <float> focus-brighten: focus-style == FocusStyle.lift ? focus-lift-brighten : 0;
 
     // ----- Motion (plan §6.4): 150 ms focus moves, 200 ms screens, <= 6 % growth -----
     in property <bool> lite: false;
