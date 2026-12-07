@@ -801,3 +801,16 @@ code):
    daemon missing or crashing mid-launch; every screen keeps one focused item and no clipped text.
 
 Each writes its results to a file so the same scripts can run on the Wyse later.
+
+## Testing voice to text with generated speech (owner, 7 December 2026)
+
+- A local script makes WAV files of about 50 TV phrases ("open YouTube", "search for cooking shows",
+  "Jellyfin", "go home") with text-to-speech voices the build PC already has (Piper and others), at two
+  speeds, with and without TV noise mixed in. The files go to a gitignored folder: voices on a build PC
+  are not committed, and the public repository holds only the phrase list and the script.
+- The voice test feeds those files to Tenfoot's speech recognition and checks the words and the action. It
+  is skipped with a plain message when the folder is missing. A reference recognizer's results on the same
+  files, where one is installed, give a baseline.
+- Later: the same phrases played through speakers into a real microphone (a cheap voice remote or a phone
+  running Tenfoot's test-remote app), as an occasional end-to-end run.
+- The script reads model files only; it never starts, stops or changes other programs on the PC.
