@@ -6,7 +6,12 @@
 //! - `manifest`: pack.json, its settings and widget slots;
 //! - `load`: compiling the pack against the "@tenfoot" API;
 //! - `bridge`: the core's values into the pack, the pack's clicks to the core;
-//! - `check`: the self-check that runs the contract rules on a pack.
+//! - `check`: the self-check that runs the contract rules on a pack, and
+//!   times its focus moves against the built-in Living Room;
+//! - `ring`: where the core draws the focus ring over a pack;
+//! - `runtime`: the ring following the focus, and the fallback to the
+//!   built-in shell when a pack stops working;
+//! - `failures`: packs that stopped working, remembered until they change.
 //!
 //! The screen itself is `screens::pack` (id "pack"): it builds the pack's
 //! component in `PackHost` (ui/pack-host/on) and turns focus ids into actions.
@@ -14,8 +19,11 @@
 
 pub mod bridge;
 pub mod check;
+pub mod failures;
 pub mod load;
 pub mod manifest;
+pub mod ring;
+pub mod runtime;
 pub mod scan;
 
 use std::cell::RefCell;

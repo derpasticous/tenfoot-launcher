@@ -1,7 +1,8 @@
 """Copies the built-in Living Room screen into a shell pack (spike 0.14).
 
 usage: python port_living_room.py <launcher/slint dir> <pack dir>
-The pack is a copy: the built-in screen is not changed.
+The pack is a copy: the built-in screen is not changed. Every replacement must match exactly
+once, so a change to the built-in screen that the port does not know stops it with a message.
 """
 import pathlib
 import shutil
@@ -28,7 +29,7 @@ screen = screen[head_end:]
 screen = replace(
     screen,
     '''import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
+import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
@@ -36,7 +37,7 @@ import { LivingRoomTokens } from "tokens.slint";
 
 export { LivingRoomTokens }
 ''',
-    '''import { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
+    '''import { Tokens, Focusable, Glide, Fade, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
 import { PackStyle, PartStyle } from "pack-style.slint";
 import { LivingRoomTokens, PackSettings } from "tokens.slint";
 
@@ -51,8 +52,8 @@ screen = (
 // set, here bound to the core's ShellApi: a pack runs no code of its own.
 global LivingRoomState {
     out property <[RowData]> rows: ShellApi.rows;
-    // -1 = the header (Settings), 0.. = a row.
-    out property <int> active-row: ShellApi.focused == "open-settings" ? -1 : ShellApi.last-row;
+    // -1 = the header (Settings, the network chip), 0.. = a row.
+    out property <int> active-row: ShellApi.focused == "open-settings" || ShellApi.focused == "open-network" ? -1 : ShellApi.last-row;
     out property <int> active-col: ShellApi.last-col;
     out property <string> credit: ShellApi.weather-credit;
     out property <string> weather-label: ShellApi.weather-label;
@@ -63,6 +64,7 @@ global LivingRoomState {
     + screen[state_end:]
 )
 screen = replace(screen, '"living-room-settings"', '"open-settings"')
+screen = replace(screen, '"living-room-network"', '"open-network"')
 screen = replace(screen, "export component LivingRoomScreen inherits Rectangle {", "export component Home inherits Rectangle {")
 screen = replace(
     screen,
@@ -82,17 +84,23 @@ screen = replace(
     "                weather := WeatherCard { }\n",
     '                if PackSettings.header-right == "weather": WeatherCard { }\n',
 )
+if "Nav." in screen:
+    raise SystemExit("the screen still uses Nav, which packs cannot reach")
 header = '''// Living Room as a shell pack (spike 0.14): a copy of the built-in screen
 // (launcher/slint/ui/screens/living-room/screen.slint) that reaches the core
 // only through "@tenfoot". Changes from the built-in screen:
 // - LivingRoomState is bound to ShellApi instead of being set from Rust;
-// - the Settings button's id is the API's "open-settings";
+// - the Settings button's id is the API's "open-settings", the network
+//   chip's "open-network";
 // - the core draws the notice (a pack cannot hide it), so the screen's own
 //   notice is gone;
 // - the weather card sits in the "header-right" widget slot;
 // - the pack style sheet (pack-style.slint) is a local copy with nothing set.
+// Like the built-in screen it slides its rows in a Glide and fades its header
+// in a Fade ("@tenfoot"), so fast presses end where slow presses do.
 //
-// Focus ids: "open-settings" and "tile-<row>-<col>" (rows of ShellApi.rows).
+// Focus ids: "open-settings", "open-network" and "tile-<row>-<col>" (rows of
+// ShellApi.rows).
 
 '''
 (dst / "shell.slint").write_text(header + screen, encoding="utf-8", newline="\n")

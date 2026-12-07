@@ -1,0 +1,35 @@
+# release --check-pack, build laptop, 7 Dec 2026 (shell-packs exe 19,654,144 bytes)
+## packs/living-room
+Pack self-check: spikes/0.14-shell-packs/packs/living-room
+  compiled in 23 ms, checked in 6493 ms, 9 items, 47 MB of memory at most
+  speed: a focus move takes 21.1 ms a frame, the built-in Living Room 24.0 ms here (0.88x; at most 2x)
+  warning: spikes\0.14-shell-packs\packs\living-room\shell.slint:244: Property 'spacing' is set to its default value, its binding can be removed
+  warning: spikes\0.14-shell-packs\packs\living-room\shell.slint:691: Property 'spacing' is set to its default value, its binding can be removed
+  PASSED: the pack may be enabled.
+exit 0 in 6752 ms
+## packs/tall-list
+Pack self-check: spikes/0.14-shell-packs/packs/tall-list
+  compiled in 13 ms, checked in 5085 ms, 6 items, 53 MB of memory at most
+  speed: a focus move takes 14.7 ms a frame, the built-in Living Room 19.9 ms here (0.74x; at most 2x)
+  PASSED: the pack may be enabled.
+exit 0 in 5140 ms
+## bad-packs/slow-pictures
+Pack self-check: spikes/0.14-shell-packs/bad-packs/slow-pictures
+  compiled in 9 ms, checked in 25514 ms, 8 items, 38 MB of memory at most
+  speed: a focus move takes 140.5 ms a frame, the built-in Living Room 24.2 ms here (5.80x; at most 2x)
+  FAILED (1 problems): the pack stays off.
+  - speed: a focus move takes 141 ms a frame, the built-in Living Room 24 ms on this machine (5.8x; at most 2x). Full-screen pictures as PNG or JPG at screen size, and `visible: self.opacity > 0` on layers that fade out, help most.
+exit 1 in 25567 ms
+## bad-packs/covers-ring
+Pack self-check: spikes/0.14-shell-packs/bad-packs/covers-ring
+  compiled in 9 ms, checked in 3784 ms, 8 items, 38 MB of memory at most
+  speed: a focus move takes 12.4 ms a frame, the built-in Living Room 20.7 ms here (0.60x; at most 2x)
+  PASSED: the pack may be enabled.
+exit 0 in 3837 ms
+## check limits (a scratch copy of covers-ring with nested repeaters; not committed)
+for i in 1000 { for j in 1000 }: exit 4 -- FAILED: the check needed more than 512 MB of memory, so it was stopped and the pack stays off.
+for i in 1000 { for j in 250 }: exit 3 after 120 s -- FAILED: the check took longer than 120 seconds, so it was stopped and the pack stays off.
+(a single for over 3,000,000 is cut by Slint itself to 0 rows: 'too many to instantiate', limit 2^20)
+## sizes (release)
+default features: 15,157,760 bytes, the same as the base commit 070dd3e built the same way
+--features shell-packs: 19,654,144 bytes (+4,496,384, +29.7 %)

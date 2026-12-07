@@ -2,15 +2,19 @@
 // (launcher/slint/ui/screens/living-room/screen.slint) that reaches the core
 // only through "@tenfoot". Changes from the built-in screen:
 // - LivingRoomState is bound to ShellApi instead of being set from Rust;
-// - the Settings button's id is the API's "open-settings";
+// - the Settings button's id is the API's "open-settings", the network
+//   chip's "open-network";
 // - the core draws the notice (a pack cannot hide it), so the screen's own
 //   notice is gone;
 // - the weather card sits in the "header-right" widget slot;
 // - the pack style sheet (pack-style.slint) is a local copy with nothing set.
+// Like the built-in screen it slides its rows in a Glide and fades its header
+// in a Fade ("@tenfoot"), so fast presses end where slow presses do.
 //
-// Focus ids: "open-settings" and "tile-<row>-<col>" (rows of ShellApi.rows).
+// Focus ids: "open-settings", "open-network" and "tile-<row>-<col>" (rows of
+// ShellApi.rows).
 
-import { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
+import { Tokens, Focusable, Glide, Fade, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
 import { PackStyle, PartStyle } from "pack-style.slint";
 import { LivingRoomTokens, PackSettings } from "tokens.slint";
 
@@ -20,8 +24,8 @@ export { PackSettings }
 // set, here bound to the core's ShellApi: a pack runs no code of its own.
 global LivingRoomState {
     out property <[RowData]> rows: ShellApi.rows;
-    // -1 = the header (Settings), 0.. = a row.
-    out property <int> active-row: ShellApi.focused == "open-settings" ? -1 : ShellApi.last-row;
+    // -1 = the header (Settings, the network chip), 0.. = a row.
+    out property <int> active-row: ShellApi.focused == "open-settings" || ShellApi.focused == "open-network" ? -1 : ShellApi.last-row;
     out property <int> active-col: ShellApi.last-col;
     out property <string> credit: ShellApi.weather-credit;
     out property <string> weather-label: ShellApi.weather-label;
@@ -87,7 +91,8 @@ component BoxedLabel {
 component ChipFace inherits Rectangle {
     in property <image> icon;
     in property <string> text;
-    // Offline: the chip turns the warning colour and the icon is struck through.
+    // No connection or no internet: the chip takes the warning colour (the
+    // offline icon carries its own stroke).
     in property <bool> warning;
     property <PartStyle> css: PackStyle.chip;
     property <color> ink: warning ? Tokens.color-warning : css.set-color ? css.color : Tokens.color-text;
@@ -111,17 +116,6 @@ component ChipFace inherits Rectangle {
                 height: parent.height;
                 source: root.icon;
                 colorize: root.ink;
-            }
-
-            if root.warning: Path {
-                width: parent.width;
-                height: parent.height;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                commands: "M4 3.5l16 17";
-                stroke: root.ink;
-                stroke-width: LivingRoomTokens.off-stroke;
-                stroke-line-cap: round;
             }
         }
 
@@ -581,15 +575,11 @@ component Dock inherits Rectangle {
         width: parent.width - 2 * Tokens.hairline;
         height: parent.height + 2 * LivingRoomTokens.dock-spill;
         clip: true;
-        Rectangle {
-            x: pad-side - Tokens.hairline - slide;
-            y: LivingRoomTokens.dock-spill + tiles-top;
+        Glide {
+            to-x: pad-side - Tokens.hairline - slide;
+            to-y: LivingRoomTokens.dock-spill + tiles-top;
             width: strip.preferred-width;
             height: strip.preferred-height;
-            animate x {
-                duration: Tokens.motion-focus;
-                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-            }
             strip := HorizontalLayout {
                 spacing: LivingRoomTokens.tile-gap;
                 alignment: start;
@@ -649,15 +639,12 @@ export component Home inherits Rectangle {
     }
 
     // The rows come first in the tree, so Home lands on the first tile.
-    Rectangle {
-        x: inset;
-        y: column-top - shift;
+    Glide {
+        to-x: inset;
+        to-y: column-top - shift;
+        duration: Tokens.motion-screen;
         width: parent.width - 2 * inset;
         height: column.preferred-height;
-        animate y {
-            duration: Tokens.motion-screen;
-            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
         column := VerticalLayout {
             spacing: LivingRoomTokens.row-gap;
             alignment: start;
@@ -689,16 +676,12 @@ export component Home inherits Rectangle {
         }
     }
 
-    header := Rectangle {
+    header := Fade {
         x: LivingRoomTokens.edge;
         y: LivingRoomTokens.edge-top;
         width: parent.width - 2 * LivingRoomTokens.edge;
         height: header-h;
-        opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
-        animate opacity {
-            duration: Tokens.motion-screen;
-            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
+        to-opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
         clock-col := VerticalLayout {
             x: 0;
             y: 0;
@@ -764,12 +747,16 @@ export component Home inherits Rectangle {
                     accessible-label: self.text;
                 }
 
-                ChipFace {
-                    icon: HomeData.network-icon;
-                    text: HomeData.online ? "" : "No internet";
-                    warning: !HomeData.online;
-                    accessible-role: text;
-                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
+                // The network chip opens the network screen.
+                Focusable {
+                    fid: "open-network";
+                    label: HomeData.network-label;
+                    radius: net-chip.border-radius;
+                    net-chip := ChipFace {
+                        icon: HomeData.network-icon;
+                        text: HomeData.network-text;
+                        warning: HomeData.network-warning;
+                    }
                 }
 
                 Focusable {

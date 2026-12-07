@@ -27,6 +27,15 @@ fn packs_pass_or_are_refused() {
         if !report.passed() {
             failures.push(format!("{name}: {:?}", report.failures));
         }
+        match report.speed {
+            Some(s) => println!(
+                "speed {name}: {:.1} ms a frame, built-in {:.1} ms ({:.2}x)",
+                s.pack.as_secs_f64() * 1000.0,
+                s.builtin.as_secs_f64() * 1000.0,
+                s.factor()
+            ),
+            None => failures.push(format!("{name}: its focus moves were not timed")),
+        }
         packs::deactivate();
     }
 

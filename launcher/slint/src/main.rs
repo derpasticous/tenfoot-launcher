@@ -3,7 +3,8 @@
 //! It never starts, closes or moves another program (CLAUDE.md rule 1):
 //! choosing a tile only sends `launch` to launcherd over
 //! `\\.\pipe\tv-launcher-ui`. It reads the config folder to draw the home
-//! screen but writes nothing there except the weather cache.
+//! screen but writes nothing there except the weather cache (and, with shell
+//! packs, the list of packs that stopped working).
 //!
 //! tenfoot [--setup] [--safe-theme] [--sample] [--shell living-room|big-clear]
 //!         [--skin <skin.json | theme code file>] [--text 1.5] [--lite] [--reduce-motion]
@@ -167,24 +168,23 @@ fn use_shell_pack(options: &mut Options, packs: PackArgs) {
             (k, value)
         })
         .collect();
-    let started = std::time::Instant::now();
-    match packs::load(&folder, &choices) {
-        Ok(pack) => {
-            println!(
-                "TIMING pack checked in {} ms, compiled in {} ms (load {} ms)",
-                pack.check_time.as_millis(),
-                pack.compile_time.as_millis(),
-                started.elapsed().as_millis()
-            );
-            for w in &pack.warnings {
-                println!("shell pack warning: {w}");
-            }
-            packs::activate(pack);
-            options.shell = Some(packs::SCREEN.into());
-        }
-        Err(problems) => println!("{}", packs::refused(&folder, &problems)),
+    // A pack that stopped working is remembered in the config folder
+    // (packs::failures) and skipped until it changes.
+    if packs::runtime::start(&folder, &choices, packs::failures::store()) {
+        options.shell = Some(packs::SCREEN.into());
     }
 }
+
+/// The notice for a pack that was skipped or did not load (spike 0.14).
+#[cfg(feature = "shell-packs")]
+fn start_notice(app: &app::AppRc) {
+    if let Some(message) = tenfoot_ui::packs::runtime::take_start_notice() {
+        app.borrow_mut().receive(launcher_core::protocol::DaemonMessage::Notice { message });
+    }
+}
+
+#[cfg(not(feature = "shell-packs"))]
+fn start_notice(_app: &app::AppRc) {}
 
 #[cfg(not(feature = "shell-packs"))]
 fn use_shell_pack(_options: &mut Options, packs: PackArgs) {
@@ -225,5 +225,6 @@ fn run(options: Options, size: Option<(u32, u32)>) -> Result<(), slint::Platform
     let app = App::new(ui.clone_strong(), options, link, inbox);
     ui.show()?;
     app.borrow_mut().start();
+    start_notice(&app);
     slint::run_event_loop_until_quit()
 }

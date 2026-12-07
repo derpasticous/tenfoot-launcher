@@ -79,16 +79,20 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
 - **Shell packs (spike 0.14, merged behind the `shell-packs` feature; `spikes/0.14-shell-packs/RESULTS.md`):**
   - A pack is `.slint` code loaded at run time (`--shell-pack <folder>`, about 10–25 ms to compile). The
     focus, Home, Back, the overlays and Lite mode keep working. `--check-pack` passes the two sample
-    packs and refuses all 12 bad ones.
+    packs and refuses the 11 bad packs that still could do harm (three ring tricks now pass: the core ring makes them harmless).
   - On the laptop the feature adds 4.5 MB to the exe and about 15 MB of memory while a pack is shown.
-  - Next, before any shell is built as a pack:
-    - the core draws the focus ring for packs;
-    - a frame-time check;
-    - a fall-back to the built-in shell at run time;
-    - a timeout and memory cap for the check.
-  - The pack's Living Room was ported before the network button and Glide/Fade; port it again.
-  - Packs can't use `Glide`/`Fade` yet (`@tenfoot` must export them).
-  - Needs device test: memory, start time and frame time on the Wyse.
+  - Hardened (second round): the core draws the focus ring over every pack, so a pack cannot hide,
+    cover, fade or recolour it; `@tenfoot` exports `Glide` and `Fade`; `--check-pack` refuses a pack
+    whose focus-move frames take more than 2x the built-in Living Room's (laptop: Living Room pack 0.88x,
+    Tall List 0.74x, a pack with full-screen SVGs 5.8x) and stops at 120 s or 512 MB; a pack that fails
+    to load, panics, stays slow or shows no focusable item switches back to Living Room with a notice,
+    remembered in `shell-pack-failures.json` until the pack changes. The re-ported Living Room pack
+    differs from the built-in by 0 pixels (full, Lite, 1.5x, 6 moves). Tests: `tests/packs.rs`,
+    `tests/packs_runtime.rs`.
+  - Not done: a bound on `for` counts in the scan; a settings screen for packs.
+  - Needs device test: memory, start time and frame time on the Wyse; the 2x speed limit and the
+    run-time limits (100 ms frames for 3 s, 3 s without an item); launcherd restarting Tenfoot after a
+    pack panics in a release build.
 - **Shared controls, keyboard choice, home-screen widgets (7 December 2026; `launcher/slint/README.md`):**
   - `ui/core/controls.slint`: section header, toggle, choice, stepper and text-field rows, all core
     `Focusable`s. Settings, Themes and the setup wizard use them; their text fields ask the core

@@ -1,26 +1,33 @@
 // Tenfoot's shell-pack API, draft 1 (spike 0.14; spikes/0.14-shell-packs/API.md).
 //
 // A shell pack imports everything it may use from "@tenfoot":
-//     import { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
+//     import { Tokens, Focusable, Glide, Fade, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
 // These are the core's own files (tokens, focus, widgets, data), compiled
 // again for the pack; the core copies its live values into them. The core's
 // `Focus` global is not exported: a pack cannot set the focus, choose an item
-// or press Home. It marks items with `Focusable` (which draws the core's ring)
-// and the core does the rest.
+// or press Home. It marks items with `Focusable` and the core does the rest,
+// the focus ring included: the core draws it over the whole pack, at the
+// focused item's place, so no pack can hide, cover, fade or recolour it.
+//
+// A container of Focusables that slides is a `Glide` (to-x, to-y), one that
+// fades a `Fade` (to-opacity), never a Rectangle with `animate x/y/opacity`:
+// the core then measures the items where the motion ends, so fast presses go
+// where slow presses go (launcher/slint/README.md).
 //
 // Focus ids a pack uses (the core acts on them):
 // - "tile-<row>-<col>": the tile at ShellApi.rows[row].tiles[col]; OK opens it;
 // - "row-<row>": a row's entry in a menu; OK moves to its first tile;
 // - "open-settings": opens Settings. Every pack must show it (the self-check
-//   refuses a pack without it), so nobody is locked out of Settings.
+//   refuses a pack without it), so nobody is locked out of Settings;
+// - "open-network": opens the network screen (a network chip; optional).
 // Any other id can be focused but OK does nothing.
 
 import { Tokens } from "../tokens.slint";
-import { Focusable } from "../core/focus.slint";
+import { Focusable, Glide, Fade } from "../core/focus.slint";
 import { Label } from "../core/widgets.slint";
 import { HomeData, TileData, RowData, DayData } from "../core/data.slint";
 
-export { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData }
+export { Tokens, Focusable, Glide, Fade, Label, HomeData, TileData, RowData, DayData }
 
 // What the core tells a pack beyond the shared data. Set by the core only.
 export global ShellApi {

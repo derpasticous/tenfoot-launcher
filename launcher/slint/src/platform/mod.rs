@@ -18,3 +18,25 @@ pub fn trim_memory() {
     #[cfg(windows)]
     windows::trim_working_set();
 }
+
+/// The memory this process has committed, in bytes (the pack self-check's cap).
+#[cfg(feature = "shell-packs")]
+pub fn private_memory() -> Option<usize> {
+    #[cfg(windows)]
+    return windows::private_memory();
+    #[cfg(not(windows))]
+    None
+}
+
+/// A hard cap on this process's committed memory (the pack self-check runs
+/// in a process of its own). False when it could not be set.
+#[cfg(feature = "shell-packs")]
+pub fn cap_memory(bytes: usize) -> bool {
+    #[cfg(windows)]
+    return windows::cap_memory(bytes);
+    #[cfg(not(windows))]
+    {
+        let _ = bytes;
+        false
+    }
+}

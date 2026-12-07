@@ -23,6 +23,9 @@ Times are this laptop's, debug build, one suite at a time.
 | UI stress | `launcher/slint/tests/stress.rs` | random viewers and a random daemon (see below), fast navigation and held keys; prints the software renderer's frame time during a burst | `cargo test -p tenfoot-ui --test stress -- --nocapture` | ~50 s |
 | Races | `launcher/slint/tests/races.rs` | named glitches: Home while an app starts, OK twice, OK on a second tile, `appExited` before `app`, `launchFailed` after `app`, the pipe dropping mid-launch and while an app is in front, the daemon restarting mid-launch, rows removed under the focus, a skin change mid-animation, text size changed deep in Settings, `--setup` with a daemon that never answers, a notice under "Opening …" | `cargo test -p tenfoot-ui --test races` | ~8 s |
 | Soak | `launcher/slint/tests/soak.rs` | 20 000 random steps on one window with the rules checked after each; working set every 1 000 steps; flags memory that keeps growing | `cargo test -p tenfoot-ui --test soak -- --ignored --nocapture` | ~4.5 min, ignored |
+| Shell packs: self-check | `launcher/slint/tests/packs.rs` | the two sample packs pass the pack self-check (the contract rules on a pack, plus the speed check against the built-in Living Room) and every pack in `spikes/0.14-shell-packs/bad-packs/` gets its expected answer (`expected.json`: refused for its own reason, or passed because the core's ring makes its trick harmless) | `cargo test -p tenfoot-ui --features shell-packs --test packs -- --nocapture` | ~9 min (debug) |
+| Shell packs: at run time | `launcher/slint/tests/packs_runtime.rs` | the core's ring shows around the focused item whatever a pack does to its own (covers, fades, hides in some states), in every focus style, full/Lite, 1×/1.5×; a Glide in a pack is measured where it ends and fast presses end where slow ones do; the fallback to Living Room for each trigger (no item, slow frames, a panic, a load error) with the notice, the focus on Living Room's first item and the failure remembered until the pack changes; the Living Room pack against the built-in, pixel by pixel | `cargo test -p tenfoot-ui --features shell-packs --test packs_runtime -- --nocapture` | ~45 s |
+| Shell packs: pictures, timings | `launcher/slint/tests/pack_shots.rs`, `pack_bench.rs` | pictures of the packs next to the built-in shell; compile, first-frame and focus-move timings into `spikes/0.14-shell-packs/results/bench.txt` | `cargo test -p tenfoot-ui --features shell-packs --test pack_shots -- --ignored` (and `--release --test pack_bench -- --ignored --nocapture`) | ignored |
 | Screenshots | `launcher/slint/tests/shots.rs` | every view × full/Lite × 1×/1.5× into `shots/slint/` | `cargo test -p tenfoot-ui --test shots -- --ignored` | ignored |
 | End to end | `scripts/e2e-local.ps1` | the real release `launcherd`, `launcherctl` and `tenfoot.exe` on this PC in laptop-test mode: home, launch → app, Home → home with the app closed, tenfoot.exe killed → restarted, the app killed → home | `powershell -File scripts\e2e-local.ps1` | 5 min with the build, 10 s without (`-NoBuild`) |
 
@@ -148,6 +151,11 @@ controller, and record the results in `docs/STATUS.md`.
 - [ ] Memory: run `tests/soak.rs`'s pattern by hand for an evening (launch, Home, Settings, back) and
       read tenfoot.exe's working set in Task Manager at the start and the end.
 - [ ] Flash drive: free space after install and after a week of use (logs, icons, profiles).
+- [ ] Shell packs (a `shell-packs` build): `tenfoot --check-pack` on each sample pack prints its focus-move
+      frame time against the built-in Living Room; set the speed factor (2× on the laptop) and the
+      run-time limits (frames over 100 ms adding up to 3 s within 20 s; no focusable item for 3 s) from
+      what the Wyse shows; the core's ring follows a growing tile and a sliding row without lag; the
+      fallback notice appears and Living Room takes the remote at once.
 
 **Tiny10 (or LTSC) missing parts**
 - [ ] Every program prints `MISSING: <what>  How to fix: <how>` for what is absent (WebView2, Edge,

@@ -2,7 +2,8 @@
 //! Builds the active pack's component in `PackHost` (ui/pack-host/on), keeps
 //! the pack's `ShellApi` filled and acts on the API's focus ids:
 //! "tile-<row>-<col>" opens a tile, "row-<row>" moves to its first tile,
-//! "open-settings" opens Settings.
+//! "open-settings" opens Settings, "open-network" the network screen.
+//! `packs::runtime` draws the core's ring over the pack and watches it.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -14,11 +15,12 @@ use slint_interpreter::{ComponentInstance, Value};
 
 use super::{Ctx, Screen};
 use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model};
-use crate::packs::{self, bridge, manifest};
+use crate::packs::{self, bridge, manifest, runtime};
 use crate::skin::Look;
 use crate::{AppWindow, PackHostData};
 
 pub const SETTINGS: &str = "open-settings";
+pub const NETWORK: &str = "open-network";
 
 pub fn make() -> Box<dyn Screen> {
     Box::new(PackScreen::default())
@@ -35,7 +37,8 @@ struct Host {
 impl Host {
     fn set(&mut self, property: &'static str, value: Value) {
         if let Some((pack, _)) = &self.mounted
-            && let Err(e) = pack.set_global_property("ShellApi", property, value.clone())
+            && let Some(Err(e)) =
+                runtime::guarded("the shell API", || pack.set_global_property("ShellApi", property, value.clone()))
         {
             println!("shell pack: ShellApi.{property} could not be set ({e})");
         }
@@ -124,10 +127,11 @@ impl PackScreen {
         let weak = ui.as_weak();
         let definition = active.definition.clone();
         let factory = ComponentFactory::new(move |ctx| {
-            let pack = match definition.create_embedded(ctx) {
+            let built = runtime::guarded("building the look", || definition.create_embedded(ctx))?;
+            let pack = match built {
                 Ok(pack) => pack,
                 Err(e) => {
-                    println!("shell pack: the component could not be built ({e})");
+                    runtime::failed(&format!("the look could not be built ({e})"));
                     return None;
                 }
             };
@@ -136,8 +140,10 @@ impl PackScreen {
             if let Some(ui) = weak.upgrade()
                 && let Ok(mut host) = host.try_borrow_mut()
             {
-                host.mount(&ui, pack.clone_strong());
+                runtime::guarded("connecting the look", || host.mount(&ui, pack.clone_strong()))?;
             }
+            // Its items exist now: the ring finds the focused one at the next frame.
+            runtime::value_changed();
             Some(pack)
         });
         ui.global::<PackHostData>().set_factory(factory);
@@ -157,38 +163,48 @@ impl PackScreen {
 
 impl Screen for PackScreen {
     fn enter(&mut self, ctx: &mut Ctx, _view: &str) {
+        runtime::attach(ctx.ui);
         self.ensure_factory(ctx.ui);
         self.show(ctx);
-        let mut host = self.host.borrow_mut();
-        host.set("last-row", Value::Number(0.0));
-        host.set("last-col", Value::Number(0.0));
+        {
+            let mut host = self.host.borrow_mut();
+            host.set("last-row", Value::Number(0.0));
+            host.set("last-col", Value::Number(0.0));
+        }
+        runtime::changed();
     }
 
     fn data_changed(&mut self, ctx: &mut Ctx) {
         self.show(ctx);
+        runtime::changed();
     }
 
     fn skin_changed(&mut self, ctx: &mut Ctx, _look: &Look) {
         // Rows carry tile colours that depend on the skin (plain tiles).
         self.show(ctx);
+        runtime::changed();
     }
 
     fn focus_changed(&mut self, _ctx: &mut Ctx, item: &str) {
-        let mut host = self.host.borrow_mut();
-        host.set("focused", Value::String(item.into()));
-        let (row, col) = position(item).unwrap_or((-1, -1));
-        host.set("focused-row", Value::Number(f64::from(row)));
-        host.set("focused-col", Value::Number(f64::from(col)));
-        if col >= 0 {
-            host.set("last-row", Value::Number(f64::from(row)));
-            host.set("last-col", Value::Number(f64::from(col)));
+        {
+            let mut host = self.host.borrow_mut();
+            host.set("focused", Value::String(item.into()));
+            let (row, col) = position(item).unwrap_or((-1, -1));
+            host.set("focused-row", Value::Number(f64::from(row)));
+            host.set("focused-col", Value::Number(f64::from(col)));
+            if col >= 0 {
+                host.set("last-row", Value::Number(f64::from(row)));
+                host.set("last-col", Value::Number(f64::from(col)));
+            }
         }
+        runtime::focus_changed(item);
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
-        if item == SETTINGS {
-            ctx.open("settings", "");
-            return;
+        match item {
+            SETTINGS => return ctx.open("settings", ""),
+            NETWORK => return ctx.open("network", ""),
+            _ => {}
         }
         match position(item) {
             Some((r, -1)) => ctx.focus_item(&format!("tile-{r}-0")),
