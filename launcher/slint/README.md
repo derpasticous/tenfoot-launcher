@@ -1,0 +1,116 @@
+# Tenfoot UI (Slint)
+
+The launcher's screen as one Rust program, `tenfoot.exe` (package `tenfoot-ui`), built with
+Slint 1.19 on the software renderer. It replaces the Tauri + React UI in `launcher/ui` if the Wyse
+test passes (`docs/decisions.md`). It talks to `launcherd` over `\\.\pipe\tv-launcher-ui` with the
+JSON lines of `launcher_core::protocol` and never touches another program's window (rule 1).
+
+## Layout
+
+```
+launcher/slint/
+  build.rs                    compiles ui/app.slint (with debug info: the focus walk needs it)
+  ui/
+    app.slint                 the window; one `if` line and one export line per screen   [lead-only]
+    tokens.slint              every shared colour, size and duration (tokens.css + skin) [lead-only]
+    core/                     focus, ring, widgets, overlays, data globals               [lead-only]
+    fonts/                    Atkinson Hyperlegible and Lexend (OFL)
+    screens/<id>/             one folder per screen: screen.slint, tokens.slint, pictures
+  src/
+    main.rs                   flags, startup checks (MISSING: ...), window, event loop
+    app.rs                    the core: input, focus, screen stack, daemon messages      [lead-only]
+    core/                     focus, geometry navigation, keys, the element walk         [lead-only]
+    screens/mod.rs            the registry, `Ctx` and the `Screen` trait                  [lead-only]
+    screens/<id_with_underscores>/mod.rs    one folder per screen (Rust side)
+    link/                     the daemon pipe (Windows), the offline link for samples and tests
+    platform/                 Windows-only code (the only `unsafe`, each block with SAFETY)
+    skin.rs style.rs icons.rs data.rs       skins, theme packs, drawn icons, tiles and weather
+  tests/
+    contract.rs               the shell contract test (runs under `cargo test`)
+    shots.rs                  screenshots (ignored by default)
+    common/                   the headless harness both share
+```
+
+Files marked lead-only are shared by every screen: a Wave 2 agent reports the change it needs and
+the lead makes it between waves.
+
+## How a screen plugs in
+
+A screen with id `my-screen` owns exactly two folders:
+
+- `ui/screens/my-screen/`
+  - `tokens.slint` exports `global MyScreenTokens`: the screen's own sizes and colours (the only
+    file in the folder that may contain literal px, ms or colours; `scripts/check_tokens.py` fails
+    otherwise). Derive from `Tokens` where you can (`Tokens.rem`, `Tokens.text-scale`).
+  - `screen.slint` exports `MyScreenScreen` and `global MyScreenState` (the values Rust sets).
+    Re-export `MyScreenTokens` from it.
+- `src/screens/my_screen/mod.rs` with `pub fn make() -> Box<dyn Screen>` (and `pub const VIEWS`
+  when the screen has more than one view).
+
+The lead then adds one line to each of:
+
+- `REGISTRY` in `src/screens/mod.rs` (`id`, `home`, `views`, `make`) and `pub mod my_screen;`;
+- `ui/app.slint`: `import { MyScreenScreen, MyScreenState, MyScreenTokens } from "screens/my-screen/screen.slint";`,
+  `export { MyScreenState, MyScreenTokens } from ...;` and
+  `if Nav.screen == "my-screen": MyScreenScreen { width: parent.width; height: parent.height; }`.
+
+The contract test and the screenshots then cover every view in `views` automatically.
+
+### Rules for screen.slint
+
+- Everything the viewer can choose is a `Focusable` (or `Button` / `ListButton`, which inherit it)
+  from `ui/core/focus.slint`, with a `fid` unique on the screen and a `label` for screen readers
+  (plus `description`, `checkable`, `checked` where they apply). The core finds them by walking the
+  window; there is nothing to register.
+- Never draw a focus ring, never set `Focus.focused`, never add a FocusScope or key handler: the
+  core owns the keys, the focus and the ring. Use `has-focus` only to restyle the item itself.
+- Put no `accessible-role` on containers around a Focusable (screen readers find the items as the
+  first accessible elements under the window).
+- Text that can grow goes in `Label` (core/widgets.slint) so the 1.5× clipped-text check sees it.
+- Every non-home screen uses `ScreenFrame` as its root: the core scrolls it so the focused item is
+  always on screen. Home screens keep their own focus in view.
+- Only `x`, `y`, `opacity` and `transform-scale-x/-y` may be animated, with `Tokens.motion-focus`
+  or `Tokens.motion-screen` (zero with reduced motion). The contract test fails on anything else.
+- Colours, sizes and durations come from `Tokens` or your own `tokens.slint`.
+
+### Rules for mod.rs
+
+- Implement what you need of `Screen`: `enter(view)`, `leave`, `select(id)` (OK or a click),
+  `focus_changed(id)`, `back(key)`, `action` (digits, media keys, rowPrev/rowNext when not used for
+  movement), `message` (daemon messages), `skin_changed`, `data_changed`.
+- Act only through `Ctx`: `send` (to the daemon), `setup` (a setup request; returns its id),
+  `open`/`close`/`home`, `focus_item(id)`, `push_back(key)`/`pop_back(key)` for a sub-view that
+  takes Back (the most deeply nested runs first), `notice(text)`, `open_tile`.
+- Home always goes to the home screen's first item; a screen cannot stop it.
+
+## Running
+
+```
+cargo run -p tenfoot-ui -- --sample                 # sample tiles, no daemon, full screen
+TV_LAUNCHER_WINDOWED=1 cargo run -p tenfoot-ui -- --sample --shell big-clear --text 1.5 --lite
+cargo run -p tenfoot-ui -- --setup                  # open the setup wizard first
+cargo run -p tenfoot-ui -- --safe-theme             # the plain built-in look
+cargo build -p tenfoot-ui --release --no-default-features --features femtovg   # GPU renderer
+```
+
+Flags: `--sample`, `--setup`, `--safe-theme`, `--shell <id>`, `--skin <folder|skin.json|TVL1-code>`,
+`--text <scale>`, `--lite`, `--reduce-motion`, `--size <w>x<h>`. Without `--sample` it connects to
+`launcherd` and reconnects every second; the daemon on this laptop only runs with
+`TV_LAUNCHER_LAPTOP_TEST=1`, `TV_LAUNCHER_WINDOWED=1` and a temporary `TV_LAUNCHER_CONFIG`.
+
+## Testing
+
+```
+cargo test -p tenfoot-ui                                    # unit tests and the contract test
+cargo test -p tenfoot-ui --test contract                    # the contract test alone
+cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
+TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
+python scripts/check_tokens.py launcher/slint
+```
+
+The contract test and the screenshots run headless on Slint's testing backend with the software
+renderer and the real fonts, with a mocked clock. Input is driven from inside the program (the
+core's entry points and window events dispatched to the app's own window); nothing is sent to the
+desktop. Screenshots are 1920×1080: every view × {full, Lite} × {1×, 1.5× text}. Compare them with
+the React pictures in `shots-react-ref/`. Results on this laptop are a baseline only: nothing works
+until it has run on the Wyse.
