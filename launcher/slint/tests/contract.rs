@@ -3,8 +3,10 @@
 //!
 //! - every item can be reached with the arrows, and exactly one item is
 //!   focused (with exactly one ring) after every key;
-//! - the ring is at least 4 px wide and the focused item is on screen;
-//! - Home goes to the home screen's first item and tells the daemon `home`;
+//! - the ring is at least 4 px wide and the focused item is on screen (in the
+//!   setup wizard: wholly inside its scrolling body);
+//! - Home goes to the home screen's first item and tells the daemon `home`
+//!   (in the setup wizard: its list of steps, with the first item focused);
 //! - no text is clipped at 1.5× text size;
 //! - Lite animates only position, scale and opacity;
 //! - the mouse rules: hover focuses, click opens, right-click is Back, the
@@ -29,7 +31,7 @@ use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
-use tenfoot_ui::{Diagnostics, Focus, Tokens};
+use tenfoot_ui::{Diagnostics, Focus, SetupState, Tokens};
 
 const ARROWS: [Action; 4] = [Action::Up, Action::Down, Action::Left, Action::Right];
 
@@ -49,6 +51,13 @@ fn shell_contract() {
             common::show(&app, screen, view, common::display(lite, 1.0));
             check_view(&app, &name, screen, view, lite, &mut failures);
         }
+    }
+    // Large text in the setup wizard, whose body scrolls between a fixed
+    // header and footer: every item still reachable and wholly in view.
+    for (screen, view) in common::views().into_iter().filter(|(s, _)| *s == SETUP) {
+        let name = format!("{} (1.5x)", common::label(screen, view));
+        common::show(&app, screen, view, common::display(false, 1.5));
+        check_view(&app, &name, screen, view, false, &mut failures);
     }
     for (screen, view) in common::views() {
         no_clipped_text(&app, screen, view, &mut failures);
@@ -106,6 +115,23 @@ fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>) {
     if !(0.0..=w).contains(&cx) || !(0.0..=h).contains(&cy) {
         failures.push(format!("{name}: the focused item {focused} is off screen {when}"));
     }
+    // The setup wizard scrolls its own body between a fixed header and
+    // footer: an item in the body must be wholly inside it.
+    if a.current_screen() == SETUP
+        && !setup_footer(&focused)
+        && let Some(body) = ElementHandle::find_by_element_id(a.ui(), "SetupScreen::body").next()
+    {
+        let top = body.absolute_position().y;
+        let bottom = top + body.size().height;
+        if item.rect.y < top - 1.0 || item.rect.y + item.rect.height > bottom + 1.0 {
+            failures.push(format!("{name}: {focused} is cut off by the setup wizard's scrolling body {when}"));
+        }
+    }
+}
+
+/// The setup wizard's footer buttons (outside its scrolling body).
+fn setup_footer(id: &str) -> bool {
+    id == "overview-leave" || ["-next", "-skip", "-back"].iter().any(|end| id.ends_with(end))
 }
 
 /// Every item can be reached with the arrows from the first one.
@@ -160,10 +186,11 @@ fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut 
     if !used {
         failures.push(format!("{name}: the Home key was not used"));
     }
-    // The one exception: in the setup wizard Home opens its step list
-    // (`Screen::home`) and the wizard stays open. One item is still focused.
-    if screen == SETUP && app.borrow().current_screen() == SETUP {
-        one_focus(app, name, "after Home in the setup wizard", failures);
+    // The one exception: in the setup wizard Home opens its list of steps
+    // (`Screen::home`, React's onHome) with the focus on its first item; the
+    // wizard stays open and the daemon hears nothing.
+    if screen == SETUP {
+        setup_home(app, name, before, failures);
         return;
     }
     let a = app.borrow();
@@ -177,6 +204,29 @@ fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut 
     let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
     if after != before + 1 {
         failures.push(format!("{name}: Home did not tell the daemon"));
+    }
+}
+
+/// Home in the setup wizard: the list of steps, its first item focused.
+fn setup_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<String>) {
+    one_focus(app, name, "after Home in the setup wizard", failures);
+    let a = app.borrow();
+    if a.current_screen() != SETUP {
+        failures.push(format!("{name}: Home closed the setup wizard (it opens the list of steps)"));
+        return;
+    }
+    let view = a.ui().global::<SetupState>().get_view();
+    if view != "overview" {
+        failures.push(format!("{name}: Home in the setup wizard showed {view:?}, not the list of steps"));
+    }
+    let first = a.items().first().map(|i| i.id.clone());
+    if a.focused().as_deref() != Some("overview-continue") || a.focused() != first {
+        failures
+            .push(format!("{name}: Home in the setup wizard focused {:?}, not the first item {first:?}", a.focused()));
+    }
+    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
+    if after != before {
+        failures.push(format!("{name}: Home in the setup wizard told the daemon `home`"));
     }
 }
 

@@ -15,7 +15,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { HomeData, TileData, RowData, DayData } from "../../core/data.slint";
+import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "tokens.slint";
 
@@ -632,6 +632,10 @@ export component LivingRoomScreen inherits Rectangle {
     property <bool> fitted: overflow > 0 && column-top - overflow < LivingRoomTokens.edge-top + header-h + margin;
     property <bool> browsing: LivingRoomState.active-row > 0 || fitted;
     background: Tokens.color-background;
+    // The notice sits above the first dock here, so the core's overlay stays hidden.
+    init => {
+        Nav.notice-in-screen = true;
+    }
     if Tokens.has-wallpaper: Image {
         width: parent.width;
         height: parent.height;
@@ -792,6 +796,50 @@ export component LivingRoomScreen inherits Rectangle {
             HorizontalLayout {
                 alignment: end;
                 weather := WeatherCard { }
+            }
+        }
+    }
+
+    // A message from the launcher ("YouTube did not open."), just above the
+    // first dock where the eye already is (React's .lr-notice). Always there,
+    // empty when quiet, so screen readers announce new text; it fades in.
+    notice := Rectangle {
+        property <bool> open: Nav.notice != "";
+        width: min(LivingRoomTokens.notice-max-width, notice-row.preferred-width);
+        height: notice-row.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: column-top - self.height - Tokens.space-m;
+        border-radius: Tokens.radius-card;
+        border-width: Tokens.focus-ring-width;
+        border-color: Tokens.color-warning;
+        background: Tokens.color-surface-strong;
+        opacity: self.open ? 1 : 0;
+        animate opacity {
+            duration: Tokens.motion-screen;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        accessible-role: text;
+        accessible-label: Nav.notice;
+        accessible-live-region: polite;
+        notice-row := HorizontalLayout {
+            padding-top: Tokens.space-m;
+            padding-bottom: Tokens.space-m;
+            padding-left: Tokens.space-l;
+            padding-right: Tokens.space-l;
+            spacing: Tokens.space-m;
+            Image {
+                width: LivingRoomTokens.notice-icon;
+                height: LivingRoomTokens.notice-icon;
+                y: (parent.height - self.height) / 2;
+                source: HomeData.warning-icon;
+                colorize: Tokens.color-warning;
+            }
+
+            Label {
+                text: Nav.notice;
+                vertical-alignment: center;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
             }
         }
     }

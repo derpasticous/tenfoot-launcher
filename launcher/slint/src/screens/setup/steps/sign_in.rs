@@ -300,6 +300,24 @@ impl Step for SignIn {
         self.type_char(char::from(b'0' + digit));
     }
 
+    /// A real keyboard types letters and . : - / while the keyboard shows;
+    /// Backspace (with the address field focused) deletes.
+    fn text(&mut self, _w: &mut Wiz, text: &str) {
+        if self.jellyfin.phase != JfPhase::Typing {
+            return;
+        }
+        if text == crate::screens::BACKSPACE {
+            self.jellyfin.typed.pop();
+            return;
+        }
+        let mut chars = text.chars().map(|c| c.to_ascii_lowercase());
+        if let (Some(ch), None) = (chars.next(), chars.next())
+            && TYPABLE.contains(ch)
+        {
+            self.type_char(ch);
+        }
+    }
+
     fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
         match request {
             SetupRequest::JellyfinDiscover if self.jellyfin.phase == JfPhase::Searching => {

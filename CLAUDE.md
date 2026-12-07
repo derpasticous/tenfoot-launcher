@@ -97,6 +97,16 @@ Rust; the thermo-nuclear review reports on both. The design direction written by
 disagreements. `heydamir/unslop` only for a screen that still looks generic. `create-verification-skill`
 once, when the daemon reports its state (Phase 1).
 
+Added for the Rust/Slint build (owner, 7 December 2026; sources in `.claude/skills/SOURCES.md`):
+- `slint` (Slint's own skill, installed per machine) for every `.slint` change.
+- `rust-best-practices` for Rust code; Clippy still has the last word.
+- `systematic-debugging` before any bug fix: root cause first.
+- `verification-before-completion` before claiming anything works (it complements rule 6; it doesn't replace
+  the Wyse test).
+- `test-driven-development` for bug fixes: a failing regression test first.
+- `property-based-testing` (Trail of Bits, installed per machine) for proptest suites.
+- `desktop-a11y-testing-coach` (on request) for planning the Narrator/NVDA checks of the screen-reader gate.
+
 ## Repository
 
 - Repository: `https://github.com/qfertig/tenfoot-launcher` (public: Tenfoot is open source and for anyone; no personal details in the repository). The owner asked for a

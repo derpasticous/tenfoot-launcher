@@ -558,3 +558,80 @@ Glow and orb effects become static images in Lite mode.
   Big & Clear, Add an app, icons and themes, and the shell contract test (Playwright cannot drive Slint;
   the test moves to Slint's own testing API). Streaming sites still open in real browsers (rule 2).
   Without WebView2, no screen needs it any more.
+
+## On-screen keyboard and a subtler focus (owner, 7 December 2026)
+
+- **Tenfoot's own on-screen keyboard,** built once in the core (`launcher/slint/ui/core/keyboard.slint`) and used
+  by every text field (Wi-Fi password, Jellyfin address, weather town, theme code). Remote first: QWERTY,
+  Shift and Caps, symbols, Space, Backspace, Done, "Show password".
+- **The keyboard is a choice:** Tenfoot's keyboard, the system's on-screen keyboard, or none (a physical
+  keyboard and trackpad, as some people use). A new config field, `onScreenKeyboard: tenfoot | system | off`,
+  is chosen in the setup wizard and in Settings. Either place is reachable by remote, so a keyboard turned off by
+  mistake can be turned back on without one. A physical keyboard always types into the focused field.
+  Opening the system keyboard is the daemon's job (rule 1), behind a platform trait. "System" means the
+  Windows on-screen keyboard on Windows. On Linux it means whatever keyboard the person
+  installs (Maliit, Squeekboard, Onboard and so on), set by a command in the config. Linux covers both later
+  forms: the Debian appliance, and Tenfoot as an ordinary program on someone's existing Linux desktop. Only the Windows side is
+  built now (CLAUDE.md: no Linux versions yet). Light first: nothing extra runs while the keyboard is closed.
+- **A subtler focus indicator:** the owner finds the thick yellow ring on every item too strong. The focus
+  stays unmistakable from across the room (WCAG 2.2 Focus Appearance: at least 3:1 against the unfocused
+  state and the neighbouring colours, at least a 2 px perimeter), but it gets a quieter default. The bold yellow
+  ring stays as an accessibility option ("Strong focus outline"). This overrides PRODUCT.md's "the thick
+  yellow focus outline stays in the default shell"; that line and DESIGN.md are updated once the owner
+  picks a style from the prototypes.
+
+## Tenfoot as an ordinary Linux program (owner, 7 December 2026)
+
+Besides the Debian appliance (boots straight into Tenfoot), Tenfoot is meant to run eventually as an ordinary
+program on an existing Linux desktop, for people who don't want the whole appliance. Keep the `platform`
+seams general enough for both: the daemon must not assume it owns the session, and features such as the
+system keyboard, autolaunch and the shell are per platform. Not built now (CLAUDE.md: Windows first). Note for
+the licence question: as a normal desktop program on Linux it falls under Slint's Royalty-free 2.0 "desktop"
+case, like the Windows build. Only the appliance raises the "embedded" question.
+
+## Voice to text (owner, 7 December 2026)
+
+The owner wants speech typing wherever text is typed. It plugs into the same text-entry path as the
+on-screen keyboard: a microphone key on Tenfoot's keyboard, and a remote's voice button if it has one.
+- **Choice, like the keyboard:** Tenfoot's own (offline, on the device), the system's (Windows voice
+  typing; on Linux whatever the person installs), or off.
+- **Light first:** nothing listens or stays loaded while no one is speaking. The recogniser and its model
+  load only while the microphone key is held or on, and unload afterwards. The model is an optional
+  download in setup, because the Wyse's flash drive is small.
+- **Candidates for "Tenfoot's own":** Vosk (Apache-2.0; small models of about 40–50 MB, fast enough for
+  weak CPUs) as the default, and whisper.cpp (MIT; more accurate, heavier) for stronger machines. Both are
+  permissive, which fits Tenfoot's licence. To be measured on the Wyse before choosing.
+- **Privacy:** offline by default; no audio leaves the device. Listening is always visible on screen.
+- **Owner (rule 1):** the daemon owns the microphone and the recogniser, possibly as a helper started only
+  while listening; the UI only shows state and receives text.
+- Needs a microphone: a remote with a voice button, a USB microphone or a webcam. It must be tested with the
+  real remote.
+- Built after the keyboard lands.
+
+## Shells that feel different, not recolours (owner, 7 December 2026)
+
+The owner's words: an earlier attempt "only changed the colours". Themes must feel like new shells, with
+their own layout, navigation, movement and pictures, while behaviour stays the same (input rule, Home always
+wins, one item focused). Moved forward from Phase 2 into the Slint rebuild:
+- **Reactor** (original-Xbox era, brief §2): dark green-black, glowing translucent green panels, chunky
+  rounded menu blades that slide in from the side, an orb. The orb moves only around input and settles
+  within seconds (nothing runs when nothing changes); Lite shows it still.
+- **Meadow** (Windows XP era, brief §2): an original rolling-hills wallpaper, glossy blue and green bars,
+  a start-panel-style app list, rounded bubbly buttons.
+- **New: a media-centre shell (XBMC era):** a large horizontal or vertical main menu of words (Watch,
+  Music, Pictures, Apps, Settings), big readable type, a sub-menu sliding out for the focused entry, and a
+  full-screen backdrop that changes with the focus. Working name **Marquee**; the owner may rename it.
+- **Originality (PRODUCT.md):** inspired by those eras, never copies. No Xbox, Microsoft, Windows, XBMC or
+  Kodi logos, names, fonts, sounds or wallpapers (no Bliss photo, no Tahoma or Xbox fonts). Bundled open
+  fonts and original art only.
+- **Each shell is tested like the others:** the contract test, behaviour tests (launch, return, Home,
+  notices, still open), the random-input and fast-navigation tests, 1.5× text, Lite mode, and Impeccable's
+  `critique` plus `better-accessibility` on its screenshots.
+
+## Custom style import and export (owner, 7 December 2026)
+
+People can share their own look: a theme pack (skin, the restricted `pack.css` style sheet, pictures, icons)
+can be exported to a file and imported from a file or a USB stick in Themes, alongside `TVL1-` codes.
+Free-form CSS can't drive a Slint UI, so "custom CSS" means the `pack.css` subset (spike 0.13): named parts,
+an allow-list of properties, and a plain refusal message for anything else. The focus indicator can never be
+changed by a pack. Imported packs are checked before they apply: size limits, no `..` paths, valid pictures.

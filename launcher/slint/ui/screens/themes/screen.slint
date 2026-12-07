@@ -11,7 +11,7 @@
 // "themes-import".
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
+import { Focusable, TextField } from "../../core/focus.slint";
 import { ScreenFrame, Label } from "../../core/widgets.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
@@ -673,7 +673,8 @@ export component ThemesScreen inherits ScreenFrame {
                 color: Tokens.color-text-muted;
             }
 
-            Focusable {
+            // Typed with a real keyboard while it has the focus; OK pastes.
+            TextField {
                 fid: "themes-code-input";
                 label: ThemesState.pasted == "" ? "Theme code from someone else. Empty: press OK to paste a code." : "Theme code from someone else: " + ThemesState.pasted;
                 radius: Tokens.radius-card;

@@ -6,8 +6,7 @@
 //! to the daemon as `theme {save, reset, shell, export, import}` and comes back
 //! as `skin`, `themeCode` or `themeError` (docs/contracts.md §4). The daemon
 //! writes the files (CLAUDE.md rule 1). In offline mode (`--sample`, tests)
-//! there is no daemon: the screen answers itself with the same rules, as the
-//! React mock adapter did, and the real look stays as it is.
+//! the offline link answers in its place (src/link/offline.rs).
 //!
 //! Views: "" (the top), "colours" (the colour editor), "share" (theme codes).
 
@@ -18,12 +17,13 @@ mod tests;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use launcher_core::protocol::{DaemonMessage, ThemeRequest, UiMessage};
-use launcher_core::skin::{SkinV1, WallpaperRef};
-use launcher_core::theme::{code, default_skin, find_shell, safe_skin, shells, validate_skin};
+use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
+use launcher_core::skin::SkinV1;
+use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use super::{Ctx, Screen};
+use crate::core::input::digit_of;
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
 use crate::{PreviewLook, RoleItem, RoleRow, ShellCard, ThemesState, Tokens};
@@ -34,6 +34,9 @@ pub const VIEWS: &[&str] = &["", "colours", "share"];
 const STEP: f64 = 0.05;
 /// The text size buttons: focus id suffix and scale.
 const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
+
+/// The theme code box (a text field).
+const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
 const RESET: &str = "The colours are back to the look's own.";
@@ -88,8 +91,8 @@ struct Themes {
     pending: Option<Pending>,
     paste_requests: i32,
     copy_requests: i32,
-    /// Offline mode: what was "saved" (there is no daemon to keep it).
-    offline_saved: Option<SkinV1>,
+    /// The focused item (the code box takes typing while it has the focus).
+    focused: String,
     /// Wallpapers by reference, loaded once (`None`: not on this computer).
     pictures: HashMap<String, Option<Image>>,
 }
@@ -97,11 +100,6 @@ struct Themes {
 impl Themes {
     /// The look in use.
     fn active(&self, ctx: &Ctx) -> SkinV1 {
-        if ctx.shared.offline
-            && let Some(saved) = &self.offline_saved
-        {
-            return saved.clone();
-        }
         match &ctx.shared.look {
             Some(look) => look.skin.clone(),
             None => safe_skin(&ctx.shared.home),
@@ -257,28 +255,11 @@ impl Themes {
 
     fn save(&mut self, ctx: &mut Ctx) {
         let skin = named(self.shown(ctx));
-        if ctx.shared.offline {
-            match validate_skin(&skin) {
-                Ok(()) => {
-                    self.offline_saved = Some(skin);
-                    self.draft = None;
-                    self.say(SAVED, false);
-                }
-                Err(p) => self.say(format!("This theme cannot be used: {}.", p.join("; ")), true),
-            }
-            return;
-        }
         self.pending = Some(Pending::Save);
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
     fn reset(&mut self, ctx: &mut Ctx) {
-        if ctx.shared.offline {
-            self.offline_saved = Some(safe_skin(&self.active(ctx).shell));
-            self.draft = None;
-            self.say(RESET, false);
-            return;
-        }
         self.pending = Some(Pending::Reset);
         ctx.send(UiMessage::Theme(ThemeRequest::Reset));
     }
@@ -289,23 +270,12 @@ impl Themes {
             self.say(format!("{} is already in use.", shell_name(shell)), false);
             return;
         }
-        if ctx.shared.offline {
-            self.say(NEW_LOOK, false);
-            return;
-        }
         self.pending = Some(Pending::Shell);
         ctx.send(UiMessage::Theme(ThemeRequest::Shell { shell: shell.into() }));
     }
 
     // The daemon exports the saved skin: changes not saved yet are not in the code.
     fn export(&mut self, ctx: &mut Ctx) {
-        if ctx.shared.offline {
-            match code::encode(&self.active(ctx), None) {
-                Ok(c) => self.show_code(ctx, &c),
-                Err(e) => self.share_say(ctx, &e.message(), true),
-            }
-            return;
-        }
         self.pending = Some(Pending::Export);
         ctx.send(UiMessage::Theme(ThemeRequest::Export));
     }
@@ -319,24 +289,6 @@ impl Themes {
         let pasted = ctx.ui.global::<ThemesState>().get_pasted().trim().to_string();
         if pasted.is_empty() {
             self.share_say(ctx, "Paste a theme code into the box first.", true);
-            return;
-        }
-        if ctx.shared.offline {
-            match code::decode(&pasted) {
-                Ok(payload) => {
-                    let mut text = format!("This code has the theme \"{}\".", payload.skin.name);
-                    if matches!(payload.skin.wallpaper.parse_ref(), Some(WallpaperRef::Pack(_))) {
-                        text.push_str(
-                            " Its picture comes with a theme pack, so a built-in picture is shown until the pack is added.",
-                        );
-                    }
-                    self.draft = Some(payload.skin);
-                    self.save(ctx);
-                    let saved = self.message.as_ref().map(|m| m.0.clone()).unwrap_or_default();
-                    self.share_say(ctx, &format!("{text} {saved}"), false);
-                }
-                Err(e) => self.share_say(ctx, &e.message(), true),
-            }
             return;
         }
         self.pending = Some(Pending::Import);
@@ -418,7 +370,7 @@ impl Screen for Themes {
                 ctx.ui.global::<ThemesState>().set_copy_request(self.copy_requests);
                 self.share_say(ctx, "The code is copied.", false);
             }
-            "themes-paste" | "themes-code-input" => {
+            "themes-paste" | CODE_BOX => {
                 self.paste_requests += 1;
                 ctx.ui.global::<ThemesState>().set_paste_request(self.paste_requests);
             }
@@ -450,10 +402,33 @@ impl Screen for Themes {
     }
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
+        self.focused = item.to_string();
         let highlighted = item.strip_prefix("themes-shell-").map(str::to_string);
         if highlighted != self.highlighted {
             self.highlighted = highlighted;
             self.show(ctx);
+        }
+    }
+
+    /// A real keyboard types into the theme code box while it has the focus.
+    fn text(&mut self, ctx: &mut Ctx, text: &str) {
+        if self.focused != CODE_BOX {
+            return;
+        }
+        let state = ctx.ui.global::<ThemesState>();
+        let mut pasted = state.get_pasted().to_string();
+        if text == super::BACKSPACE {
+            pasted.pop();
+        } else {
+            pasted.push_str(text);
+        }
+        state.set_pasted(pasted.into());
+    }
+
+    /// Digits (from a keyboard or the remote) type into the code box too.
+    fn action(&mut self, ctx: &mut Ctx, action: Action) {
+        if let Some(d) = digit_of(action) {
+            self.text(ctx, &d.to_string());
         }
     }
 
