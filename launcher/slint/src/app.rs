@@ -867,6 +867,9 @@ impl App {
         }
         self.for_all_screens(|s, ctx| s.message(ctx, &message));
         self.refresh_focus(false);
+        // A new text size, skin or rows can move the focused item below the
+        // fold without the focus moving: scroll it back on screen.
+        self.keep_in_view();
     }
 
     fn session(&mut self, state: &SessionState) {
