@@ -28,7 +28,9 @@ use std::sync::mpsc::{Receiver, channel};
 use i_slint_backend_testing::ElementHandle;
 use launcher_core::apps::{AppEntry, FullscreenMode, Launch, RowsFile};
 use launcher_core::config::{ConfigPaths, read_json, write_json};
-use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, SessionState, UiMessage};
+use launcher_core::protocol::{
+    Action, ConfigFile, DaemonMessage, RawPress, SessionState, SetupEvent, SetupRequest, UiMessage,
+};
 use launcherd::ipc::Incoming;
 use launcherd::platform::AppProcesses;
 use launcherd::platform::fake::windows::FakeDesktop;
@@ -40,7 +42,7 @@ use tenfoot_ui::app::{App, AppRc, Options};
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::link::offline::Replies;
 use tenfoot_ui::link::{DaemonLink, Inbox};
-use tenfoot_ui::{AppWindow, Focus, HomeData, Nav, Tokens};
+use tenfoot_ui::{AppWindow, Focus, HomeData, Nav, SettingsState, SetupState, ThemesState, Tokens};
 
 #[test]
 fn behaviour() {
@@ -53,6 +55,10 @@ fn behaviour() {
     home_works_from_anywhere();
     a_running_app_is_marked();
     input_capture_leaves_only_home();
+    setup_home_opens_the_step_list();
+    the_input_test_captures_the_keys();
+    text_fields_take_typing();
+    home_screens_draw_the_notice_once();
     items_below_the_fold_are_reachable();
     letters_are_text_not_actions();
     the_pointer_home_button_is_not_yellow();
@@ -300,8 +306,9 @@ fn opening_covers_the_screen_from_the_click() {
 /// How to get somewhere before pressing Home.
 type Place = Box<dyn Fn(&AppRc)>;
 
-/// Home from the home screen, deep in Settings, every setup step, the Opening
-/// overlay and the daemon's `input {home}`: home's first item, `home` sent.
+/// Home from the home screen, deep in Settings, the Opening overlay and the
+/// daemon's `input {home}`: home's first item, `home` sent. In every setup
+/// step: the wizard's list of steps instead.
 fn home_works_from_anywhere() {
     let replies = Replies::default();
     let app = offline(&replies);
@@ -347,9 +354,16 @@ fn home_works_from_anywhere() {
             } else {
                 press(&app, Key::Home);
             }
-            // The setup wizard may handle Home itself (its step list) and stay open.
-            if name.starts_with("setup") && app.borrow().current_screen() == "setup" {
+            // The setup wizard handles Home itself: its list of steps, first
+            // item focused, the wizard open, the daemon not told.
+            if name.starts_with("setup") {
+                assert_eq!(app.borrow().current_screen(), "setup", "Home in {name} keeps the wizard open");
+                assert_eq!(setup_view(&app), "overview", "Home in {name} opens the list of steps");
+                assert_eq!(focused(&app), "overview-continue", "Home in {name}");
+                assert_eq!(homes(&app), before, "Home in {name} tells the daemon nothing");
                 one_focus(&app, &format!("after Home in {name}"));
+                app.borrow_mut().go_home(false);
+                common::settle();
                 continue;
             }
             let a = app.borrow();
@@ -381,6 +395,176 @@ fn input_capture_leaves_only_home() {
     press(&app, Key::RightArrow);
     assert_ne!(focused(&app), first_item(&app), "the capture ended with Home");
     one_focus(&app, "after the capture");
+}
+
+fn setup_view(app: &AppRc) -> String {
+    app.borrow().ui().global::<SetupState>().get_view().to_string()
+}
+
+fn input_tests(app: &AppRc, on: bool) -> usize {
+    count(app, |m| matches!(m, UiMessage::Setup { request: SetupRequest::InputTest { on: o }, .. } if *o == on))
+}
+
+/// Home inside the setup wizard opens its list of steps with the first item
+/// focused (React's onHome), tells the daemon nothing and keeps the wizard
+/// open; Home on the list only moves the focus back to its first item; Back
+/// returns to the step.
+fn setup_home_opens_the_step_list() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    app.borrow_mut().show_view("setup", "weather");
+    common::settle();
+    assert_eq!(setup_view(&app), "weather");
+    let homes = count(&app, |m| matches!(m, UiMessage::Home));
+    press(&app, Key::Home);
+    assert_eq!(app.borrow().current_screen(), "setup", "Home keeps the wizard open");
+    assert_eq!(setup_view(&app), "overview");
+    assert_eq!(focused(&app), "overview-continue");
+    assert_eq!(focused(&app), first_item(&app));
+    one_focus(&app, "on the list of steps");
+    press(&app, Key::DownArrow);
+    press(&app, Key::DownArrow);
+    assert_ne!(focused(&app), "overview-continue");
+    press(&app, Key::Home);
+    assert_eq!(setup_view(&app), "overview", "Home on the list stays on it");
+    assert_eq!(focused(&app), "overview-continue");
+    assert_eq!(count(&app, |m| matches!(m, UiMessage::Home)), homes, "the daemon hears no `home`");
+    press(&app, Key::Escape);
+    assert_eq!(setup_view(&app), "weather", "Back goes to the step");
+    one_focus(&app, "back on the step");
+}
+
+/// While the input test listens, the core captures the keys: OK and Back are
+/// not acted on (the daemon records them as raw presses), the test moves on
+/// with each raw press, a click still stops it, and Home ends it and opens
+/// the list of steps.
+fn the_input_test_captures_the_keys() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    app.borrow_mut().show_view("setup", "input");
+    common::settle();
+    focus(&app, "test-keyboard");
+    press(&app, Key::Return);
+    let ui = app.borrow().ui().clone_strong();
+    let state = ui.global::<SetupState>();
+    assert!(state.get_testing(), "the test listens");
+    assert_eq!(input_tests(&app, true), 1);
+    one_focus(&app, "while the test listens");
+    let during = focused(&app);
+    press(&app, Key::Return);
+    press(&app, Key::Escape);
+    press(&app, Key::DownArrow);
+    assert!(state.get_testing(), "OK and Back do not stop the test");
+    assert_eq!(setup_view(&app), "input", "Back does not leave the step");
+    assert_eq!(focused(&app), during);
+    assert_eq!(state.get_test_count(), "Button 1 of 7");
+    let up = RawPress { device_id: "keyboard".into(), button: "key:38".into(), action: Some(Action::Up) };
+    receive(&app, DaemonMessage::SetupEvent { event: SetupEvent::RawPress { press: up } });
+    assert_eq!(state.get_test_count(), "Button 2 of 7", "a raw press moves the test on");
+
+    // A click stops it; the keys act again.
+    app.borrow_mut().click("input-stop");
+    common::settle();
+    assert!(!state.get_testing());
+    assert_eq!(input_tests(&app, false), 1);
+    assert_eq!(focused(&app), "test-keyboard");
+    press(&app, Key::DownArrow);
+    assert_ne!(focused(&app), "test-keyboard", "the arrows move again");
+
+    // Home ends a test: the daemon leaves test mode, the list of steps opens.
+    focus(&app, "test-keyboard");
+    press(&app, Key::Return);
+    assert!(state.get_testing());
+    press(&app, Key::Home);
+    assert_eq!(setup_view(&app), "overview");
+    assert_eq!(input_tests(&app, false), 2);
+    assert_eq!(focused(&app), "overview-continue");
+    press(&app, Key::DownArrow);
+    assert_ne!(focused(&app), "overview-continue", "the capture ended with Home");
+    one_focus(&app, "after the input test");
+}
+
+/// Types `text` key by key, as a real keyboard does.
+fn type_text(app: &AppRc, text: &str) {
+    for c in text.chars() {
+        let press = if c == ' ' { KeyPress::key(Key::Space) } else { KeyPress::text(&c.to_string()) };
+        app.borrow_mut().key(&press);
+        common::settle();
+    }
+}
+
+/// Settings' town field, Themes' code box and setup's Jellyfin address:
+/// letters, Space and Backspace
+/// type into a focused text field (Space and Backspace are not OK and Back);
+/// a letter with another item focused types nothing.
+fn text_fields_take_typing() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    focus(&app, "general-weather-find");
+    type_text(&app, "x");
+    assert_eq!(ui.global::<SettingsState>().get_town(), "", "no field focused, nothing typed");
+    focus(&app, "general-weather-name");
+    type_text(&app, "New Yorx");
+    press(&app, Key::Backspace);
+    type_text(&app, "k");
+    assert_eq!(ui.global::<SettingsState>().get_town(), "New York");
+    assert_eq!(app.borrow().current_screen(), "settings", "Backspace did not go back");
+    assert_eq!(focused(&app), "general-weather-name", "Space did not choose");
+
+    app.borrow_mut().show_view("themes", "share");
+    common::settle();
+    focus(&app, "themes-code-input");
+    type_text(&app, "TVL1-ab");
+    press(&app, Key::Backspace);
+    assert_eq!(ui.global::<ThemesState>().get_pasted(), "TVL1-a");
+    assert_eq!(app.borrow().current_screen(), "themes");
+    one_focus(&app, "in the theme code box");
+
+    // Setup's Jellyfin address: the on-screen keyboard and a real one.
+    app.borrow_mut().show_view("setup", "apps");
+    common::settle();
+    app.borrow_mut().click("app-jellyfin");
+    common::settle();
+    app.borrow_mut().click("apps-next");
+    common::settle();
+    assert_eq!(app.borrow().ui().global::<SetupState>().get_view(), "signIn");
+    focus(&app, "jellyfin-type");
+    press(&app, Key::Return);
+    assert_eq!(focused(&app), "jellyfin-key-1", "the keyboard opens on its first key");
+    press(&app, Key::Return);
+    type_text(&app, "92.168.1.20:8096x");
+    assert!(has_label(&app, "Server address: 192.168.1.20:8096x"));
+    press(&app, Key::Backspace);
+    assert!(has_label(&app, "Server address: 192.168.1.20:8096"), "Back on a key deletes");
+    focus(&app, "jellyfin-typed");
+    type_text(&app, "0");
+    press(&app, Key::Backspace);
+    press(&app, Key::Backspace);
+    assert!(has_label(&app, "Server address: 192.168.1.20:809"), "Backspace in the field deletes");
+    assert_eq!(focused(&app), "jellyfin-typed");
+    one_focus(&app, "in the address field");
+}
+
+/// Both home screens draw the launcher's notice themselves (Living Room above
+/// its first dock, Big & Clear in the weather's place): the core's overlay
+/// stays hidden, so the notice shows once.
+fn home_screens_draw_the_notice_once() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let ui = app.borrow().ui().clone_strong();
+    for shell in ["living-room", "big-clear"] {
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        receive(&app, DaemonMessage::Notice { message: "YouTube did not open.".into() });
+        assert_eq!(notice(&app), "YouTube did not open.");
+        assert!(ui.global::<Nav>().get_notice_in_screen(), "{shell} draws the notice itself");
+        one_focus(&app, &format!("with a notice on {shell}"));
+    }
+    app.borrow_mut().set_home(tenfoot_ui::screens::DEFAULT_HOME);
+    common::settle();
 }
 
 /// A letter on a real keyboard is not an action: the core does not use it
