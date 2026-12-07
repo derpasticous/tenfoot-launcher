@@ -102,6 +102,14 @@ export global Tokens {
     out property <length> notice-icon: 2.4 * rem;
     out property <length> pointer-home-width: 7 * rem;
 
+    // ----- Core: the on-screen keyboard (core/keyboard.slint) -----
+    // The key grid: 24 half-key units across, five rows.
+    out property <length> keyboard-width: 88 * rem;
+    out property <length> keyboard-half: keyboard-width / 24;
+    out property <length> keyboard-gap: 0.6 * rem;
+    out property <length> keyboard-key-height: max(4.2 * rem, font-size-title * 1.6);
+    out property <length> keyboard-field-border: hairline;
+
     // ----- Settings -> Look and colours: the colour editor's swatches -----
     out property <[color]> swatches: [
         #0d1226, #171b38, #1f2a44, #2b2140, #12302a, #3a1f1a,

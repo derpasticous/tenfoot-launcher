@@ -13,14 +13,16 @@ use launcher_core::protocol::{Action, DaemonMessage, PROTOCOL_VERSION, SessionSt
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::core::focus::{FocusCore, Item, Outcome};
-use crate::core::input::{KeyMap, KeyPress};
+use crate::core::input::{KeyMap, KeyPress, digit_of};
+use crate::core::keyboard::KEY_PREFIX;
+use crate::core::keyboard::{self, Keyboard, KeyboardChoice, TextRequest};
 use crate::core::walk;
 use crate::data;
 use crate::icons::WeatherInk;
 use crate::link::{DaemonLink, Inbox};
 use crate::screens::{self, Command, Ctx, REGISTRY, Screen, Shared};
 use crate::skin::{self, Display, Look};
-use crate::{AppWindow, CoreInput, Focus, LivingRoomTokens, Nav, Tokens};
+use crate::{AppWindow, CoreInput, Focus, KeyData, Keyboard as KeyboardState, LivingRoomTokens, Nav, Tokens};
 
 /// Plan §4.12: weather at most every 30 minutes.
 const WEATHER_EVERY: Duration = Duration::from_secs(30 * 60);
@@ -90,6 +92,11 @@ pub struct App {
     captured: Option<&'static str>,
     /// A screen's `focus_item` took effect (so `open` keeps it).
     focus_asked: bool,
+    /// Tenfoot's on-screen keyboard (`Ctx::request_text`), the screen that
+    /// asked, and the item focused before it opened.
+    keyboard: Keyboard,
+    keyboard_owner: Option<&'static str>,
+    keyboard_return: Option<String>,
 }
 
 pub type AppRc = Rc<RefCell<App>>;
@@ -168,6 +175,9 @@ impl App {
             launched: None,
             captured: None,
             focus_asked: false,
+            keyboard: Keyboard::default(),
+            keyboard_owner: None,
+            keyboard_return: None,
             ui,
         };
         let app = Rc::new(RefCell::new(app));
@@ -385,8 +395,9 @@ impl App {
 
     /// A key press; true when the core used it (Slint's capture handler).
     pub fn key(&mut self, press: &KeyPress) -> bool {
-        // A focused text field: Space and Backspace type instead of OK and Back.
-        let typing = self.focused_text_field();
+        // A focused text field or the on-screen keyboard: Space and Backspace
+        // type instead of OK and Back.
+        let typing = self.focused_text_field() || self.keyboard.is_open();
         let Some(action) = self.keys.action(press, typing) else {
             return self.typed(press, typing);
         };
@@ -401,6 +412,15 @@ impl App {
         // presses: only Home acts (it cancels the start, or ends the capture).
         if (self.opening() || self.captured.is_some()) && action != Action::Home {
             return;
+        }
+        if self.keyboard.is_open() {
+            if action != Action::Home {
+                self.keyboard_action(action);
+                self.pump();
+                return;
+            }
+            // Home closes the keyboard (keeping the text), then goes home.
+            self.close_keyboard(None);
         }
         self.refresh_focus(false);
         match self.core.handle(action) {
@@ -460,6 +480,16 @@ impl App {
         if !(backspace && typing) && (c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c)) {
             return false;
         }
+        // A real keyboard types into the on-screen keyboard's field.
+        if self.keyboard.is_open() {
+            if backspace {
+                self.keyboard.backspace();
+            } else {
+                self.keyboard.type_char(c);
+            }
+            self.publish_keyboard();
+            return true;
+        }
         let top = self.top();
         let text = if backspace { screens::BACKSPACE.to_string() } else { c.to_string() };
         self.run_screen(top, |s, ctx| s.text(ctx, &text));
@@ -478,6 +508,14 @@ impl App {
 
     pub fn click(&mut self, id: &str) {
         self.refresh_focus(false);
+        if self.keyboard.is_open() {
+            if self.core.focus(id) {
+                self.focus_moved();
+                self.press_key();
+                self.pump();
+            }
+            return;
+        }
         if self.core.focus(id) {
             self.focus_moved();
             let top = self.top();
@@ -510,7 +548,7 @@ impl App {
     /// Looks at the screen, keeps one item focused and tells Slint.
     /// `first`: put the focus on the first item (a new screen).
     pub fn refresh_focus(&mut self, first: bool) {
-        let items = walk::focusable_items(&self.ui);
+        let items = self.look();
         let mut moved = self.core.set_items(items);
         if first {
             moved |= self.core.focus_first();
@@ -519,6 +557,15 @@ impl App {
         if moved {
             self.focus_moved();
         }
+    }
+
+    /// The focusable items on screen: only the keyboard's keys while it is
+    /// open (the screen underneath cannot take the focus).
+    fn look(&self) -> Vec<Item> {
+        let mut items = walk::focusable_items(&self.ui);
+        let open = self.keyboard.is_open();
+        items.retain(|i| i.id.starts_with(KEY_PREFIX) == open);
+        items
     }
 
     fn publish_order(&mut self) {
@@ -537,6 +584,10 @@ impl App {
     fn focus_moved(&mut self) {
         let id = self.core.focused().unwrap_or("").to_string();
         self.ui.global::<Focus>().set_focused(id.as_str().into());
+        if self.keyboard.is_open() {
+            self.keyboard.remember(&id);
+            return;
+        }
         self.keep_in_view();
         let top = self.top();
         self.run_screen(top, |s, ctx| s.focus_changed(ctx, &id));
@@ -567,7 +618,7 @@ impl App {
         if next != scroll {
             focus.set_scroll_y(next);
             // The items moved: look again so the next arrow uses where they are now.
-            let items = walk::focusable_items(&self.ui);
+            let items = self.look();
             self.core.set_items(items);
         }
     }
@@ -633,6 +684,11 @@ impl App {
                 Command::PopBack(key) => self.core.pop_back(from, &key),
                 Command::Notice(text) => self.show_notice(&text),
                 Command::Capture(on) => self.captured = on.then_some(from),
+                Command::RequestText(request) => {
+                    self.request_text(from, request);
+                    // The keyboard takes the focus.
+                    focus = None;
+                }
             }
         }
         if let Some(id) = focus {
@@ -674,6 +730,7 @@ impl App {
         if self.stack.len() <= 1 {
             return;
         }
+        self.close_keyboard(None);
         let Some(leaving) = self.stack.pop() else { return };
         self.run_screen(leaving, |s, ctx| s.leave(ctx));
         self.core.clear_back(leaving);
@@ -689,6 +746,7 @@ impl App {
     /// Home: every screen closes, the home screen's first item takes the
     /// focus, and (`tell`) the daemon hears `home`.
     pub fn go_home(&mut self, tell: bool) {
+        self.close_keyboard(None);
         while self.stack.len() > 1 {
             if let Some(leaving) = self.stack.pop() {
                 self.run_screen(leaving, |s, ctx| s.leave(ctx));
@@ -715,6 +773,151 @@ impl App {
         if tell {
             self.link.send(&UiMessage::Home);
         }
+    }
+
+    // ----- Text entry: the on-screen keyboard -----
+
+    /// A screen asks for text. Which keyboard answers is decided here only
+    /// (`keyboard::choice`).
+    fn request_text(&mut self, from: &'static str, request: TextRequest) {
+        match keyboard::choice() {
+            KeyboardChoice::Tenfoot => {}
+            // Not built yet: a real keyboard types into the focused TextField.
+            KeyboardChoice::System | KeyboardChoice::Off => return,
+        }
+        self.close_keyboard(None);
+        self.keyboard_return = self.core.focused().map(str::to_owned);
+        self.keyboard_owner = Some(from);
+        self.keyboard.open(request);
+        self.publish_keyboard();
+        self.refresh_focus(false);
+        let start = self.keyboard.start_key();
+        if self.core.focus(&start) {
+            self.focus_moved();
+        }
+    }
+
+    /// Shows the keyboard's state in Slint.
+    fn publish_keyboard(&self) {
+        let k = self.ui.global::<KeyboardState>();
+        k.set_open(self.keyboard.is_open());
+        let title = self.keyboard.request().map(|r| r.title.clone()).unwrap_or_default();
+        k.set_title(title.into());
+        k.set_shown(self.keyboard.shown().into());
+        k.set_spoken(self.keyboard.spoken().into());
+        let keys: Vec<KeyData> = self
+            .keyboard
+            .keys()
+            .into_iter()
+            .map(|key| KeyData {
+                id: key.id.into(),
+                label: key.label.into(),
+                name: key.name.into(),
+                row: key.row as i32,
+                x: key.x as i32,
+                span: key.span as i32,
+                word: key.word,
+                toggle: key.toggle,
+                on: key.on,
+                primary: key.primary,
+            })
+            .collect();
+        k.set_keys(slint::ModelRc::from(Rc::new(slint::VecModel::from(keys))));
+    }
+
+    /// An action while the keyboard is open (Home is handled before).
+    fn keyboard_action(&mut self, action: Action) {
+        self.refresh_focus(false);
+        let step = match action {
+            Action::Left => Some((-1, 0)),
+            Action::Right => Some((1, 0)),
+            Action::Up => Some((0, -1)),
+            Action::Down => Some((0, 1)),
+            _ => None,
+        };
+        if let Some((dx, dy)) = step {
+            let from = self.core.focused().unwrap_or_default().to_string();
+            let to = self.keyboard.neighbour(&from, dx, dy).unwrap_or_else(|| self.keyboard.start_key());
+            if self.core.focus(&to) {
+                self.focus_moved();
+            }
+            return;
+        }
+        match action {
+            Action::Ok => self.press_key(),
+            // Back closes the keyboard and keeps what was typed.
+            Action::Back => self.close_keyboard(None),
+            other => {
+                if let Some(d) = digit_of(other) {
+                    self.keyboard.type_char(char::from(b'0' + d));
+                    self.publish_keyboard();
+                }
+            }
+        }
+    }
+
+    /// OK on the focused key.
+    fn press_key(&mut self) {
+        let Some(id) = self.core.focused().map(str::to_owned) else { return };
+        let before = self.keyboard.find(&id);
+        match self.keyboard.press(&id) {
+            keyboard::Outcome::Done(text) => self.close_keyboard(Some(text)),
+            keyboard::Outcome::None => {
+                self.publish_keyboard();
+                self.refresh_focus(false);
+                // A page switch: the focus stays at about the same place.
+                if self.keyboard.find(&id).is_none()
+                    && let Some(to) = before.and_then(|k| self.keyboard.same_place(&k))
+                    && self.core.focus(&to)
+                {
+                    self.focus_moved();
+                }
+            }
+        }
+    }
+
+    /// Closes the keyboard and tells the screen that asked: `Some(text)` after
+    /// Done, `None` after Back or Home (the text typed so far is kept).
+    fn close_keyboard(&mut self, done: Option<String>) {
+        let Some((request, typed)) = self.keyboard.close() else { return };
+        self.publish_keyboard();
+        let owner = self.keyboard_owner.take();
+        let back_to = self.keyboard_return.take();
+        self.focus_asked = false;
+        if let Some(owner) = owner {
+            let finished = done.is_some();
+            let text = done.unwrap_or(typed);
+            self.run_screen(owner, |s, ctx| s.text_entered(ctx, &request.key, &text, finished));
+        }
+        let asked = std::mem::take(&mut self.focus_asked);
+        self.refresh_focus(false);
+        if !asked
+            && let Some(id) = back_to
+            && self.core.focus(&id)
+        {
+            self.focus_moved();
+        }
+    }
+
+    /// Whether the on-screen keyboard is open (tests).
+    pub fn keyboard_open(&self) -> bool {
+        self.keyboard.is_open()
+    }
+
+    /// The text in the on-screen keyboard's field (tests).
+    pub fn keyboard_text(&self) -> String {
+        self.keyboard.text().to_string()
+    }
+
+    /// The on-screen keyboard itself (tests read its keys).
+    pub fn keyboard(&self) -> &Keyboard {
+        &self.keyboard
+    }
+
+    /// Asks for text as the screen on top would (tests).
+    pub fn request_text_for_test(&mut self, request: TextRequest) {
+        let top = self.top();
+        self.run_commands(top, vec![Command::RequestText(request)], 0);
     }
 
     // ----- Launching an app -----
@@ -862,6 +1065,10 @@ impl App {
             }
             DaemonMessage::Usb { drives } => {
                 self.ui.global::<crate::HomeData>().set_usb(!drives.is_empty());
+            }
+            DaemonMessage::Network { status } => {
+                self.shared.network = Some(status.clone());
+                data::show_network(&self.ui, Some(status));
             }
             _ => {}
         }

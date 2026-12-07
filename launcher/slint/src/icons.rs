@@ -88,6 +88,50 @@ pub fn network() -> String {
     )
 }
 
+/// The Wi-Fi arcs (largest first) and the dot, as in [`network`].
+const WIFI_PARTS: [&str; 4] = [
+    r#"<path stroke-width="3.2" d="M12 19.4h.01"/>"#,
+    r#"<path d="M9.2 16a4.2 4.2 0 0 1 5.6 0"/>"#,
+    r#"<path d="M6 12.6a8.8 8.8 0 0 1 12 0"/>"#,
+    r#"<path d="M2.8 9.2a13.4 13.4 0 0 1 18.4 0"/>"#,
+];
+
+/// Wi-Fi at 0–4 bars: the dot and the arcs up to `bars` drawn full, the rest
+/// faint, so the whole fan always shows.
+pub fn wifi(bars: u8) -> String {
+    let body: String = WIFI_PARTS
+        .iter()
+        .enumerate()
+        .map(|(i, part)| {
+            if i < usize::from(bars) {
+                part.to_string()
+            } else {
+                part.replacen("<path ", r#"<path stroke-opacity="0.3" "#, 1)
+            }
+        })
+        .collect();
+    svg(&body)
+}
+
+/// A network cable's socket (a wall jack seen from the front), for "connected by cable".
+pub fn wired() -> String {
+    svg(
+        r#"<path d="M4.2 5h15.6v10.4h-3.6v3.4H7.8v-3.4H4.2z"/><path d="M8.4 8.2v2.4M10.8 8.2v2.4M13.2 8.2v2.4M15.6 8.2v2.4"/>"#,
+    )
+}
+
+/// Not connected: the Wi-Fi fan struck through.
+pub fn offline() -> String {
+    svg(&format!(r#"{}<path d="M4 3.5l16 17"/>"#, WIFI_PARTS.concat()))
+}
+
+/// A padlock (a network that needs a password).
+pub fn lock() -> String {
+    svg(
+        r#"<rect x="5.4" y="10.6" width="13.2" height="9.6" rx="1.8"/><path d="M8.4 10.6V7.8a3.6 3.6 0 0 1 7.2 0v2.8"/>"#,
+    )
+}
+
 pub fn add() -> String {
     svg(r#"<path d="M12 4.5v15M4.5 12h15"/>"#)
 }

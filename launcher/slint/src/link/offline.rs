@@ -6,14 +6,19 @@
 //! is answered with `state launching`, `home` while an app starts or runs with
 //! `state returning` then `state home`, and a config write with
 //! `configChanged`, a theme change with `skin` (an export with `themeCode`,
-//! a bad import with `themeError`). A test can script other answers with [`Replies`]: the next
+//! a bad import with `themeError`). `ready` is also answered with a wired
+//! `network` status, and `wifi` with sample networks (`Upstairs` takes the
+//! password "correct horse"; a scan never finds real networks). A test can script other answers with [`Replies`]: the next
 //! message of a given type is answered with exactly those messages instead.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, ThemeRequest, UiMessage};
+use launcher_core::protocol::{
+    ConfigFile, ConnectionKind, DaemonMessage, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork,
+    WifiRequest,
+};
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
 
@@ -59,6 +64,22 @@ pub struct OfflineLink {
     /// The look, as the daemon would keep it: the shell and a saved skin.
     shell: String,
     skin: Option<SkinV1>,
+    /// The sample Wi-Fi networks in reach.
+    wifi: Vec<WifiNetwork>,
+}
+
+/// The password of the sample network "Upstairs".
+pub const SAMPLE_PASSWORD: &str = "correct horse";
+
+fn sample_wifi() -> Vec<WifiNetwork> {
+    let network =
+        |ssid: &str, signal, secure, known| WifiNetwork { ssid: ssid.into(), signal, secure, known, connected: false };
+    vec![
+        network("Home-5G", 82, true, true),
+        network("Upstairs", 55, true, false),
+        network("Cafe-Guest", 30, false, false),
+        network("Neighbour-2.4", 8, true, false),
+    ]
 }
 
 impl OfflineLink {
@@ -77,6 +98,7 @@ impl OfflineLink {
             replies,
             shell: theme::DEFAULT_SHELL.to_string(),
             skin: None,
+            wifi: sample_wifi(),
         }
     }
 
@@ -108,6 +130,52 @@ impl OfflineLink {
     fn skin_now(&self) {
         let skin = self.skin.clone().map(Box::new);
         self.answer(DaemonMessage::Skin { shell: self.shell.clone(), skin, safe: false });
+    }
+
+    fn network_status() -> NetworkStatus {
+        NetworkStatus { kind: ConnectionKind::Wired, internet: true, ssid: None, signal: None, wifi_adapter: true }
+    }
+
+    /// `wifi {...}` as the daemon answers it (launcherd network.rs), on sample networks.
+    fn wifi(&mut self, request: &WifiRequest) {
+        let result = |ok, message: String| DaemonMessage::WifiResult { ok, message };
+        match request {
+            WifiRequest::Scan => {}
+            WifiRequest::Connect { ssid, password } => {
+                let Some(n) = self.wifi.iter_mut().find(|n| n.ssid == *ssid) else {
+                    return self.answer(result(false, format!("{ssid} is out of reach. Scan again.")));
+                };
+                let right = !n.secure || n.known || password.as_deref() == Some(SAMPLE_PASSWORD);
+                if !right {
+                    return self.answer(result(false, "The password is not right. Try again.".into()));
+                }
+                n.known = true;
+                let ssid = n.ssid.clone();
+                for n in &mut self.wifi {
+                    n.connected = n.ssid == ssid;
+                }
+                self.answer(result(true, format!("Connected to {ssid}.")));
+            }
+            WifiRequest::Forget { ssid } => {
+                for n in self.wifi.iter_mut().filter(|n| n.ssid == *ssid) {
+                    n.known = false;
+                    n.connected = false;
+                }
+                self.answer(result(true, format!("The TV has forgotten {ssid}.")));
+            }
+            WifiRequest::Disconnect => {
+                let left = self.wifi.iter().find(|n| n.connected).map(|n| n.ssid.clone());
+                for n in &mut self.wifi {
+                    n.connected = false;
+                }
+                let message = match left {
+                    Some(ssid) => format!("The TV has left {ssid}."),
+                    None => "The TV is not on Wi-Fi.".into(),
+                };
+                self.answer(result(true, message));
+            }
+        }
+        self.answer(DaemonMessage::WifiNetworks { networks: self.wifi.clone() });
     }
 
     /// `theme {...}` as the daemon answers it (supervisor/requests.rs).
@@ -173,6 +241,7 @@ impl DaemonLink for OfflineLink {
                 self.state(SessionState::Home);
                 let (text_scale, reduce_motion, lite) = self.display;
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
+                self.answer(DaemonMessage::Network { status: Self::network_status() });
             }
             UiMessage::Launch { app_id } => {
                 if self.away.is_some() {
@@ -198,6 +267,7 @@ impl DaemonLink for OfflineLink {
             UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } => self.config_changed(ConfigFile::Apps),
             UiMessage::SaveRows { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
+            UiMessage::Wifi(request) => self.wifi(request),
             _ => {}
         }
     }
@@ -270,6 +340,22 @@ mod tests {
             inbox.borrow().back(),
             Some(DaemonMessage::Skin { shell, skin: None, .. }) if shell == "big-clear"
         ));
+    }
+
+    #[test]
+    fn wifi_is_answered_with_sample_networks() {
+        let (mut l, inbox, _) = link();
+        l.send(&UiMessage::Wifi(WifiRequest::Scan));
+        assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::WifiNetworks { networks }) if networks.len() == 4));
+        inbox.borrow_mut().clear();
+        let connect = |password: &str| {
+            UiMessage::Wifi(WifiRequest::Connect { ssid: "Upstairs".into(), password: Some(password.into()) })
+        };
+        l.send(&connect("wrong"));
+        assert!(matches!(inbox.borrow().front(), Some(DaemonMessage::WifiResult { ok: false, .. })));
+        inbox.borrow_mut().clear();
+        l.send(&connect(SAMPLE_PASSWORD));
+        assert!(matches!(inbox.borrow().front(), Some(DaemonMessage::WifiResult { ok: true, .. })));
     }
 
     #[test]
