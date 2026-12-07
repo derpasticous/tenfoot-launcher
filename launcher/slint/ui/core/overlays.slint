@@ -1,0 +1,128 @@
+// What the core draws over every screen. Lead-only.
+// - the on-screen Home button while a mouse is in use (input rule);
+// - a short notice from the launcher (an app that did not open);
+// - "Opening ..." while an app starts.
+
+import { Tokens } from "../tokens.slint";
+import { Focus } from "focus.slint";
+import { Nav, HomeData } from "data.slint";
+
+// Not a focusable item: the remote never needs it, a mouse user always sees it.
+export component PointerHome inherits Rectangle {
+    in property <length> area-height;
+    visible: Focus.pointer;
+    x: Tokens.space-l;
+    y: root.area-height - self.height - Tokens.space-l;
+    width: max(Tokens.pointer-home-width, label.preferred-width + 2 * Tokens.space-l);
+    height: label.preferred-height + 2 * Tokens.space-s;
+    border-radius: Tokens.radius-card;
+    border-width: Tokens.focus-inner-width;
+    border-color: Tokens.color-focus;
+    background: Tokens.color-surface-strong;
+    accessible-role: button;
+    accessible-label: "Home";
+    accessible-action-default => {
+        Focus.home();
+    }
+    label := Text {
+        text: "Home";
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Focus.home();
+        }
+    }
+}
+
+// A message from the launcher, at the bottom of the screen.
+export component Notice inherits Rectangle {
+    in property <length> area-width;
+    in property <length> area-height;
+    visible: Nav.notice != "";
+    x: (root.area-width - self.width) / 2;
+    y: root.area-height - self.height - Tokens.space-xl;
+    width: min(root.area-width - 2 * Tokens.space-xxl, row.preferred-width);
+    height: row.preferred-height;
+    border-radius: Tokens.radius-card;
+    border-width: Tokens.hairline;
+    border-color: Tokens.color-warning;
+    background: Tokens.color-surface-strong;
+    accessible-role: text;
+    accessible-label: Nav.notice;
+    accessible-live-region: polite;
+    row := HorizontalLayout {
+        padding: Tokens.space-m;
+        padding-left: Tokens.space-l;
+        padding-right: Tokens.space-l;
+        spacing: Tokens.space-m;
+        Image {
+            width: Tokens.notice-icon;
+            height: Tokens.notice-icon;
+            y: (parent.height - self.height) / 2;
+            source: HomeData.warning-icon;
+            colorize: Tokens.color-warning;
+        }
+
+        Text {
+            text: Nav.notice;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+        }
+    }
+}
+
+// While an app is starting: its name, and how to come back.
+export component Opening inherits Rectangle {
+    visible: Nav.opening != "";
+    background: Tokens.color-background.with-alpha(0.92);
+    accessible-role: text;
+    accessible-label: "Opening " + Nav.opening + ". This can take a few seconds. Press Home on the remote to come back here.";
+    accessible-live-region: polite;
+    // Swallows the mouse while an app starts.
+    TouchArea { }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Tokens.space-m;
+        padding: Tokens.space-xxl;
+        Text {
+            text: "Opening " + Nav.opening;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+        }
+
+        Text {
+            text: "This can take a few seconds.";
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-label;
+            color: Tokens.color-text-muted;
+        }
+
+        Text {
+            text: "Press Home on the remote to come back here.";
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-label;
+            color: Tokens.color-text-muted;
+        }
+    }
+}

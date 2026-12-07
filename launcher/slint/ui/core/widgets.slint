@@ -1,0 +1,166 @@
+// Shared building blocks for the screens. Lead-only: a screen that needs a
+// variant builds it in its own folder from these, or asks the lead.
+
+import { Tokens } from "../tokens.slint";
+import { Focus, Focusable, Diagnostics } from "focus.slint";
+
+// Text that knows whether it fits. Use it for every label inside a
+// Focusable: the contract test checks at 1.5x text that no Label is cut off
+// or shortened with an ellipsis.
+export component Label {
+    in property <string> text;
+    in property <length> font-size: Tokens.font-size-body;
+    in property <string> font-family: Tokens.font-body;
+    in property <int> font-weight: Tokens.font-weight-regular;
+    in property <color> color: Tokens.color-text;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    in property <TextVerticalAlignment> vertical-alignment: top;
+    in property <TextWrap> wrap: word-wrap;
+    // 0 = as many lines as needed; otherwise the rest is shortened with an ellipsis.
+    in property <int> max-lines: 0;
+
+    min-width: shown.min-width;
+    min-height: shown.min-height;
+    preferred-width: shown.preferred-width;
+    preferred-height: shown.preferred-height;
+
+    shown := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        color: root.color;
+        horizontal-alignment: root.horizontal-alignment;
+        vertical-alignment: root.vertical-alignment;
+        wrap: root.wrap;
+        max-lines: root.max-lines;
+        overflow: elide;
+    }
+
+    // The whole text, never drawn: how much room it would need.
+    probe := Text {
+        visible: false;
+        width: parent.width;
+        text: root.text;
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        wrap: root.wrap;
+        accessible-role: none;
+    }
+
+    // Only evaluated while the contract test asks (Diagnostics.check-text).
+    property <bool> clipped: Diagnostics.check-text && (probe.preferred-height > root.height + Tokens.clip-tolerance || (root.wrap == TextWrap.no-wrap && probe.preferred-width > root.width + Tokens.clip-tolerance));
+    changed clipped => {
+        if clipped {
+            Diagnostics.clipped(root.text);
+        }
+    }
+}
+
+// A screen's frame: the background, a title and the content under it, in a
+// centred column (the React settings and setup pages).
+export component ScreenFrame inherits Rectangle {
+    in property <string> title;
+    in property <length> column-width: 74 * Tokens.rem;
+    background: Tokens.color-background;
+    // A screen reader hears the screen's name first.
+    accessible-role: none;
+    // The core scrolls the column so the focused item is always on screen.
+    clip: true;
+
+    VerticalLayout {
+        y: -Focus.scroll-y;
+        height: max(root.height, self.preferred-height);
+        padding-top: Tokens.space-xl;
+        padding-bottom: Tokens.space-xl;
+        padding-left: max(Tokens.space-xxl, (root.width - root.column-width) / 2);
+        padding-right: self.padding-left;
+        spacing: Tokens.space-l;
+        alignment: start;
+        Text {
+            text: root.title;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            wrap: word-wrap;
+        }
+
+        @children
+    }
+}
+
+// A row in a list: a title and an optional line under it (the settings list).
+export component ListButton inherits Focusable {
+    in property <string> title;
+    in property <string> detail;
+    label: detail == "" ? title : title + ". " + detail;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        VerticalLayout {
+            padding-left: Tokens.space-l;
+            padding-right: Tokens.space-l;
+            padding-top: Tokens.space-m;
+            padding-bottom: Tokens.space-m;
+            spacing: Tokens.space-xs;
+            Label {
+                text: root.title;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            if root.detail != "": Label {
+                text: root.detail;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+        }
+    }
+}
+
+// A button with a word on it. `primary` takes the accent colour.
+export component Button inherits Focusable {
+    in property <string> text;
+    in property <bool> primary;
+    label: text;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: Tokens.space-l;
+            padding-right: Tokens.space-l;
+            padding-top: Tokens.space-m;
+            padding-bottom: Tokens.space-m;
+            Label {
+                text: root.text;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// Plain text in a screen (not inside a Focusable).
+export component Paragraph inherits Text {
+    font-family: Tokens.font-body;
+    font-size: Tokens.font-size-body;
+    font-weight: Tokens.font-weight-regular;
+    color: Tokens.color-text;
+    wrap: word-wrap;
+}
+
+export component Heading inherits Text {
+    font-family: Tokens.font-display;
+    font-size: Tokens.font-size-title;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+    wrap: word-wrap;
+}

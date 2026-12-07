@@ -1,0 +1,15 @@
+// Settings -> Look and colours (launcher/ui/src/theme/tokens.css, themes-*).
+
+import { Tokens } from "../../tokens.slint";
+
+export global ThemesTokens {
+    out property <length> preview-width: 40 * Tokens.rem;
+    out property <length> preview-height: self.preview-width * 9 / 16;
+    out property <length> role-min-width: 17 * Tokens.rem;
+    out property <length> card-width: 19 * Tokens.rem;
+    out property <length> card-height: self.card-width * 9 / 16;
+    out property <length> swatch-size: 3.6 * Tokens.rem;
+    out property <length> chip-size: 2.4 * Tokens.rem;
+    out property <length> code-height: 7 * Tokens.rem;
+    out property <length> border: 0.15 * Tokens.rem;
+}

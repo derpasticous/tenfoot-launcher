@@ -1,0 +1,42 @@
+// Icons (launcher/ui/src/settings/icons/): choose, preview and reset tile
+// icons. PLACEHOLDER from Wave 1. Reached from the settings list.
+//
+// Focus ids: "icons-tile-<index>", "icons-back".
+
+import { Tokens } from "../../tokens.slint";
+import { ScreenFrame, ListButton, Button, Paragraph } from "../../core/widgets.slint";
+import { HomeData } from "../../core/data.slint";
+import { IconsTokens } from "tokens.slint";
+
+export { IconsTokens }
+
+export global IconsState {
+    in property <string> chosen;
+}
+
+export component IconsScreen inherits ScreenFrame {
+    title: "Icons";
+    VerticalLayout {
+        spacing: Tokens.space-m;
+        alignment: start;
+        Paragraph {
+            text: "Choose a tile to change its picture.";
+            color: Tokens.color-text-muted;
+        }
+
+        for row in HomeData.rows: VerticalLayout {
+            spacing: Tokens.space-m;
+            for tile[i] in row.tiles: ListButton {
+                fid: "icons-" + row.id + "-" + tile.id;
+                title: tile.name;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                fid: "icons-back";
+                text: "Back to settings";
+            }
+        }
+    }
+}

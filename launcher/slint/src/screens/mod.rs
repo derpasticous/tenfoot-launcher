@@ -1,0 +1,204 @@
+//! The screen registry and the contract between a screen and the core.
+//! Lead-only: a new screen adds one line to `REGISTRY` (and one `if` line and
+//! one export line in ui/app.slint). Everything else a screen needs lives in
+//! its own folders: `ui/screens/<id>/` and `src/screens/<id_with_underscores>/`.
+//!
+//! A screen never starts anything itself and never touches another window
+//! (CLAUDE.md rule 1): it asks the core through `Ctx` (send a message to the
+//! daemon, open or close a screen, focus an item, take Back for a sub-view).
+
+pub mod big_clear;
+pub mod icons;
+pub mod living_room;
+pub mod settings;
+pub mod setup;
+pub mod themes;
+
+use launcher_core::protocol::{Action, DaemonMessage, SetupRequest, UiMessage};
+use launcher_core::weather::UiWeather;
+
+use crate::AppWindow;
+use crate::data::{Row, Tile, TileAction};
+use crate::skin::{Display, Look};
+
+/// One entry of the registry.
+pub struct ScreenDef {
+    /// The id: the folder names, `Nav.screen` in Slint, and what `Ctx::open` takes.
+    pub id: &'static str,
+    /// A shell's home screen (one of them is the home screen at a time).
+    pub home: bool,
+    /// The views the contract test and the screenshots visit; the first is
+    /// where the screen starts. `enter` receives one of these.
+    pub views: &'static [&'static str],
+    pub make: fn() -> Box<dyn Screen>,
+}
+
+pub const REGISTRY: &[ScreenDef] = &[
+    ScreenDef { id: "living-room", home: true, views: &[""], make: living_room::make },
+    ScreenDef { id: "big-clear", home: true, views: &[""], make: big_clear::make },
+    ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
+    ScreenDef { id: "icons", home: false, views: &[""], make: icons::make },
+    ScreenDef { id: "themes", home: false, views: &[""], make: themes::make },
+    ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
+];
+
+/// The shell used when the configured one is unknown.
+pub const DEFAULT_HOME: &str = "living-room";
+
+pub fn find(id: &str) -> Option<&'static ScreenDef> {
+    REGISTRY.iter().find(|d| d.id == id)
+}
+
+/// What every screen can read (the React stores of core/data/store.ts).
+#[derive(Default)]
+pub struct Shared {
+    pub rows: Vec<Row>,
+    pub weather: Option<UiWeather>,
+    pub display: Display,
+    pub look: Option<Look>,
+    /// The daemon's session state; an app is starting while this is `Launching`.
+    pub launching: Option<String>,
+    /// The active shell's home screen id.
+    pub home: String,
+    /// `adminCodeHash` from config.json (`None`: no code set yet, settings opens).
+    pub admin_code_hash: Option<String>,
+    /// Offline mode (`--sample`, tests, screenshots): no daemon, sample data.
+    pub offline: bool,
+    pub safe_theme: bool,
+}
+
+impl Shared {
+    pub fn find_tile(&self, id: &str) -> Option<&Tile> {
+        self.rows.iter().flat_map(|r| r.tiles.iter()).find(|t| t.id == id)
+    }
+}
+
+/// What a screen asks the core to do; run after the screen returns.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    Open { screen: String, view: String },
+    Close,
+    Home,
+    Focus(String),
+    PushBack(String),
+    PopBack(String),
+    Send(UiMessage),
+    Notice(String),
+}
+
+/// The core, as a screen sees it during one call.
+pub struct Ctx<'a> {
+    pub ui: &'a AppWindow,
+    pub shared: &'a Shared,
+    pub(crate) screen: &'static str,
+    pub(crate) commands: &'a mut Vec<Command>,
+    pub(crate) next_id: &'a mut u64,
+}
+
+impl Ctx<'_> {
+    /// A message to the daemon.
+    pub fn send(&mut self, message: UiMessage) {
+        self.commands.push(Command::Send(message));
+    }
+
+    /// A setup request; the answer comes back as `setupReply {id}` through
+    /// `Screen::message`. Returns the id.
+    pub fn setup(&mut self, request: SetupRequest) -> u64 {
+        *self.next_id += 1;
+        let id = *self.next_id;
+        self.send(UiMessage::Setup { id, request });
+        id
+    }
+
+    /// Opens a screen of the registry on top of this one (Back closes it).
+    pub fn open(&mut self, screen: &str, view: &str) {
+        self.commands.push(Command::Open { screen: screen.into(), view: view.into() });
+    }
+
+    /// Closes this screen (what Back does when no sub-view takes it).
+    pub fn close(&mut self) {
+        self.commands.push(Command::Close);
+    }
+
+    /// Goes home, as the Home button does.
+    pub fn home(&mut self) {
+        self.commands.push(Command::Home);
+    }
+
+    /// Moves the focus to an item (a new view's first choice), once the
+    /// screen has been redrawn. Ignored if there is no such item.
+    pub fn focus_item(&mut self, id: &str) {
+        self.commands.push(Command::Focus(id.into()));
+    }
+
+    /// A sub-view takes Back until `pop_back` (most recent first). Back then
+    /// calls `Screen::back` with this key. Home is never affected; keep a
+    /// visible Back button too, for mouse users.
+    pub fn push_back(&mut self, key: &str) {
+        self.commands.push(Command::PushBack(key.into()));
+    }
+
+    pub fn pop_back(&mut self, key: &str) {
+        self.commands.push(Command::PopBack(key.into()));
+    }
+
+    /// A short message at the bottom of the screen.
+    pub fn notice(&mut self, message: &str) {
+        self.commands.push(Command::Notice(message.into()));
+    }
+
+    /// What choosing a tile does (core/actions.ts): an app tile asks the
+    /// daemon to start it; an action tile opens a screen.
+    pub fn open_tile(&mut self, tile: &Tile) {
+        // An app is already starting: a second OK must not start another.
+        if self.shared.launching.is_some() {
+            return;
+        }
+        match &tile.action {
+            TileAction::App => self.send(UiMessage::Launch { app_id: tile.id.clone() }),
+            TileAction::Screen(s) => match s.as_str() {
+                "settings" => self.open("settings", ""),
+                "themes" | "wallpaper" => self.open("settings", "code-then-themes"),
+                "setup" => self.open("setup", ""),
+                _ => self.notice("This is not built yet."),
+            },
+        }
+    }
+
+    /// The id of the screen this call is for.
+    pub fn screen_id(&self) -> &'static str {
+        self.screen
+    }
+}
+
+/// A screen. Every method has a default, so a screen implements only what it
+/// uses. The core calls them on the UI thread, one at a time.
+pub trait Screen {
+    /// Shown (opened, or back on top after the screen above closed is not a
+    /// new `enter`). `view` is one of the registry's views ("" = the start).
+    fn enter(&mut self, _ctx: &mut Ctx, _view: &str) {}
+
+    /// Leaving: the screen above it closed it, or Home.
+    fn leave(&mut self, _ctx: &mut Ctx) {}
+
+    /// OK or a click on the item with this focus id.
+    fn select(&mut self, _ctx: &mut Ctx, _item: &str) {}
+
+    /// The focus moved to this item (by arrows, the mouse or the core).
+    fn focus_changed(&mut self, _ctx: &mut Ctx, _item: &str) {}
+
+    /// Back, while this screen's back handler `key` is the most recent.
+    fn back(&mut self, _ctx: &mut Ctx, _key: &str) {}
+
+    /// Any other action while the screen is on top (digits, play/pause ...).
+    fn action(&mut self, _ctx: &mut Ctx, _action: Action) {}
+
+    /// Every message from the daemon, whether or not the screen is on top.
+    fn message(&mut self, _ctx: &mut Ctx, _message: &DaemonMessage) {}
+
+    /// The skin changed (a home screen applies its shell tokens here).
+    fn skin_changed(&mut self, _ctx: &mut Ctx, _look: &Look) {}
+
+    /// The shared data changed (rows, weather, display).
+    fn data_changed(&mut self, _ctx: &mut Ctx) {}
+}

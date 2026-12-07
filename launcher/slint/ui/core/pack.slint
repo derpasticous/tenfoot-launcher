@@ -1,0 +1,49 @@
+// A theme pack's style sheet (pack.css, src/style.rs): named parts only,
+// never layout, never the focus ring. Lead-only. Every value has a "set"
+// flag; an unset value keeps the skin's look. Lengths are in rem.
+
+export struct PartStyle {
+    set-bg: bool,
+    bg: color,
+    // A linear-gradient background: up to three stops (positions 0 to 1).
+    set-gradient: bool,
+    g-angle: float,
+    g0: color,
+    p0: float,
+    g1: color,
+    p1: float,
+    g2: color,
+    p2: float,
+    set-bg-image: bool,
+    bg-image: image,
+    set-color: bool,
+    color: color,
+    set-border-color: bool,
+    border-color: color,
+    set-border-width: bool,
+    border-width: float,
+    set-radius: bool,
+    radius: float,
+    font-family: string,
+    font-size: float,
+    font-weight: int,
+    set-padding: bool,
+    padding: float,
+    set-gap: bool,
+    gap: float,
+    set-opacity: bool,
+    opacity: float,
+    set-shadow: bool,
+    shadow: image,
+}
+
+export global PackStyle {
+    in property <PartStyle> tile;
+    in property <PartStyle> tile-focus;
+    in property <PartStyle> dock;
+    in property <PartStyle> dock-title;
+    in property <PartStyle> header;
+    in property <PartStyle> clock;
+    in property <PartStyle> weather;
+    in property <PartStyle> chip;
+}

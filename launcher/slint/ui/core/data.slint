@@ -1,0 +1,76 @@
+// What the screens read (the Slint side of docs/contracts.md §6 "Data").
+// Lead-only. The core fills these from the daemon and the config folder
+// (src/data.rs), or from the sample data in offline mode. Screens start
+// nothing themselves: choosing an item goes to the core by its id.
+
+// One tile. Icons are already resolved (feature A order).
+export struct TileData {
+    id: string,
+    name: string,
+    // 0 monogram, 1 symbol (a line icon tinted with `fg`), 2 picture (drawn as it is)
+    kind: int,
+    letters: string,
+    icon: image,
+    // The tile colour, already contrast-checked against `fg`.
+    face: color,
+    fg: color,
+    running: bool,
+    // Big & Clear: the first tile of a new group gets extra room.
+    group-start: bool,
+}
+
+export struct RowData {
+    id: string,
+    title: string,
+    tiles: [TileData],
+}
+
+export struct DayData {
+    name: string,
+    // The condition in words, for screen readers ("Rain").
+    condition: string,
+    icon: image,
+    high: string,
+    low: string,
+}
+
+// Which screen is on, and the session (the daemon's `state`).
+export global Nav {
+    // The screen on top (an id from src/screens/mod.rs REGISTRY).
+    in property <string> screen;
+    // The home screen of the active shell.
+    in property <string> home;
+    // An app is starting: its name ("Opening YouTube").
+    in property <string> opening;
+    // A short message from the launcher ("YouTube did not open."), or "".
+    in property <string> notice;
+    // Safe theme mode: the shell's own look after three failed starts.
+    in property <bool> safe-theme;
+}
+
+// The home screens' data, shared by every shell.
+export global HomeData {
+    // Every row as the config folder (or the sample data) has it. Shells
+    // filter it into their own State global (the Living Room leaves out the
+    // Settings tile, Big & Clear puts everything on one line).
+    in property <[RowData]> rows;
+    // "7:24", "PM", "Sunday, December 6"
+    in property <string> time;
+    in property <string> period;
+    in property <string> date;
+    in property <bool> online: true;
+    in property <bool> usb;
+    // Weather; `has-weather` is false until the first answer.
+    in property <bool> has-weather;
+    in property <image> now-icon;
+    in property <string> temperature;
+    in property <string> summary;
+    in property <[DayData]> days;
+    in property <string> credit;
+    in property <bool> stale;
+    // Line icons in the skin's text colour (src/icons.rs).
+    in property <image> network-icon;
+    in property <image> gear-icon;
+    in property <image> usb-icon;
+    in property <image> warning-icon;
+}

@@ -1,0 +1,135 @@
+// Focus for every screen (the Slint side of src/core/focus.rs). Lead-only.
+//
+// A screen marks each item the viewer can choose with `Focusable { fid: "..."; label: "..."; ... }`.
+// The Rust core decides where the focus goes (arrows by geometry, OK, Back,
+// Home, the mouse) and sets `Focus.focused`; Slint only reports where items
+// are and draws the ring, which no screen can switch off: it is drawn here,
+// last, on top of the item's own content.
+
+import { Tokens } from "../tokens.slint";
+
+export global Focus {
+    // The focused item's id (one item is always focused; set by the core).
+    in property <string> focused;
+    // A mouse is in use: the on-screen Home button shows (core/overlays.slint).
+    in property <bool> pointer;
+    // Bumped by the core after every look at the screen, so the items'
+    // positions for screen readers (accessible-item-index) are read again.
+    in property <int> generation;
+    // How far a ScreenFrame is scrolled so the focused item shows (set by the core).
+    in property <length> scroll-y;
+    // The item's position among the focusable items on screen (Rust).
+    pure callback index-of(string, int) -> int;
+    // Mouse and touch: hover focuses, click chooses, right-click is Back, the
+    // wheel moves between rows.
+    callback hovered(string);
+    callback clicked(string);
+    callback back();
+    callback wheel(length);
+    // The on-screen Home button (core/overlays.slint).
+    callback home();
+}
+
+// Checks the contract test switches on (src/core/walk.rs). Off in normal use,
+// so nothing below is ever evaluated on the TV.
+export global Diagnostics {
+    in property <bool> check-text: false;
+    callback clipped(string);
+}
+
+// The core's focus ring around a parent of the given radius: a dark inner
+// ring, then the thick outline in --color-focus (core.css in the React build).
+export component FocusRing {
+    in property <length> radius;
+    in property <length> ring: Tokens.focus-ring-width;
+    inner := Rectangle {
+        x: -Tokens.focus-inner-width;
+        y: -Tokens.focus-inner-width;
+        width: parent.width + 2 * Tokens.focus-inner-width;
+        height: parent.height + 2 * Tokens.focus-inner-width;
+        border-width: Tokens.focus-inner-width;
+        border-color: Tokens.color-focus-inner;
+        border-radius: root.radius + Tokens.focus-inner-width;
+    }
+
+    ring := Rectangle {
+        x: -(Tokens.focus-ring-offset + root.ring);
+        y: -(Tokens.focus-ring-offset + root.ring);
+        width: parent.width + 2 * (Tokens.focus-ring-offset + root.ring);
+        height: parent.height + 2 * (Tokens.focus-ring-offset + root.ring);
+        border-width: root.ring;
+        border-color: Tokens.color-focus;
+        border-radius: root.radius + Tokens.focus-ring-offset + root.ring;
+    }
+}
+
+// One item the viewer can choose. Its children are laid out top to bottom
+// and decide its size, unless the screen gives it one. Rules for screens:
+// - `fid` is unique on the screen; the core uses it to focus and choose the item.
+// - `label` is what a screen reader says (the visible name, plus any state).
+// - Put no other `accessible-role` on the containers around a Focusable:
+//   screen readers find the items as direct descendants of the screen.
+export component Focusable {
+    in property <string> fid;
+    in property <string> label;
+    in property <string> description;
+    // A choice that is on or off (a switch, a selected option).
+    in property <bool> checkable;
+    in property <bool> checked;
+    // The ring follows this radius (the item's own corner radius).
+    in property <length> radius: Tokens.radius-card;
+    // A shell may ask for a thicker ring, never a thinner one.
+    in property <length> ring-width: Tokens.focus-ring-width;
+    out property <bool> has-focus: fid != "" && Focus.focused == fid;
+    out property <bool> has-hover: touch.has-hover;
+
+    min-width: content.min-width;
+    min-height: content.min-height;
+    preferred-width: content.preferred-width;
+    preferred-height: content.preferred-height;
+
+    accessible-role: button;
+    accessible-id: fid;
+    accessible-label: label;
+    accessible-description: description;
+    accessible-checkable: checkable;
+    accessible-checked: checked;
+    accessible-item-index: Focus.index-of(fid, Focus.generation);
+    accessible-action-default => {
+        Focus.clicked(fid);
+    }
+
+    content := VerticalLayout {
+        @children
+    }
+
+    touch := TouchArea {
+        clicked => {
+            Focus.clicked(fid);
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+        scroll-event(event) => {
+            Focus.wheel(event.delta-y);
+            accept
+        }
+        changed has-hover => {
+            if self.has-hover {
+                Focus.hovered(fid);
+            }
+        }
+    }
+
+    // Drawn last: nothing in the item can cover or hide it.
+    if has-focus: FocusRing {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        radius: root.radius;
+        ring: max(Tokens.focus-ring-width, root.ring-width);
+    }
+}

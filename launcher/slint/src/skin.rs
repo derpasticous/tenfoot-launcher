@@ -1,0 +1,343 @@
+//! The live look (from spike 0.13): a SkinV1 written into the Slint `Tokens`
+//! global (the 11 colour roles, fonts, text scale, radii, wallpaper, motion),
+//! plus the theme pack's style sheet (`pack.css`, src/style.rs). A shell's
+//! own `shellTokens` are its screen's business (`Screen::skin_changed`).
+//!
+//! Where a skin comes from (launcher/ui/src/theme/apply.ts): the daemon's
+//! `skin {shell, skin, safe}` message (`skin: null` or `safe` = the shell's
+//! own skin); before it arrives, and in offline mode, the shell's own skin or
+//! a `--skin <skin.json | theme code>` file.
+
+use std::path::{Path, PathBuf};
+
+use launcher_core::skin::{HexColor, SkinV1, WallpaperRef};
+use launcher_core::theme::{code, safe_skin, validate_skin};
+use slint::{Color, ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+
+use crate::{AppWindow, PackStyle, Tokens, style};
+
+/// The bundled font families (ui/fonts, embedded in tenfoot.exe).
+pub const FONTS: [&str; 2] = ["Atkinson Hyperlegible Next", "Lexend"];
+
+/// A skin and the folder its pack files live in (wallpapers/, icons/, pack.css).
+#[derive(Clone, Debug)]
+pub struct Look {
+    pub skin: SkinV1,
+    pub folder: Option<PathBuf>,
+}
+
+impl Look {
+    /// The shell's own look (safe theme mode uses this too).
+    pub fn shell_default(shell: &str) -> Look {
+        Look { skin: safe_skin(shell), folder: None }
+    }
+}
+
+/// Reads a `skin.json` or a `TVL1-` theme code file.
+pub fn load(path: &Path) -> Result<Look, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let skin: SkinV1 = if text.trim_start().starts_with("TVL1-") {
+        code::decode(text.trim()).map_err(|e| e.message())?.skin
+    } else {
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
+    };
+    validate_skin(&skin).map_err(|p| format!("This theme cannot be used: {}.", p.join("; ")))?;
+    Ok(Look { skin, folder: path.parent().map(Path::to_path_buf) })
+}
+
+pub fn color(hex: &HexColor) -> Color {
+    let s = hex.as_str();
+    let (r, g, b) = hex.rgb();
+    let a = if s.len() == 9 { u8::from_str_radix(&s[7..9], 16).unwrap_or(255) } else { 255 };
+    Color::from_argb_u8(a, r, g, b)
+}
+
+/// A shell token's value: a colour, or a number with `rem` (or none).
+pub fn token_color(skin: &SkinV1, name: &str) -> Option<Color> {
+    skin.shell_tokens.get(name).and_then(|v| HexColor::parse(v)).map(|h| color(&h))
+}
+
+pub fn token_rem(skin: &SkinV1, name: &str) -> Option<f32> {
+    let v = skin.shell_tokens.get(name)?;
+    v.strip_suffix("rem").unwrap_or(v).trim().parse().ok()
+}
+
+/// The launcher's own files: the folder that holds `themes/default/wallpapers`
+/// (next to tenfoot.exe when installed; the repository when built here).
+pub fn find_assets() -> Option<PathBuf> {
+    let has = |d: &Path| d.join("themes/default/wallpapers").is_dir();
+    if let Some(dir) = std::env::var_os("TENFOOT_ASSETS").map(PathBuf::from)
+        && has(&dir)
+    {
+        return Some(dir);
+    }
+    let starts = [
+        std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)),
+        std::env::current_dir().ok(),
+        Some(PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+    ];
+    starts.into_iter().flatten().find_map(|start| start.ancestors().find(|d| has(d)).map(Path::to_path_buf))
+}
+
+fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Result<Option<Image>, String> {
+    let find = |dir: PathBuf, stem: &str| {
+        ["jpg", "png", "webp"].iter().map(|e| dir.join(format!("{stem}.{e}"))).find(|p| p.is_file())
+    };
+    let path = match skin.wallpaper.parse_ref() {
+        Some(WallpaperRef::None) => return Ok(None),
+        Some(WallpaperRef::Bundled(id)) => {
+            let assets = assets.ok_or("the wallpapers folder is missing; showing the colour")?;
+            find(assets.join("themes/default/wallpapers"), id)
+        }
+        Some(WallpaperRef::Pack(file)) => {
+            folder.and_then(|f| [f.join("wallpapers").join(file), f.join(file)].into_iter().find(|p| p.is_file()))
+        }
+        Some(WallpaperRef::User(file)) => launcher_core::config::ConfigPaths::from_env()
+            .map(|p| p.wallpapers_dir().join(file))
+            .filter(|p| p.is_file()),
+        None => return Err(format!("\"{}\" is not a wallpaper reference", skin.wallpaper.reference)),
+    };
+    let path =
+        path.ok_or_else(|| format!("the wallpaper {} is missing; showing the colour", skin.wallpaper.reference))?;
+    Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
+}
+
+/// Device settings that are not part of the skin (`display` from the daemon).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Display {
+    pub text_scale: f64,
+    pub reduce_motion: bool,
+    pub lite: bool,
+}
+
+impl Default for Display {
+    fn default() -> Display {
+        Display { text_scale: 1.0, reduce_motion: false, lite: false }
+    }
+}
+
+pub fn apply_display(ui: &AppWindow, display: Display) {
+    let t = ui.global::<Tokens>();
+    t.set_user_text_scale(display.text_scale as f32);
+    t.set_reduce_motion(display.reduce_motion);
+    t.set_lite(display.lite);
+}
+
+/// Writes the skin into the UI. Returns notes for the console (contrast,
+/// missing files, a refused style sheet).
+pub fn apply(ui: &AppWindow, look: &Look, assets: Option<&Path>) -> Vec<String> {
+    let skin = &look.skin;
+    let t = ui.global::<Tokens>();
+    let mut notes: Vec<String> = skin.contrast_warnings();
+    let c = &skin.colors;
+    t.set_color_background(color(&c.background));
+    t.set_color_surface(color(&c.surface));
+    t.set_color_surface_strong(color(&c.surface_strong));
+    t.set_color_text(color(&c.text));
+    t.set_color_text_muted(color(&c.text_muted));
+    t.set_color_accent(color(&c.accent));
+    t.set_color_on_accent(color(&c.on_accent));
+    t.set_color_focus(color(&c.focus));
+    t.set_color_focus_inner(color(&c.focus_inner));
+    t.set_color_scrim(color(&c.scrim));
+    t.set_color_warning(color(&c.warning));
+    // The shells' scrims take the skin's scrim colour; the default (#00000080)
+    // gives exactly the shells' own black scrims.
+    let scrim = color(&c.scrim);
+    t.set_scrim_color(scrim.with_alpha(1.0));
+    t.set_scrim_strength(f32::from(scrim.alpha()) / 128.0);
+    for (role, family) in [("body", &skin.fonts.body), ("display", &skin.fonts.display)] {
+        if !FONTS.iter().any(|f| f.eq_ignore_ascii_case(family)) {
+            notes.push(format!(
+                "MISSING: the font \"{family}\" ({role})  How to fix: choose {} in the theme",
+                FONTS.join(" or ")
+            ));
+        }
+    }
+    t.set_font_body(skin.fonts.body.as_str().into());
+    t.set_font_display(skin.fonts.display.as_str().into());
+    t.set_skin_text_scale(skin.text_scale as f32);
+    t.set_skin_radius_tile(skin.radii.tile as f32);
+    t.set_skin_radius_card(skin.radii.card as f32);
+    t.set_skin_radius_dock(skin.radii.dock as f32);
+    t.set_skin_motion_focus(i64::from(skin.motion.focus_ms));
+    t.set_skin_motion_screen(i64::from(skin.motion.screen_ms));
+    t.set_skin_focus_scale(skin.motion.focus_scale as f32);
+    t.set_skin_shadows(skin.motion.shadows);
+
+    match wallpaper(skin, look.folder.as_deref(), assets) {
+        Ok(Some(img)) => {
+            t.set_wallpaper(img);
+            t.set_has_wallpaper(true);
+        }
+        Ok(None) => t.set_has_wallpaper(false),
+        Err(e) => {
+            notes.push(e);
+            t.set_has_wallpaper(false);
+        }
+    }
+    notes.extend(apply_style(ui, look.folder.as_deref(), None));
+    notes
+}
+
+/// Reads `pack.css` (or `css`) and applies it; a refused sheet clears every part.
+pub fn apply_style(ui: &AppWindow, folder: Option<&Path>, css: Option<&Path>) -> Vec<String> {
+    let p = ui.global::<PackStyle>();
+    let path = css.map(Path::to_path_buf).or_else(|| folder.map(|f| f.join("pack.css")));
+    let (sheet, mut notes) = match path.as_ref().and_then(|path| std::fs::read_to_string(path).ok().map(|t| (path, t)))
+    {
+        None => (style::Sheet::default(), Vec::new()),
+        Some((path, css)) => {
+            let base = path.parent().unwrap_or(Path::new("."));
+            match style::parse(&css, base) {
+                Ok(sheet) => (sheet, vec![format!("style sheet {} applied", path.display())]),
+                Err(problems) => {
+                    let mut n = vec![format!("The style sheet {} is not allowed:", path.display())];
+                    n.extend(problems.into_iter().map(|p| format!("  - {p}")));
+                    (style::Sheet::default(), n)
+                }
+            }
+        }
+    };
+    notes.extend(sheet.warnings.iter().cloned());
+    p.set_tile(sheet.part("tile"));
+    p.set_tile_focus(sheet.part("tile:focus"));
+    p.set_dock(sheet.part("dock"));
+    p.set_dock_title(sheet.part("dock-title"));
+    p.set_header(sheet.part("header"));
+    p.set_clock(sheet.part("clock"));
+    p.set_weather(sheet.part("weather-card"));
+    p.set_chip(sheet.part("chip"));
+    notes
+}
+
+/// The corner scrim (living-room/theme/tokens.css): an ellipse gradient at the
+/// top-left corner, #000000b3 to 72 %, then fading out. One quarter, drawn
+/// once; Slint's own radial gradient is a centred circle only.
+pub fn corner_scrim() -> Image {
+    const N: u32 = 256;
+    const ALPHA: f32 = 0.7;
+    const SOLID_TO: f32 = 0.72;
+    let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(N, N);
+    for (i, px) in buf.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % N) as f32 + 0.5, (i as u32 / N) as f32 + 0.5);
+        let d = ((x / N as f32).powi(2) + (y / N as f32).powi(2)).sqrt();
+        let a = if d <= SOLID_TO {
+            ALPHA
+        } else if d >= 1.0 {
+            0.0
+        } else {
+            ALPHA * (1.0 - (d - SOLID_TO) / (1.0 - SOLID_TO))
+        };
+        *px = Rgba8Pixel { r: 255, g: 255, b: 255, a: (a * 255.0).round() as u8 };
+    }
+    Image::from_rgba8(buf)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    fn css_vars(text: &str) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        for line in text.lines() {
+            let line = line.trim();
+            if let Some(rest) = line.strip_prefix("--")
+                && let Some((name, value)) = rest.split_once(':')
+            {
+                out.insert(name.trim().to_string(), value.trim().trim_end_matches(';').trim().to_string());
+            }
+        }
+        out
+    }
+
+    /// `name: value;` lines of a .slint global, keyed by property name.
+    fn slint_props(text: &str) -> BTreeMap<String, String> {
+        let mut out = BTreeMap::new();
+        for line in text.lines() {
+            let line = line.trim();
+            let Some(decl) = line.split_once("property <").and_then(|(_, rest)| rest.split_once("> ")) else {
+                continue;
+            };
+            if let Some((name, value)) = decl.1.split_once(':') {
+                out.insert(name.trim().to_string(), value.trim().trim_end_matches(';').trim().to_string());
+            }
+        }
+        out
+    }
+
+    /// The CSS value as the .slint tokens file writes it.
+    fn slint_form(css: &str) -> Option<String> {
+        if css.starts_with('#') || css.ends_with("ms") {
+            return Some(css.to_string());
+        }
+        if let Some(n) = css.strip_suffix("rem") {
+            return Some(format!("{n} * rem"));
+        }
+        if let Some(n) = css.strip_prefix("calc(").and_then(|r| r.strip_suffix("rem * var(--text-scale-total))")) {
+            return Some(format!("{n} * rem * text-scale"));
+        }
+        css.parse::<f64>().ok().map(|_| css.to_string())
+    }
+
+    /// ui/tokens.slint keeps the values of launcher/ui/src/theme/tokens.css.
+    #[test]
+    fn tokens_match_css() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let Ok(css) = std::fs::read_to_string(root.join("../ui/src/theme/tokens.css")) else {
+            return; // The React build is retired (Wave 4): nothing to compare with.
+        };
+        let slint = std::fs::read_to_string(root.join("ui/tokens.slint")).expect("ui/tokens.slint");
+        let (css, props) = (css_vars(&css), slint_props(&slint));
+        let renamed = |name: &str| match name {
+            "radius-tile" | "radius-card" | "radius-dock" => format!("skin-{name}"),
+            "motion-focus" | "motion-screen" => format!("skin-{name}"),
+            "focus-scale" => "skin-focus-scale".to_string(),
+            "text-scale" => "skin-text-scale".to_string(),
+            other => other.to_string(),
+        };
+        let mut checked = 0;
+        let mut wrong = Vec::new();
+        for (name, value) in &css {
+            let Some(want) = slint_form(value) else { continue };
+            let key = renamed(name);
+            let Some(have) = props.get(&key) else { continue };
+            // Values the tokens file computes (Lite mode, reduced motion) are not copies.
+            if have.contains('?') {
+                continue;
+            }
+            let have = have.trim_start_matches("max(4px, ").trim_start_matches("max(1px, ").trim_end_matches(')');
+            let want = if key.starts_with("skin-radius") { want.trim_end_matches(" * rem").to_string() } else { want };
+            checked += 1;
+            if have != want {
+                wrong.push(format!("--{name}: CSS {value}, Slint {have}"));
+            }
+        }
+        assert!(wrong.is_empty(), "ui/tokens.slint differs from tokens.css:\n{}", wrong.join("\n"));
+        for must in ["color-background", "color-focus", "font-size-body", "space-m", "focus-ring-width"] {
+            assert!(props.contains_key(must), "ui/tokens.slint has no {must}");
+        }
+        assert!(checked >= 30, "only {checked} tokens compared");
+    }
+
+    #[test]
+    fn shell_tokens_read_colours_and_rem() {
+        let mut skin = safe_skin("living-room");
+        skin.shell_tokens.insert("dockTop".into(), "30rem".into());
+        skin.shell_tokens.insert("sun".into(), "#ff0000".into());
+        assert_eq!(token_rem(&skin, "dockTop"), Some(30.0));
+        assert_eq!(token_color(&skin, "sun"), Some(Color::from_rgb_u8(255, 0, 0)));
+        assert_eq!(token_rem(&skin, "rowGap"), None);
+    }
+
+    #[test]
+    fn loads_skin_files_and_theme_codes() {
+        let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let daylight = load(&data.join("skins/daylight/skin.json")).expect("daylight");
+        assert!(daylight.folder.is_some());
+        let plum = load(&data.join("skins/plum-night.code.txt")).expect("theme code");
+        assert_eq!(plum.skin.shell, "living-room");
+    }
+}

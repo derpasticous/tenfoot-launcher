@@ -2,14 +2,16 @@
 #
 # Phase 1 runs alongside the Phase 0 trials (owner's handoff, 6 December 2026):
 # `crates/` hold the shared library and the daemon; `spikes/` hold the Phase 0
-# trials. The launcher's Tauri side (launcher/src-tauri) joins in Wave 2.
+# trials. The launcher's window is `launcher/slint` (tenfoot.exe, Slint); the
+# Tauri one (launcher/src-tauri) left the workspace in the Slint rebuild (two
+# `tenfoot` binaries collide) and is retired in its Wave 4.
 
 [workspace]
 resolver = "3"
 members = [
     "crates/core",
     "crates/launcherd",
-    "launcher/src-tauri",
+    "launcher/slint",
     "spikes/common",
     "spikes/0.1-home-screen/src-tauri",
     "spikes/0.5-launch-return",

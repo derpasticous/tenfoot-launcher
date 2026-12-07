@@ -1,0 +1,9 @@
+/* Ocean pack: a "Tenfoot style sheet" (spike 0.13). Named parts and an
+   allow-list of properties only; layout stays with the shell. */
+.dock { background: linear-gradient(180deg, #062a3ae6 0%, #03141df0 100%); border-color: #7fd0ff66; border-radius: 0.8rem }
+.dock-title { font-family: "Atkinson Hyperlegible Next"; font-weight: 700; color: #bfe9ff }
+.tile { border-radius: 0.6rem; border-color: #7fd0ff80; border-width: 0.1rem }
+.tile:focus { background: #e8f7ff; color: #042030; font-weight: 800 }
+.weather-card { background: #031822e0; border-radius: 0.8rem; border-color: #7fd0ff66 }
+.chip { background: #031822e0; border-color: #7fd0ff66 }
+.clock { font-family: "Atkinson Hyperlegible Next"; font-weight: 700 }

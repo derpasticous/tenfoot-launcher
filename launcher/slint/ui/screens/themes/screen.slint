@@ -1,0 +1,51 @@
+// Themes (launcher/ui/src/settings/themes/): shell picker, colour editor,
+// live preview, theme codes. PLACEHOLDER from Wave 1. Reached from the
+// settings list.
+//
+// Focus ids: "themes-shell-living-room", "themes-shell-big-clear", "themes-back".
+
+import { Tokens } from "../../tokens.slint";
+import { ScreenFrame, ListButton, Button, Paragraph } from "../../core/widgets.slint";
+import { ThemesTokens } from "tokens.slint";
+
+export { ThemesTokens }
+
+export global ThemesState {
+    in property <string> active-shell: "living-room";
+}
+
+export component ThemesScreen inherits ScreenFrame {
+    title: "Look and colours";
+    VerticalLayout {
+        spacing: Tokens.space-m;
+        alignment: start;
+        Paragraph {
+            text: "Choose how the home screen looks.";
+            color: Tokens.color-text-muted;
+        }
+
+        ListButton {
+            fid: "themes-shell-living-room";
+            title: "Living Room";
+            detail: ThemesState.active-shell == "living-room" ? "In use" : "Clock, weather and apps on floating docks";
+            checkable: true;
+            checked: ThemesState.active-shell == "living-room";
+        }
+
+        ListButton {
+            fid: "themes-shell-big-clear";
+            title: "Big and Clear";
+            detail: ThemesState.active-shell == "big-clear" ? "In use" : "One line of large tiles";
+            checkable: true;
+            checked: ThemesState.active-shell == "big-clear";
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                fid: "themes-back";
+                text: "Back to settings";
+            }
+        }
+    }
+}

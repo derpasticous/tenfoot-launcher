@@ -1,0 +1,131 @@
+// Tenfoot's window. Lead-only: the core's frame around every screen.
+// - one FocusScope takes every key first (capture), so no screen can
+//   intercept Home, and hands each key to the Rust core (src/core/);
+// - the screens of src/screens/mod.rs REGISTRY, one at a time (Nav.screen);
+// - the overlays every screen shares (core/overlays.slint).
+// A new screen gets one `if` line here and one export line below.
+
+import "fonts/atkinson-450.ttf";
+import "fonts/atkinson-650.ttf";
+import "fonts/lexend-450.ttf";
+import "fonts/lexend-650.ttf";
+
+import { Tokens } from "tokens.slint";
+import { Focus, Diagnostics } from "core/focus.slint";
+import { Nav, HomeData } from "core/data.slint";
+import { PackStyle } from "core/pack.slint";
+import { PointerHome, Notice, Opening } from "core/overlays.slint";
+import { LivingRoomScreen } from "screens/living-room/screen.slint";
+import { BigClearScreen } from "screens/big-clear/screen.slint";
+import { SettingsScreen } from "screens/settings/screen.slint";
+import { IconsScreen } from "screens/icons/screen.slint";
+import { ThemesScreen } from "screens/themes/screen.slint";
+import { SetupScreen } from "screens/setup/screen.slint";
+
+export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle }
+// Each screen shows Rust one global for its data (<Name>State) and one for its
+// sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
+export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
+export { BigClearState, BigClearTokens } from "screens/big-clear/screen.slint";
+export { SettingsState, SettingsTokens } from "screens/settings/screen.slint";
+export { IconsState, IconsTokens } from "screens/icons/screen.slint";
+export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
+export { SetupState, SetupTokens } from "screens/setup/screen.slint";
+
+// Keys and the mouse, to the Rust core.
+export global CoreInput {
+    // A key press: its text (Slint's Key codes), alt, control, meta. True when
+    // the core used it.
+    callback key(string, bool, bool, bool) -> bool;
+    // The mouse moved somewhere on the window.
+    callback pointer-moved();
+}
+
+export component AppWindow inherits Window {
+    title: "Tenfoot";
+    background: Tokens.color-background;
+    default-font-family: Tokens.font-body;
+    forward-focus: scope;
+
+    init => {
+        Tokens.rem = self.width / 96;
+        scope.focus();
+    }
+    changed width => {
+        Tokens.rem = self.width / 96;
+    }
+
+    scope := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        // Screen readers: the focused item is the one the core focused.
+        accessible-role: groupbox;
+        accessible-label: "Tenfoot";
+        accessible-delegate-focus: Focus.index-of(Focus.focused, Focus.generation);
+        capture-key-pressed(event) => {
+            if CoreInput.key(event.text, event.modifiers.alt, event.modifiers.control, event.modifiers.meta) {
+                return accept;
+            }
+            reject
+        }
+
+        // Empty space (behind the screen; inside the scope, which takes
+        // presses for itself): right-click is Back, the wheel moves between rows.
+        TouchArea {
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                    Focus.back();
+                }
+            }
+            scroll-event(event) => {
+                Focus.wheel(event.delta-y);
+                accept
+            }
+            changed mouse-x => {
+                CoreInput.pointer-moved();
+            }
+            changed mouse-y => {
+                CoreInput.pointer-moved();
+            }
+        }
+
+        if Nav.screen == "living-room": LivingRoomScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "big-clear": BigClearScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "settings": SettingsScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "icons": IconsScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "themes": ThemesScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "setup": SetupScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+
+        Notice {
+            area-width: parent.width;
+            area-height: parent.height;
+        }
+
+        Opening {
+            width: parent.width;
+            height: parent.height;
+        }
+
+        PointerHome {
+            area-height: parent.height;
+        }
+    }
+}

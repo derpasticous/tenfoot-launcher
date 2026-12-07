@@ -1,0 +1,589 @@
+// The Living Room home (launcher/ui/src/shells/living-room/), ported from
+// spike 0.13. Every colour, font, radius and duration comes from Tokens,
+// LivingRoomTokens and the pack style sheet (PackStyle).
+//
+// Focus ids: "living-room-settings" (the header's Settings button) and
+// "tile-<row>-<col>". src/screens/living_room/mod.rs turns the focused id
+// into LivingRoomState.active-row/col, which slide the rows.
+
+import { Tokens } from "../../tokens.slint";
+import { Focus, Focusable, FocusRing } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData, RowData, DayData } from "../../core/data.slint";
+import { PackStyle, PartStyle } from "../../core/pack.slint";
+import { LivingRoomTokens } from "tokens.slint";
+
+export { LivingRoomTokens }
+
+export global LivingRoomState {
+    // The rows without the Settings tile (the header has its own button).
+    in property <[RowData]> rows;
+    // -1 = the header (Settings), 0.. = a row.
+    in property <int> active-row: 0;
+    in property <int> active-col: 0;
+    // The prepared focus shadow (plan §6.4 rule 4); a pack may replace it.
+    out property <image> focus-shadow: @image-url("focus-shadow.png");
+}
+
+// A status chip or the Settings button: a pill with an icon and a label.
+component ChipFace inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    property <PartStyle> css: PackStyle.chip;
+    height: max(LivingRoomTokens.status-button, row.preferred-height);
+    width: row.preferred-width;
+    border-radius: css.set-radius ? css.radius * Tokens.rem : self.height / 2;
+    border-width: css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
+    border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
+    row := HorizontalLayout {
+        padding-left: css.set-padding ? css.padding * Tokens.rem : Tokens.space-m;
+        padding-right: self.padding-left;
+        spacing: css.set-gap ? css.gap * Tokens.rem : Tokens.space-s;
+        alignment: start;
+        Image {
+            width: LivingRoomTokens.status-icon;
+            height: LivingRoomTokens.status-icon;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: css.set-color ? css.color : Tokens.color-text;
+        }
+
+        if root.text != "": Label {
+            text: root.text;
+            wrap: no-wrap;
+            vertical-alignment: center;
+            font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
+            font-size: css.font-size > 0 ? css.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-small;
+            font-weight: css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
+            color: css.set-color ? css.color : Tokens.color-text;
+        }
+    }
+}
+
+component WeatherCard inherits Rectangle {
+    property <PartStyle> css: PackStyle.weather;
+    property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : Tokens.space-l;
+    property <color> ink: css.set-color ? css.color : Tokens.color-text;
+    width: max(LivingRoomTokens.weather-width, col.preferred-width);
+    height: col.preferred-height;
+    border-radius: css.set-radius ? css.radius * Tokens.rem : Tokens.radius-card;
+    border-width: css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
+    border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
+    col := VerticalLayout {
+        padding-top: Tokens.space-m;
+        padding-left: pad-side;
+        padding-right: pad-side;
+        padding-bottom: pad-side;
+        spacing: 0;
+        if !HomeData.has-weather: Text {
+            text: "The weather will show here once the TV is online.";
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            color: root.ink;
+        }
+        if HomeData.has-weather: HorizontalLayout {
+            spacing: Tokens.space-l;
+            alignment: start;
+            Image {
+                width: LivingRoomTokens.weather-icon;
+                height: LivingRoomTokens.weather-icon;
+                y: (parent.height - self.height) / 2;
+                source: HomeData.now-icon;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: Tokens.space-xs;
+                Text {
+                    height: self.font-size;
+                    vertical-alignment: center;
+                    text: HomeData.temperature;
+                    font-family: Tokens.font-display;
+                    font-size: min(Tokens.font-size-display, LivingRoomTokens.temperature-max);
+                    font-weight: Tokens.font-weight-strong;
+                    color: root.ink;
+                }
+
+                Text {
+                    text: HomeData.summary;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-body;
+                    font-weight: Tokens.font-weight-regular;
+                    color: root.ink;
+                }
+            }
+        }
+        if HomeData.has-weather: Rectangle {
+            height: Tokens.space-m;
+        }
+        if HomeData.has-weather: Rectangle {
+            height: Tokens.hairline;
+            background: LivingRoomTokens.hairline;
+        }
+        if HomeData.has-weather: Rectangle {
+            height: Tokens.space-m;
+        }
+        if HomeData.has-weather: HorizontalLayout {
+            spacing: Tokens.space-s;
+            for day in HomeData.days: VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Tokens.space-xs;
+                alignment: start;
+                if !Tokens.large-text: Text {
+                    text: day.name;
+                    horizontal-alignment: center;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-small;
+                    font-weight: Tokens.font-weight-strong;
+                    color: root.ink;
+                }
+                if !Tokens.large-text: HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        width: LivingRoomTokens.forecast-icon;
+                        height: LivingRoomTokens.forecast-icon;
+                        source: day.icon;
+                        accessible-role: image;
+                        accessible-label: day.condition;
+                    }
+                }
+                // Large text: the day's name and picture share a line.
+                if Tokens.large-text: HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.space-xs;
+                    Text {
+                        text: day.name;
+                        vertical-alignment: center;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-small;
+                        font-weight: Tokens.font-weight-strong;
+                        color: root.ink;
+                    }
+
+                    Image {
+                        width: LivingRoomTokens.forecast-icon;
+                        height: LivingRoomTokens.forecast-icon;
+                        y: (parent.height - self.height) / 2;
+                        source: day.icon;
+                        accessible-role: image;
+                        accessible-label: day.condition;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.space-xs;
+                    Text {
+                        text: day.high;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-small;
+                        font-weight: Tokens.font-weight-strong;
+                        color: root.ink;
+                    }
+
+                    Text {
+                        text: day.low;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-small;
+                        font-weight: Tokens.font-weight-regular;
+                        color: Tokens.color-text-muted;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: Tokens.space-m;
+        }
+
+        Text {
+            text: HomeData.credit;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-small;
+            font-weight: Tokens.font-weight-regular;
+            color: Tokens.color-text-muted;
+        }
+    }
+}
+
+// One tile: the slot grows on focus and carries the shadow picture; the face
+// is the app's colour on an opaque base with a static light edge.
+component Tile inherits Focusable {
+    in property <TileData> data;
+    property <bool> active: self.has-focus;
+    property <PartStyle> css: PackStyle.tile;
+    property <PartStyle> cssf: PackStyle.tile-focus;
+    property <length> face-radius: active && cssf.set-radius ? cssf.radius * Tokens.rem : css.set-radius ? css.radius * Tokens.rem : Tokens.radius-tile;
+    property <length> pad: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.tile-pad;
+    property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : data.fg;
+    label: data.running ? data.name + ", still open" : data.name;
+    radius: face-radius;
+    min-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
+    transform-origin: { x: self.width / 2, y: self.height / 2 };
+    transform-scale-x: active ? Tokens.focus-scale * 100% : 100%;
+    transform-scale-y: active ? Tokens.focus-scale * 100% : 100%;
+    animate transform-scale-x, transform-scale-y {
+        duration: Tokens.motion-focus;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    Rectangle {
+        // The focus shadow is a prepared picture, faded in (plan §6.4 rule 4).
+        Image {
+            x: -LivingRoomTokens.shadow-side;
+            y: -LivingRoomTokens.shadow-top;
+            width: parent.width + 2 * LivingRoomTokens.shadow-side;
+            height: parent.height + LivingRoomTokens.shadow-top + LivingRoomTokens.shadow-bottom;
+            source: active && cssf.set-shadow ? cssf.shadow : css.set-shadow ? css.shadow : LivingRoomState.focus-shadow;
+            image-fit: fill;
+            opacity: active ? Tokens.shadow-opacity-focused : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+        }
+
+        Rectangle {
+            opacity: active && cssf.set-opacity ? cssf.opacity : css.set-opacity ? css.opacity : 1;
+            border-radius: face-radius;
+            background: Tokens.color-surface-strong;
+            Rectangle {
+                border-radius: face-radius;
+                background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : data.face;
+            }
+
+            if css.set-bg-image || (active && cssf.set-bg-image): Rectangle {
+                border-radius: face-radius;
+                clip: true;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: active && cssf.set-bg-image ? cssf.bg-image : css.bg-image;
+                    image-fit: cover;
+                }
+            }
+            Rectangle {
+                border-radius: face-radius;
+                border-width: active && cssf.set-border-width ? cssf.border-width * Tokens.rem : css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
+                border-color: active && cssf.set-border-color ? cssf.border-color : css.set-border-color ? css.border-color : LivingRoomTokens.tile-edge;
+            }
+
+            inner := VerticalLayout {
+                padding: pad;
+                spacing: css.set-gap ? css.gap * Tokens.rem : Tokens.space-s;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: LivingRoomTokens.icon-size;
+                        height: LivingRoomTokens.icon-size;
+                        if data.kind == 0: Rectangle {
+                            border-radius: LivingRoomTokens.icon-radius;
+                            border-width: LivingRoomTokens.badge-ring;
+                            border-color: fg.with-alpha(LivingRoomTokens.badge-edge);
+                            background: fg.with-alpha(LivingRoomTokens.badge-fill);
+                            Text {
+                                text: data.letters;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                font-family: Tokens.font-display;
+                                font-size: LivingRoomTokens.icon-size * LivingRoomTokens.monogram-scale;
+                                font-weight: Tokens.font-weight-strong;
+                                color: fg;
+                                accessible-role: none;
+                            }
+                        }
+                        if data.kind == 1: Image {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            width: LivingRoomTokens.symbol-size;
+                            height: LivingRoomTokens.symbol-size;
+                            source: data.icon;
+                            colorize: fg;
+                        }
+                        // An app's own icon, or a theme pack's: drawn as it is.
+                        if data.kind == 2: Rectangle {
+                            border-radius: LivingRoomTokens.icon-radius;
+                            clip: true;
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: data.icon;
+                                image-fit: contain;
+                            }
+                        }
+                    }
+                }
+
+                Label {
+                    text: data.name;
+                    horizontal-alignment: center;
+                    max-lines: 2;
+                    font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
+                    font-size: css.font-size > 0 ? css.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-label;
+                    font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
+                    color: fg;
+                }
+
+                if data.running: HorizontalLayout {
+                    alignment: center;
+                    spacing: Tokens.space-xs;
+                    Rectangle {
+                        width: LivingRoomTokens.running-dot;
+                        height: LivingRoomTokens.running-dot;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: self.width / 2;
+                        background: LivingRoomTokens.running;
+                    }
+
+                    Label {
+                        text: "Still open";
+                        wrap: no-wrap;
+                        font-size: Tokens.font-size-small;
+                        font-weight: Tokens.font-weight-strong;
+                        color: fg;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One floating dock: the row's title over its tiles.
+component Dock inherits Rectangle {
+    in property <RowData> row-data;
+    in property <int> row-index;
+    in property <bool> is-active;
+    in property <int> active-col;
+    in property <length> tile-w;
+    property <PartStyle> css: PackStyle.dock;
+    property <PartStyle> tcss: PackStyle.dock-title;
+    property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
+    property <length> title-h: title.preferred-height;
+    property <length> tiles-top: Tokens.hairline + LivingRoomTokens.dock-pad-top + title-h + Tokens.space-m;
+    // Wide rows slide sideways only as far as they need to.
+    property <length> pitch: tile-w + LivingRoomTokens.tile-gap;
+    property <length> slide: is-active ? max(0, active-col - 3) * pitch : 0;
+    height: tiles-top + strip.preferred-height + LivingRoomTokens.dock-pad-bottom + Tokens.hairline;
+    border-radius: css.set-radius ? css.radius * Tokens.rem : Tokens.radius-dock;
+    border-width: css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
+    border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
+    if css.set-bg-image: Rectangle {
+        border-radius: parent.border-radius;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: css.bg-image;
+            image-fit: cover;
+        }
+    }
+    title := Text {
+        x: pad-side;
+        y: Tokens.hairline + LivingRoomTokens.dock-pad-top;
+        text: row-data.title;
+        font-family: tcss.font-family != "" ? tcss.font-family : Tokens.font-display;
+        font-size: tcss.font-size > 0 ? tcss.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-title;
+        font-weight: tcss.font-weight > 0 ? tcss.font-weight : Tokens.font-weight-strong;
+        color: tcss.set-color ? tcss.color : Tokens.color-text;
+        opacity: tcss.set-opacity ? tcss.opacity : 1;
+    }
+
+    // Tiles past the dock's edge are cut at its rim; the ring and the shadow
+    // may spill above and below.
+    Rectangle {
+        x: Tokens.hairline;
+        y: -LivingRoomTokens.dock-spill;
+        width: parent.width - 2 * Tokens.hairline;
+        height: parent.height + 2 * LivingRoomTokens.dock-spill;
+        clip: true;
+        Rectangle {
+            x: pad-side - Tokens.hairline - slide;
+            y: LivingRoomTokens.dock-spill + tiles-top;
+            width: strip.preferred-width;
+            height: strip.preferred-height;
+            animate x {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+            strip := HorizontalLayout {
+                spacing: LivingRoomTokens.tile-gap;
+                alignment: start;
+                for t[i] in row-data.tiles: Tile {
+                    width: tile-w;
+                    fid: "tile-" + root.row-index + "-" + i;
+                    data: t;
+                }
+            }
+        }
+    }
+}
+
+export component LivingRoomScreen inherits Rectangle {
+    property <PartStyle> hcss: PackStyle.header;
+    property <PartStyle> ccss: PackStyle.clock;
+    property <length> inset: LivingRoomTokens.dock-inset;
+    property <length> pad-side: PackStyle.dock.set-padding ? PackStyle.dock.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
+    property <length> tile-w: LivingRoomTokens.tile-width-rem > 0 ? LivingRoomTokens.tile-width-fixed : (self.width - 2 * inset - 2 * pad-side - 2 * Tokens.hairline - 3 * LivingRoomTokens.tile-gap) / 4;
+    // The header keeps the dock at dock-top, or pushes it down when large text needs room.
+    property <length> header-pad: Tokens.large-text ? Tokens.space-l : LivingRoomTokens.row-gap;
+    property <length> header-h: max(clock-col.preferred-height, weather.height);
+    property <length> column-top: LivingRoomTokens.edge-top + max(LivingRoomTokens.dock-top - LivingRoomTokens.edge-top, header-h + header-pad);
+    // The focused row takes the first row's place (row pitch measured from the layout).
+    property <length> pitch: first-dock-h + LivingRoomTokens.row-gap;
+    property <length> first-dock-h;
+    property <length> shift: max(0, LivingRoomState.active-row) * pitch;
+    property <bool> browsing: LivingRoomState.active-row > 0;
+    background: Tokens.color-background;
+    if Tokens.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.wallpaper;
+        image-fit: cover;
+    }
+    // The two scrims, in the skin's scrim colour.
+    Rectangle {
+        background: @linear-gradient(180deg, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-top * Tokens.scrim-strength) 0%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-mid * Tokens.scrim-strength) 32%, Tokens.scrim-color.with-alpha(0) 48%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-bottom * Tokens.scrim-strength) 100%);
+    }
+
+    Image {
+        x: 0;
+        y: 0;
+        width: parent.width * LivingRoomTokens.scrim-corner-width;
+        height: parent.height * LivingRoomTokens.scrim-corner-height;
+        source: Tokens.scrim-corner;
+        image-fit: fill;
+        colorize: Tokens.scrim-color;
+        opacity: min(1, Tokens.scrim-strength);
+    }
+
+    // The rows come first in the tree, so Home lands on the first tile.
+    Rectangle {
+        x: inset;
+        y: column-top - shift;
+        width: parent.width - 2 * inset;
+        height: column.preferred-height;
+        animate y {
+            duration: Tokens.motion-screen;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        column := VerticalLayout {
+            spacing: LivingRoomTokens.row-gap;
+            alignment: start;
+            for rd[r] in LivingRoomState.rows: Dock {
+                row-data: rd;
+                row-index: r;
+                tile-w: root.tile-w;
+                is-active: r == LivingRoomState.active-row;
+                active-col: LivingRoomState.active-col;
+                init => {
+                    if r == 0 {
+                        root.first-dock-h = self.height;
+                    }
+                }
+                changed height => {
+                    if r == 0 {
+                        root.first-dock-h = self.height;
+                    }
+                }
+            }
+        }
+    }
+
+    header := Rectangle {
+        x: LivingRoomTokens.edge;
+        y: LivingRoomTokens.edge-top;
+        width: parent.width - 2 * LivingRoomTokens.edge;
+        height: header-h;
+        opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
+        animate opacity {
+            duration: Tokens.motion-screen;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        clock-col := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 0;
+            HorizontalLayout {
+                spacing: LivingRoomTokens.clock-gap;
+                alignment: start;
+                // CSS line-height: 1: a box one font-size tall with the glyphs centred.
+                time-text := Text {
+                    height: self.font-size;
+                    vertical-alignment: center;
+                    text: HomeData.time;
+                    font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
+                    font-size: ccss.font-size > 0 ? ccss.font-size * Tokens.rem : min(Tokens.font-size-clock, LivingRoomTokens.clock-max);
+                    font-weight: ccss.font-weight > 0 ? ccss.font-weight : Tokens.font-weight-strong;
+                    letter-spacing: LivingRoomTokens.clock-tracking * self.font-size;
+                    color: ccss.set-color ? ccss.color : Tokens.color-text;
+                }
+
+                // Baseline-aligned "PM".
+                Text {
+                    text: HomeData.period;
+                    height: self.preferred-height;
+                    y: (time-text.font-size - time-text.font-metrics.ascent + time-text.font-metrics.descent) / 2 + time-text.font-metrics.ascent - self.font-metrics.ascent;
+                    font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-regular;
+                    color: ccss.set-color ? ccss.color : Tokens.color-text;
+                }
+            }
+
+            Rectangle {
+                height: Tokens.space-m;
+            }
+
+            Text {
+                text: HomeData.date;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-regular;
+                color: Tokens.color-text;
+            }
+
+            Rectangle {
+                height: Tokens.space-l;
+            }
+
+            HorizontalLayout {
+                spacing: Tokens.space-l;
+                alignment: start;
+                ChipFace {
+                    icon: HomeData.network-icon;
+                    text: HomeData.online ? "" : "No internet";
+                    accessible-role: text;
+                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
+                }
+
+                if HomeData.usb: ChipFace {
+                    icon: HomeData.usb-icon;
+                    text: "USB stick plugged in";
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+
+                Focusable {
+                    fid: "living-room-settings";
+                    label: "Settings";
+                    radius: chip.border-radius;
+                    chip := ChipFace {
+                        icon: HomeData.gear-icon;
+                        text: "Settings";
+                    }
+                }
+            }
+        }
+
+        weather := WeatherCard {
+            x: parent.width - self.width;
+            y: 0;
+        }
+    }
+}

@@ -1,0 +1,813 @@
+//! The core's run loop side: owns the window, the focus core, the screens and
+//! the daemon link, and routes every key, click and daemon message (the Rust
+//! form of launcher/ui/src/App.tsx). Lead-only.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use launcher_core::config::ConfigPaths;
+use launcher_core::protocol::{Action, DaemonMessage, PROTOCOL_VERSION, SessionState, UiMessage};
+use slint::{ComponentHandle, Timer, TimerMode};
+
+use crate::core::focus::{FocusCore, Item, Outcome};
+use crate::core::input::{KeyMap, KeyPress};
+use crate::core::walk;
+use crate::data;
+use crate::icons::WeatherInk;
+use crate::link::{DaemonLink, Inbox};
+use crate::screens::{self, Command, Ctx, REGISTRY, Screen, Shared};
+use crate::skin::{self, Display, Look};
+use crate::{AppWindow, CoreInput, Focus, LivingRoomTokens, Nav, Tokens};
+
+/// Plan §4.12: weather at most every 30 minutes.
+const WEATHER_EVERY: Duration = Duration::from_secs(30 * 60);
+/// How long a notice stays on screen.
+const NOTICE_FOR: Duration = Duration::from_secs(6);
+/// Commands a screen may chain in one go (a guard against loops).
+const MAX_COMMAND_ROUNDS: usize = 16;
+
+/// How the window starts (from the command line, or a test).
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    /// Offline mode: the sample data and a link that answers like a daemon.
+    pub offline: bool,
+    /// `--setup`: open the setup wizard.
+    pub setup: bool,
+    /// `--safe-theme`: the default shell with its own skin.
+    pub safe_theme: bool,
+    /// Start on this shell instead of the configured one.
+    pub shell: Option<String>,
+    /// Start with this skin file (`skin.json` or a theme code).
+    pub skin: Option<PathBuf>,
+    pub display: Display,
+    /// The real window: hide it while an app runs, start the timers.
+    pub manage_window: bool,
+}
+
+pub struct App {
+    ui: AppWindow,
+    core: FocusCore,
+    keys: KeyMap,
+    screens: Vec<(&'static str, Box<dyn Screen>)>,
+    /// The screens open, home at the bottom.
+    stack: Vec<&'static str>,
+    shared: Shared,
+    link: Box<dyn DaemonLink>,
+    inbox: Inbox,
+    next_id: u64,
+    /// Focus id -> position on screen, for screen readers (`Focus.index-of`).
+    order: Rc<RefCell<HashMap<String, i32>>>,
+    generation: i32,
+    assets: Option<PathBuf>,
+    paths: Option<ConfigPaths>,
+    options: Options,
+    started: Instant,
+    timers: Vec<Timer>,
+    notice_timer: Timer,
+    visible: bool,
+}
+
+pub type AppRc = Rc<RefCell<App>>;
+
+thread_local! {
+    /// The one app on the UI thread, for messages from the pipe thread.
+    static CURRENT: RefCell<Option<std::rc::Weak<RefCell<App>>>> = const { RefCell::new(None) };
+}
+
+/// A daemon message, on the UI thread (from the pipe thread).
+pub fn deliver(message: DaemonMessage) {
+    let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
+    if let Some(app) = app {
+        let inbox = app.borrow().inbox.clone();
+        inbox.borrow_mut().push_back(message);
+        app.borrow_mut().pump();
+    }
+}
+
+/// The pipe connected (true) or was lost (false).
+pub fn link_changed(connected: bool) {
+    if !connected {
+        return;
+    }
+    // A new connection: the pipe link sends `ready` again by itself.
+    println!("connected to launcherd");
+}
+
+impl App {
+    /// Creates the app around a window and wires every callback.
+    pub fn new(ui: AppWindow, options: Options, link: Box<dyn DaemonLink>, inbox: Inbox) -> AppRc {
+        let paths = if options.offline { None } else { ConfigPaths::from_env() };
+        let config = paths.as_ref().and_then(|p| p.load_config().ok());
+        let configured = config.as_ref().map(|c| c.active_shell.clone());
+        let home = options
+            .shell
+            .clone()
+            .filter(|_| !options.safe_theme)
+            .or(configured.filter(|_| !options.safe_theme))
+            .filter(|s| screens::find(s).is_some_and(|d| d.home))
+            .unwrap_or_else(|| screens::DEFAULT_HOME.to_string());
+        let mut display = options.display;
+        if let Some(c) = &config {
+            display = Display { text_scale: c.text_scale, reduce_motion: c.reduce_motion, lite: c.lite };
+        }
+        let shared = Shared {
+            home: home.clone(),
+            admin_code_hash: config.as_ref().and_then(|c| c.admin_code_hash.clone()),
+            offline: options.offline,
+            safe_theme: options.safe_theme,
+            display,
+            ..Shared::default()
+        };
+        let app = App {
+            screens: REGISTRY.iter().map(|d| (d.id, (d.make)())).collect(),
+            stack: Vec::new(),
+            core: FocusCore::default(),
+            keys: KeyMap::default(),
+            shared,
+            link,
+            inbox,
+            next_id: 0,
+            order: Rc::default(),
+            generation: 0,
+            assets: skin::find_assets(),
+            paths,
+            options,
+            started: Instant::now(),
+            timers: Vec::new(),
+            notice_timer: Timer::default(),
+            visible: true,
+            ui,
+        };
+        let app = Rc::new(RefCell::new(app));
+        CURRENT.with(|c| *c.borrow_mut() = Some(Rc::downgrade(&app)));
+        Self::wire(&app);
+        app
+    }
+
+    fn wire(app: &AppRc) {
+        let ui = app.borrow().ui.clone_strong();
+        let focus = ui.global::<Focus>();
+        let order = app.borrow().order.clone();
+        focus.on_index_of(move |id, _generation| {
+            order.try_borrow().ok().and_then(|o| o.get(id.as_str()).copied()).unwrap_or(-1)
+        });
+        let weak = Rc::downgrade(app);
+        let with = move |f: &dyn Fn(&mut App)| {
+            if let Some(app) = weak.upgrade()
+                && let Ok(mut app) = app.try_borrow_mut()
+            {
+                f(&mut app);
+            }
+        };
+        let w = with.clone();
+        focus.on_hovered(move |id| w(&|app| app.hover(&id)));
+        let w = with.clone();
+        focus.on_clicked(move |id| w(&|app| app.click(&id)));
+        let w = with.clone();
+        focus.on_back(move || w(&|app| app.action(Action::Back)));
+        let w = with.clone();
+        focus.on_wheel(move |dy| w(&|app| app.wheel(dy)));
+        let w = with.clone();
+        focus.on_home(move || w(&|app| app.action(Action::Home)));
+        let input = ui.global::<CoreInput>();
+        let w = with.clone();
+        input.on_pointer_moved(move || w(&|app| app.pointer_moved()));
+        let weak = Rc::downgrade(app);
+        input.on_key(move |text, alt, control, meta| {
+            let press = KeyPress { text: text.to_string(), alt, control, meta };
+            match weak.upgrade() {
+                Some(app) => match app.try_borrow_mut() {
+                    Ok(mut app) => app.key(&press),
+                    Err(_) => false,
+                },
+                None => false,
+            }
+        });
+    }
+
+    // ----- Start -----
+
+    /// Shows the first screen, loads the data and says `ready` to the daemon.
+    pub fn start(&mut self) {
+        let tokens = self.ui.global::<Tokens>();
+        tokens.set_scrim_corner(skin::corner_scrim());
+        data::show_icons(&self.ui);
+        data::show_clock(&self.ui);
+        skin::apply_display(&self.ui, self.shared.display);
+        let look = match &self.options.skin {
+            Some(path) => skin::load(path).unwrap_or_else(|e| {
+                println!("{e} (the shell's own look is used)");
+                Look::shell_default(&self.shared.home)
+            }),
+            None => Look::shell_default(&self.shared.home),
+        };
+        self.set_look(look);
+        self.load_rows();
+        if self.shared.offline {
+            self.shared.weather = Some(data::sample_weather());
+        } else if let Some(paths) = &self.paths {
+            let cache = launcher_core::weather::load_cache(&paths.weather_file());
+            self.shared.weather =
+                cache.and_then(|c| launcher_core::weather::to_ui(&c, launcher_core::weather::now_secs()));
+        }
+        self.show_weather();
+        self.ui.global::<Nav>().set_safe_theme(self.shared.safe_theme);
+        let home = self.home_id();
+        self.ui.global::<Nav>().set_home(home.into());
+        self.stack = vec![home];
+        self.ui.global::<Nav>().set_screen(home.into());
+        self.run_screen(home, |s, ctx| s.enter(ctx, ""));
+        if self.options.setup {
+            self.open("setup", "");
+        }
+        self.refresh_focus(true);
+        self.link.send(&UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: self.shared.home.clone() });
+        self.pump();
+        if self.options.manage_window {
+            self.start_timers();
+        }
+    }
+
+    fn home_id(&self) -> &'static str {
+        screens::find(&self.shared.home).map(|d| d.id).unwrap_or(screens::DEFAULT_HOME)
+    }
+
+    fn load_rows(&mut self) {
+        if self.shared.offline {
+            self.shared.rows = data::sample_rows();
+        } else if let Some(paths) = &self.paths {
+            match data::config_rows(paths) {
+                Ok((rows, broken)) => {
+                    for b in broken {
+                        println!("An app file could not be read: {b}");
+                    }
+                    self.shared.rows = rows;
+                }
+                Err(e) => println!("The apps could not be read ({e})"),
+            }
+        } else {
+            self.shared.rows = data::build_rows(&[], &[], std::path::Path::new("."));
+        }
+        data::show_rows(&self.ui, &self.shared.rows);
+        self.for_all_screens(|s, ctx| s.data_changed(ctx));
+    }
+
+    fn weather_ink(&self) -> (String, String, String) {
+        let hex = |c: slint::Color| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
+        let text = hex(self.ui.global::<Tokens>().get_color_text());
+        let lr = self.ui.global::<LivingRoomTokens>();
+        (text, hex(lr.get_sun()), hex(lr.get_rain()))
+    }
+
+    fn show_weather(&mut self) {
+        let (text, sun, rain) = self.weather_ink();
+        let ink = WeatherInk { text: &text, sun: &sun, rain: &rain };
+        data::show_weather(&self.ui, self.shared.weather.as_ref(), &ink);
+    }
+
+    fn set_look(&mut self, look: Look) {
+        for note in skin::apply(&self.ui, &look, self.assets.as_deref()) {
+            println!("{note}");
+        }
+        self.shared.look = Some(look.clone());
+        self.for_all_screens(|s, ctx| s.skin_changed(ctx, &look));
+        self.show_weather();
+    }
+
+    fn start_timers(&mut self) {
+        let weak = CURRENT.with(|c| c.borrow().clone());
+        let with = move |f: fn(&mut App)| {
+            let weak = weak.clone();
+            move || {
+                if let Some(app) = weak.as_ref().and_then(std::rc::Weak::upgrade)
+                    && let Ok(mut app) = app.try_borrow_mut()
+                {
+                    f(&mut app);
+                }
+            }
+        };
+        // The clock re-renders once a minute, on the minute.
+        let clock = Timer::default();
+        let to_minute = 60 - chrono::Timelike::second(&chrono::Local::now()) as u64;
+        clock.start(TimerMode::SingleShot, Duration::from_secs(to_minute), with(|app| app.minute()));
+        let weather = Timer::default();
+        if !self.shared.offline {
+            weather.start(TimerMode::Repeated, WEATHER_EVERY, with(|app| app.refresh_weather()));
+            self.refresh_weather();
+        }
+        self.timers = vec![clock, weather];
+    }
+
+    fn minute(&mut self) {
+        data::show_clock(&self.ui);
+        if let Some(clock) = self.timers.first() {
+            let weak = CURRENT.with(|c| c.borrow().clone());
+            clock.start(TimerMode::Repeated, Duration::from_secs(60), move || {
+                if let Some(app) = weak.as_ref().and_then(std::rc::Weak::upgrade)
+                    && let Ok(app) = app.try_borrow()
+                {
+                    data::show_clock(&app.ui);
+                }
+            });
+        }
+    }
+
+    /// Asks Open-Meteo off the UI thread (only when due; weather.json otherwise).
+    fn refresh_weather(&mut self) {
+        let Some(paths) = self.paths.clone() else { return };
+        if !self.visible {
+            return;
+        }
+        std::thread::spawn(move || {
+            let result = launcher_core::weather::refresh(
+                &paths,
+                launcher_core::weather::now_secs(),
+                launcher_core::weather::http_get,
+            );
+            if let Ok(Some(weather)) = result {
+                let _ = slint::invoke_from_event_loop(move || {
+                    let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
+                    if let Some(app) = app
+                        && let Ok(mut app) = app.try_borrow_mut()
+                    {
+                        app.shared.weather = Some(weather);
+                        app.show_weather();
+                    }
+                });
+            }
+        });
+    }
+
+    // ----- Input -----
+
+    /// A key press; true when the core used it (Slint's capture handler).
+    pub fn key(&mut self, press: &KeyPress) -> bool {
+        let Some(action) = self.keys.action(press, false) else { return false };
+        self.set_pointer(false);
+        self.action(action);
+        true
+    }
+
+    /// One action from a key, the daemon or the mouse.
+    pub fn action(&mut self, action: Action) {
+        self.refresh_focus(false);
+        match self.core.handle(action) {
+            Outcome::None => {}
+            Outcome::Moved => self.focus_moved(),
+            Outcome::Select(id) => {
+                let top = self.top();
+                self.run_screen(top, |s, ctx| s.select(ctx, &id));
+            }
+            Outcome::Back(Some(handler)) => {
+                if let Some(id) = screens::find(&handler.screen).map(|d| d.id) {
+                    self.run_screen(id, |s, ctx| s.back(ctx, &handler.key));
+                }
+            }
+            Outcome::Back(None) => {
+                if self.stack.len() > 1 {
+                    self.close();
+                }
+            }
+            Outcome::Home => self.go_home(true),
+            Outcome::Other(other) => {
+                let top = self.top();
+                self.run_screen(top, |s, ctx| s.action(ctx, other));
+            }
+        }
+        self.refresh_focus(false);
+        self.pump();
+    }
+
+    pub fn hover(&mut self, id: &str) {
+        self.set_pointer(true);
+        self.refresh_focus(false);
+        if self.core.hover(id) {
+            self.focus_moved();
+        }
+    }
+
+    pub fn click(&mut self, id: &str) {
+        self.refresh_focus(false);
+        if self.core.focus(id) {
+            self.focus_moved();
+            let top = self.top();
+            let id = id.to_string();
+            self.run_screen(top, |s, ctx| s.select(ctx, &id));
+            self.refresh_focus(false);
+            self.pump();
+        }
+    }
+
+    pub fn wheel(&mut self, delta_y: f32) {
+        let now = self.started.elapsed().as_millis() as u64;
+        if let Some(action) = self.core.wheel(delta_y, now) {
+            self.action(action);
+        }
+    }
+
+    pub fn pointer_moved(&mut self) {
+        self.set_pointer(true);
+    }
+
+    fn set_pointer(&mut self, on: bool) {
+        if self.core.set_pointer(on) {
+            self.ui.global::<Focus>().set_pointer(on);
+        }
+    }
+
+    // ----- Focus -----
+
+    /// Looks at the screen, keeps one item focused and tells Slint.
+    /// `first`: put the focus on the first item (a new screen).
+    pub fn refresh_focus(&mut self, first: bool) {
+        let items = walk::focusable_items(&self.ui);
+        let mut moved = self.core.set_items(items);
+        if first {
+            moved |= self.core.focus_first();
+        }
+        self.publish_order();
+        if moved {
+            self.focus_moved();
+        }
+    }
+
+    fn publish_order(&mut self) {
+        let order: HashMap<String, i32> =
+            self.core.items().iter().enumerate().map(|(i, item)| (item.id.clone(), i as i32)).collect();
+        let changed = self.order.try_borrow().map(|o| *o != order).unwrap_or(false);
+        if changed {
+            if let Ok(mut o) = self.order.try_borrow_mut() {
+                *o = order;
+            }
+            self.generation = self.generation.wrapping_add(1);
+            self.ui.global::<Focus>().set_generation(self.generation);
+        }
+    }
+
+    fn focus_moved(&mut self) {
+        let id = self.core.focused().unwrap_or("").to_string();
+        self.ui.global::<Focus>().set_focused(id.as_str().into());
+        self.keep_in_view();
+        let top = self.top();
+        self.run_screen(top, |s, ctx| s.focus_changed(ctx, &id));
+    }
+
+    /// Scrolls a ScreenFrame (every screen but the home screens, which keep
+    /// their own focus in view) so the focused item is on screen.
+    fn keep_in_view(&mut self) {
+        if screens::find(self.top()).is_none_or(|d| d.home) {
+            return;
+        }
+        let Some(item) = self.core.focused().and_then(|id| self.core.items().iter().find(|i| i.id == id)) else {
+            return;
+        };
+        let window = self.ui.window();
+        let height = window.size().to_logical(window.scale_factor()).height;
+        let margin = self.ui.global::<Tokens>().get_space_xl();
+        let focus = self.ui.global::<Focus>();
+        let scroll = focus.get_scroll_y();
+        let bottom = item.rect.y + item.rect.height;
+        let next = if bottom > height - margin {
+            scroll + bottom - (height - margin)
+        } else if item.rect.y < margin {
+            (scroll - (margin - item.rect.y)).max(0.0)
+        } else {
+            scroll
+        };
+        if next != scroll {
+            focus.set_scroll_y(next);
+            // The items moved: look again so the next arrow uses where they are now.
+            let items = walk::focusable_items(&self.ui);
+            self.core.set_items(items);
+        }
+    }
+
+    fn reset_scroll(&self) {
+        self.ui.global::<Focus>().set_scroll_y(0.0);
+    }
+
+    // ----- Screens -----
+
+    fn top(&self) -> &'static str {
+        self.stack.last().copied().unwrap_or(screens::DEFAULT_HOME)
+    }
+
+    fn screen_index(&self, id: &str) -> Option<usize> {
+        self.screens.iter().position(|(s, _)| *s == id)
+    }
+
+    /// Calls one screen, then runs what it asked for.
+    fn run_screen(&mut self, id: &'static str, f: impl FnOnce(&mut dyn Screen, &mut Ctx)) {
+        let Some(index) = self.screen_index(id) else { return };
+        let mut commands = Vec::new();
+        {
+            let (_, screen) = &mut self.screens[index];
+            let mut ctx = Ctx {
+                ui: &self.ui,
+                shared: &self.shared,
+                screen: id,
+                commands: &mut commands,
+                next_id: &mut self.next_id,
+            };
+            f(screen.as_mut(), &mut ctx);
+        }
+        self.run_commands(id, commands, 0);
+    }
+
+    fn for_all_screens(&mut self, f: impl Fn(&mut dyn Screen, &mut Ctx)) {
+        let ids: Vec<&'static str> = self.screens.iter().map(|(id, _)| *id).collect();
+        for id in ids {
+            self.run_screen(id, &f);
+        }
+    }
+
+    fn run_commands(&mut self, from: &'static str, commands: Vec<Command>, round: usize) {
+        if round > MAX_COMMAND_ROUNDS {
+            println!("A screen asked for too many steps at once; the rest were dropped.");
+            return;
+        }
+        let mut focus = None;
+        for command in commands {
+            match command {
+                Command::Send(message) => self.link.send(&message),
+                Command::Open { screen, view } => self.open(&screen, &view),
+                Command::Close => self.close(),
+                Command::Home => self.go_home(true),
+                Command::Focus(id) => focus = Some(id),
+                Command::PushBack(key) => self.core.push_back(from, &key),
+                Command::PopBack(key) => self.core.pop_back(from, &key),
+                Command::Notice(text) => self.show_notice(&text),
+            }
+        }
+        if let Some(id) = focus {
+            self.refresh_focus(false);
+            if self.core.focus(&id) {
+                self.focus_moved();
+            }
+        }
+    }
+
+    /// Opens a screen of the registry on top.
+    pub fn open(&mut self, screen: &str, view: &str) {
+        let Some(def) = screens::find(screen) else {
+            println!("There is no screen called {screen}.");
+            return;
+        };
+        if def.home {
+            self.go_home(false);
+            return;
+        }
+        if self.top() != def.id {
+            self.stack.push(def.id);
+        }
+        self.reset_scroll();
+        self.ui.global::<Nav>().set_screen(def.id.into());
+        let view = view.to_string();
+        self.run_screen(def.id, |s, ctx| s.enter(ctx, &view));
+        self.refresh_focus(true);
+    }
+
+    /// Closes the screen on top (Back with no sub-view left).
+    pub fn close(&mut self) {
+        if self.stack.len() <= 1 {
+            return;
+        }
+        let Some(leaving) = self.stack.pop() else { return };
+        self.run_screen(leaving, |s, ctx| s.leave(ctx));
+        self.core.clear_back(leaving);
+        let top = self.top();
+        self.reset_scroll();
+        self.ui.global::<Nav>().set_screen(top.into());
+        self.refresh_focus(true);
+    }
+
+    /// Home: every screen closes, the home screen's first item takes the
+    /// focus, and (`tell`) the daemon hears `home`.
+    pub fn go_home(&mut self, tell: bool) {
+        while self.stack.len() > 1 {
+            if let Some(leaving) = self.stack.pop() {
+                self.run_screen(leaving, |s, ctx| s.leave(ctx));
+                self.core.clear_back(leaving);
+            }
+        }
+        let home = self.home_id();
+        if self.stack.first() != Some(&home) {
+            self.stack = vec![home];
+            self.run_screen(home, |s, ctx| s.enter(ctx, ""));
+        }
+        self.reset_scroll();
+        self.ui.global::<Nav>().set_home(home.into());
+        self.ui.global::<Nav>().set_screen(home.into());
+        self.refresh_focus(true);
+        if tell {
+            self.link.send(&UiMessage::Home);
+        }
+    }
+
+    fn show_notice(&mut self, text: &str) {
+        self.ui.global::<Nav>().set_notice(text.into());
+        if self.options.manage_window {
+            let weak = CURRENT.with(|c| c.borrow().clone());
+            self.notice_timer.start(TimerMode::SingleShot, NOTICE_FOR, move || {
+                if let Some(app) = weak.as_ref().and_then(std::rc::Weak::upgrade)
+                    && let Ok(app) = app.try_borrow()
+                {
+                    app.ui.global::<Nav>().set_notice("".into());
+                }
+            });
+        }
+    }
+
+    // ----- The daemon -----
+
+    /// Handles every daemon message waiting in the inbox.
+    pub fn pump(&mut self) {
+        loop {
+            let next = self.inbox.borrow_mut().pop_front();
+            let Some(message) = next else { break };
+            self.daemon(message);
+        }
+    }
+
+    fn daemon(&mut self, message: DaemonMessage) {
+        match &message {
+            DaemonMessage::State { state } => self.session(state),
+            DaemonMessage::Input { action } => {
+                self.set_pointer(false);
+                self.action(*action);
+            }
+            DaemonMessage::LaunchFailed { message, .. } => self.show_notice(message),
+            DaemonMessage::Notice { message } => self.show_notice(message),
+            DaemonMessage::Display { text_scale, reduce_motion, lite } => {
+                self.shared.display = Display { text_scale: *text_scale, reduce_motion: *reduce_motion, lite: *lite };
+                skin::apply_display(&self.ui, self.shared.display);
+                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+            }
+            DaemonMessage::Skin { shell, skin, safe } => {
+                let look = match (skin, safe) {
+                    (Some(s), false) => Look { skin: (**s).clone(), folder: None },
+                    _ => Look::shell_default(shell),
+                };
+                let shell_changed = *shell != self.shared.home && screens::find(shell).is_some_and(|d| d.home);
+                self.shared.safe_theme = *safe;
+                self.ui.global::<Nav>().set_safe_theme(*safe);
+                self.set_look(look);
+                if shell_changed {
+                    self.shared.home = shell.clone();
+                    let on_home = self.stack.len() == 1;
+                    if on_home {
+                        self.stack.clear();
+                    }
+                    let home = self.home_id();
+                    if on_home {
+                        self.go_home(false);
+                    } else if let Some(bottom) = self.stack.first_mut() {
+                        *bottom = home;
+                    }
+                }
+            }
+            DaemonMessage::ThemeReset { .. } => {
+                let look = Look::shell_default(&self.shared.home);
+                self.shared.safe_theme = true;
+                self.set_look(look);
+            }
+            DaemonMessage::AdminMenu => self.open("settings", ""),
+            DaemonMessage::ConfigChanged { .. } => {
+                if let Some(c) = self.paths.as_ref().and_then(|p| p.load_config().ok()) {
+                    self.shared.admin_code_hash = c.admin_code_hash;
+                }
+                self.load_rows();
+            }
+            DaemonMessage::InputMap { remapped_keys } => self.keys.set_remapped(remapped_keys),
+            DaemonMessage::Running { app_ids, .. } => {
+                for row in &mut self.shared.rows {
+                    for tile in &mut row.tiles {
+                        tile.running = app_ids.contains(&tile.id);
+                    }
+                }
+                data::show_rows(&self.ui, &self.shared.rows);
+                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+            }
+            DaemonMessage::Usb { drives } => {
+                self.ui.global::<crate::HomeData>().set_usb(!drives.is_empty());
+            }
+            _ => {}
+        }
+        self.for_all_screens(|s, ctx| s.message(ctx, &message));
+        self.refresh_focus(false);
+    }
+
+    fn session(&mut self, state: &SessionState) {
+        let opening = match state {
+            SessionState::Launching { app_id } => {
+                self.shared.launching = Some(app_id.clone());
+                self.shared.find_tile(app_id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into())
+            }
+            _ => {
+                self.shared.launching = None;
+                String::new()
+            }
+        };
+        self.ui.global::<Nav>().set_opening(opening.into());
+        // The heartbeat follows the session, not the window (the Wyse restart-loop fix).
+        let app_in_front = matches!(state, SessionState::App { .. });
+        self.link.set_heartbeat(!app_in_front);
+        match state {
+            // Plan §3.3: hidden while an app runs, which frees memory.
+            SessionState::App { .. } => {
+                self.visible = false;
+                if self.options.manage_window {
+                    let _ = self.ui.hide();
+                    crate::platform::trim_memory();
+                }
+            }
+            SessionState::Home if !self.visible => {
+                self.visible = true;
+                if self.options.manage_window {
+                    let _ = self.ui.show();
+                }
+                self.refresh_weather();
+            }
+            _ => {}
+        }
+    }
+
+    // ----- For tests, screenshots and the shell -----
+
+    pub fn ui(&self) -> &AppWindow {
+        &self.ui
+    }
+
+    pub fn focused(&self) -> Option<String> {
+        self.core.focused().map(str::to_owned)
+    }
+
+    pub fn items(&self) -> Vec<Item> {
+        self.core.items().to_vec()
+    }
+
+    pub fn current_screen(&self) -> &'static str {
+        self.top()
+    }
+
+    pub fn home_screen(&self) -> &'static str {
+        self.home_id()
+    }
+
+    pub fn sent(&self) -> Vec<UiMessage> {
+        self.link.sent()
+    }
+
+    pub fn pointer(&self) -> bool {
+        self.core.pointer()
+    }
+
+    /// Whether the link is sending the heartbeat.
+    pub fn heartbeat(&self) -> bool {
+        self.link.heartbeat()
+    }
+
+    /// A message from the daemon, as if it came down the pipe.
+    pub fn receive(&mut self, message: DaemonMessage) {
+        self.inbox.borrow_mut().push_back(message);
+        self.pump();
+    }
+
+    /// Puts the focus on one item, as `focus_item` does for a screen.
+    pub fn focus(&mut self, id: &str) -> bool {
+        self.refresh_focus(false);
+        let moved = self.core.focus(id);
+        if moved {
+            self.focus_moved();
+        }
+        moved
+    }
+
+    /// Shows one screen at one view, as if the viewer had gone there, with the
+    /// home screen of `home` underneath.
+    pub fn show_view(&mut self, screen: &str, view: &str) {
+        self.go_home(false);
+        if screens::find(screen).is_some_and(|d| !d.home) {
+            self.open(screen, view);
+        }
+    }
+
+    /// Switches the home screen to another shell (as a `skin` message does).
+    pub fn set_home(&mut self, shell: &str) {
+        self.inbox.borrow_mut().push_back(DaemonMessage::Skin { shell: shell.into(), skin: None, safe: false });
+        self.pump();
+    }
+
+    /// Changes Lite mode, reduced motion and the owner's text size.
+    pub fn set_display(&mut self, display: Display) {
+        self.inbox.borrow_mut().push_back(DaemonMessage::Display {
+            text_scale: display.text_scale,
+            reduce_motion: display.reduce_motion,
+            lite: display.lite,
+        });
+        self.pump();
+    }
+}

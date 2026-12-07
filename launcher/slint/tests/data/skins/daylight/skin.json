@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Daylight",
+  "shell": "living-room",
+  "colors": {
+    "background": "#f3efe7",
+    "surface": "#fbf8f2e6",
+    "surfaceStrong": "#24324a",
+    "text": "#16181d",
+    "textMuted": "#3c4250",
+    "accent": "#1e5a8a",
+    "onAccent": "#ffffff",
+    "focus": "#0a4fa8",
+    "focusInner": "#ffffff",
+    "scrim": "#f3efe700",
+    "warning": "#9b1c0c"
+  },
+  "fonts": { "body": "Lexend", "display": "Atkinson Hyperlegible Next" },
+  "textScale": 1,
+  "radii": { "tile": 0.5, "card": 0.8, "dock": 1.0 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1.04, "shadows": true },
+  "shellTokens": { "hairline": "#16181d33", "sun": "#9a5b00", "rain": "#1e5a8a" }
+}

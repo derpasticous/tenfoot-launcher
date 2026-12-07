@@ -1,0 +1,194 @@
+// Big & Clear home (launcher/ui/src/shells/big-clear/), from spike 0.13's
+// minimal version: one line of tiles from the same rows, the clock and the
+// weather in words, and the focused app's name under the line. Wave 2
+// completes it against the React screen.
+//
+// Focus ids: "tile-<index on the line>". src/screens/big_clear/mod.rs sets
+// BigClearState.active from the focused id (the line slides with it).
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { BigClearTokens } from "tokens.slint";
+
+export { BigClearTokens }
+
+export global BigClearState {
+    // Every app tile and Settings on one line, each row a group.
+    in property <[TileData]> line;
+    in property <int> active: 0;
+    in property <string> focused-name;
+}
+
+component BigTile inherits Focusable {
+    in property <TileData> data;
+    property <bool> on: self.has-focus;
+    label: data.running ? data.name + ", still open" : data.name;
+    width: BigClearTokens.tile-width;
+    radius: Tokens.radius-tile;
+    ring-width: BigClearTokens.focus-ring-width;
+    Rectangle {
+        border-radius: Tokens.radius-tile;
+        border-width: BigClearTokens.tile-border;
+        border-color: on ? Tokens.color-accent : BigClearTokens.edge;
+        background: on ? Tokens.color-accent : Tokens.color-surface;
+        VerticalLayout {
+            padding: Tokens.space-m;
+            spacing: Tokens.space-m;
+            alignment: start;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: BigClearTokens.plate-size;
+                    height: BigClearTokens.plate-size;
+                    border-radius: BigClearTokens.plate-radius;
+                    background: data.face;
+                    if data.kind == 0: Text {
+                        text: data.letters;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        font-family: Tokens.font-display;
+                        font-size: Tokens.font-size-display;
+                        font-weight: Tokens.font-weight-strong;
+                        color: data.fg;
+                        accessible-role: none;
+                    }
+                    if data.kind == 2: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: data.icon;
+                        image-fit: contain;
+                    }
+                    if data.kind == 1: Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: BigClearTokens.symbol-size;
+                        height: BigClearTokens.symbol-size;
+                        source: data.icon;
+                        colorize: data.fg;
+                    }
+                }
+            }
+
+            Label {
+                text: data.name;
+                horizontal-alignment: center;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                color: on ? Tokens.color-on-accent : Tokens.color-text;
+            }
+        }
+    }
+}
+
+export component BigClearScreen inherits Rectangle {
+    property <length> gap: Tokens.space-l;
+    property <length> slide: max(0, BigClearState.active - 3) * (BigClearTokens.tile-width + gap);
+    background: Tokens.color-background;
+    VerticalLayout {
+        padding-top: Tokens.space-l;
+        padding-bottom: Tokens.space-l;
+        padding-left: BigClearTokens.gutter;
+        padding-right: BigClearTokens.gutter;
+        HorizontalLayout {
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: HomeData.time + " " + HomeData.period;
+                    font-family: Tokens.font-display;
+                    font-size: min(Tokens.font-size-clock, BigClearTokens.clock-max);
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                }
+
+                Text {
+                    text: HomeData.date;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                }
+            }
+
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: HomeData.has-weather ? HomeData.temperature + " " + HomeData.summary : "";
+                    horizontal-alignment: right;
+                    wrap: word-wrap;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                }
+
+                Text {
+                    text: HomeData.credit;
+                    horizontal-alignment: right;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-small;
+                    font-weight: Tokens.font-weight-regular;
+                    color: Tokens.color-text-muted;
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                x: -BigClearTokens.gutter;
+                width: parent.width + 2 * BigClearTokens.gutter;
+                y: (parent.height - self.height) / 2;
+                height: strip.preferred-height + 2 * BigClearTokens.ring-room;
+                clip: true;
+                Rectangle {
+                    x: BigClearTokens.gutter - root.slide;
+                    y: BigClearTokens.ring-room;
+                    width: strip.preferred-width;
+                    height: strip.preferred-height;
+                    animate x {
+                        duration: Tokens.motion-focus;
+                        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+                    }
+                    strip := HorizontalLayout {
+                        spacing: root.gap;
+                        alignment: start;
+                        for t[i] in BigClearState.line: HorizontalLayout {
+                            if t.group-start && i > 0: Rectangle {
+                                width: BigClearTokens.group-gap;
+                            }
+                            BigTile {
+                                fid: "tile-" + i;
+                                data: t;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: BigClearState.focused-name;
+            horizontal-alignment: center;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+        }
+
+        Text {
+            text: "Press OK to open.";
+            horizontal-alignment: center;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            font-weight: Tokens.font-weight-regular;
+            color: Tokens.color-text-muted;
+        }
+
+        Rectangle {
+            height: BigClearTokens.bottom-room;
+        }
+    }
+}

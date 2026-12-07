@@ -1,0 +1,30 @@
+// Setup wizard sizes (launcher/ui/src/setup/theme/tokens.css). Colours come
+// from the skin roles in Tokens, so every skin and Lite mode apply here too.
+
+import { Tokens } from "../../tokens.slint";
+
+export global SetupTokens {
+    out property <length> page-width: 78 * Tokens.rem;
+    out property <length> pad-x: 4 * Tokens.rem;
+    out property <length> pad-y: 2.4 * Tokens.rem;
+    out property <length> gap: 1.2 * Tokens.rem;
+    out property <length> gap-large: 2 * Tokens.rem;
+    out property <length> button-min-height: 3.6 * Tokens.rem;
+    out property <length> button-pad-x: 1.8 * Tokens.rem;
+    out property <length> button-min-width: 10 * Tokens.rem;
+    out property <length> choice-min-width: 17 * Tokens.rem;
+    out property <length> choice-wide-min-width: 22 * Tokens.rem;
+    out property <length> pad-key-size: 6.6 * Tokens.rem;
+    out property <length> code-dot: 1.6 * Tokens.rem;
+    out property <length> border: 0.15 * Tokens.rem;
+    out property <length> preview-height: 7 * Tokens.rem;
+    out property <length> preview-tile: 2.6 * Tokens.rem;
+    out property <length> preview-clock: 1.8 * Tokens.rem;
+    out property <length> text-measure: 52 * Tokens.rem;
+    out property <length> prompt-size: 2.6 * Tokens.rem * Tokens.text-scale;
+    out property <length> row-gap: 0.8 * Tokens.rem;
+    out property <length> key-size: 4.2 * Tokens.rem;
+    out property <length> row-action-width: 21 * Tokens.rem;
+    out property <length> ring-room: 0.9 * Tokens.rem;
+    out property <length> pointer-clearance: 9 * Tokens.rem;
+}

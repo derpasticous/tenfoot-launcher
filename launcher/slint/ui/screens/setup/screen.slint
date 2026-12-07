@@ -1,0 +1,63 @@
+// The setup wizard (launcher/ui/src/setup/): nine steps. PLACEHOLDER from
+// Wave 1: one frame with the step's name and Back / Next. Wave 2 builds each
+// step (one .slint file per step under steps/ is the suggested split).
+//
+// Steps (SetupState.step): welcome, systemCheck, inputTest, weather, apps,
+// signIn, look, startup, finalCheck.
+// Focus ids: "setup-next", "setup-back", "setup-steps" (the list of steps).
+
+import { Tokens } from "../../tokens.slint";
+import { ScreenFrame, Button, Paragraph, Heading } from "../../core/widgets.slint";
+import { SetupTokens } from "tokens.slint";
+
+export { SetupTokens }
+
+export global SetupState {
+    in property <string> step: "welcome";
+    in property <string> step-title: "Welcome";
+    // "Step 1 of 9"
+    in property <string> progress;
+    in property <bool> first: true;
+    in property <bool> last: false;
+}
+
+export component SetupScreen inherits ScreenFrame {
+    title: "Set up Tenfoot";
+    column-width: SetupTokens.page-width;
+    VerticalLayout {
+        spacing: SetupTokens.gap-large;
+        alignment: start;
+        Paragraph {
+            text: SetupState.progress;
+            color: Tokens.color-text-muted;
+        }
+
+        Heading {
+            text: SetupState.step-title;
+        }
+
+        Paragraph {
+            text: "This step is being rebuilt.";
+            color: Tokens.color-text-muted;
+        }
+
+        HorizontalLayout {
+            spacing: SetupTokens.gap;
+            alignment: start;
+            if !SetupState.first: Button {
+                fid: "setup-back";
+                text: "Back";
+            }
+            Button {
+                fid: "setup-next";
+                text: SetupState.last ? "Finish" : "Next";
+                primary: true;
+            }
+
+            Button {
+                fid: "setup-steps";
+                text: "All steps";
+            }
+        }
+    }
+}

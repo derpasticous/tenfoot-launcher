@@ -1,0 +1,7 @@
+/* Daylight: a second "Tenfoot style sheet" (spike 0.13): flat white cards,
+   a darker tile edge (a white app tile keeps its shape), a larger blue row title. */
+.dock { background: #ffffff; border-color: #16181d40; border-width: 0.1rem }
+.dock-title { font-size: 2.6rem; color: #1e5a8a }
+.tile { border-color: #16181d59; border-width: 0.1rem }
+.weather-card { background: #ffffff; border-color: #16181d40; border-width: 0.1rem }
+.chip { background: #ffffff; border-color: #16181d40; color: #16181d }

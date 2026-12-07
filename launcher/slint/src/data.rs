@@ -1,0 +1,419 @@
+//! What the home screens draw: the rows of tiles, the weather and the clock
+//! (docs/contracts.md §6 "Data"; launcher/src-tauri/src/home.rs and
+//! launcher/ui/src/core/data/). Read from the config folder (read-only: the
+//! daemon is the only writer, except the weather cache), or the sample data of
+//! launcher/ui/src/core/data/sample.ts in offline mode.
+
+use std::path::{Component, Path};
+use std::rc::Rc;
+
+use chrono::Local;
+use launcher_core::apps::{AppEntry, IconRef, TileBackground};
+use launcher_core::config::ConfigPaths;
+use launcher_core::skin::HexColor;
+use launcher_core::weather::{UiWeather, WeatherKind};
+use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
+
+use crate::icons::{self, WeatherInk};
+use crate::{AppWindow, DayData, HomeData, RowData, TileData, Tokens};
+
+/// What choosing a tile does (core/actions.ts): start an app, or open a screen.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TileAction {
+    App,
+    Screen(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TileIcon {
+    Monogram(String),
+    Symbol(String),
+    /// A picture file (the icon cache).
+    Picture(std::path::PathBuf),
+}
+
+/// A tile's colours: the app's own, or the skin's surface and text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TileColors {
+    Own {
+        face: Color,
+        fg: Color,
+    },
+    Plain,
+    /// Sample data: the token colours of launcher/ui/src/theme/tokens.css.
+    Sample {
+        face: SampleColor,
+        fg: SampleColor,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SampleColor {
+    Tile1,
+    Tile2,
+    Tile3,
+    Tile3Text,
+    Action,
+    Text,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tile {
+    pub id: String,
+    pub name: String,
+    pub icon: TileIcon,
+    pub colors: TileColors,
+    pub action: TileAction,
+    pub running: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub id: String,
+    pub title: String,
+    pub tiles: Vec<Tile>,
+}
+
+fn sample_app(id: &str, name: &str, letters: &str, face: SampleColor, fg: SampleColor) -> Tile {
+    Tile {
+        id: id.into(),
+        name: name.into(),
+        icon: TileIcon::Monogram(letters.into()),
+        colors: TileColors::Sample { face, fg },
+        action: TileAction::App,
+        running: false,
+    }
+}
+
+fn sample_action(id: &str, name: &str, symbol: &str, screen: &str) -> Tile {
+    Tile {
+        id: id.into(),
+        name: name.into(),
+        icon: TileIcon::Symbol(symbol.into()),
+        colors: TileColors::Sample { face: SampleColor::Action, fg: SampleColor::Text },
+        action: TileAction::Screen(screen.into()),
+        running: false,
+    }
+}
+
+/// launcher/ui/src/core/data/sample.ts `sampleRows`.
+pub fn sample_rows() -> Vec<Row> {
+    use SampleColor::*;
+    vec![
+        Row {
+            id: "watch".into(),
+            title: "Watch".into(),
+            tiles: vec![
+                sample_app("stremio", "Stremio", "St", Tile1, Text),
+                sample_app("roku", "The Roku Channel", "R", Tile2, Text),
+                sample_app("youtube", "YouTube", "Yt", Tile3, Tile3Text),
+                sample_action("settings", "Settings", "settings", "settings"),
+            ],
+        },
+        Row {
+            id: "make-it-yours".into(),
+            title: "Make it yours".into(),
+            tiles: vec![
+                sample_action("add-app", "Add an app", "add", "addApp"),
+                sample_action("add-row", "Add a row", "add", "addRow"),
+                sample_action("wallpaper", "Wallpaper", "picture", "wallpaper"),
+                sample_action("themes", "Themes", "themes", "themes"),
+            ],
+        },
+    ]
+}
+
+/// The rows from the config folder (home.rs `load_home`). Broken app files
+/// are listed in the second value, never fatal.
+pub fn config_rows(paths: &ConfigPaths) -> Result<(Vec<Row>, Vec<String>), String> {
+    let (apps, broken) = paths.load_apps().map_err(|e| e.to_string())?;
+    let rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
+    Ok((build_rows(&apps, &rows.rows, &paths.icons_dir()), broken))
+}
+
+pub fn build_rows(apps: &[AppEntry], rows: &[launcher_core::apps::Row], icons_dir: &Path) -> Vec<Row> {
+    let mut out: Vec<Row> = rows
+        .iter()
+        .map(|row| Row {
+            id: row.id.clone(),
+            title: row.title.clone(),
+            tiles: row
+                .apps
+                .iter()
+                .filter_map(|id| apps.iter().find(|a| &a.id == id))
+                .map(|a| app_tile(a, icons_dir))
+                .collect(),
+        })
+        .collect();
+    if out.is_empty() {
+        out.push(Row { id: "watch".into(), title: "Watch".into(), tiles: Vec::new() });
+    }
+    // Settings is always reachable from the first row (behind the admin code).
+    out[0].tiles.push(Tile {
+        id: "settings".into(),
+        name: "Settings".into(),
+        icon: TileIcon::Symbol("settings".into()),
+        colors: TileColors::Plain,
+        action: TileAction::Screen("settings".into()),
+        running: false,
+    });
+    out
+}
+
+fn app_tile(app: &AppEntry, icons_dir: &Path) -> Tile {
+    let resolved = app.icon.resolved.as_ref();
+    let picture = |file: &str| {
+        let path = icons_dir.join(file.trim_start_matches('/'));
+        (safe_relative(file) && path.is_file()).then_some(TileIcon::Picture(path))
+    };
+    let icon = match &app.icon.custom {
+        Some(IconRef::Cached { file }) => picture(file),
+        // The bundled set is the icons screen's; until it is drawn, a monogram.
+        Some(_) => None,
+        None => resolved.and_then(|r| picture(&r.file)),
+    }
+    .unwrap_or_else(|| monogram(&app.name));
+    let own = match &app.tile.background {
+        TileBackground::Color { color } => Some(color.clone()),
+        TileBackground::Auto => resolved.and_then(|r| r.dominant_color.clone()),
+    };
+    let colors = match own {
+        Some(c) => TileColors::Own { face: crate::skin::color(&c), fg: readable_text(&c) },
+        None => TileColors::Plain,
+    };
+    Tile { id: app.id.clone(), name: app.name.clone(), icon, colors, action: TileAction::App, running: false }
+}
+
+/// "The Roku Channel" -> "TR"; "YouTube" -> "Y".
+pub fn monogram(name: &str) -> TileIcon {
+    let letters: String = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect();
+    TileIcon::Monogram(letters.to_uppercase())
+}
+
+/// White or near-black (the tile label tokens), whichever reads better.
+fn readable_text(background: &HexColor) -> Color {
+    let light = HexColor::parse("#ffffff");
+    let dark = HexColor::parse("#111111");
+    match (light, dark) {
+        (Some(l), Some(d)) if background.contrast(&d) > background.contrast(&l) => crate::skin::color(&d),
+        (Some(l), _) => crate::skin::color(&l),
+        _ => Color::from_rgb_u8(255, 255, 255),
+    }
+}
+
+/// A relative path inside the config folder: no `..`, no drive, no root.
+fn safe_relative(path: &str) -> bool {
+    !path.is_empty()
+        && !path.contains('\\')
+        && !path.contains(':')
+        && Path::new(path).components().all(|c| matches!(c, Component::Normal(_)))
+}
+
+fn sample_color(ui: &AppWindow, c: SampleColor) -> Color {
+    let t = ui.global::<Tokens>();
+    match c {
+        SampleColor::Tile1 => t.get_sample_tile_1(),
+        SampleColor::Tile2 => t.get_sample_tile_2(),
+        SampleColor::Tile3 => t.get_sample_tile_3(),
+        SampleColor::Tile3Text => t.get_sample_tile_3_text(),
+        SampleColor::Action => t.get_sample_tile_action(),
+        SampleColor::Text => t.get_sample_tile_text(),
+    }
+}
+
+fn tile_data(ui: &AppWindow, t: &Tile, group_start: bool) -> TileData {
+    let tokens = ui.global::<Tokens>();
+    let (face, fg) = match t.colors {
+        TileColors::Own { face, fg } => (face, fg),
+        TileColors::Plain => (tokens.get_color_surface_strong(), tokens.get_color_text()),
+        TileColors::Sample { face, fg } => (sample_color(ui, face), sample_color(ui, fg)),
+    };
+    let (kind, letters, icon) = match &t.icon {
+        TileIcon::Monogram(l) => (0, l.clone(), Image::default()),
+        TileIcon::Symbol(name) => (1, String::new(), icons::symbol(name).map(|s| icons::image(&s)).unwrap_or_default()),
+        TileIcon::Picture(path) => match Image::load_from_path(path) {
+            Ok(img) => (2, String::new(), img),
+            Err(_) => match monogram(&t.name) {
+                TileIcon::Monogram(l) => (0, l, Image::default()),
+                _ => (0, String::new(), Image::default()),
+            },
+        },
+    };
+    TileData {
+        id: t.id.as_str().into(),
+        name: t.name.as_str().into(),
+        kind,
+        letters: letters.into(),
+        icon,
+        face,
+        fg,
+        running: t.running,
+        group_start,
+    }
+}
+
+/// Writes every row into HomeData.rows.
+pub fn show_rows(ui: &AppWindow, rows: &[Row]) {
+    ui.global::<HomeData>().set_rows(rows_model(ui, rows));
+}
+
+/// A Slint model of these rows (a shell filters them first).
+pub fn rows_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<RowData> {
+    let model: Vec<RowData> = rows
+        .iter()
+        .map(|r| {
+            let tiles: Vec<TileData> = r.tiles.iter().map(|t| tile_data(ui, t, false)).collect();
+            RowData {
+                id: r.id.as_str().into(),
+                title: r.title.as_str().into(),
+                tiles: ModelRc::from(Rc::new(VecModel::from(tiles))),
+            }
+        })
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(model)))
+}
+
+/// Every tile of these rows on one line; the first tile of each row starts a group.
+pub fn line_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<TileData> {
+    let line: Vec<TileData> = rows
+        .iter()
+        .flat_map(|r| r.tiles.iter().enumerate().map(|(i, t)| tile_data(ui, t, i == 0)).collect::<Vec<_>>())
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(line)))
+}
+
+/// launcher/ui/src/core/data/sample.ts `sampleWeather` (34 °F, partly cloudy).
+pub fn sample_weather() -> UiWeather {
+    use launcher_core::weather::{UiDay, UiNow};
+    let today = Local::now().date_naive();
+    let days = [
+        (WeatherKind::PartlyCloudy, 38, 27),
+        (WeatherKind::Clear, 41, 30),
+        (WeatherKind::Rain, 36, 29),
+        (WeatherKind::Snow, 33, 24),
+        (WeatherKind::Clear, 39, 28),
+    ];
+    UiWeather {
+        place: "Sample town".into(),
+        unit: "F".into(),
+        now: UiNow { temperature: 34, kind: WeatherKind::PartlyCloudy, description: "Partly cloudy".into() },
+        days: days
+            .iter()
+            .enumerate()
+            .map(|(i, (kind, high, low))| UiDay {
+                date: (today + chrono::Duration::days(i as i64)).format("%Y-%m-%d").to_string(),
+                kind: *kind,
+                high: *high,
+                low: *low,
+            })
+            .collect(),
+        fetched_at: String::new(),
+        stale: false,
+        attribution: launcher_core::weather::ATTRIBUTION.into(),
+    }
+}
+
+/// Writes the weather card's data; the icons are drawn in `ink` (the skin's
+/// text colour and the shell's sun and rain colours).
+pub fn show_weather(ui: &AppWindow, weather: Option<&UiWeather>, ink: &WeatherInk) {
+    let home = ui.global::<HomeData>();
+    home.set_credit(launcher_core::weather::ATTRIBUTION.into());
+    let Some(w) = weather else {
+        home.set_has_weather(false);
+        return;
+    };
+    let today = Local::now().date_naive();
+    let days: Vec<DayData> = w
+        .days
+        .iter()
+        .map(|d| {
+            let date = chrono::NaiveDate::parse_from_str(&d.date, "%Y-%m-%d").ok();
+            let name = match date {
+                Some(date) if date == today => "Today".to_string(),
+                Some(date) => date.format("%a").to_string(),
+                None => String::new(),
+            };
+            DayData {
+                name: name.into(),
+                condition: icons::condition(d.kind).into(),
+                icon: icons::image(&icons::weather(d.kind, ink)),
+                high: format!("{}°", d.high).into(),
+                low: format!("{}°", d.low).into(),
+            }
+        })
+        .collect();
+    let summary = match w.days.first() {
+        Some(d) => format!("{}. High {}°, low {}°", w.now.description, d.high, d.low),
+        None => w.now.description.clone(),
+    };
+    home.set_now_icon(icons::image(&icons::weather(w.now.kind, ink)));
+    home.set_temperature(format!("{}°{}", w.now.temperature, w.unit).into());
+    home.set_summary(summary.into());
+    home.set_days(ModelRc::from(Rc::new(VecModel::from(days))));
+    home.set_credit(w.attribution.as_str().into());
+    home.set_stale(w.stale);
+    home.set_has_weather(true);
+}
+
+/// "7:24", "PM", "Sunday, December 6".
+pub fn clock() -> (SharedString, SharedString, SharedString) {
+    let now = Local::now();
+    (
+        now.format("%-I:%M").to_string().into(),
+        now.format("%p").to_string().into(),
+        now.format("%A, %B %-d").to_string().into(),
+    )
+}
+
+pub fn show_clock(ui: &AppWindow) {
+    let home = ui.global::<HomeData>();
+    let (time, period, date) = clock();
+    home.set_time(time);
+    home.set_period(period);
+    home.set_date(date);
+}
+
+/// The status icons, in white (tinted where they are drawn).
+pub fn show_icons(ui: &AppWindow) {
+    let home = ui.global::<HomeData>();
+    home.set_network_icon(icons::image(&icons::network()));
+    home.set_gear_icon(icons::image(&icons::gear()));
+    home.set_usb_icon(icons::image(&icons::usb()));
+    home.set_warning_icon(icons::image(&icons::warning()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_is_always_on_the_first_row() {
+        let rows = build_rows(&[], &[], Path::new("."));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].tiles.last().map(|t| t.id.as_str()), Some("settings"));
+        assert_eq!(rows[0].tiles[0].action, TileAction::Screen("settings".into()));
+    }
+
+    #[test]
+    fn monograms_take_two_initials() {
+        assert_eq!(monogram("The Roku Channel"), TileIcon::Monogram("TR".into()));
+        assert_eq!(monogram("YouTube"), TileIcon::Monogram("Y".into()));
+    }
+
+    #[test]
+    fn icon_paths_stay_inside_the_cache() {
+        assert!(safe_relative("auto/youtube.png"));
+        assert!(!safe_relative("../secret.png"));
+        assert!(!safe_relative("C:/x.png"));
+        assert!(!safe_relative("/x.png"));
+    }
+
+    #[test]
+    fn sample_rows_match_the_react_sample() {
+        let rows = sample_rows();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].tiles.len(), 4);
+        assert_eq!(rows[1].tiles[3].action, TileAction::Screen("themes".into()));
+        assert_eq!(sample_weather().days.len(), 5);
+    }
+}

@@ -1,0 +1,130 @@
+// Tenfoot design tokens: the only shared .slint file with colours, sizes and
+// durations of its own (CLAUDE.md rule 4; scripts/check_tokens.py). Lead-only.
+//
+// The values mirror launcher/ui/src/theme/tokens.css (the test
+// `skin::tests::tokens_match_css` keeps them equal). The live skin
+// (src/skin.rs) overwrites the colour roles, fonts, radii, motion and text
+// scale at run time; the device settings (`display`) set Lite mode, reduced
+// motion and the owner's text size.
+//
+// Sizes are in rem: 1 rem = 1/96 of the window width (20 px at 1920 px), as
+// in the React build. Use them as `1.2 * Tokens.rem` only inside tokens files;
+// screens use the named sizes below.
+
+export global Tokens {
+    // One rem: the window width / 96 (set by the core, app.slint).
+    in-out property <length> rem: 20px;
+
+    // ----- Skin colour roles (contracts §2; overwritten by the active skin) -----
+    in property <color> color-background: #171b38;
+    in property <color> color-surface: #080c1c8c;
+    in property <color> color-surface-strong: #0d1226;
+    in property <color> color-text: #ffffff;
+    in property <color> color-text-muted: #d6dcf0;
+    in property <color> color-accent: #e9b872;
+    in property <color> color-on-accent: #1a1206;
+    in property <color> color-focus: #ffd23f;
+    in property <color> color-focus-inner: #0d1226;
+    in property <color> color-scrim: #00000080;
+    in property <color> color-warning: #ffb4a8;
+    // The scrim role split for the shells' scrims: its colour and its strength
+    // relative to the default #00000080 (1 = the shell's own scrims).
+    in property <color> scrim-color: #000000;
+    in property <float> scrim-strength: 1;
+
+    // ----- Fonts (bundled, open-licensed: ui/fonts) -----
+    in property <string> font-body: "Atkinson Hyperlegible Next";
+    in property <string> font-display: "Lexend";
+    out property <int> font-weight-regular: 450;
+    out property <int> font-weight-strong: 650;
+    out property <float> line-height: 1.25;
+
+    // ----- Text size: the skin's scale times the owner's (setup screen) -----
+    in property <float> skin-text-scale: 1;
+    in property <float> user-text-scale: 1;
+    out property <float> text-scale: skin-text-scale * user-text-scale;
+    // Large text (1.25x and up) switches shells to their compact layouts.
+    out property <bool> large-text: text-scale >= 1.25;
+    out property <length> font-size-small: 1.2 * rem * text-scale;
+    out property <length> font-size-body: 1.5 * rem * text-scale;
+    out property <length> font-size-label: 1.7 * rem * text-scale;
+    out property <length> font-size-title: 2.2 * rem * text-scale;
+    out property <length> font-size-display: 3.2 * rem * text-scale;
+    out property <length> font-size-clock: 7.4 * rem * text-scale;
+
+    // ----- Space -----
+    out property <length> space-xs: 0.4 * rem;
+    out property <length> space-s: 0.8 * rem;
+    out property <length> space-m: 1.2 * rem;
+    out property <length> space-l: 2 * rem;
+    out property <length> space-xl: 3 * rem;
+    out property <length> space-xxl: 4 * rem;
+
+    // ----- Shape (the skin's radii are in rem) -----
+    in property <float> skin-radius-tile: 1.2;
+    in property <float> skin-radius-card: 1.4;
+    in property <float> skin-radius-dock: 1.8;
+    out property <length> radius-tile: skin-radius-tile * rem;
+    out property <length> radius-card: skin-radius-card * rem;
+    out property <length> radius-dock: skin-radius-dock * rem;
+    out property <length> hairline: max(1px, 0.05 * rem);
+    // Rounding room for the clipped-text check (core/widgets.slint).
+    out property <length> clip-tolerance: 1px;
+
+    // ----- Focus ring (CLAUDE.md rule 8): thick outline, dark inner ring -----
+    out property <length> focus-ring-width: max(4px, 0.3 * rem);
+    out property <length> focus-inner-width: 0.2 * rem;
+    out property <length> focus-ring-offset: 0.25 * rem;
+
+    // ----- Motion (plan §6.4): 150 ms focus moves, 200 ms screens, <= 6 % growth -----
+    in property <bool> lite: false;
+    in property <bool> reduce-motion: false;
+    in property <duration> skin-motion-focus: 150ms;
+    in property <duration> skin-motion-screen: 200ms;
+    in property <float> skin-focus-scale: 1.06;
+    in property <bool> skin-shadows: true;
+    out property <duration> motion-none: 0ms;
+    out property <duration> motion-focus: reduce-motion ? motion-none : skin-motion-focus;
+    out property <duration> motion-screen: reduce-motion ? motion-none : skin-motion-screen;
+    out property <float> focus-scale: min(1.06, skin-focus-scale);
+    // Lite mode drops the focus shadow picture (plan §4.8).
+    out property <float> shadow-opacity-focused: skin-shadows && !lite ? 1 : 0;
+
+    // ----- Wallpaper (the skin's picture, src/skin.rs) -----
+    in property <image> wallpaper;
+    in property <bool> has-wallpaper: false;
+
+    // ----- Prepared pictures (plan §6.4 rule 4: shadows are images) -----
+    // The corner scrim: an ellipse gradient drawn once in Rust (src/skin.rs).
+    in property <image> scrim-corner;
+
+    // ----- Core: notices, the on-screen Home button -----
+    out property <length> notice-icon: 2.4 * rem;
+    out property <length> pointer-home-width: 7 * rem;
+
+    // ----- Settings -> Look and colours: the colour editor's swatches -----
+    out property <[color]> swatches: [
+        #0d1226, #171b38, #1f2a44, #2b2140, #12302a, #3a1f1a,
+        #000000, #30365a, #4a5578, #6b4e9b, #2f6f62, #9b3d2e,
+        #ffffff, #d6dcf0, #b8c4e8, #7fb2ff, #8fd6b5, #ff9e8a,
+        #ffd23f, #e9b872, #f6e7b0, #c7a6ff, #a8e05f, #ffb4a8,
+    ];
+
+    // ----- Tile colours the owner can pick (Settings -> Icons) -----
+    // Opaque; each passes 4.5:1 with one of the two label colours (white on
+    // 1-10, near-black on 11-12; lowest 6.2:1).
+    out property <color> tile-label-light: #ffffff;
+    out property <color> tile-label-dark: #111111;
+    out property <[color]> tile-swatches: [
+        #1c1f2e, #37474f, #005a9c, #3949ab, #6a1b9a, #ad1457,
+        #b3261e, #a34400, #2e6b1f, #00695c, #f2c14e, #f4f4f4,
+    ];
+
+    // ----- Sample data (offline mode, tests and screenshots only) -----
+    out property <color> sample-tile-1: #1d1838;
+    out property <color> sample-tile-2: #6a2bb5;
+    out property <color> sample-tile-3: #ffffff;
+    out property <color> sample-tile-3-text: #111111;
+    out property <color> sample-tile-action: #ffffff29;
+    out property <color> sample-tile-text: #ffffff;
+}

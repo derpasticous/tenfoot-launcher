@@ -1,0 +1,192 @@
+//! The daemon pipe: `\.\pipe\tv-launcher-ui`, JSON lines (plan §3.7), the
+//! same as launcher/src-tauri/src/bridge.rs. One background thread runs a
+//! small tokio runtime (overlapped pipe I/O, so reading and writing never
+//! wait for each other). When the daemon is not there yet, or restarts, it
+//! tries again every second and sends the UI's last `ready` again on each new
+//! connection. Messages from the daemon reach the UI thread through
+//! `slint::invoke_from_event_loop`.
+//!
+//! The heartbeat is sent from this thread every 2 s while the daemon's
+//! session is not `app` (the UI flips `beating`): nothing slow runs here, and
+//! nothing the UI thread does can delay it (the Wyse restart-loop fix).
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use launcher_core::protocol::{DaemonMessage, UI_PIPE, UiMessage};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+use super::{DaemonLink, Lines, line};
+
+const RECONNECT_EVERY: Duration = Duration::from_secs(1);
+/// Plan §3.5 rule 6.
+const HEARTBEAT_EVERY: Duration = Duration::from_secs(2);
+
+pub struct PipeLink {
+    to_daemon: UnboundedSender<String>,
+    /// The UI's last `ready`, sent again after every reconnection.
+    ready: Arc<Mutex<Option<String>>>,
+    /// The heartbeat is due (the daemon's last `state` is not `app`).
+    beating: Arc<AtomicBool>,
+}
+
+impl PipeLink {
+    /// Starts the connection thread. `deliver` runs on the UI thread for each
+    /// message from the daemon; `connected` tells it when the link comes and goes.
+    pub fn start(deliver: fn(DaemonMessage), connected: fn(bool)) -> std::io::Result<PipeLink> {
+        let (to_daemon, queue) = unbounded_channel();
+        let ready = Arc::new(Mutex::new(None));
+        let thread_ready = ready.clone();
+        let beating = Arc::new(AtomicBool::new(true));
+        let thread_beating = beating.clone();
+        std::thread::Builder::new().name("daemon-pipe".into()).spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("MISSING: the daemon connection ({e})  How to fix: restart Tenfoot");
+                    return;
+                }
+            };
+            runtime.block_on(run(queue, thread_ready, thread_beating, deliver, connected));
+        })?;
+        Ok(PipeLink { to_daemon, ready, beating })
+    }
+}
+
+impl DaemonLink for PipeLink {
+    fn send(&mut self, message: &UiMessage) {
+        let text = line(message);
+        if matches!(message, UiMessage::Ready { .. })
+            && let Ok(mut ready) = self.ready.lock()
+        {
+            *ready = Some(text.clone());
+        }
+        // Only fails when the pipe thread has ended, which happens only on exit.
+        let _ = self.to_daemon.send(text);
+    }
+
+    fn set_heartbeat(&mut self, on: bool) {
+        self.beating.store(on, Ordering::Relaxed);
+    }
+
+    fn heartbeat(&self) -> bool {
+        self.beating.load(Ordering::Relaxed)
+    }
+}
+
+async fn run(
+    mut queue: UnboundedReceiver<String>,
+    ready: Arc<Mutex<Option<String>>>,
+    beating: Arc<AtomicBool>,
+    deliver: fn(DaemonMessage),
+    connected: fn(bool),
+) {
+    loop {
+        if let Ok(pipe) = open_pipe() {
+            let _ = slint::invoke_from_event_loop(move || connected(true));
+            serve(pipe, &ready, &beating, HEARTBEAT_EVERY, &mut queue, deliver).await;
+            let _ = slint::invoke_from_event_loop(move || connected(false));
+        }
+        tokio::time::sleep(RECONNECT_EVERY).await;
+    }
+}
+
+#[cfg(windows)]
+fn open_pipe() -> std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient> {
+    tokio::net::windows::named_pipe::ClientOptions::new().open(UI_PIPE)
+}
+
+/// Not built for other systems yet (CLAUDE.md: Windows first).
+#[cfg(not(windows))]
+fn open_pipe() -> std::io::Result<tokio::io::DuplexStream> {
+    let _ = UI_PIPE;
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Windows only"))
+}
+
+async fn serve<S>(
+    pipe: S,
+    ready: &Mutex<Option<String>>,
+    beating: &AtomicBool,
+    heartbeat_every: Duration,
+    queue: &mut UnboundedReceiver<String>,
+    deliver: fn(DaemonMessage),
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite,
+{
+    // What the UI said while there was no daemon is out of date, except `ready`.
+    while queue.try_recv().is_ok() {}
+    let (mut reader, mut writer) = tokio::io::split(pipe);
+    let ready = ready.lock().ok().and_then(|r| r.clone());
+    if let Some(ready) = ready
+        && writer.write_all(ready.as_bytes()).await.is_err()
+    {
+        return;
+    }
+    let heartbeat = line(&UiMessage::Heartbeat { frame_ms: 0.0 });
+    let mut beat = tokio::time::interval(heartbeat_every);
+    beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    beat.tick().await;
+    let mut lines = Lines::default();
+    let mut buf = vec![0u8; 16 * 1024];
+    loop {
+        tokio::select! {
+            _ = beat.tick() => {
+                if beating.load(Ordering::Relaxed) && writer.write_all(heartbeat.as_bytes()).await.is_err() {
+                    return;
+                }
+            },
+            read = reader.read(&mut buf) => match read {
+                Ok(0) | Err(_) => return,
+                Ok(n) => {
+                    for text in lines.push(&buf[..n]) {
+                        // A line this version does not know is skipped, never fatal.
+                        if let Ok(message) = serde_json::from_slice::<DaemonMessage>(&text) {
+                            let _ = slint::invoke_from_event_loop(move || deliver(message));
+                        }
+                    }
+                }
+            },
+            next = queue.recv() => match next {
+                Some(text) => {
+                    if writer.write_all(text.as_bytes()).await.is_err() {
+                        return;
+                    }
+                }
+                None => return,
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn no_messages(_: DaemonMessage) {}
+
+    /// Reads what the UI wrote for `wait`, with the heartbeat on or off.
+    fn written(on: bool, wait: Duration) -> String {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
+        runtime.block_on(async {
+            let (ui_end, mut daemon_end) = tokio::io::duplex(4096);
+            let (_to_daemon, mut queue) = unbounded_channel::<String>();
+            let ready = Mutex::new(None);
+            let beating = AtomicBool::new(on);
+            let every = Duration::from_millis(20);
+            let _ = tokio::time::timeout(wait, serve(ui_end, &ready, &beating, every, &mut queue, no_messages)).await;
+            let mut out = vec![0u8; 4096];
+            let n = tokio::time::timeout(Duration::from_millis(50), daemon_end.read(&mut out)).await;
+            String::from_utf8_lossy(&out[..n.ok().and_then(Result::ok).unwrap_or(0)]).into_owned()
+        })
+    }
+
+    #[test]
+    fn heartbeat_runs_on_the_pipe_thread_and_stops_while_an_app_is_in_front() {
+        let on = written(true, Duration::from_millis(110));
+        assert!(on.matches("\"heartbeat\"").count() >= 3, "{on}");
+        let off = written(false, Duration::from_millis(110));
+        assert!(!off.contains("heartbeat"), "{off}");
+    }
+}

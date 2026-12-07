@@ -1,0 +1,144 @@
+// Settings (launcher/ui/src/settings/Settings.tsx and general/): behind the
+// 4-digit code. PLACEHOLDER from Wave 1: the code gate, the list and an
+// empty General section; Wave 2 builds the real sections.
+//
+// Views (SettingsState.view): "code", "list", "general".
+// Focus ids: "key-0" ... "key-9", "key-erase", "key-leave"; "section-general",
+// "section-icons", "section-themes", "section-setup", "section-home";
+// "general-back".
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../../core/focus.slint";
+import { ScreenFrame, ListButton, Button, Paragraph, Label } from "../../core/widgets.slint";
+import { SettingsTokens } from "tokens.slint";
+
+export { SettingsTokens }
+
+export global SettingsState {
+    in property <string> view: "code";
+    // How many digits of the code are typed (0-4).
+    in property <int> typed;
+    // "That code is not right." after a wrong code.
+    in property <string> message;
+}
+
+component Key inherits Button {
+    in property <string> digit;
+    fid: "key-" + digit;
+    text: digit;
+    min-width: SettingsTokens.key-size;
+}
+
+export component SettingsScreen inherits ScreenFrame {
+    title: SettingsState.view == "general" ? "General" : "Settings";
+
+    if SettingsState.view == "code": VerticalLayout {
+        spacing: Tokens.space-l;
+        alignment: start;
+        Paragraph {
+            text: "Enter the 4-digit code to change settings.";
+        }
+
+        HorizontalLayout {
+            spacing: Tokens.space-m;
+            alignment: start;
+            for i in 4: Rectangle {
+                width: SettingsTokens.code-dot;
+                height: self.width;
+                border-radius: self.width / 2;
+                border-width: Tokens.focus-inner-width;
+                border-color: Tokens.color-text;
+                background: i < SettingsState.typed ? Tokens.color-text : transparent;
+            }
+        }
+
+        if SettingsState.message != "": Paragraph {
+            text: SettingsState.message;
+            color: Tokens.color-warning;
+        }
+
+        GridLayout {
+            spacing: Tokens.space-m;
+            Row {
+                Key { digit: "1"; }
+                Key { digit: "2"; }
+                Key { digit: "3"; }
+            }
+
+            Row {
+                Key { digit: "4"; }
+                Key { digit: "5"; }
+                Key { digit: "6"; }
+            }
+
+            Row {
+                Key { digit: "7"; }
+                Key { digit: "8"; }
+                Key { digit: "9"; }
+            }
+
+            Row {
+                Button {
+                    fid: "key-erase";
+                    text: "Erase";
+                }
+
+                Key { digit: "0"; }
+                Button {
+                    fid: "key-leave";
+                    text: "Back to home";
+                }
+            }
+        }
+    }
+
+    if SettingsState.view == "list": VerticalLayout {
+        spacing: Tokens.space-m;
+        alignment: start;
+        ListButton {
+            fid: "section-general";
+            title: "General";
+            detail: "Starting up, text size, movement, how apps fill the screen";
+        }
+
+        ListButton {
+            fid: "section-icons";
+            title: "Icons";
+            detail: "Change the picture on a tile";
+        }
+
+        ListButton {
+            fid: "section-themes";
+            title: "Look and colours";
+            detail: "Colours, pictures and layouts";
+        }
+
+        ListButton {
+            fid: "section-setup";
+            title: "Run setup again";
+            detail: "Go through the first-time steps once more";
+        }
+
+        ListButton {
+            fid: "section-home";
+            title: "Back to home";
+        }
+    }
+
+    if SettingsState.view == "general": VerticalLayout {
+        spacing: Tokens.space-m;
+        alignment: start;
+        Paragraph {
+            text: "Starting up, weather, text size and movement are being rebuilt.";
+            color: Tokens.color-text-muted;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                fid: "general-back";
+                text: "Back to settings";
+            }
+        }
+    }
+}
