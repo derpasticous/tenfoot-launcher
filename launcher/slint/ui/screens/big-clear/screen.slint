@@ -205,6 +205,10 @@ component More inherits Rectangle {
 }
 
 export component BigClearScreen inherits Rectangle {
+    // The notice takes the weather's place here, so the core's overlay stays hidden.
+    init => {
+        Nav.notice-in-screen = true;
+    }
     property <length> tile-w: BigClearTokens.tile-width;
     property <length> gap: BigClearTokens.tile-gap;
     property <length> gutter: BigClearTokens.gutter;
@@ -386,53 +390,61 @@ export component BigClearScreen inherits Rectangle {
                 }
             }
 
-            // A message such as "YouTube did not open." takes the weather's place.
-            if Nav.notice != "": Text {
-                text: Nav.notice;
-                horizontal-alignment: right;
-                wrap: word-wrap;
-                font-family: Tokens.font-body;
-                font-size: Tokens.font-size-label;
-                font-weight: Tokens.font-weight-strong;
-                color: Tokens.color-warning;
-                accessible-role: text;
-                accessible-label: self.text;
-            }
-            if Nav.notice == "" && HomeData.has-weather: VerticalLayout {
-                LineText {
-                    text: BigClearState.weather-now;
+            // The notice and the weather share one slot (no extra gap when quiet).
+            VerticalLayout {
+                spacing: 0;
+                // A message such as "YouTube did not open." takes the weather's place.
+                // Always there (empty and flat when quiet), so screen readers
+                // announce new text in a region they already know.
+                Text {
+                    height: Nav.notice == "" ? 0 : self.preferred-height;
+                    text: Nav.notice;
                     horizontal-alignment: right;
-                    font-family: Tokens.font-display;
-                    font-size: Tokens.font-size-title;
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text;
-                }
-
-                LineText {
-                    text: BigClearState.weather-day;
-                    horizontal-alignment: right;
+                    wrap: word-wrap;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-label;
-                    color: Tokens.color-text;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-warning;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                    accessible-live-region: polite;
                 }
+                if Nav.notice == "" && HomeData.has-weather: VerticalLayout {
+                    LineText {
+                        text: BigClearState.weather-now;
+                        horizontal-alignment: right;
+                        font-family: Tokens.font-display;
+                        font-size: Tokens.font-size-title;
+                        font-weight: Tokens.font-weight-strong;
+                        color: Tokens.color-text;
+                    }
 
-                if BigClearState.weather-stale && HomeData.online: Text {
-                    text: "This may be out of date.";
-                    horizontal-alignment: right;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-small;
-                    color: Tokens.color-text-muted;
-                }
-                Rectangle {
-                    height: Tokens.space-xs;
-                }
+                    LineText {
+                        text: BigClearState.weather-day;
+                        horizontal-alignment: right;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-label;
+                        color: Tokens.color-text;
+                    }
 
-                LineText {
-                    text: HomeData.credit;
-                    horizontal-alignment: right;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-small;
-                    color: Tokens.color-text-muted;
+                    if BigClearState.weather-stale && HomeData.online: Text {
+                        text: "This may be out of date.";
+                        horizontal-alignment: right;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-small;
+                        color: Tokens.color-text-muted;
+                    }
+                    Rectangle {
+                        height: Tokens.space-xs;
+                    }
+
+                    LineText {
+                        text: HomeData.credit;
+                        horizontal-alignment: right;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-small;
+                        color: Tokens.color-text-muted;
+                    }
                 }
             }
         }
