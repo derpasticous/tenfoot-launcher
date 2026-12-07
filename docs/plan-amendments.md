@@ -814,3 +814,15 @@ Each writes its results to a file so the same scripts can run on the Wyse later.
 - Later: the same phrases played through speakers into a real microphone (a cheap voice remote or a phone
   running Tenfoot's test-remote app), as an occasional end-to-end run.
 - The script reads model files only; it never starts, stops or changes other programs on the PC.
+
+## Text size: any size the family wants (owner, 7 December 2026)
+
+Today the choices are 1, 1.25 and 1.5 (`TEXT_SCALES`). The owner wants text as big or as small as each
+household likes:
+- A wider range in small steps: 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2 (smaller for a monitor at a desk or
+  Tenfoot as an ordinary program, larger for a far couch or weaker eyes), with the screen behind the
+  setting changing live as the value moves.
+- Setup asks once ("Can you read this from your seat?") with bigger/smaller buttons over a sample screen.
+- Every screen and shell is checked at the smallest and largest size: nothing clipped, one item focused,
+  contrast unchanged. Below 1 the minimum sizes for labels still apply (rule 8): the scale never makes
+  text smaller than the readable floor.
