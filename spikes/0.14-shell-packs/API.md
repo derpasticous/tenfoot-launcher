@@ -69,6 +69,9 @@ Back, the on-screen Home button, the notice and "Opening ..." are the core's and
 
 - Import anything but `"@tenfoot"` and its own `.slint` files (no `..`, no absolute paths, no
   `std-widgets.slint`, no font files: packs use the bundled families).
+- Name a font family Tenfoot does not bundle: a `font-family` or `default-font-family` written as text
+  must be one of the bundled families (`Tokens.font-body` and the like are always fine). A system font
+  would look different on every device.
 - Load a picture from outside its folder (`@image-url` takes only relative paths inside the pack).
 - Take input or time: `FocusScope`, `TouchArea`, `Flickable`, `ScrollView`, `ListView`, `TextInput`,
   `TextEdit`, `LineEdit`, `Timer`, `PopupWindow`, `Window`, `Dialog`, menus, gesture handlers,
@@ -134,3 +137,8 @@ pack unless, in full mode, Lite mode and at 1.5x text:
 - Widgets for slots are drawn by the pack from `HomeData` today; the core could export ready widgets
   (`Clock`, `WeatherCard`) that fit any slot size.
 - Translations (`@tr`) are untested in packs.
+- Speed is not checked yet. On the software renderer a full-screen SVG backdrop (`image-fit: cover`)
+  made Tall List's focus moves take about 90-110 ms a frame on the build laptop; the same pictures as
+  1920x1080 PNGs, hidden at opacity 0, take about 36 ms. The self-check should time focus-move frames
+  and refuse (or warn about) a slow pack, and the guide should say: full-screen pictures as PNG or JPG
+  at screen size, and `visible: self.opacity > 0` on layers that fade out.

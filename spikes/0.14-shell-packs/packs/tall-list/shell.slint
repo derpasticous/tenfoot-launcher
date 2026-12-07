@@ -118,6 +118,7 @@ export component Home inherits Rectangle {
         source: TallTokens.dusk;
         image-fit: cover;
         opacity: root.backdrop == 0 ? 1 : 0;
+        visible: self.opacity > 0;
         animate opacity { duration: Tokens.motion-screen; }
     }
 
@@ -127,6 +128,7 @@ export component Home inherits Rectangle {
         source: TallTokens.night;
         image-fit: cover;
         opacity: root.backdrop == 1 ? 1 : 0;
+        visible: self.opacity > 0;
         animate opacity { duration: Tokens.motion-screen; }
     }
 
@@ -136,6 +138,7 @@ export component Home inherits Rectangle {
         source: TallTokens.dawn;
         image-fit: cover;
         opacity: root.backdrop == 2 ? 1 : 0;
+        visible: self.opacity > 0;
         animate opacity { duration: Tokens.motion-screen; }
     }
 
