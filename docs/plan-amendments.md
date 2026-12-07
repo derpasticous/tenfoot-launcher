@@ -578,3 +578,18 @@ every TV without a USB stick.
   - it works offline (a failed check is silent and retried the next day).
 - **Not built yet.** It needs release builds published on GitHub first (`npm run dist`, then a release
   with the installer and its checksum).
+
+## Rust build becomes the main line (owner, 6 December 2026, evening)
+
+- **The decision:** after testing trial 0.1.3 on the Wyse, the owner called the WebView2 build "a good proof of
+  concept". From now on the Slint build is built out fully (branch `slint-rebuild`, on the gaming PC).
+- **More thorough testing is required** of launching apps, adding custom apps and behaviour in general, not
+  only of the screens.
+- **The owner's findings on 0.1.3, to fix in the Rust build:**
+  - the Windows key opens the Start menu;
+  - adding a custom app doesn't add it;
+  - launching an app flashes dark, then white;
+  - the UI is too big at 1080p;
+  - the network and Settings controls belong top right;
+  - Home always looks focused (yellow).
+- **The merge gate still applies.**
