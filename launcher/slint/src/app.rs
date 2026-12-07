@@ -86,6 +86,8 @@ pub struct App {
     notice_timer: Timer,
     visible: bool,
     launched: Option<Launched>,
+    /// A screen listens for raw presses (`Ctx::capture_input`): only Home acts.
+    captured: Option<&'static str>,
 }
 
 pub type AppRc = Rc<RefCell<App>>;
@@ -162,6 +164,7 @@ impl App {
             notice_timer: Timer::default(),
             visible: true,
             launched: None,
+            captured: None,
             ui,
         };
         let app = Rc::new(RefCell::new(app));
@@ -379,7 +382,10 @@ impl App {
 
     /// A key press; true when the core used it (Slint's capture handler).
     pub fn key(&mut self, press: &KeyPress) -> bool {
-        let Some(action) = self.keys.action(press, false) else { return false };
+        let Some(action) = self.keys.action(press, false) else {
+            self.typed(press);
+            return false;
+        };
         self.set_pointer(false);
         self.action(action);
         true
@@ -387,8 +393,9 @@ impl App {
 
     /// One action from a key, the daemon or the mouse.
     pub fn action(&mut self, action: Action) {
-        // "Opening ..." covers the screen: only Home acts (it cancels the start).
-        if self.opening() && action != Action::Home {
+        // "Opening ..." covers the screen, or a screen listens for raw
+        // presses: only Home acts (it cancels the start, or ends the capture).
+        if (self.opening() || self.captured.is_some()) && action != Action::Home {
             return;
         }
         self.refresh_focus(false);
@@ -409,12 +416,41 @@ impl App {
                     self.close();
                 }
             }
-            Outcome::Home => self.go_home(true),
+            Outcome::Home => {
+                let top = self.top();
+                let mut handled = false;
+                // Home always ends an input capture.
+                self.captured = None;
+                if !self.opening() {
+                    self.run_screen(top, |s, ctx| handled = s.home(ctx));
+                }
+                if !handled {
+                    self.go_home(true);
+                }
+            }
             Outcome::Other(other) => {
                 let top = self.top();
                 self.run_screen(top, |s, ctx| s.action(ctx, other));
             }
         }
+        self.refresh_focus(false);
+        self.pump();
+    }
+
+    /// A printable character no action uses: to the screen on top as text.
+    fn typed(&mut self, press: &KeyPress) {
+        if press.alt || press.control || press.meta || self.opening() || self.captured.is_some() {
+            return;
+        }
+        let mut chars = press.text.chars();
+        let (Some(c), None) = (chars.next(), chars.next()) else { return };
+        // Slint's special keys (arrows, F-keys ...) sit in the private-use area.
+        if c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c) {
+            return;
+        }
+        let top = self.top();
+        let text = c.to_string();
+        self.run_screen(top, |s, ctx| s.text(ctx, &text));
         self.refresh_focus(false);
         self.pump();
     }
@@ -583,6 +619,7 @@ impl App {
                 Command::PushBack(key) => self.core.push_back(from, &key),
                 Command::PopBack(key) => self.core.pop_back(from, &key),
                 Command::Notice(text) => self.show_notice(&text),
+                Command::Capture(on) => self.captured = on.then_some(from),
             }
         }
         if let Some(id) = focus {
@@ -621,6 +658,9 @@ impl App {
         let Some(leaving) = self.stack.pop() else { return };
         self.run_screen(leaving, |s, ctx| s.leave(ctx));
         self.core.clear_back(leaving);
+        if self.captured == Some(leaving) {
+            self.captured = None;
+        }
         let top = self.top();
         self.reset_scroll();
         self.show_screen(top);
@@ -634,6 +674,9 @@ impl App {
             if let Some(leaving) = self.stack.pop() {
                 self.run_screen(leaving, |s, ctx| s.leave(ctx));
                 self.core.clear_back(leaving);
+                if self.captured == Some(leaving) {
+                    self.captured = None;
+                }
             }
         }
         let home = self.home_id();
@@ -886,6 +929,12 @@ impl App {
 
     pub fn sent(&self) -> Vec<UiMessage> {
         self.link.sent()
+    }
+
+    /// Input capture for the screen on top, as its `Ctx::capture_input` does.
+    pub fn capture_input(&mut self, on: bool) {
+        let top = self.top();
+        self.run_commands(top, vec![Command::Capture(on)], 0);
     }
 
     /// A message to the daemon, as a screen's `Ctx::send` does (a launch also

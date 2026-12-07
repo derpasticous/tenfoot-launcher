@@ -147,6 +147,9 @@ fn current_display(app: &AppRc) -> tenfoot_ui::skin::Display {
     common::display(t.get_lite(), f64::from(t.get_user_text_scale()))
 }
 
+/// The screen whose own Home handling (its step list) is allowed to keep it open.
+const SETUP: &str = "setup";
+
 /// Home from anywhere: the home screen, its first item, and `home` sent.
 fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
     common::show(app, screen, view, current_display(app));
@@ -156,6 +159,12 @@ fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut 
     common::settle();
     if !used {
         failures.push(format!("{name}: the Home key was not used"));
+    }
+    // The one exception: in the setup wizard Home opens its step list
+    // (`Screen::home`) and the wizard stays open. One item is still focused.
+    if screen == SETUP && app.borrow().current_screen() == SETUP {
+        one_focus(app, name, "after Home in the setup wizard", failures);
+        return;
     }
     let a = app.borrow();
     if a.current_screen() != a.home_screen() {

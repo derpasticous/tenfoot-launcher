@@ -68,7 +68,11 @@ The contract test and the screenshots then cover every view in `views` automatic
   first accessible elements under the window).
 - Text that can grow goes in `Label` (core/widgets.slint) so the 1.5× clipped-text check sees it.
 - Every non-home screen uses `ScreenFrame` as its root: the core scrolls it so the focused item is
-  always on screen. Home screens keep their own focus in view.
+  always on screen. Home screens keep their own focus in view. A screen that needs a pinned footer
+  (the setup wizard) may use its own root with its own scrolling instead; it must then keep the
+  focused item on screen itself (the contract test checks it).
+- Home goes to the home screen's first item. Only the setup wizard answers `Screen::home` (its step
+  list); the contract test allows that one exception.
 - Only `x`, `y`, `opacity` and `transform-scale-x/-y` may be animated, with `Tokens.motion-focus`
   or `Tokens.motion-screen` (zero with reduced motion). The contract test fails on anything else.
 - Colours, sizes and durations come from `Tokens` or your own `tokens.slint`.
@@ -103,6 +107,7 @@ Flags: `--sample`, `--setup`, `--safe-theme`, `--shell <id>`, `--skin <folder|sk
 ```
 cargo test -p tenfoot-ui                                    # unit tests and the contract test
 cargo test -p tenfoot-ui --test contract                    # the contract test alone
+cargo test -p tenfoot-ui --test behaviour                   # launching, returning, adding an app (with the real daemon's handlers)
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

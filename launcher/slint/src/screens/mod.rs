@@ -76,7 +76,10 @@ impl Shared {
 /// What a screen asks the core to do; run after the screen returns.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
-    Open { screen: String, view: String },
+    Open {
+        screen: String,
+        view: String,
+    },
     Close,
     Home,
     Focus(String),
@@ -84,6 +87,8 @@ pub enum Command {
     PopBack(String),
     Send(UiMessage),
     Notice(String),
+    /// Input capture on or off (see `Ctx::capture_input`).
+    Capture(bool),
 }
 
 /// The core, as a screen sees it during one call.
@@ -147,6 +152,14 @@ impl Ctx<'_> {
         self.commands.push(Command::Notice(message.into()));
     }
 
+    /// While on, the core acts on no key and no daemon `input` but Home: the
+    /// screen listens for raw presses (the setup wizard's input test, which
+    /// gets them as `setupEvent {rawPress}`). The admin combination is the
+    /// daemon's and keeps working. Ends by itself when the screen closes.
+    pub fn capture_input(&mut self, on: bool) {
+        self.commands.push(Command::Capture(on));
+    }
+
     /// What choosing a tile does (core/actions.ts): an app tile asks the
     /// daemon to start it; an action tile opens a screen.
     pub fn open_tile(&mut self, tile: &Tile) {
@@ -192,6 +205,18 @@ pub trait Screen {
 
     /// Any other action while the screen is on top (digits, play/pause ...).
     fn action(&mut self, _ctx: &mut Ctx, _action: Action) {}
+
+    /// Home while the screen is on top. Return true to handle it here (the
+    /// setup wizard opens its step list and stays open); false (the default)
+    /// goes to the home screen's first item and tells the daemon. Not asked
+    /// while "Opening ..." shows: Home then always goes home.
+    fn home(&mut self, _ctx: &mut Ctx) -> bool {
+        false
+    }
+
+    /// A printable character typed on a real keyboard (letters, punctuation;
+    /// digits arrive as `action`), for an on-screen keyboard's text field.
+    fn text(&mut self, _ctx: &mut Ctx, _text: &str) {}
 
     /// Every message from the daemon, whether or not the screen is on top.
     fn message(&mut self, _ctx: &mut Ctx, _message: &DaemonMessage) {}

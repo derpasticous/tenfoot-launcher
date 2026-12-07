@@ -52,6 +52,8 @@ fn behaviour() {
     opening_covers_the_screen_from_the_click();
     home_works_from_anywhere();
     a_running_app_is_marked();
+    input_capture_leaves_only_home();
+    letters_are_text_not_actions();
     the_pointer_home_button_is_not_yellow();
     a_screens_own_notice_holds_only_while_it_is_on_top();
     // The real daemon's handlers next to the window.
@@ -344,6 +346,11 @@ fn home_works_from_anywhere() {
             } else {
                 press(&app, Key::Home);
             }
+            // The setup wizard may handle Home itself (its step list) and stay open.
+            if name.starts_with("setup") && app.borrow().current_screen() == "setup" {
+                one_focus(&app, &format!("after Home in {name}"));
+                continue;
+            }
             let a = app.borrow();
             assert_eq!(a.current_screen(), a.home_screen(), "Home from {name}");
             drop(a);
@@ -353,6 +360,39 @@ fn home_works_from_anywhere() {
             one_focus(&app, &format!("after Home from {name}"));
         }
     }
+}
+
+/// Input capture (the setup wizard's input test): keys and daemon `input`
+/// actions are not acted on, letters are not typed; Home still goes home and
+/// ends the capture.
+fn input_capture_leaves_only_home() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    focus(&app, "tile-0-1");
+    app.borrow_mut().capture_input(true);
+    press(&app, Key::RightArrow);
+    receive(&app, DaemonMessage::Input { action: Action::Down });
+    press(&app, Key::Return);
+    assert_eq!(focused(&app), "tile-0-1", "nothing moved while captured");
+    assert_eq!(count(&app, |m| matches!(m, UiMessage::Launch { .. })), 0, "OK started nothing");
+    press(&app, Key::Home);
+    assert_eq!(focused(&app), first_item(&app), "Home works while captured");
+    press(&app, Key::RightArrow);
+    assert_ne!(focused(&app), first_item(&app), "the capture ended with Home");
+    one_focus(&app, "after the capture");
+}
+
+/// A letter on a real keyboard is not an action: the core does not use it
+/// (Slint may pass it on) and the focus stays.
+fn letters_are_text_not_actions() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    focus(&app, "tile-0-1");
+    let used = app.borrow_mut().key(&KeyPress::text("j"));
+    common::settle();
+    assert!(!used);
+    assert_eq!(focused(&app), "tile-0-1");
+    assert!(sent(&app).iter().all(|m| !matches!(m, UiMessage::Launch { .. })));
 }
 
 /// `running {appIds}` marks the tile ("still open"), and the mark goes again.
