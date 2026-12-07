@@ -166,6 +166,7 @@ impl App {
             display,
             keyboard: config.as_ref().map(|c| c.on_screen_keyboard).unwrap_or_default(),
             home_widgets: config.as_ref().map(|c| c.home_widgets.clone()).unwrap_or_default(),
+            shell_options: config.as_ref().map(|c| c.shell_options.clone()).unwrap_or_default(),
             ..Shared::default()
         };
         let app = App {
@@ -1236,6 +1237,11 @@ impl App {
             DaemonMessage::UiSettings { on_screen_keyboard, home_widgets } => {
                 self.shared.keyboard = *on_screen_keyboard;
                 self.shared.home_widgets = home_widgets.clone();
+                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+            }
+            DaemonMessage::ShellSettings { options, skins } => {
+                self.shared.shell_options = options.clone();
+                self.shared.shell_skins = skins.clone();
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             _ => {}

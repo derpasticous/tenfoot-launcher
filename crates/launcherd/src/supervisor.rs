@@ -768,6 +768,8 @@ impl<D: Desktop> Daemon<D> {
                 self.send(display);
                 let settings = self.ui_settings_message();
                 self.send(settings);
+                let shells = self.shell_settings_message();
+                self.send(shells);
                 self.send_input_map();
                 if let Some(status) = self.network.clone() {
                     self.send(DaemonMessage::Network { status });
@@ -853,6 +855,7 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
                 self.ui_settings(on_screen_keyboard, home_widgets)
             }
+            UiMessage::ShellSettings { shell, options } => self.shell_settings(&shell, &options),
             UiMessage::Buttons(request) => {
                 let (reply, changed) = crate::input::map::buttons_request(&self.opts.paths, &request);
                 if changed {

@@ -92,11 +92,25 @@ pub struct Shared {
     pub keyboard: launcher_core::config::OnScreenKeyboard,
     /// config.json's `homeWidgets`: each shell's widgets (`core::widgets`).
     pub home_widgets: launcher_core::config::HomeWidgets,
+    /// config.json's `shellOptions`: each shell's own settings (`shell.json`
+    /// `options`; the daemon's `shellSettings`). Read them with `shell_option`.
+    pub shell_options: launcher_core::config::ShellOptions,
+    /// The saved skin each shell comes back with (the daemon's `shellSettings`).
+    pub shell_skins: std::collections::BTreeMap<String, launcher_core::skin::SkinV1>,
 }
 
 impl Shared {
     pub fn find_tile(&self, id: &str) -> Option<&Tile> {
         self.rows.iter().flat_map(|r| r.tiles.iter()).find(|t| t.id == id)
+    }
+
+    /// One of a shell's own settings: what is stored if its `shell.json`
+    /// allows it, else the default ("" for an option the shell does not have).
+    pub fn shell_option(&self, shell: &str, option: &str) -> String {
+        launcher_core::theme::find_shell(shell)
+            .map(|info| info.resolve_options(self.shell_options.get(shell)))
+            .and_then(|mut all| all.remove(option))
+            .unwrap_or_default()
     }
 }
 

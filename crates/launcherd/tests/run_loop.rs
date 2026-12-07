@@ -563,7 +563,7 @@ fn theme_display_and_weather_requests() {
     let mut r = Rig::new("theme", &[], &[]);
     r.ui(UiMessage::Theme(ThemeRequest::Export));
     let m = r.drain();
-    assert!(m.iter().any(|x| matches!(x, DaemonMessage::ThemeCode { code } if code.starts_with("TVL1-"))), "{m:?}");
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::ThemeCode { code } if code.starts_with("TVL2-"))), "{m:?}");
     r.ui(UiMessage::Theme(ThemeRequest::Import { code: "TVL1-nonsense-00000000".into() }));
     assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })));
     r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
@@ -581,6 +581,76 @@ fn theme_display_and_weather_requests() {
     r.ui(UiMessage::Weather(WeatherRequest::Unit { unit: TemperatureUnit::Celsius }));
     assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
     assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().temperature_unit, TemperatureUnit::Celsius);
+}
+
+/// Per-shell looks (slint-rebuild): settings are kept by shell, a shell comes
+/// back with its own colours, a reset touches one shell, and codes go through
+/// files in `theme-codes`.
+#[test]
+fn shell_settings_reset_and_code_files() {
+    use std::collections::BTreeMap;
+
+    let mut r = Rig::new("shell-settings", &[], &[]);
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::ShellSettings { options, .. } if options.is_empty())), "{m:?}");
+
+    // Reactor's glow off; an unknown option and a bad value are dropped.
+    let opts = BTreeMap::from([("glow".to_string(), "off".to_string()), ("warp".to_string(), "on".to_string())]);
+    r.ui(UiMessage::ShellSettings { shell: "reactor".into(), options: opts });
+    let m = r.drain();
+    let stored = |m: &[DaemonMessage]| {
+        m.iter().find_map(|x| match x {
+            DaemonMessage::ShellSettings { options, .. } => Some(options.clone()),
+            _ => None,
+        })
+    };
+    let options = stored(&m).expect("answered");
+    assert_eq!(options["reactor"], BTreeMap::from([("glow".to_string(), "off".to_string())]));
+    r.ui(UiMessage::ShellSettings { shell: "nowhere".into(), options: BTreeMap::new() });
+    r.drain();
+
+    // Living Room colours saved, away to Reactor and back: they come back.
+    let mut skin = launcher_core::theme::safe_skin("living-room");
+    skin.name = "Blue".into();
+    skin.colors.accent = launcher_core::skin::HexColor::parse("#7fb2ff").unwrap();
+    r.ui(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin.clone()) }));
+    let m = r.drain();
+    assert!(
+        m.iter().any(
+            |x| matches!(x, DaemonMessage::ShellSettings { skins, .. } if skins.get("living-room") == Some(&skin))
+        ),
+        "{m:?}"
+    );
+    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "reactor".into() }));
+    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "living-room".into() }));
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { skin: Some(s), .. } if **s == skin)), "{m:?}");
+
+    // Export to a file, then list the files.
+    r.ui(UiMessage::Theme(ThemeRequest::ExportFile));
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::ThemeCode { code } if code.starts_with("TVL2-"))), "{m:?}");
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::ThemeCodeFiles { files, saved: Some(f), .. } if f == "blue.txt" && files.contains(f))),
+        "{m:?}"
+    );
+    r.ui(UiMessage::Theme(ThemeRequest::ImportFile { file: "../config.json".into() }));
+    assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })));
+    r.ui(UiMessage::Theme(ThemeRequest::ImportFile { file: "blue.txt".into() }));
+    assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::Skin { skin: Some(_), .. })));
+
+    // Reset Reactor: its glow goes, the Living Room keeps its colours.
+    r.ui(UiMessage::Theme(ThemeRequest::ResetShell { shell: "reactor".into() }));
+    let m = r.drain();
+    assert!(stored(&m).expect("answered").is_empty(), "{m:?}");
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::UiSettings { .. })), "{m:?}");
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert!(config.shell_skins.contains_key("living-room"));
+    // Reset the Living Room: its own colours again.
+    r.ui(UiMessage::Theme(ThemeRequest::ResetShell { shell: "living-room".into() }));
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { skin: None, .. })), "{m:?}");
 }
 
 /// The UI's own settings (slint-rebuild): `uiSettings` changes only what it

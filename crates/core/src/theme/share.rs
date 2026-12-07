@@ -1,0 +1,722 @@
+//! Sharing a look as a short code (owner's request, 7 December 2026: "Custom
+//! style import and export"). A code carries one shell's look: the skin values
+//! that differ from the shell's own skin, and the shell's settings that differ
+//! from their defaults. Never images, file paths, addresses or anything that runs.
+//!
+//! ## Format, version 2
+//!
+//! `TVL2-` then Crockford base32 of `[form] [body] [crc32 of the JSON, 4 bytes, big-endian]`,
+//! written in groups of five with `-` between them (`TVL2-1C5G2-...`).
+//!
+//! - `form`: 0 = the body is the JSON as it is; 1 = raw deflate (RFC 1951) of it,
+//!   whichever is shorter.
+//! - The JSON: `{"s": shell, "p"?: patch, "o"?: options, "h"?: pack file name}`, where
+//!   `patch` is a JSON merge patch (RFC 7386) of the skin against the shell's
+//!   own skin, without `version` and `shell`, and `options` maps a setting of
+//!   the shell's `shell.json` to a value. The patch's field names are
+//!   shortened by [`SHORT_NAMES`] (`colors.accent` is `c.ac`); a name not in
+//!   that table is refused. A code with no changes is just
+//!   `{"s":"reactor"}`.
+//! - Base32 (no case, no padding; `O` reads as 0, `I` and `L` as 1) so a code
+//!   can be typed on the TV's keyboard without Shift. Spaces, line breaks and
+//!   dashes after the prefix are ignored.
+//!
+//! [`read_code`] also reads version 1 codes (`TVL1-`, [`super::code`]).
+//!
+//! ## Checks on reading
+//!
+//! Strict: an unknown version, a bad checksum, unknown fields, values out of
+//! range, a shell or setting this Tenfoot does not have: refused with one
+//! plain sentence. Two things are corrected instead, and the person is told:
+//! colours that make text hard to read (raised to 7:1 for text, 4.5:1 for
+//! labels) and a picture of the sender's own (`user:`), which is not on this TV.
+
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+
+use flate2::Compression;
+use flate2::read::DeflateDecoder;
+use flate2::write::DeflateEncoder;
+use serde_json::{Map, Value};
+
+use super::code::{self, MAX_CODE_CHARS, MAX_JSON_BYTES, ThemeCodeError, pack_hint_ok, plain_error, split_version};
+use super::contrast::raise_contrast;
+use super::shells::{ShellInfo, find_shell, safe_skin, validate_skin};
+use crate::skin::{SkinV1, WallpaperRef};
+
+/// The prefix of the codes this module writes.
+pub const PREFIX_V2: &str = "TVL2";
+const VERSION: u32 = 2;
+
+const RAW: u8 = 0;
+const DEFLATE: u8 = 1;
+
+/// Characters between dashes in a written code.
+const GROUP: usize = 5;
+
+pub const CONTRAST_NOTE: &str = "This code makes text hard to read; Tenfoot raised the contrast.";
+pub const PICTURE_NOTE: &str = "The picture in this code is on the other TV, so Tenfoot shows the look's own picture.";
+
+/// What a code shares: one shell's look.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SharedLook {
+    pub skin: SkinV1,
+    /// The shell's settings that differ from their defaults.
+    pub options: BTreeMap<String, String>,
+    /// A theme pack file that holds the real wallpaper, if any.
+    pub pack_hint: Option<String>,
+}
+
+/// A code that was read, and what Tenfoot changed to make it safe to use.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadCode {
+    pub look: SharedLook,
+    /// Plain sentences ([`CONTRAST_NOTE`], [`PICTURE_NOTE`]); empty when nothing changed.
+    pub notes: Vec<String>,
+}
+
+/// A saved skin's automatic name ("Reactor (my colours)", see the Themes screen).
+pub fn my_colours_name(shell_name: &str) -> String {
+    format!("{shell_name} (my colours)").chars().take(40).collect()
+}
+
+/// Writes a look as a `TVL2-` code.
+pub fn encode_look(look: &SharedLook) -> Result<String, ThemeCodeError> {
+    let skin = &look.skin;
+    validate_skin(skin).map_err(ThemeCodeError::InvalidSkin)?;
+    let shell = find_shell(&skin.shell).ok_or_else(|| no_such_shell(&skin.shell))?;
+    let options = shell.check_options(&look.options).map_err(ThemeCodeError::InvalidSkin)?;
+    if let Some(hint) = &look.pack_hint
+        && !pack_hint_ok(hint)
+    {
+        return Err(ThemeCodeError::InvalidSkin(vec![format!("the theme pack name \"{hint}\" is not allowed")]));
+    }
+
+    let base = skin_value(&safe_skin(&skin.shell));
+    let mut now = skin_value(skin);
+    // The automatic names travel as "no name": the receiver's Tenfoot names it.
+    if skin.name == shell.name || skin.name == my_colours_name(&shell.name) {
+        now["name"] = base["name"].clone();
+    }
+    let mut payload = Map::new();
+    payload.insert("s".into(), Value::String(skin.shell.clone()));
+    if let Some(patch) = diff(&base, &now) {
+        payload.insert("p".into(), shorten(patch));
+    }
+    if !options.is_empty() {
+        payload.insert("o".into(), serde_json::to_value(&options).map_err(|e| invalid(&e))?);
+    }
+    if let Some(hint) = &look.pack_hint {
+        payload.insert("h".into(), Value::String(hint.clone()));
+    }
+    let json = serde_json::to_vec(&Value::Object(payload)).map_err(|e| invalid(&e))?;
+    if json.len() > MAX_JSON_BYTES {
+        return Err(ThemeCodeError::TooLong);
+    }
+
+    let mut deflate = DeflateEncoder::new(Vec::new(), Compression::best());
+    let compressed = deflate.write_all(&json).and_then(|()| deflate.finish()).map_err(|_| ThemeCodeError::TooLong)?;
+    let mut bytes = if compressed.len() < json.len() {
+        [&[DEFLATE][..], &compressed].concat()
+    } else {
+        [&[RAW][..], &json].concat()
+    };
+    bytes.extend_from_slice(&crc32fast::hash(&json).to_be_bytes());
+
+    let body = base32_encode(&bytes);
+    let groups: Vec<&str> =
+        body.as_bytes().chunks(GROUP).map(|c| std::str::from_utf8(c).expect("base32 is ASCII")).collect();
+    let code = format!("{PREFIX_V2}-{}", groups.join("-"));
+    if code.len() > MAX_CODE_CHARS {
+        return Err(ThemeCodeError::TooLong);
+    }
+    Ok(code)
+}
+
+/// Reads a pasted or typed code, version 1 or 2. Never panics: anything
+/// wrong is one [`ThemeCodeError`]. What it carries is checked and, for
+/// contrast and pictures, corrected ([`ReadCode::notes`]).
+pub fn read_code(text: &str) -> Result<ReadCode, ThemeCodeError> {
+    if text.len() > MAX_CODE_CHARS * 2 {
+        return Err(ThemeCodeError::TooLong);
+    }
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let (version, rest) = split_version(&compact)?;
+    let look = match version {
+        1 => {
+            let payload = code::decode(&compact)?;
+            SharedLook { skin: payload.skin, options: BTreeMap::new(), pack_hint: payload.pack_hint }
+        }
+        VERSION => read_v2(rest)?,
+        v => return Err(ThemeCodeError::NewerVersion(v)),
+    };
+    Ok(make_safe(look))
+}
+
+fn read_v2(rest: &str) -> Result<SharedLook, ThemeCodeError> {
+    if rest.len() > MAX_CODE_CHARS {
+        return Err(ThemeCodeError::TooLong);
+    }
+    let bytes = base32_decode(rest).ok_or(ThemeCodeError::Damaged)?;
+    if bytes.len() < 6 {
+        return Err(ThemeCodeError::Damaged);
+    }
+    let (data, sum) = bytes.split_at(bytes.len() - 4);
+    let expected = u32::from_be_bytes([sum[0], sum[1], sum[2], sum[3]]);
+    let json = match data[0] {
+        RAW => data[1..].to_vec(),
+        DEFLATE => {
+            let mut json = Vec::new();
+            DeflateDecoder::new(&data[1..])
+                .take(MAX_JSON_BYTES as u64 + 1)
+                .read_to_end(&mut json)
+                .map_err(|_| ThemeCodeError::Damaged)?;
+            json
+        }
+        _ => return Err(ThemeCodeError::Damaged),
+    };
+    if json.len() > MAX_JSON_BYTES {
+        return Err(ThemeCodeError::TooLong);
+    }
+    if crc32fast::hash(&json) != expected {
+        return Err(ThemeCodeError::Damaged);
+    }
+    let Ok(Value::Object(payload)) = serde_json::from_slice::<Value>(&json) else {
+        return Err(ThemeCodeError::Damaged);
+    };
+    if payload.keys().any(|k| !matches!(k.as_str(), "s" | "p" | "o" | "h")) {
+        return Err(unknown_parts());
+    }
+    let shell_id = payload.get("s").and_then(Value::as_str).ok_or(ThemeCodeError::Damaged)?;
+    let shell = find_shell(shell_id).ok_or_else(|| no_such_shell(shell_id))?;
+
+    let mut skin_json = skin_value(&safe_skin(&shell.id));
+    match payload.get("p") {
+        None => {}
+        Some(patch @ Value::Object(_)) => {
+            let patch = lengthen(patch).ok_or_else(unknown_parts)?;
+            merge(&mut skin_json, &patch);
+        }
+        Some(_) => return Err(unknown_parts()),
+    }
+    let base = safe_skin(&shell.id);
+    skin_json["version"] = Value::from(base.version);
+    skin_json["shell"] = Value::String(base.shell);
+    let skin: SkinV1 =
+        serde_json::from_value(skin_json.clone()).map_err(|e| ThemeCodeError::InvalidSkin(vec![plain_error(&e)]))?;
+    // An unknown field (serde skips it) makes the fields differ.
+    if !same_fields(&skin_value(&skin), &strip(skin_json)) {
+        return Err(unknown_parts());
+    }
+    validate_skin(&skin).map_err(ThemeCodeError::InvalidSkin)?;
+
+    let options = match payload.get("o") {
+        None => BTreeMap::new(),
+        Some(value) => {
+            let options: BTreeMap<String, String> =
+                serde_json::from_value(value.clone()).map_err(|_| unknown_parts())?;
+            shell.check_options(&options).map_err(ThemeCodeError::InvalidSkin)?
+        }
+    };
+    let pack_hint = match payload.get("h") {
+        None => None,
+        Some(Value::String(hint)) if pack_hint_ok(hint) => Some(hint.clone()),
+        Some(_) => {
+            return Err(ThemeCodeError::InvalidSkin(vec!["the theme pack name in this code is not allowed".into()]));
+        }
+    };
+    Ok(SharedLook { skin: named_for(skin, &shell), options, pack_hint })
+}
+
+/// A shared look without a name of its own gets "<Shell> (shared)".
+fn named_for(mut skin: SkinV1, shell: &ShellInfo) -> SkinV1 {
+    if skin.name == shell.name {
+        skin.name = format!("{} (shared)", shell.name).chars().take(40).collect();
+    }
+    skin
+}
+
+/// The corrections every code gets, whatever its version.
+fn make_safe(mut look: SharedLook) -> ReadCode {
+    let mut notes = Vec::new();
+    if matches!(look.skin.wallpaper.parse_ref(), Some(WallpaperRef::User(_))) {
+        look.skin.wallpaper = safe_skin(&look.skin.shell).wallpaper;
+        notes.push(PICTURE_NOTE.to_string());
+    }
+    if raise_contrast(&mut look.skin.colors) {
+        notes.push(CONTRAST_NOTE.to_string());
+    }
+    ReadCode { look, notes }
+}
+
+fn no_such_shell(shell: &str) -> ThemeCodeError {
+    let shown: String = shell.chars().filter(|c| !c.is_control()).take(24).collect();
+    ThemeCodeError::InvalidSkin(vec![format!("this Tenfoot has no look called \"{shown}\"")])
+}
+
+fn unknown_parts() -> ThemeCodeError {
+    ThemeCodeError::InvalidSkin(vec!["it has settings this Tenfoot does not know".into()])
+}
+
+fn invalid(e: &serde_json::Error) -> ThemeCodeError {
+    ThemeCodeError::InvalidSkin(vec![plain_error(e)])
+}
+
+/// A skin as JSON without `version` and `shell` (the code carries those elsewhere).
+fn skin_value(skin: &SkinV1) -> Value {
+    strip(serde_json::to_value(skin).unwrap_or(Value::Null))
+}
+
+fn strip(mut value: Value) -> Value {
+    if let Value::Object(map) = &mut value {
+        map.remove("version");
+        map.remove("shell");
+    }
+    value
+}
+
+/// The skin's field names and the short names a code uses for them. Every
+/// field of `SkinV1` but `version` and `shell` (which a patch may not change);
+/// the names inside `shellTokens` are the shell's own and stay as they are.
+const SHORT_NAMES: [(&str, &str); 32] = [
+    ("name", "n"),
+    ("colors", "c"),
+    ("fonts", "f"),
+    ("textScale", "t"),
+    ("radii", "r"),
+    ("wallpaper", "w"),
+    ("sounds", "z"),
+    ("motion", "m"),
+    ("shellTokens", "k"),
+    ("background", "bg"),
+    ("surface", "sf"),
+    ("surfaceStrong", "ss"),
+    ("text", "tx"),
+    ("textMuted", "tm"),
+    ("accent", "ac"),
+    ("onAccent", "oa"),
+    ("focus", "fo"),
+    ("focusInner", "fi"),
+    ("scrim", "sc"),
+    ("warning", "wa"),
+    ("body", "b"),
+    ("display", "d"),
+    ("tile", "ti"),
+    ("card", "ca"),
+    ("dock", "do"),
+    ("ref", "rf"),
+    ("enabled", "en"),
+    ("pack", "pk"),
+    ("focusMs", "fm"),
+    ("screenMs", "sm"),
+    ("focusScale", "fs"),
+    ("shadows", "sh"),
+];
+
+/// A patch with the short names. Every patch the encoder makes is of a
+/// `SkinV1`, so every name has a short one.
+fn shorten(value: Value) -> Value {
+    rename(value, true).unwrap_or(Value::Null)
+}
+
+/// A patch with the skin's own names; `None` if it uses a name a code may not.
+fn lengthen(value: &Value) -> Option<Value> {
+    rename(value.clone(), false)
+}
+
+fn rename(value: Value, to_short: bool) -> Option<Value> {
+    let Value::Object(map) = value else { return Some(value) };
+    let mut out = Map::new();
+    for (key, inner) in map {
+        let (long, short) = SHORT_NAMES.iter().find(|(l, s)| key == if to_short { *l } else { *s })?;
+        // The names inside shellTokens are the shell's own.
+        let inner = if *long == "shellTokens" { inner } else { rename(inner, to_short)? };
+        out.insert(if to_short { short } else { long }.to_string(), inner);
+    }
+    Some(Value::Object(out))
+}
+
+/// Whether two JSON values have the same object keys at every level.
+fn same_fields(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same_fields(v, w)))
+        }
+        (Value::Object(_), _) | (_, Value::Object(_)) => false,
+        _ => true,
+    }
+}
+
+/// The JSON merge patch (RFC 7386) that turns `base` into `now`; `None` if they are the same.
+fn diff(base: &Value, now: &Value) -> Option<Value> {
+    match (base, now) {
+        (Value::Object(a), Value::Object(b)) => {
+            let mut out = Map::new();
+            for (key, value) in b {
+                match a.get(key) {
+                    Some(old) => {
+                        if let Some(d) = diff(old, value) {
+                            out.insert(key.clone(), d);
+                        }
+                    }
+                    None => {
+                        out.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+            for key in a.keys().filter(|k| !b.contains_key(*k)) {
+                out.insert(key.clone(), Value::Null);
+            }
+            (!out.is_empty()).then_some(Value::Object(out))
+        }
+        _ => (base != now).then(|| now.clone()),
+    }
+}
+
+/// Applies a JSON merge patch (RFC 7386).
+fn merge(target: &mut Value, patch: &Value) {
+    let Value::Object(patch) = patch else {
+        *target = patch.clone();
+        return;
+    };
+    if !target.is_object() {
+        *target = Value::Object(Map::new());
+    }
+    let Value::Object(map) = target else { return };
+    for (key, value) in patch {
+        if value.is_null() {
+            map.remove(key);
+        } else {
+            merge(map.entry(key.clone()).or_insert(Value::Null), value);
+        }
+    }
+}
+
+/// Crockford's base32 alphabet: no I, L, O or U.
+const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+fn base32_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 8 / 5 + 1);
+    let (mut buffer, mut bits) = (0u32, 0u32);
+    for &b in bytes {
+        buffer = (buffer << 8) | u32::from(b);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            out.push(ALPHABET[((buffer >> bits) & 31) as usize] as char);
+        }
+        buffer &= (1 << bits) - 1;
+    }
+    if bits > 0 {
+        out.push(ALPHABET[((buffer << (5 - bits)) & 31) as usize] as char);
+    }
+    out
+}
+
+/// Reads base32, any case, skipping dashes. `None` on any other character or
+/// on left-over bits that are not zero.
+fn base32_decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() * 5 / 8);
+    let (mut buffer, mut bits) = (0u32, 0u32);
+    for c in text.bytes().filter(|&c| c != b'-') {
+        let value = match c.to_ascii_uppercase() {
+            b'O' => 0,
+            b'I' | b'L' => 1,
+            c => ALPHABET.iter().position(|&a| a == c)? as u32,
+        };
+        buffer = (buffer << 5) | value;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+            buffer &= (1 << bits) - 1;
+        }
+    }
+    (bits < 5 && buffer == 0).then_some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::skin::HexColor;
+    use crate::theme::contrast::meets_floor;
+    use crate::theme::shells::{default_skin, shells};
+    use proptest::prelude::*;
+
+    fn look(shell: &str) -> SharedLook {
+        SharedLook { skin: safe_skin(shell), options: BTreeMap::new(), pack_hint: None }
+    }
+
+    fn json_code(json: &[u8]) -> String {
+        let mut bytes = vec![RAW];
+        bytes.extend_from_slice(json);
+        bytes.extend_from_slice(&crc32fast::hash(json).to_be_bytes());
+        format!("TVL2-{}", base32_encode(&bytes))
+    }
+
+    #[test]
+    fn a_shell_as_it_comes_is_a_short_code() {
+        for shell in shells() {
+            let code = encode_look(&look(&shell.id)).unwrap();
+            assert!(code.starts_with("TVL2-"), "{code}");
+            assert!(code.len() < 60, "{}: {code} ({} characters)", shell.id, code.len());
+            let read = read_code(&code).unwrap();
+            assert_eq!(read.look.skin.shell, shell.id);
+            assert!(read.notes.is_empty());
+        }
+    }
+
+    #[test]
+    fn one_colour_and_one_setting_stay_short() {
+        let mut l = look("reactor");
+        l.skin.colors.accent = HexColor::parse("#ff8800").unwrap();
+        l.skin.name = my_colours_name("Reactor");
+        l.options.insert("glow".into(), "off".into());
+        let code = encode_look(&l).unwrap();
+        assert!(code.len() < 130, "{code} ({} characters)", code.len());
+        let read = read_code(&code).unwrap();
+        assert_eq!(read.look.skin.colors.accent, l.skin.colors.accent);
+        assert_eq!(read.look.options, l.options);
+        assert_eq!(read.look.skin.name, "Reactor (shared)");
+    }
+
+    #[test]
+    fn typing_is_forgiving() {
+        let mut l = look("meadow");
+        l.skin.name = "Grandma's blue".into();
+        l.skin.colors.accent = HexColor::parse("#a8d8ff").unwrap();
+        let code = encode_look(&l).unwrap();
+        let read = |text: &str| read_code(text).map(|r| r.look);
+        assert_eq!(read(&code.to_lowercase()), Ok(l.clone()));
+        assert_eq!(read(&code.replace('-', " ").replacen(' ', "-", 1)), Ok(l.clone()));
+        let body = code.strip_prefix("TVL2-").unwrap().replace('-', "");
+        assert_eq!(read(&format!("tvl2-{}", body.replace('0', "o").replace('1', "l"))), Ok(l.clone()));
+        assert_eq!(read(&format!("  TVL2-\n{body}\r\n")), Ok(l));
+    }
+
+    #[test]
+    fn version_one_codes_still_work() {
+        let mut skin = safe_skin("living-room");
+        skin.name = "Old code".into();
+        let v1 = code::encode(&skin, None).unwrap();
+        let read = read_code(&v1).unwrap();
+        assert_eq!(read.look.skin, skin);
+        assert!(read.look.options.is_empty());
+    }
+
+    #[test]
+    fn newer_and_unknown_versions_are_refused() {
+        assert_eq!(read_code("TVL3-ABCD"), Err(ThemeCodeError::NewerVersion(3)));
+        assert_eq!(read_code("TVL0-ABCD"), Err(ThemeCodeError::NotACode));
+        assert_eq!(read_code("hello"), Err(ThemeCodeError::NotACode));
+        assert!(ThemeCodeError::NotACode.message().contains("TVL"));
+    }
+
+    #[test]
+    fn damage_is_caught() {
+        let mut l = look("marquee");
+        l.skin.colors.accent = HexColor::parse("#33cc99").unwrap();
+        let code = encode_look(&l).unwrap();
+        assert_eq!(read_code(&code[..code.len() - 3]), Err(ThemeCodeError::Damaged));
+        assert_eq!(read_code("TVL2-"), Err(ThemeCodeError::Damaged));
+        assert_eq!(read_code("TVL2-UUUU"), Err(ThemeCodeError::Damaged));
+        assert_eq!(read_code("TVL2-!!"), Err(ThemeCodeError::Damaged));
+        // Not an object, or valid JSON with a wrong checksum.
+        assert_eq!(read_code(&json_code(b"[1,2]")), Err(ThemeCodeError::Damaged));
+        let mut bytes = vec![RAW];
+        bytes.extend_from_slice(br#"{"s":"reactor"}"#);
+        bytes.extend_from_slice(&[0, 0, 0, 0]);
+        assert_eq!(read_code(&format!("TVL2-{}", base32_encode(&bytes))), Err(ThemeCodeError::Damaged));
+    }
+
+    #[test]
+    fn strangers_are_refused() {
+        let refused =
+            |json: &str| matches!(read_code(&json_code(json.as_bytes())), Err(ThemeCodeError::InvalidSkin(_)));
+        assert!(refused(r#"{"s":"space-age"}"#));
+        assert!(refused(r#"{"s":"reactor","x":1}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"sparkles":true}}"#));
+        assert!(refused(r##"{"s":"reactor","p":{"c":{"gl":"#ffffff"}}}"##));
+        assert!(refused(r#"{"s":"reactor","p":{"shell":"meadow"}}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"version":2}}"#));
+        assert!(refused(r#"{"s":"reactor","p":[1]}"#));
+        assert!(refused(r#"{"s":"reactor","o":{"glow":"purple"}}"#));
+        assert!(refused(r#"{"s":"reactor","o":{"warp":"on"}}"#));
+        assert!(refused(r#"{"s":"reactor","o":["on"]}"#));
+        // Out of range.
+        assert!(refused(r#"{"s":"reactor","p":{"t":9}}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"m":{"fm":900}}}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"c":{"tx":"red"}}}"#));
+        // Paths and addresses.
+        assert!(refused(r#"{"s":"reactor","p":{"w":{"rf":"user:../../secret.jpg"}}}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"w":{"rf":"https://example.com/a.jpg"}}}"#));
+        assert!(refused(r#"{"s":"reactor","h":"../evil.zip"}"#));
+        assert!(refused(r#"{"s":"reactor","p":{"f":{"b":"url(http://x)"}}}"#));
+        // The message is plain.
+        let err = read_code(&json_code(br#"{"s":"reactor","p":{"t":9}}"#)).unwrap_err();
+        assert!(err.message().starts_with("This theme cannot be used"), "{}", err.message());
+    }
+
+    #[test]
+    fn hard_to_read_colours_are_raised() {
+        let code = json_code(br##"{"s":"reactor","p":{"c":{"tx":"#0a200f"}}}"##);
+        let read = read_code(&code).unwrap();
+        assert_eq!(read.notes, vec![CONTRAST_NOTE.to_string()]);
+        assert!(meets_floor(&read.look.skin.colors));
+        assert_ne!(read.look.skin.colors.text.as_str(), "#0a200f");
+    }
+
+    #[test]
+    fn someone_elses_picture_falls_back() {
+        let code = json_code(br#"{"s":"living-room","p":{"w":{"rf":"user:holiday.jpg"}}}"#);
+        let read = read_code(&code).unwrap();
+        assert_eq!(read.notes, vec![PICTURE_NOTE.to_string()]);
+        assert_eq!(read.look.skin.wallpaper, safe_skin("living-room").wallpaper);
+    }
+
+    #[test]
+    fn a_small_code_cannot_inflate_into_a_huge_one() {
+        let json = vec![b' '; MAX_JSON_BYTES * 4];
+        let mut e = DeflateEncoder::new(Vec::new(), Compression::best());
+        e.write_all(&json).unwrap();
+        let mut bytes = vec![DEFLATE];
+        bytes.extend(e.finish().unwrap());
+        bytes.extend_from_slice(&crc32fast::hash(&json).to_be_bytes());
+        let code = format!("TVL2-{}", base32_encode(&bytes));
+        assert!(code.len() < 1_000);
+        assert_eq!(read_code(&code), Err(ThemeCodeError::TooLong));
+    }
+
+    #[test]
+    fn merge_patch_round_trips() {
+        let a = serde_json::json!({"a": 1, "b": {"c": 2, "d": 3}, "e": 4});
+        let b = serde_json::json!({"a": 1, "b": {"c": 5}, "f": [1]});
+        let patch = diff(&a, &b).unwrap();
+        let mut c = a.clone();
+        merge(&mut c, &patch);
+        assert_eq!(c, b);
+        assert_eq!(diff(&a, &a), None);
+    }
+
+    fn colour() -> impl Strategy<Value = HexColor> {
+        any::<(u8, u8, u8)>().prop_map(|(r, g, b)| HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap())
+    }
+
+    fn any_look() -> impl Strategy<Value = SharedLook> {
+        let ids: Vec<String> = shells().into_iter().map(|s| s.id).collect();
+        (
+            proptest::sample::select(ids),
+            proptest::collection::vec(proptest::option::of(colour()), 11),
+            proptest::sample::select(vec![1.0, 1.25, 1.5, 1.75, 2.0]),
+            0.0..=4.0f64,
+            "[A-Za-z0-9' ]{1,30}",
+            any::<u32>(),
+            proptest::option::of("[a-z0-9-]{1,20}\\.zip"),
+        )
+            .prop_map(|(shell, colours, scale, radius, name, pick, hint)| {
+                let info = find_shell(&shell).unwrap();
+                let mut skin = safe_skin(&shell);
+                let roles = &mut skin.colors;
+                let slots = [
+                    &mut roles.background,
+                    &mut roles.surface,
+                    &mut roles.surface_strong,
+                    &mut roles.text,
+                    &mut roles.text_muted,
+                    &mut roles.accent,
+                    &mut roles.on_accent,
+                    &mut roles.focus,
+                    &mut roles.focus_inner,
+                    &mut roles.scrim,
+                    &mut roles.warning,
+                ];
+                for (slot, c) in slots.into_iter().zip(colours) {
+                    if let Some(c) = c {
+                        *slot = c;
+                    }
+                }
+                skin.text_scale = scale;
+                skin.radii.card = (radius * 10.0).round() / 10.0;
+                if !name.trim().is_empty() {
+                    skin.name = name;
+                }
+                let options = info
+                    .options
+                    .iter()
+                    .map(|o| (o.id.clone(), o.choices[pick as usize % o.choices.len()].0.clone()))
+                    .collect();
+                SharedLook { skin, options, pack_hint: hint }
+            })
+    }
+
+    proptest! {
+        /// Encode then read gives the same look back, with the contrast
+        /// raised exactly as `raise_contrast` would.
+        #[test]
+        fn round_trip(l in any_look()) {
+            let code = encode_look(&l).unwrap();
+            prop_assert!(code.len() <= MAX_CODE_CHARS);
+            let read = read_code(&code).unwrap();
+            let mut want = l.clone();
+            let raised = raise_contrast(&mut want.skin.colors);
+            want.options.retain(|k, v| find_shell(&want.skin.shell).unwrap().option(k).unwrap().default_value() != v);
+            if want.skin.name == find_shell(&want.skin.shell).unwrap().name {
+                want.skin.name = format!("{} (shared)", want.skin.name);
+            }
+            prop_assert_eq!(read.notes.contains(&CONTRAST_NOTE.to_string()), raised);
+            prop_assert!(meets_floor(&read.look.skin.colors));
+            prop_assert_eq!(read.look, want);
+        }
+
+        /// Any text at all: an error or a look, never a panic.
+        #[test]
+        fn any_text_never_panics(text in "\\PC{0,300}") {
+            let _ = read_code(&text);
+        }
+
+        /// Anything after the prefix, in the code's own alphabet.
+        #[test]
+        fn any_body_never_panics(body in "[0-9A-Za-z-]{0,400}") {
+            let _ = read_code(&format!("TVL2-{body}"));
+            let _ = read_code(&format!("TVL1-{body}"));
+        }
+
+        /// Any bytes with a good checksum: still an error or a valid, safe look.
+        #[test]
+        fn any_json_never_panics(json in proptest::collection::vec(any::<u8>(), 0..300), deflated in any::<bool>()) {
+            let form = if deflated { DEFLATE } else { RAW };
+            let mut bytes = vec![form];
+            bytes.extend_from_slice(&json);
+            bytes.extend_from_slice(&crc32fast::hash(&json).to_be_bytes());
+            if let Ok(read) = read_code(&format!("TVL2-{}", base32_encode(&bytes))) {
+                prop_assert!(validate_skin(&read.look.skin).is_ok());
+                prop_assert!(meets_floor(&read.look.skin.colors));
+            }
+        }
+
+        /// Damage to a good code is caught, or reads as the same look.
+        #[test]
+        fn damage_never_changes_the_look(l in any_look(), at in any::<usize>(), c in proptest::sample::select(ALPHABET.to_vec())) {
+            let code = encode_look(&l).unwrap();
+            let good = read_code(&code).unwrap().look;
+            let mut bytes = code.into_bytes();
+            let i = 5 + at % (bytes.len() - 5);
+            bytes[i] = c;
+            if let Ok(read) = read_code(&String::from_utf8(bytes).unwrap()) {
+                prop_assert_eq!(read.look, good);
+            }
+        }
+
+        #[test]
+        fn base32_round_trips(bytes in proptest::collection::vec(any::<u8>(), 0..100)) {
+            prop_assert_eq!(base32_decode(&base32_encode(&bytes)), Some(bytes));
+        }
+    }
+
+    #[test]
+    fn default_skins_exist_for_every_shell() {
+        for shell in shells() {
+            assert!(default_skin(&shell.id).is_some());
+        }
+    }
+}

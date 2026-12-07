@@ -181,6 +181,34 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - **Needs device test:** captures with the family's remote and controller, generic voice remotes
     (G20S, MX3 and the like: which code their voice button sends, and whether it sends a release),
     HID release reports from real remotes, and the screen at 1.5× and 2× text on the TV.
+- **Theme codes and per-shell looks (7 December 2026; Themes screen, `launcher_core::theme::share`):**
+  - **Theme codes, version 2:** `TVL2-` followed by Crockford base32 (no I, L, O or U; case, spaces and
+    dashes don't matter) in groups of 5. The body is a byte for the form (raw or deflate), then JSON
+    `{s: shell, p?: merge patch against the shell's default look, o?: shell settings, h?: pack hint}`
+    with short field names, then a CRC-32. A shell's default look is about 40 characters; one colour
+    plus one setting is about 100. `TVL1-` codes still read; a newer version says so.
+  - Import is strict: unknown fields, values out of range, paths and URLs are refused in plain words.
+    A colour pair below the floor (text 7:1, labels and on-accent 4.5:1, focus ring 3:1) is raised
+    rather than refused, and the screen says "This code makes text hard to read; Tenfoot raised the
+    contrast." A picture wallpaper never travels: it becomes the shell's own, and the screen says so.
+    Property tests: any text, body or JSON is refused or read without a panic; a damaged code never
+    changes the look; any colours meet the floor after raising.
+  - Themes, "Share this look": show the code, copy it, save it to a file; type or paste a code.
+    "Theme code files" lists `.txt` files in `<config>/theme-codes` (newest first, at most 20, each at
+    most 16 KB) and uses one on OK.
+  - **Per-shell looks:** each shell keeps its own skin (`config.json` `shellSkins`) and settings
+    (`shellOptions`, declared in each `shell.json` under `options`), next to its widgets
+    (`homeWidgets`). Switching shells brings them back. "Reset <shell> to how it comes" clears all three
+    for that shell only. Settings so far: Living Room row names, Reactor glow, Meadow hills, Marquee
+    stage light (the app's colour or the accent). New protocol: `shellSettings` (both ways),
+    `theme {resetShell | exportFile | codeFiles | importFile}`, `themeCodeFiles`; the CLI has
+    `theme reset-shell <id>`. Not yet in `docs/contracts.md` (the lead adds them).
+  - Tests: `crates/core` (share, contrast, theme), `launcherd` run loop and CLI, and
+    `launcher/slint/tests/theme_codes.rs`; the Themes share view joined the stress places.
+  - **Not done:** the web UI's `code.ts` still writes and reads TVL1 only. An import also shows the
+    message as a notice at the bottom, so it appears twice on the Themes screen.
+  - **Needs device test:** typing a 100-character code with the family's remote; the code file folder
+    on Tiny10; the four shell settings on the TV at 1.5× and 2×.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

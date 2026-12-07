@@ -182,11 +182,15 @@ export component MeadowScreen inherits Rectangle {
     property <length> entry-top: panel.y + header.height + MeadowTokens.panel-pad + entry-y - groups-scroll;
     background: MeadowTokens.bar-mid;
 
-    Image {
+    // The hills can be turned off (Themes: "Hills picture"): a plain blue sky.
+    if Tokens.has-wallpaper || MenuShellState.meadow-hills: Image {
         width: parent.width;
         height: parent.height;
         source: Tokens.has-wallpaper ? Tokens.wallpaper : @image-url("hills.jpg");
         image-fit: cover;
+    }
+    if !Tokens.has-wallpaper && !MenuShellState.meadow-hills: Rectangle {
+        background: @linear-gradient(180deg, MeadowTokens.bar-top 0%, MeadowTokens.bar-bottom 100%);
     }
 
     // The start panel, standing on the bar. It comes first in the tree, so

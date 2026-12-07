@@ -8,7 +8,16 @@
 //! writes the files (CLAUDE.md rule 1). In offline mode (`--sample`, tests)
 //! the offline link answers in its place (src/link/offline.rs).
 //!
-//! Views: "" (the top), "colours" (the colour editor), "share" (theme codes).
+//! Per-shell looks (owner's request, 7 December 2026): each look keeps its own
+//! colours (the daemon remembers its saved skin), settings (its `shell.json`
+//! `options`, sent as `shellSettings` and applied at once) and widgets;
+//! "Reset <look> to how it comes" resets all three (`theme resetShell`).
+//! Theme codes are `TVL2-` (launcher_core::theme::share); a long one travels
+//! as a file in the config folder's `theme-codes` (`exportFile`, `codeFiles`,
+//! `importFile`).
+//!
+//! Views: "" (the top), "colours" (the colour editor), "share" (theme codes),
+//! "options" (the look's own settings), "files" (theme code files).
 
 mod colour;
 #[cfg(test)]
@@ -19,15 +28,16 @@ use std::path::PathBuf;
 
 use launcher_core::protocol::{DaemonMessage, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
+use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
-use crate::{PreviewLook, RoleItem, RoleRow, ShellCard, ThemesState, Tokens};
+use crate::{ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
 
-pub const VIEWS: &[&str] = &["", "colours", "share"];
+pub const VIEWS: &[&str] = &["", "colours", "share", "options", "files"];
 
 /// How much one Lighter or Darker press changes (HSL lightness).
 const STEP: f64 = 0.05;
@@ -38,8 +48,12 @@ const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
 const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
-const RESET: &str = "The colours are back to the look's own.";
-const NEW_LOOK: &str = "The new look is in use.";
+const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
+
+/// The look's own settings: "themes-opt-<option>-<value>".
+const OPTION: &str = "themes-opt-";
+/// A theme code file: "themes-file-<index>".
+const FILE: &str = "themes-file-";
 
 /// What each look is like, in Themes and in the setup wizard's Look step.
 pub(crate) fn description(shell: &str) -> &'static str {
@@ -61,7 +75,7 @@ fn shell_name(shell: &str) -> String {
 fn named(mut skin: SkinV1) -> SkinV1 {
     let name = shell_name(&skin.shell);
     if skin.name == name {
-        skin.name = format!("{name} (my colours)").chars().take(40).collect();
+        skin.name = my_colours_name(&name);
     }
     skin
 }
@@ -73,7 +87,18 @@ enum Pending {
     Reset,
     Shell,
     Export,
+    ExportFile,
     Import,
+    ImportFile,
+    /// An import is in use; the daemon's sentence (what it corrected) follows as a `notice`.
+    ImportNotice {
+        file: bool,
+    },
+}
+
+/// Whether the daemon's sentence after an import says it changed something.
+fn corrected(message: &str) -> bool {
+    message.contains(CONTRAST_NOTE) || message.contains(PICTURE_NOTE)
 }
 
 pub fn make() -> Box<dyn Screen> {
@@ -95,6 +120,8 @@ struct Themes {
     copy_requests: i32,
     /// Wallpapers by reference, loaded once (`None`: not on this computer).
     pictures: HashMap<String, Option<Image>>,
+    /// The files in `theme-codes`, as the daemon listed them.
+    files: Vec<String>,
 }
 
 impl Themes {
@@ -123,6 +150,76 @@ impl Themes {
         let state = ctx.ui.global::<ThemesState>();
         state.set_share_status(text.into());
         state.set_share_warning(warning);
+    }
+
+    fn export_say(&self, ctx: &Ctx, text: &str, warning: bool) {
+        let state = ctx.ui.global::<ThemesState>();
+        state.set_export_status(text.into());
+        state.set_export_warning(warning);
+    }
+
+    fn files_say(&self, ctx: &Ctx, text: &str, warning: bool) {
+        let state = ctx.ui.global::<ThemesState>();
+        state.set_files_status(text.into());
+        state.set_files_warning(warning);
+    }
+
+    /// What an import answer says goes under the box or under the files.
+    fn import_say(&self, ctx: &Ctx, file: bool, text: &str, warning: bool) {
+        if file { self.files_say(ctx, text, warning) } else { self.share_say(ctx, text, warning) }
+    }
+
+    /// The look a shell comes back with: its remembered skin, or its own.
+    fn look_of(ctx: &Ctx, shell: &str) -> Option<SkinV1> {
+        ctx.shared.shell_skins.get(shell).cloned().or_else(|| default_skin(shell))
+    }
+
+    /// The active look's own settings, with the value in use.
+    fn show_options(&self, ctx: &Ctx, shell: &str) {
+        let state = ctx.ui.global::<ThemesState>();
+        let rows: Vec<ShellOptionRow> = find_shell(shell)
+            .map(|info| {
+                info.options
+                    .iter()
+                    .map(|o| ShellOptionRow {
+                        id: o.id.as_str().into(),
+                        name: o.name.as_str().into(),
+                        hint: o.hint.as_str().into(),
+                        value: ctx.shared.shell_option(shell, &o.id).into(),
+                        choices: ModelRc::new(VecModel::from(
+                            o.choices
+                                .iter()
+                                .map(|(v, l)| ChoiceData { value: v.as_str().into(), label: l.as_str().into() })
+                                .collect::<Vec<_>>(),
+                        )),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        state.set_options(ModelRc::new(VecModel::from(rows)));
+        state.set_shell_name(shell_name(shell).into());
+    }
+
+    /// OK on "themes-opt-<option>-<value>": stored at once, like Settings rows.
+    fn choose_option(&mut self, ctx: &mut Ctx, rest: &str) {
+        let shell = self.active(ctx).shell;
+        let Some(info) = find_shell(&shell) else { return };
+        let Some((option, value)) = info.options.iter().find_map(|o| {
+            let value = rest.strip_prefix(o.id.as_str())?.strip_prefix('-')?;
+            o.choices.iter().find(|(v, _)| v == value).map(|(v, label)| (o, (v.clone(), label.clone())))
+        }) else {
+            return;
+        };
+        let mut options = info.resolve_options(ctx.shared.shell_options.get(&shell));
+        options.insert(option.id.clone(), value.0);
+        ctx.send(UiMessage::ShellSettings { shell, options });
+        let text = format!("Saved. {}: {}.", option.name, value.1);
+        ctx.ui.global::<ThemesState>().set_options_status(text.into());
+    }
+
+    fn show_files(&self, ctx: &Ctx) {
+        let names: Vec<SharedString> = self.files.iter().map(|f| f.as_str().into()).collect();
+        ctx.ui.global::<ThemesState>().set_code_files(ModelRc::new(VecModel::from(names)));
     }
 
     /// A bundled wallpaper as a picture (themes/default/wallpapers/<id>.*).
@@ -157,7 +254,8 @@ impl Themes {
             .into_iter()
             .map(|s| {
                 let in_use = s.id == active.shell;
-                let skin = if in_use { active.clone() } else { safe_skin(&s.id) };
+                let skin =
+                    if in_use { active.clone() } else { Self::look_of(ctx, &s.id).unwrap_or_else(|| safe_skin(&s.id)) };
                 ShellCard {
                     in_use,
                     description: description(&s.id).into(),
@@ -204,7 +302,8 @@ impl Themes {
         state.set_status_warning(warning);
 
         // The highlighted look plays in the preview; otherwise the draft.
-        let other = self.highlighted.as_ref().filter(|h| **h != active.shell).and_then(|h| default_skin(h));
+        self.show_options(ctx, &active.shell);
+        let other = self.highlighted.as_ref().filter(|h| **h != active.shell).and_then(|h| Self::look_of(ctx, h));
         let (skin, caption) = match other {
             Some(skin) => {
                 let caption = format!("Preview: {}", shell_name(&skin.shell));
@@ -261,9 +360,11 @@ impl Themes {
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
+    /// The look in use back to how it comes: colours, settings and widgets.
     fn reset(&mut self, ctx: &mut Ctx) {
         self.pending = Some(Pending::Reset);
-        ctx.send(UiMessage::Theme(ThemeRequest::Reset));
+        let shell = self.active(ctx).shell;
+        ctx.send(UiMessage::Theme(ThemeRequest::ResetShell { shell }));
     }
 
     fn choose_shell(&mut self, ctx: &mut Ctx, shell: &str) {
@@ -284,7 +385,8 @@ impl Themes {
 
     fn show_code(&self, ctx: &Ctx, text: &str) {
         ctx.ui.global::<ThemesState>().set_code(text.into());
-        self.share_say(ctx, "This is your theme code. Copy it and send it to someone.", false);
+        let said = "This is your theme code. Type it on another TV, or copy it. The dashes only help reading: you can leave them out.";
+        self.export_say(ctx, said, false);
     }
 
     fn import(&mut self, ctx: &mut Ctx) {
@@ -333,11 +435,27 @@ impl Screen for Themes {
         state.set_pasted(SharedString::new());
         state.set_share_status(SharedString::new());
         state.set_share_warning(false);
+        state.set_options_status(SharedString::new());
+        state.set_export_status(SharedString::new());
+        state.set_export_warning(false);
+        state.set_files_status(SharedString::new());
+        state.set_files_warning(false);
         show_tiles(ctx);
         self.show(ctx);
+        self.show_files(ctx);
+        // The folder may have changed since last time (a USB copy, another TV).
+        ctx.send(UiMessage::Theme(ThemeRequest::CodeFiles));
         match view {
             "colours" => ctx.focus_item("themes-role-background"),
             "share" => ctx.focus_item("themes-export"),
+            "files" => ctx.focus_item("themes-files-again"),
+            "options" => {
+                let shell = self.active(ctx).shell;
+                if let Some(first) = find_shell(&shell).and_then(|i| i.options.first().cloned()) {
+                    let value = ctx.shared.shell_option(&shell, &first.id);
+                    ctx.focus_item(&format!("{OPTION}{}-{value}", first.id));
+                }
+            }
             _ => {}
         }
     }
@@ -370,7 +488,7 @@ impl Screen for Themes {
             "themes-copy" => {
                 self.copy_requests += 1;
                 ctx.ui.global::<ThemesState>().set_copy_request(self.copy_requests);
-                self.share_say(ctx, "The code is copied.", false);
+                self.export_say(ctx, "The code is copied.", false);
             }
             "themes-paste" => {
                 self.paste_requests += 1;
@@ -387,8 +505,24 @@ impl Screen for Themes {
                 return;
             }
             "themes-import" => self.import(ctx),
+            "themes-export-file" => {
+                self.pending = Some(Pending::ExportFile);
+                ctx.send(UiMessage::Theme(ThemeRequest::ExportFile));
+            }
+            "themes-files-again" => {
+                ctx.send(UiMessage::Theme(ThemeRequest::CodeFiles));
+                self.files_say(ctx, "", false);
+            }
             _ => {
-                if let Some(shell) = item.strip_prefix("themes-shell-") {
+                if let Some(rest) = item.strip_prefix(OPTION) {
+                    self.choose_option(ctx, rest);
+                } else if let Some(file) = item.strip_prefix(FILE).and_then(|n| n.parse::<usize>().ok()) {
+                    if let Some(name) = self.files.get(file).cloned() {
+                        self.pending = Some(Pending::ImportFile);
+                        self.files_say(ctx, &format!("Reading \"{name}\"..."), false);
+                        ctx.send(UiMessage::Theme(ThemeRequest::ImportFile { file: name }));
+                    }
+                } else if let Some(shell) = item.strip_prefix("themes-shell-") {
                     self.choose_shell(ctx, shell);
                 } else if let Some(key) = item.strip_prefix("themes-role-") {
                     if let Some(i) = colour::ROLE_NAMES.iter().position(|(k, _)| *k == key) {
@@ -434,6 +568,17 @@ impl Screen for Themes {
     }
 
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
+        // The file list is not an answer to anything pending: it may come at any time.
+        if let DaemonMessage::ThemeCodeFiles { folder, files, saved } = message {
+            self.files.clone_from(files);
+            ctx.ui.global::<ThemesState>().set_codes_folder(folder.as_str().into());
+            self.show_files(ctx);
+            if let Some(file) = saved {
+                let said = format!("Saved as \"{file}\" in the folder under Theme code files.");
+                self.export_say(ctx, &said, false);
+            }
+            return;
+        }
         if self.pending.is_none() && !matches!(message, DaemonMessage::Skin { .. }) {
             return;
         }
@@ -446,28 +591,42 @@ impl Screen for Themes {
                     }
                     Some(Pending::Reset) => {
                         self.draft = None;
-                        self.say(RESET, false);
+                        let name = shell_name(shell);
+                        self.say(format!("{name} is back to how it comes: its colours, settings and widgets."), false);
                     }
                     Some(Pending::Shell) => {
                         self.draft = None;
                         self.say(NEW_LOOK, false);
                     }
-                    Some(Pending::Import) => {
+                    Some(p @ (Pending::Import | Pending::ImportFile)) => {
                         self.draft = None;
+                        let file = p == Pending::ImportFile;
                         let name = skin.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| shell_name(shell));
-                        self.share_say(ctx, &format!("The theme \"{name}\" is now in use."), false);
+                        self.import_say(ctx, file, &format!("The theme \"{name}\" is now in use."), false);
+                        self.pending = Some(Pending::ImportNotice { file });
                     }
                     other => self.pending = other,
                 }
                 self.show(ctx);
             }
-            DaemonMessage::ThemeCode { code } if self.pending == Some(Pending::Export) => {
+            DaemonMessage::Notice { message } => {
+                if let Some(Pending::ImportNotice { file }) = self.pending.take() {
+                    self.import_say(ctx, file, message, corrected(message));
+                }
+            }
+            DaemonMessage::ThemeCode { code }
+                if matches!(self.pending, Some(Pending::Export | Pending::ExportFile)) =>
+            {
                 self.pending = None;
                 self.show_code(ctx, code);
+                // The code shows under the Copy button: going there brings it into view.
+                ctx.focus_item("themes-copy");
             }
             DaemonMessage::ThemeError { message } => {
                 match self.pending.take() {
-                    Some(Pending::Export | Pending::Import) => self.share_say(ctx, message, true),
+                    Some(Pending::Export | Pending::ExportFile) => self.export_say(ctx, message, true),
+                    Some(Pending::Import) => self.share_say(ctx, message, true),
+                    Some(Pending::ImportFile) => self.files_say(ctx, message, true),
                     _ => self.say(message.clone(), true),
                 }
                 self.show(ctx);

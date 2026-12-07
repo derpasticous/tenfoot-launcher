@@ -1,5 +1,13 @@
 {
   "id": "meadow",
   "name": "Meadow",
-  "tokens": []
+  "tokens": [],
+  "options": [
+    {
+      "id": "hills",
+      "name": "Hills picture",
+      "hint": "Green hills behind the panel. Your own wallpaper takes its place when you choose one.",
+      "choices": [["on", "On"], ["off", "Off"]]
+    }
+  ]
 }

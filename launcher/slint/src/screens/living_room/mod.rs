@@ -105,6 +105,8 @@ impl LivingRoom {
         state.set_slot_under(layout.in_slot("under").into());
         state.set_slot_chips(layout.in_slot("chips").into());
         state.set_slot_side(layout.in_slot("side").into());
+        // The shell's own setting (shell.json `options`, chosen in Themes).
+        state.set_row_names(ctx.shared.shell_option("living-room", "row-names") != "hide");
     }
 }
 

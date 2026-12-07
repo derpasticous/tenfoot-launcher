@@ -12,18 +12,19 @@
 //! message of a given type is answered with exactly those messages instead.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use launcher_core::buttons::{InputFile, action_name, button_name};
 use launcher_core::catalog::{self, Catalog};
-use launcher_core::config::{HomeWidgets, OnScreenKeyboard, clean_home_widgets};
+use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
     InstalledKind, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork, WifiRequest,
 };
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
+use launcher_core::theme::share::{self, SharedLook};
 
 use super::{DaemonLink, Inbox};
 
@@ -74,6 +75,35 @@ pub struct OfflineLink {
     widgets: HomeWidgets,
     /// `input.json` in memory (the Buttons screen).
     buttons: InputFile,
+    /// Per-shell looks: the skin each shell comes back with, and its settings.
+    shell_skins: BTreeMap<String, SkinV1>,
+    shell_options: ShellOptions,
+    /// `theme-codes` in memory: (file name, its text), newest first.
+    code_files: Vec<(String, String)>,
+}
+
+/// The theme code folder as offline mode shows it (no real path, no user name).
+pub const SAMPLE_CODES_FOLDER: &str = r"%APPDATA%\tv-launcher\theme-codes";
+
+/// Sample code files: a friend's Meadow, a code whose colours Tenfoot raises,
+/// and one that is not a code.
+pub fn sample_code_files() -> Vec<(String, String)> {
+    let mut meadow = theme::safe_skin("meadow");
+    meadow.name = "Grandma's meadow".into();
+    meadow.colors.accent = launcher_core::skin::HexColor::parse("#ffcf6e").expect("a colour");
+    let options = BTreeMap::from([("hills".to_string(), "off".to_string())]);
+    let look = |skin, options| SharedLook { skin, options, pack_hint: None };
+    let good = share::encode_look(&look(meadow, options)).unwrap_or_default();
+    let mut grey = theme::safe_skin("marquee");
+    grey.name = "Dim stage".into();
+    grey.colors.text = launcher_core::skin::HexColor::parse("#3a3a44").expect("a colour");
+    // Text too dim to read: a code may carry it, the reader raises it.
+    let dim = share::encode_look(&look(grey, BTreeMap::new())).unwrap_or_default();
+    vec![
+        ("grandmas-meadow.txt".into(), good),
+        ("dim-stage.txt".into(), dim),
+        ("shopping-list.txt".into(), "Milk, eggs, bread".into()),
+    ]
 }
 
 /// The library's Windows apps that are "on this PC" offline.
@@ -124,7 +154,49 @@ impl OfflineLink {
             keyboard: OnScreenKeyboard::default(),
             widgets: HomeWidgets::new(),
             buttons: InputFile::default(),
+            shell_skins: BTreeMap::new(),
+            shell_options: ShellOptions::new(),
+            code_files: sample_code_files(),
         }
+    }
+
+    fn shell_settings(&self) -> DaemonMessage {
+        DaemonMessage::ShellSettings { options: self.shell_options.clone(), skins: self.shell_skins.clone() }
+    }
+
+    fn code_files(&self, saved: Option<String>) -> DaemonMessage {
+        DaemonMessage::ThemeCodeFiles {
+            folder: SAMPLE_CODES_FOLDER.into(),
+            files: self.code_files.iter().map(|(name, _)| name.clone()).collect(),
+            saved,
+        }
+    }
+
+    /// A shell's settings as the daemon keeps them: only what its `shell.json`
+    /// offers, defaults left out.
+    fn set_shell_options(&mut self, shell: &str, options: &BTreeMap<String, String>) {
+        if let Some(info) = theme::find_shell(shell) {
+            let kept = info.check_options(&info.resolve_options(Some(options))).unwrap_or_default();
+            self.shell_options.insert(info.id, kept);
+            self.shell_options = clean_shell_options(std::mem::take(&mut self.shell_options));
+        }
+    }
+
+    /// A code read as the daemon's `import_code` reads it.
+    fn import(&mut self, text: &str) -> Result<String, String> {
+        let read = share::read_code(text).map_err(|e| e.message())?;
+        let look = read.look;
+        self.shell = look.skin.shell.clone();
+        self.shell_skins.insert(self.shell.clone(), look.skin.clone());
+        let shell = self.shell.clone();
+        self.set_shell_options(&shell, &look.options);
+        let mut message = format!("The theme \"{}\" is now in use.", look.skin.name);
+        for note in &read.notes {
+            message.push(' ');
+            message.push_str(note);
+        }
+        self.skin = Some(look.skin);
+        Ok(message)
     }
 
     /// `buttons`, with the daemon's rules and words, kept in memory.
@@ -271,6 +343,8 @@ impl OfflineLink {
 
     /// `theme {...}` as the daemon answers it (supervisor/requests.rs).
     fn theme(&mut self, request: &ThemeRequest) {
+        // The daemon's sentence after an import (what it corrected), as a `notice`.
+        let mut notice = None;
         match request {
             ThemeRequest::Save { skin } => {
                 if let Err(problems) = theme::validate_skin(skin) {
@@ -278,30 +352,62 @@ impl OfflineLink {
                     return self.answer(DaemonMessage::ThemeError { message });
                 }
                 self.skin = Some((**skin).clone());
+                self.shell_skins.insert(skin.shell.clone(), (**skin).clone());
             }
             // Offline there are no saved skins to choose from: the shell's own.
-            ThemeRequest::Set { .. } | ThemeRequest::Reset => self.skin = None,
+            ThemeRequest::Set { .. } | ThemeRequest::Reset => {
+                self.skin = None;
+                self.shell_skins.remove(&self.shell);
+            }
             ThemeRequest::Shell { shell } => {
                 self.shell = shell.clone();
-                self.skin = None;
+                self.skin = self.shell_skins.get(shell).cloned();
                 self.config_changed(ConfigFile::Config);
             }
-            ThemeRequest::Export => {
-                let skin = self.skin.clone().or_else(|| theme::default_skin(&self.shell));
-                let message = match skin.map(|s| theme::code::encode(&s, None)) {
-                    Some(Ok(code)) => DaemonMessage::ThemeCode { code },
-                    Some(Err(e)) => DaemonMessage::ThemeError { message: e.message() },
-                    None => DaemonMessage::ThemeError { message: "There is no theme to share yet.".into() },
-                };
-                return self.answer(message);
-            }
-            ThemeRequest::Import { code } => match theme::code::decode(code) {
-                Ok(payload) => {
-                    self.shell = payload.skin.shell.clone();
-                    self.skin = Some(payload.skin);
+            ThemeRequest::ResetShell { shell } => {
+                self.shell_skins.remove(shell);
+                self.shell_options.remove(shell);
+                self.widgets.remove(shell);
+                if *shell == self.shell {
+                    self.skin = None;
                 }
-                Err(e) => return self.answer(DaemonMessage::ThemeError { message: e.message() }),
+                self.config_changed(ConfigFile::Config);
+                self.answer(self.ui_settings());
+            }
+            ThemeRequest::Export | ThemeRequest::ExportFile => {
+                let skin = self.skin.clone().unwrap_or_else(|| theme::safe_skin(&self.shell));
+                let options = self.shell_options.get(&self.shell).cloned().unwrap_or_default();
+                let name = theme::slug(&skin.name);
+                match share::encode_look(&SharedLook { skin, options, pack_hint: None }) {
+                    Ok(code) => {
+                        self.answer(DaemonMessage::ThemeCode { code: code.clone() });
+                        if matches!(request, ThemeRequest::ExportFile) {
+                            let file = format!("{name}.txt");
+                            self.code_files.retain(|(f, _)| *f != file);
+                            self.code_files.insert(0, (file.clone(), code));
+                            self.answer(self.code_files(Some(file)));
+                        }
+                    }
+                    Err(e) => self.answer(DaemonMessage::ThemeError { message: e.message() }),
+                }
+                return;
+            }
+            ThemeRequest::CodeFiles => return self.answer(self.code_files(None)),
+            ThemeRequest::Import { code } => match self.import(code) {
+                Ok(message) => notice = Some(message),
+                Err(message) => return self.answer(DaemonMessage::ThemeError { message }),
             },
+            ThemeRequest::ImportFile { file } => {
+                let text = self.code_files.iter().find(|(f, _)| f == file).map(|(_, t)| t.clone());
+                let Some(text) = text else {
+                    let message = format!("The file \"{file}\" is not there any more.");
+                    return self.answer(DaemonMessage::ThemeError { message });
+                };
+                match self.import(&text) {
+                    Ok(message) => notice = Some(message),
+                    Err(message) => return self.answer(DaemonMessage::ThemeError { message }),
+                }
+            }
             ThemeRequest::Lite { on } => {
                 self.display.2 = *on;
                 let (text_scale, reduce_motion, lite) = self.display;
@@ -310,6 +416,10 @@ impl OfflineLink {
         }
         self.config_changed(ConfigFile::Skin);
         self.skin_now();
+        self.answer(self.shell_settings());
+        if let Some(message) = notice {
+            self.answer(DaemonMessage::Notice { message });
+        }
     }
 }
 
@@ -334,6 +444,12 @@ impl DaemonLink for OfflineLink {
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
                 self.answer(DaemonMessage::Network { status: Self::network_status() });
                 self.answer(self.ui_settings());
+                self.answer(self.shell_settings());
+            }
+            UiMessage::ShellSettings { shell, options } => {
+                self.set_shell_options(shell, options);
+                self.config_changed(ConfigFile::Config);
+                self.answer(self.shell_settings());
             }
             UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
                 if let Some(keyboard) = on_screen_keyboard {
@@ -461,11 +577,15 @@ mod tests {
         inbox.borrow_mut().clear();
         l.send(&UiMessage::Theme(ThemeRequest::Import { code: "nonsense".into() }));
         assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::ThemeError { .. })));
+        inbox.borrow_mut().clear();
         l.send(&UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
-        assert!(matches!(
-            inbox.borrow().back(),
-            Some(DaemonMessage::Skin { shell, skin: None, .. }) if shell == "big-clear"
-        ));
+        assert!(
+            inbox
+                .borrow()
+                .iter()
+                .any(|m| matches!(m, DaemonMessage::Skin { shell, skin: None, .. } if shell == "big-clear"))
+        );
+        assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::ShellSettings { .. })));
     }
 
     #[test]

@@ -1,5 +1,13 @@
 {
   "id": "reactor",
   "name": "Reactor",
-  "tokens": []
+  "tokens": [],
+  "options": [
+    {
+      "id": "glow",
+      "name": "Glow behind the orb",
+      "hint": "A soft green light around the orb.",
+      "choices": [["on", "On"], ["off", "Off"]]
+    }
+  ]
 }

@@ -65,6 +65,38 @@ pub struct Config {
     /// The widgets on each shell's home screen, by shell id. A shell that is
     /// not here shows its own defaults.
     pub home_widgets: HomeWidgets,
+    /// Per-shell looks (owner's request, 7 December 2026): the saved skin each
+    /// shell last used (a `skins/` file name), so switching shells and back
+    /// brings it back. A shell that is not here uses its own skin.
+    pub shell_skins: BTreeMap<String, String>,
+    /// Each shell's own settings (its `shell.json` `options`), by shell id.
+    /// A shell or option that is not here uses the default.
+    pub shell_options: ShellOptions,
+}
+
+/// Shell id -> option id -> value (config.json `shellOptions`).
+pub type ShellOptions = BTreeMap<String, BTreeMap<String, String>>;
+
+/// An id or value in `shellOptions` or `shellSkins`: `a-z`, `0-9`, `-`, 1–40 characters.
+pub fn shell_option_id_ok(id: &str) -> bool {
+    widget_id_ok(id)
+}
+
+/// `shellOptions` as the daemon stores it: ids and values checked, at most
+/// [`MAX_WIDGET_SHELLS`] shells of at most 16 options; empty shells dropped.
+/// Whether an option exists is the shell's business (`ShellInfo::resolve_options`).
+pub fn clean_shell_options(options: ShellOptions) -> ShellOptions {
+    options
+        .into_iter()
+        .filter(|(shell, _)| widget_id_ok(shell))
+        .map(|(shell, list)| {
+            let list: BTreeMap<String, String> =
+                list.into_iter().filter(|(k, v)| widget_id_ok(k) && widget_id_ok(v)).take(MAX_WIDGETS).collect();
+            (shell, list)
+        })
+        .filter(|(_, list)| !list.is_empty())
+        .take(MAX_WIDGET_SHELLS)
+        .collect()
 }
 
 /// Which on-screen keyboard opens when a screen asks for text (added on
@@ -244,6 +276,8 @@ impl Default for Config {
             help: HelpConfig::default(),
             on_screen_keyboard: OnScreenKeyboard::Tenfoot,
             home_widgets: HomeWidgets::new(),
+            shell_skins: BTreeMap::new(),
+            shell_options: ShellOptions::new(),
         }
     }
 }

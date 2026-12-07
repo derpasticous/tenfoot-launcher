@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::apps::{AppEntry, RowsFile};
-use crate::config::{HomeWidgets, OnScreenKeyboard, TemperatureUnit};
+use crate::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, TemperatureUnit};
 pub use crate::icons::requests::{IconsReply, IconsRequest};
 use crate::skin::SkinV1;
 
@@ -47,6 +47,13 @@ pub enum UiMessage {
         drive: String,
     },
     Theme(ThemeRequest),
+    /// One shell's own settings (its `shell.json` `options`; added on
+    /// slint-rebuild, owner's request, 7 December 2026): replaces what is
+    /// stored for `shell` (empty: the defaults). Answered by `shellSettings`.
+    ShellSettings {
+        shell: String,
+        options: BTreeMap<String, String>,
+    },
     /// Settings: write one app file (also how the per-app fullscreen mode changes).
     SaveApp {
         app: Box<AppEntry>,
@@ -171,6 +178,21 @@ pub enum ThemeRequest {
     Import {
         code: String,
     },
+    // ----- Added on slint-rebuild (owner's request, 7 December 2026) -----
+    /// One shell back to how it comes: its colours, settings and widgets.
+    /// Answered by `skin`, `shellSettings` and `uiSettings`.
+    ResetShell {
+        shell: String,
+    },
+    /// Export to a file in the config folder's `theme-codes`: answered by
+    /// `themeCode` and `themeCodeFiles` (with `saved`).
+    ExportFile,
+    /// The code files in `theme-codes`: answered by `themeCodeFiles`.
+    CodeFiles,
+    /// Import `theme-codes/<file>` (a file name, never a path), like `import`.
+    ImportFile {
+        file: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -294,6 +316,22 @@ pub enum DaemonMessage {
     /// A theme change was refused (bad code, invalid skin), in plain words.
     ThemeError {
         message: String,
+    },
+    /// The theme code files (added on slint-rebuild): `folder` as shown to
+    /// people, `files` newest first, `saved` the file just written by `exportFile`.
+    ThemeCodeFiles {
+        folder: String,
+        files: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        saved: Option<String>,
+    },
+    /// Every shell's own settings and look (added on slint-rebuild): after
+    /// `ready` and after every change. `options`: config.json `shellOptions`;
+    /// `skins`: the saved skin each shell comes back with (`shellSkins`).
+    ShellSettings {
+        options: ShellOptions,
+        #[serde(default)]
+        skins: BTreeMap<String, SkinV1>,
     },
     /// The device display settings, on `ready` and after every change.
     #[serde(rename_all = "camelCase")]
@@ -1327,6 +1365,23 @@ mod tests {
                 r#"{"type":"theme","action":"shell","shell":"big-and-clear"}"#,
             ),
             (UiMessage::Theme(ThemeRequest::Export), r#"{"type":"theme","action":"export"}"#),
+            (UiMessage::Theme(ThemeRequest::ExportFile), r#"{"type":"theme","action":"exportFile"}"#),
+            (UiMessage::Theme(ThemeRequest::CodeFiles), r#"{"type":"theme","action":"codeFiles"}"#),
+            (
+                UiMessage::Theme(ThemeRequest::ImportFile { file: "a.txt".into() }),
+                r#"{"type":"theme","action":"importFile","file":"a.txt"}"#,
+            ),
+            (
+                UiMessage::Theme(ThemeRequest::ResetShell { shell: "reactor".into() }),
+                r#"{"type":"theme","action":"resetShell","shell":"reactor"}"#,
+            ),
+            (
+                UiMessage::ShellSettings {
+                    shell: "reactor".into(),
+                    options: BTreeMap::from([("glow".into(), "off".into())]),
+                },
+                r#"{"type":"shellSettings","shell":"reactor","options":{"glow":"off"}}"#,
+            ),
             (
                 UiMessage::Theme(ThemeRequest::Import { code: "TVL1-x-0".into() }),
                 r#"{"type":"theme","action":"import","code":"TVL1-x-0"}"#,
@@ -1351,6 +1406,17 @@ mod tests {
             ),
             (DaemonMessage::ThemeCode { code: "TVL1-a-b".into() }, r#"{"type":"themeCode","code":"TVL1-a-b"}"#),
             (DaemonMessage::ThemeError { message: "No.".into() }, r#"{"type":"themeError","message":"No."}"#),
+            (
+                DaemonMessage::ThemeCodeFiles { folder: "C:\\x".into(), files: vec!["a.txt".into()], saved: None },
+                r#"{"type":"themeCodeFiles","folder":"C:\\x","files":["a.txt"]}"#,
+            ),
+            (
+                DaemonMessage::ShellSettings {
+                    options: ShellOptions::from([("reactor".into(), BTreeMap::from([("glow".into(), "off".into())]))]),
+                    skins: BTreeMap::new(),
+                },
+                r#"{"type":"shellSettings","options":{"reactor":{"glow":"off"}},"skins":{}}"#,
+            ),
             (
                 DaemonMessage::Display { text_scale: 1.5, reduce_motion: false, lite: true },
                 r#"{"type":"display","textScale":1.5,"reduceMotion":false,"lite":true}"#,

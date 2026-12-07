@@ -425,7 +425,7 @@ pub mod theme_code {
         /// Plain words for the TV screen and `launcherctl`.
         pub fn message(&self) -> String {
             match self {
-                ThemeCodeError::NotACode => "This is not a theme code. Theme codes start with TVL1-.".into(),
+                ThemeCodeError::NotACode => "This is not a theme code. Theme codes start with TVL.".into(),
                 ThemeCodeError::NewerVersion(v) => {
                     format!("This theme code is from a newer launcher (version {v}). Update the launcher to use it.")
                 }

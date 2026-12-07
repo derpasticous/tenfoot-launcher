@@ -1,4 +1,5 @@
-//! Theme codes (docs/contracts.md §2): `TVL1-<base64url(deflate(JSON))>-<crc32>`.
+//! Theme codes version 1 (docs/contracts.md §2): `TVL1-<base64url(deflate(JSON))>-<crc32>`.
+//! Still read; new codes are the shorter `TVL2-` of [`super::share`].
 //!
 //! The JSON is a [`ThemeCodePayload`]; the checksum is the CRC-32 (IEEE) of the
 //! uncompressed JSON as 8 lower-case hex digits. Deflate is raw (RFC 1951, no
@@ -91,8 +92,17 @@ pub fn decode(text: &str) -> Result<ThemeCodePayload, ThemeCodeError> {
     Ok(payload)
 }
 
-/// `TVL<n>-` with `n` the format version; returns what follows it.
+/// `TVL<n>-` with `n` the format version 1; returns what follows it.
 fn strip_prefix(code: &str) -> Result<&str, ThemeCodeError> {
+    match split_version(code)? {
+        (CODE_VERSION, rest) => Ok(rest),
+        (v, _) if v > CODE_VERSION => Err(ThemeCodeError::NewerVersion(v)),
+        _ => Err(ThemeCodeError::NotACode),
+    }
+}
+
+/// `TVL<n>-...`: the format version `n` and what follows the dash.
+pub(crate) fn split_version(code: &str) -> Result<(u32, &str), ThemeCodeError> {
     let tvl = code.get(..3).filter(|p| p.eq_ignore_ascii_case("TVL")).ok_or(ThemeCodeError::NotACode)?;
     let after = &code[tvl.len()..];
     let digits = after.bytes().take_while(u8::is_ascii_digit).count();
@@ -100,11 +110,20 @@ fn strip_prefix(code: &str) -> Result<&str, ThemeCodeError> {
         return Err(ThemeCodeError::NotACode);
     }
     let version: u32 = after[..digits].parse().map_err(|_| ThemeCodeError::NotACode)?;
-    match version {
-        CODE_VERSION => Ok(&after[digits + 1..]),
-        v if v > CODE_VERSION => Err(ThemeCodeError::NewerVersion(v)),
-        _ => Err(ThemeCodeError::NotACode),
+    if version == 0 {
+        return Err(ThemeCodeError::NotACode);
     }
+    Ok((version, &after[digits + 1..]))
+}
+
+/// A pack hint is a file name, never a path or an address.
+pub(crate) fn pack_hint_ok(hint: &str) -> bool {
+    check_pack_hint(hint).is_ok()
+}
+
+/// serde's message, for the TV.
+pub(crate) fn plain_error(e: &serde_json::Error) -> String {
+    plain_serde(e)
 }
 
 /// A pack hint is a file name, never a path or an address.
