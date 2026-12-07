@@ -133,6 +133,29 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     catalog path matches a real install (Steam, Playnite, Kodi, Jellyfin Media Player `--tv
     --fullscreen`, RetroArch), the Xbox app's ID, starting a Store app and a `.url` from a tile, and the
     library with the family's remote at 1.5× text.
+- **Buttons your way (7 December 2026; screen `buttons`, `launcher/slint/README.md`):** Settings,
+  "Buttons" remaps any remote, keyboard or controller button to a Tenfoot action, per device (the
+  remote/keyboard, one controller, or every controller): choose an action, press the button. A button
+  that does something else asks first; reset asks first. "Press your voice button" records any code and
+  picks hold or tap from whether the button sends a release; the setup wizard's input test links to it.
+  - The model moved to `launcher_core::buttons` (shared by the daemon and the screen); new protocol:
+    `buttons {action}` / `buttons {file}`, actions `voice` / `voiceEnd`, `rawPress.released`, `input.json`
+    `voiceMode` and per-controller `slot` (`docs/contracts.md` §3, §4). Default voice codes: the
+    browser-search key and HID Voice Command. The daemon applies the map, so every screen and shell gets
+    it; nothing consumes `voice` yet (voice input is later work).
+  - **Always a way out (chosen):** Home buttons can never be captured or reassigned (Home ends every
+    capture); a keyboard's arrows, Enter, Escape and Home and a controller's D-pad, stick and Back+Start
+    chord are fixed; a controller always keeps an OK and a Back (refused, and repaired when a hand-edited
+    file drops them); a capture with no press ends after 10 s with nothing changed. Property tests check
+    that no sequence of changes breaks these.
+  - In the contract, stress and race tests; `tests/buttons.rs` drives captures, conflicts, refusals,
+    the voice step and reset.
+  - **Not done:** per-device bindings for separate keyboard-like remotes (Windows gives the daemon one
+    key stream; it would need the Raw Input device names); a remapped letter key still types a letter
+    into a focused text field; the remap does not apply in `--sample` mode without the daemon.
+  - **Needs device test:** captures with the family's remote and controller, generic voice remotes
+    (G20S, MX3 and the like: which code their voice button sends, and whether it sends a release),
+    HID release reports from real remotes, and the screen at 1.5× and 2× text on the TV.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

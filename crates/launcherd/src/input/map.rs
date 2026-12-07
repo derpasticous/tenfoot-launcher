@@ -25,18 +25,15 @@ fn read_file(paths: &ConfigPaths) -> (InputFile, Option<String>) {
         Ok(None) => (InputFile::default(), None),
         Ok(Some(file)) => {
             let problems = file.problems();
-            if problems.is_empty() {
-                (file, None)
-            } else {
-                (InputFile::default(), Some(problems.join("; ")))
-            }
+            if problems.is_empty() { (file, None) } else { (InputFile::default(), Some(problems.join("; "))) }
         }
         Err(e) => (InputFile::default(), Some(e.to_string())),
     }
 }
 
 fn write_file(paths: &ConfigPaths, file: &InputFile) -> Result<(), String> {
-    launcher_core::config::write_json(&input_file_path(paths), file).map_err(|e| format!("input.json was not saved ({e})"))
+    launcher_core::config::write_json(&input_file_path(paths), file)
+        .map_err(|e| format!("input.json was not saved ({e})"))
 }
 
 /// The setup wizard's input test: `map` says which button the person pressed
@@ -74,7 +71,9 @@ pub fn buttons_request(paths: &ConfigPaths, request: &ButtonsRequest) -> (Daemon
     let (mut file, broken) = read_file(paths);
     let before = file.clone();
     let result = match request {
-        ButtonsRequest::Get => Ok(broken.as_ref().map(|why| format!("Your button changes could not be read ({why}), so the buttons work as they came."))),
+        ButtonsRequest::Get => Ok(broken
+            .as_ref()
+            .map(|why| format!("Your button changes could not be read ({why}), so the buttons work as they came."))),
         ButtonsRequest::Set { device, button, to } => file.assign(device, button, *to).map(|()| {
             let name = button.parse::<Button>().map(|b| button_name(&b)).unwrap_or_default();
             Some(match to {
@@ -214,7 +213,8 @@ mod tests {
     fn the_buttons_screen_changes_input_json() {
         let dir = temp("buttons");
         let paths = ConfigPaths::new(&dir);
-        let set = |device: &str, button: &str, to| ButtonsRequest::Set { device: device.into(), button: button.into(), to };
+        let set =
+            |device: &str, button: &str, to| ButtonsRequest::Set { device: device.into(), button: button.into(), to };
         let (m, changed) = buttons_request(&paths, &ButtonsRequest::Get);
         assert!(!changed);
         assert!(matches!(m, DaemonMessage::Buttons { ok: true, message: None, .. }), "{m:?}");
@@ -230,8 +230,7 @@ mod tests {
         assert!(!changed, "Escape is locked");
         assert!(matches!(m, DaemonMessage::Buttons { ok: false, message: Some(_), .. }), "{m:?}");
 
-        let (_, changed) =
-            buttons_request(&paths, &ButtonsRequest::VoiceMode { mode: VoiceMode::Hold });
+        let (_, changed) = buttons_request(&paths, &ButtonsRequest::VoiceMode { mode: VoiceMode::Hold });
         assert!(changed);
         assert_eq!(load_input_map(&input_file_path(&paths)).0.voice_mode, VoiceMode::Hold);
 

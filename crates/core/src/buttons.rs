@@ -480,9 +480,8 @@ impl fmt::Display for Button {
 
 /// A decimal number without signs, spaces or leading zeros ("0" itself is fine).
 fn number<T: FromStr>(text: &str) -> Option<T> {
-    let canonical = !text.is_empty()
-        && text.bytes().all(|b| b.is_ascii_digit())
-        && (text.len() == 1 || !text.starts_with('0'));
+    let canonical =
+        !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) && (text.len() == 1 || !text.starts_with('0'));
     if canonical { text.parse().ok() } else { None }
 }
 
@@ -1078,8 +1077,23 @@ mod tests {
     fn arb_button_text() -> impl Strategy<Value = String> {
         prop_oneof![
             prop::sample::select(vec![
-                "key:13", "key:27", "key:36", "key:8", "key:166", "key:170", "key:172", "key:116", "hid:12:65",
-                "hid:12:70", "hid:12:207", "a", "b", "x", "back", "start", "guide",
+                "key:13",
+                "key:27",
+                "key:36",
+                "key:8",
+                "key:166",
+                "key:170",
+                "key:172",
+                "key:116",
+                "hid:12:65",
+                "hid:12:70",
+                "hid:12:207",
+                "a",
+                "b",
+                "x",
+                "back",
+                "start",
+                "guide",
             ])
             .prop_map(String::from),
             arb_button().prop_map(|b| b.to_string()),

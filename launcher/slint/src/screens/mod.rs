@@ -9,6 +9,7 @@
 
 pub mod add_app;
 pub mod big_clear;
+pub mod buttons;
 pub mod icons;
 pub mod living_room;
 pub mod network;
@@ -48,6 +49,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
+    ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
     // through the pack self-check (src/packs/check.rs, tests/packs.rs).
     #[cfg(feature = "shell-packs")]

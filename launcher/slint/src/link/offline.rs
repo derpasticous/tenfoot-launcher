@@ -15,11 +15,12 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use launcher_core::buttons::{InputFile, action_name, button_name};
 use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, clean_home_widgets};
 use launcher_core::protocol::{
-    CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp, InstalledKind,
-    NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork, WifiRequest,
+    ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
+    InstalledKind, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork, WifiRequest,
 };
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
@@ -71,6 +72,8 @@ pub struct OfflineLink {
     /// config.json's `onScreenKeyboard` and `homeWidgets`, as the daemon keeps them.
     keyboard: OnScreenKeyboard,
     widgets: HomeWidgets,
+    /// `input.json` in memory (the Buttons screen).
+    buttons: InputFile,
 }
 
 /// The library's Windows apps that are "on this PC" offline.
@@ -120,6 +123,38 @@ impl OfflineLink {
             wifi: sample_wifi(),
             keyboard: OnScreenKeyboard::default(),
             widgets: HomeWidgets::new(),
+            buttons: InputFile::default(),
+        }
+    }
+
+    /// `buttons`, with the daemon's rules and words, kept in memory.
+    fn buttons(&mut self, request: &ButtonsRequest) {
+        let before = self.buttons.clone();
+        let said = match request {
+            ButtonsRequest::Get => Ok(None),
+            ButtonsRequest::Set { device, button, to } => self.buttons.assign(device, button, *to).map(|()| {
+                let name = button.parse().map(|b| button_name(&b)).unwrap_or_default();
+                Some(match to {
+                    Some(a) => format!("The {name} now does {}.", action_name(*a)),
+                    None => format!("The {name} now does nothing."),
+                })
+            }),
+            ButtonsRequest::Reset { device } => {
+                self.buttons.reset(device.as_deref());
+                Ok(Some("The buttons work as they came again.".into()))
+            }
+            ButtonsRequest::VoiceMode { mode } => {
+                self.buttons.voice_mode = *mode;
+                Ok(None)
+            }
+        };
+        let reply = match said {
+            Ok(message) => DaemonMessage::Buttons { file: self.buttons.clone(), ok: true, message },
+            Err(why) => DaemonMessage::Buttons { file: before.clone(), ok: false, message: Some(why) },
+        };
+        self.answer(reply);
+        if self.buttons.remapped_keys() != before.remapped_keys() {
+            self.answer(DaemonMessage::InputMap { remapped_keys: self.buttons.remapped_keys() });
         }
     }
 
@@ -336,6 +371,7 @@ impl DaemonLink for OfflineLink {
             UiMessage::SaveRows { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Wifi(request) => self.wifi(request),
+            UiMessage::Buttons(request) => self.buttons(request),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {
                 self.answer(DaemonMessage::InstalledApps { apps: sample_installed(), message: None })

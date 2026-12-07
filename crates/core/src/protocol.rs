@@ -1581,7 +1581,8 @@ mod tests {
             ),
         ]);
         let file = InputFile { voice_mode: VoiceMode::Hold, ..InputFile::default() };
-        let text = serde_json::to_string(&DaemonMessage::Buttons { file: file.clone(), ok: true, message: None }).unwrap();
+        let text =
+            serde_json::to_string(&DaemonMessage::Buttons { file: file.clone(), ok: true, message: None }).unwrap();
         assert!(text.starts_with(r#"{"type":"buttons","file":{"schema":1,"keyboard":[],"#), "{text}");
         assert!(text.contains(r#""voiceMode":"hold""#), "{text}");
         assert_eq!(

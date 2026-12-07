@@ -548,6 +548,7 @@ impl Screen for Settings {
             "settings-widgets" => self.open_widgets(ctx),
             "settings-back" if state(ctx).get_view() == WIDGETS_VIEW => self.leave_widgets(ctx),
             "settings-network" => ctx.open("network", ""),
+            "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => ctx.open("themes", ""),
             "settings-setup" => ctx.open("setup", ""),

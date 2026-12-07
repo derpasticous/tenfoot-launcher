@@ -247,7 +247,9 @@ impl InputRouter {
                 .hid_held
                 .iter()
                 .filter(|(p, _)| *p == page)
-                .map(|&(page, usage)| press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage), true))
+                .map(|&(page, usage)| {
+                    press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage), true)
+                })
                 .collect(),
             RawEvent::Pad { slot, state } => {
                 let Some(prev) = self.test_prev.get_mut(usize::from(slot)) else { return Vec::new() };

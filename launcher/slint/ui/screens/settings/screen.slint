@@ -7,7 +7,7 @@
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-keyboard-<tenfoot|system|off>",
-//            "settings-network", "settings-icons", "settings-themes",
+//            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
 //            "settings-widgets", "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
 //   general: "settings-back", "general-autolaunch", "general-signin",
@@ -387,6 +387,13 @@ export component SettingsScreen inherits SettingsFrame {
             fid: "settings-network";
             text: "Network";
             hint: "Cable or Wi-Fi, join a Wi-Fi network";
+            wide: true;
+        }
+
+        SettingsButton {
+            fid: "settings-buttons";
+            text: "Buttons";
+            hint: "What each remote, keyboard and controller button does, and the voice button";
             wide: true;
         }
 

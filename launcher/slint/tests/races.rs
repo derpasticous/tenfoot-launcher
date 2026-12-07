@@ -40,6 +40,7 @@ fn races() {
     setup_with_a_daemon_that_never_answers();
     a_notice_while_opening_is_up();
     the_app_library_list_changes_under_the_focus();
+    a_button_capture_with_late_and_stray_messages();
 }
 
 // ----- Helpers -----
@@ -389,6 +390,49 @@ fn the_app_library_list_changes_under_the_focus() {
     r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
     settle(&r);
     ok(&r, "after an app was added and the rows changed");
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 1.0, reduce_motion: false, lite: false });
+    settle(&r);
+}
+
+/// The Buttons screen listening for a button while the daemon is slow: the
+/// map arrives late, a stray release and a mouse press arrive, the text size
+/// jumps to 2x, the pressed button arrives, then a capture is ended by Home
+/// and a press that comes after it changes nothing. One focus throughout.
+fn a_button_capture_with_late_and_stray_messages() {
+    use launcher_core::buttons::InputFile;
+    use launcher_core::protocol::{RawPress, SetupEvent};
+    let raw = |device: &str, button: &str, released: bool| DaemonMessage::SetupEvent {
+        event: SetupEvent::RawPress {
+            press: RawPress { device_id: device.into(), button: button.into(), action: None, released },
+        },
+    };
+    let r = rig();
+    r.app.borrow_mut().show_view("buttons", "");
+    settle(&r);
+    ok(&r, "the Buttons screen before the daemon answered");
+    focus(&r, "buttons-action-7");
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(focused(&r), "buttons-cancel", "listening");
+    r.model.borrow().say(DaemonMessage::Buttons { file: InputFile::default(), ok: true, message: None });
+    r.model.borrow().say(raw("keyboard", "key:116", true));
+    r.model.borrow().say(raw("mouse", "left", false));
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 2.0, reduce_motion: false, lite: false });
+    settle(&r);
+    assert_eq!(focused(&r), "buttons-cancel", "still listening after stray messages");
+    ok(&r, "listening for a button at 2x");
+    r.model.borrow().say(raw("keyboard", "key:116", false));
+    settle(&r);
+    assert_eq!(focused(&r), "buttons-action-7", "back on the row");
+    ok(&r, "after the button was recorded");
+    press(&r, Key::Return);
+    settle(&r);
+    press(&r, Key::Home);
+    settle(&r);
+    r.model.borrow().say(raw("keyboard", "key:117", false));
+    settle(&r);
+    assert_eq!(r.app.borrow().current_screen(), r.app.borrow().home_screen());
+    ok(&r, "home after Home ended a capture");
     r.model.borrow().say(DaemonMessage::Display { text_scale: 1.0, reduce_motion: false, lite: false });
     settle(&r);
 }

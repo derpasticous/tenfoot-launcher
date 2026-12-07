@@ -1,0 +1,206 @@
+// The Buttons screen (Settings, "Buttons your way", owner 7 December 2026):
+// what each remote, keyboard and controller button does, "press the button
+// you want to use" to change one, the voice button, and reset. Rust
+// (src/screens/buttons) holds the state; this file only draws it.
+//
+// Views (ButtonsState.view): "list", "capture" (waiting for a button),
+// "confirm" (a button that does something else, or a reset).
+// Focus ids:
+//   list:    "buttons-back", "buttons-device-<id>", "buttons-voice",
+//            "buttons-voice-mode-tap", "buttons-voice-mode-hold",
+//            "buttons-action-<i>", "buttons-reset"
+//   capture: "buttons-cancel"
+//   confirm: "buttons-yes", "buttons-no"
+
+import { Tokens } from "../../tokens.slint";
+import { Label, ScreenFrame, Button, ListButton, Paragraph, Heading } from "../../core/widgets.slint";
+import { ChoiceData, ChoiceRow, SectionHeader } from "../../core/controls.slint";
+import { ButtonsTokens } from "tokens.slint";
+
+export { ButtonsTokens }
+
+// One action and the buttons that do it on the chosen device.
+export struct ButtonRow {
+    // "OK", "Voice"
+    action: string,
+    // "Enter key, Space key, Remote OK button" or "No button yet"
+    buttons: string,
+}
+
+export global ButtonsState {
+    in property <string> view: "list";
+    in property <[ChoiceData]> devices;
+    in property <string> device;
+    in property <[ButtonRow]> rows;
+    // The voice button(s) of the device in words, and how it works.
+    in property <string> voice-buttons;
+    in property <[ChoiceData]> voice-modes;
+    in property <string> voice-mode;
+    // The last result ("The F5 key now does Voice.") and whether it is a problem.
+    in property <string> message;
+    in property <bool> message-warning;
+    // Waiting for a button.
+    in property <string> capture-title;
+    in property <string> capture-text;
+    in property <string> capture-hint;
+    // A question before a change.
+    in property <string> confirm-text;
+    in property <string> yes-text;
+    in property <string> no-text;
+}
+
+export component ButtonsScreen inherits ScreenFrame {
+    column-width: ButtonsTokens.column;
+
+    HorizontalLayout {
+        spacing: Tokens.space-l;
+        alignment: start;
+        if ButtonsState.view == "list": Button {
+            fid: "buttons-back";
+            text: "Back";
+        }
+
+        Heading {
+            text: "Buttons";
+            font-size: Tokens.font-size-display;
+            vertical-alignment: center;
+        }
+    }
+
+    // ----- Waiting for a button -----
+    if ButtonsState.view == "capture": Rectangle {
+        border-radius: Tokens.radius-card;
+        border-width: ButtonsTokens.listen-border;
+        border-color: Tokens.color-text-muted;
+        background: Tokens.color-surface;
+        VerticalLayout {
+            padding-left: ButtonsTokens.pad-x;
+            padding-right: ButtonsTokens.pad-x;
+            padding-top: ButtonsTokens.pad-y;
+            padding-bottom: ButtonsTokens.pad-y;
+            spacing: ButtonsTokens.gap;
+            Heading {
+                text: ButtonsState.capture-title;
+                accessible-role: text;
+                accessible-label: self.text;
+                accessible-live-region: assertive;
+            }
+
+            Paragraph {
+                text: ButtonsState.capture-text;
+            }
+
+            if ButtonsState.capture-hint != "": Paragraph {
+                text: ButtonsState.capture-hint;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-warning;
+                accessible-role: text;
+                accessible-label: self.text;
+                accessible-live-region: assertive;
+            }
+
+            Paragraph {
+                text: "Home always goes home and stops this.";
+                color: Tokens.color-text-muted;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    fid: "buttons-cancel";
+                    text: "Cancel";
+                }
+            }
+        }
+    }
+
+    // ----- A question before a change -----
+    if ButtonsState.view == "confirm": VerticalLayout {
+        spacing: Tokens.space-l;
+        alignment: start;
+        Paragraph {
+            text: ButtonsState.confirm-text;
+            font-size: Tokens.font-size-label;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: assertive;
+        }
+
+        HorizontalLayout {
+            spacing: ButtonsTokens.gap;
+            alignment: start;
+            Button {
+                fid: "buttons-yes";
+                text: ButtonsState.yes-text;
+                primary: true;
+            }
+
+            Button {
+                fid: "buttons-no";
+                text: ButtonsState.no-text;
+            }
+        }
+    }
+
+    // ----- The list -----
+    if ButtonsState.view == "list": VerticalLayout {
+        spacing: Tokens.space-l;
+        alignment: start;
+        Paragraph {
+            text: "Choose an action, then press the button you want to use for it. Home always goes home, and a keyboard's arrows, Enter, Escape and Home and a controller's cross-shaped pad always keep their meaning, so there is always a way back.";
+            color: Tokens.color-text-muted;
+        }
+
+        if ButtonsState.message != "": Paragraph {
+            text: ButtonsState.message;
+            font-weight: Tokens.font-weight-strong;
+            color: ButtonsState.message-warning ? Tokens.color-warning : Tokens.color-text;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+
+        ChoiceRow {
+            text: "Buttons of";
+            fid-prefix: "buttons-device";
+            choices: ButtonsState.devices;
+            value: ButtonsState.device;
+        }
+
+        SectionHeader {
+            text: "Voice button";
+        }
+
+        ListButton {
+            fid: "buttons-voice";
+            title: "Press your voice button";
+            detail: ButtonsState.voice-buttons;
+        }
+
+        ChoiceRow {
+            text: "How the voice button works";
+            fid-prefix: "buttons-voice-mode";
+            choices: ButtonsState.voice-modes;
+            value: ButtonsState.voice-mode;
+        }
+
+        SectionHeader {
+            text: "What each button does";
+        }
+
+        for row[i] in ButtonsState.rows: ListButton {
+            fid: "buttons-action-" + i;
+            title: row.action;
+            detail: row.buttons;
+            description: "Choose to give " + row.action + " another button.";
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                fid: "buttons-reset";
+                text: "Reset these buttons";
+            }
+        }
+    }
+}
