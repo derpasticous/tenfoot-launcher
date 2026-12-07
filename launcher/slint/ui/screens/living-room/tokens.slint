@@ -2,19 +2,24 @@
 // structural sizes and the few colours only this shell uses. A skin may
 // override the names listed in shell.json through shellTokens (set by
 // src/screens/living_room/mod.rs). Sizes in rem: 1 rem = 20 px at 1920 px.
+//
+// Deliberate change from React (owner, after the Wyse test): "the ui is a bit
+// big". Tiles, dock padding, chips, the weather card and the gaps are about
+// 15-20 % smaller than React's, five tiles fit across instead of four, and the
+// clock and row titles come down a little. Body and label text keep their size.
 
 import { Tokens } from "../../tokens.slint";
 
 export global LivingRoomTokens {
-    // ----- From the skin's shellTokens (rem; 0 tile-width = four across the dock) -----
-    in property <float> dock-top-rem: 28;
+    // ----- From the skin's shellTokens (rem; 0 tile-width = tiles-across across the dock) -----
+    in property <float> dock-top-rem: 26;
     in property <float> dock-inset-rem: 3.6;
-    in property <float> row-gap-rem: 2.4;
-    in property <float> tile-gap-rem: 1.6;
-    in property <float> tile-height-rem: 11;
-    in property <float> icon-size-rem: 5.6;
-    in property <float> weather-width-rem: 30;
-    in property <float> tile-width-rem: 0;
+    in property <float> row-gap-rem: 2;
+    in property <float> tile-gap-rem: 1.3;
+    in property <float> tile-height-rem: 9.2;
+    in property <float> icon-size-rem: 4.6;
+    in property <float> weather-width-rem: 25;
+    in property <float> tile-width-rem: 17.6;
     in property <color> hairline: #ffffff2e;
     in property <color> sun: #ffd98a;
     in property <color> rain: #a8d8ff;
@@ -23,34 +28,40 @@ export global LivingRoomTokens {
     // A static edge on every tile face, so a dark app colour never melts into the dock.
     out property <color> tile-edge: #ffffff38;
 
-    // Page frame: the clock and weather sit this far from the screen edges.
-    out property <length> edge: 4 * Tokens.rem;
-    out property <length> edge-top: 3.2 * Tokens.rem;
+    // Page frame: the clock, the chips and the weather sit this far from the screen edges.
+    out property <length> edge: 3.6 * Tokens.rem;
+    out property <length> edge-top: 2.8 * Tokens.rem;
+    // Room between the clock column and the right-hand column.
+    out property <length> header-gap: Tokens.space-xl;
 
     // The floating dock. Large text (1.25x and up) uses the compact values.
-    out property <length> dock-top: (Tokens.large-text ? 26.5 : dock-top-rem) * Tokens.rem;
+    out property <length> dock-top: (Tokens.large-text ? 24 : dock-top-rem) * Tokens.rem;
     out property <length> dock-inset: dock-inset-rem * Tokens.rem;
-    out property <length> dock-pad-top: 1.3 * Tokens.rem;
-    out property <length> dock-pad-side: 1.6 * Tokens.rem;
-    out property <length> dock-pad-bottom: (Tokens.large-text ? 1.2 : 1.8) * Tokens.rem;
-    out property <length> row-gap: (Tokens.large-text ? 1.2 : row-gap-rem) * Tokens.rem;
+    out property <length> dock-pad-top: 1.1 * Tokens.rem;
+    out property <length> dock-pad-side: 1.3 * Tokens.rem;
+    out property <length> dock-pad-bottom: (Tokens.large-text ? 1 : 1.5) * Tokens.rem;
+    out property <length> row-gap: (Tokens.large-text ? 1 : row-gap-rem) * Tokens.rem;
     // Room above and below the dock's clip for the ring and the shadow to spill into.
     out property <length> dock-spill: 3 * Tokens.rem;
+    // Row titles, a little under the shared title size.
+    out property <float> title-scale: 0.9;
 
     // Tiles
+    out property <int> tiles-across: 5;
     out property <length> tile-gap: tile-gap-rem * Tokens.rem;
     out property <length> tile-height: tile-height-rem * Tokens.rem;
     out property <length> tile-width-fixed: tile-width-rem * Tokens.rem;
-    out property <length> tile-pad: (Tokens.large-text ? 1 : 1.2) * Tokens.rem;
-    out property <length> icon-size: (Tokens.large-text ? 4.4 : icon-size-rem) * Tokens.rem;
-    out property <length> icon-radius: 1.1 * Tokens.rem;
-    out property <length> symbol-size: (Tokens.large-text ? 3.6 : 4.4) * Tokens.rem;
+    out property <length> tile-pad: (Tokens.large-text ? 0.8 : 1) * Tokens.rem;
+    out property <length> icon-size: (Tokens.large-text ? 3.6 : icon-size-rem) * Tokens.rem;
+    out property <length> icon-radius: 0.9 * Tokens.rem;
+    out property <length> symbol-size: (Tokens.large-text ? 3 : 3.6) * Tokens.rem;
     out property <length> badge-ring: 0.15 * Tokens.rem;
     out property <float> badge-fill: 0.16;
     out property <float> badge-edge: 0.4;
     out property <float> monogram-scale: 0.4;
     out property <length> running-dot: 0.7 * Tokens.rem;
-    // How far the focus shadow picture reaches beyond the tile.
+    // How far the focus shadow picture reaches beyond the tile (never wider
+    // than the dock's side padding, where it would be cut).
     out property <length> shadow-side: 1.3 * Tokens.rem;
     out property <length> shadow-top: 0.4 * Tokens.rem;
     out property <length> shadow-bottom: 2.6 * Tokens.rem;
@@ -58,13 +69,17 @@ export global LivingRoomTokens {
     // Header
     out property <length> clock-gap: 0.8 * Tokens.rem;
     out property <float> clock-tracking: -0.02;
-    out property <length> clock-max: 8.8 * Tokens.rem;
-    out property <length> temperature-max: 3.8 * Tokens.rem;
+    out property <length> clock-max: 6.4 * Tokens.rem;
+    out property <length> temperature-max: 3.2 * Tokens.rem;
     out property <length> weather-width: weather-width-rem * Tokens.rem;
-    out property <length> weather-icon: (Tokens.large-text ? 3.4 : 4) * Tokens.rem;
-    out property <length> forecast-icon: (Tokens.large-text ? 2 : 2.4) * Tokens.rem;
-    out property <length> status-icon: 2.2 * Tokens.rem;
-    out property <length> status-button: 3.4 * Tokens.rem;
+    out property <length> weather-pad: 1.6 * Tokens.rem;
+    out property <length> weather-icon: (Tokens.large-text ? 2.8 : 3.4) * Tokens.rem;
+    out property <length> forecast-icon: (Tokens.large-text ? 1.8 : 2) * Tokens.rem;
+    out property <length> status-icon: 1.8 * Tokens.rem;
+    out property <length> status-button: 2.8 * Tokens.rem;
+    out property <length> chip-pad: 1 * Tokens.rem;
+    // The line drawn across the network icon when the TV is offline (24-unit icon box).
+    out property <length> off-stroke: 0.1 * Tokens.rem;
 
     // The two scrims (the skin's scrim colour at these strengths).
     out property <float> scrim-top: 0.4;

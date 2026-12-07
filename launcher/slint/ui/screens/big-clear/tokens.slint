@@ -1,32 +1,47 @@
 // Big & Clear tokens (launcher/ui/src/shells/big-clear/theme/tokens.css).
 // Sizes for a 1920-pixel-wide screen (1 rem = 20 px). A skin may override the
 // names listed in shell.json through shellTokens (src/screens/big_clear/mod.rs).
+//
+// Deliberate change from React (owner, after the Wyse test): "the ui is a bit
+// big". Tiles, plates, gaps and the arrows are about 15 % smaller than React's
+// and the clock stops growing a little sooner. Text sizes are unchanged.
 
 import { Tokens } from "../../tokens.slint";
 
 export global BigClearTokens {
     // From the skin's shellTokens (rem).
-    in property <float> tile-width-rem: 19;
-    in property <float> plate-size-rem: 8;
+    in property <float> tile-width-rem: 16;
+    in property <float> plate-size-rem: 6.8;
     in property <float> focus-ring-width-rem: 0.45;
     // Tile edge against the background: 5.9:1 (WCAG 1.4.11 asks 3:1).
     in property <color> edge: #8394b4;
 
-    // The tile width grows with the text size so labels never clip.
-    out property <length> tile-width: tile-width-rem * Tokens.rem * Tokens.text-scale;
+    // The tile width grows with the owner's text size so labels never clip.
+    out property <length> tile-width: tile-width-rem * Tokens.rem * Tokens.user-text-scale;
     out property <length> plate-size: plate-size-rem * Tokens.rem;
-    out property <length> plate-radius: 1 * Tokens.rem;
-    out property <length> symbol-size: 5 * Tokens.rem;
+    out property <length> plate-radius: 0.85 * Tokens.rem;
+    out property <length> symbol-size: 4.2 * Tokens.rem;
     out property <length> tile-border: 0.15 * Tokens.rem;
+    out property <length> tile-gap: 1.6 * Tokens.rem;
     // A thicker ring than the default shell; the core draws it.
     out property <length> focus-ring-width: focus-ring-width-rem * Tokens.rem;
     // Room around the line of tiles so the ring is never cut off.
     out property <length> ring-room: 1.2 * Tokens.rem;
-    // Side margins.
+    // Side margins, where the "more this way" arrows sit.
     out property <length> gutter: 4 * Tokens.rem;
+    out property <length> arrow-size: 2.8 * Tokens.rem;
+    out property <length> arrow-stroke: 0.25 * Tokens.rem;
     // Extra space between two groups of tiles (two rows in the data).
-    out property <length> group-gap: 3 * Tokens.rem;
+    out property <length> group-gap: 2.4 * Tokens.rem;
+    // The "In use" marker.
+    out property <length> marker-size: 0.9 * Tokens.rem;
     // The clock is the largest text already; past this it stops growing.
-    out property <length> clock-max: 9 * Tokens.rem;
-    out property <length> bottom-room: 4 * Tokens.rem;
+    out property <length> clock-max: 7.6 * Tokens.rem;
+    // The status chips and the Settings button, top right.
+    out property <length> chip-height: 3.4 * Tokens.rem;
+    out property <length> chip-icon: 2 * Tokens.rem;
+    out property <length> chip-pad: 1 * Tokens.rem;
+    out property <length> off-stroke: 0.1 * Tokens.rem;
+    // How far the line must be scrolled before an arrow shows (rounding slack).
+    out property <length> slack: 1px;
 }
