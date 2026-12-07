@@ -140,7 +140,8 @@ come from `Tokens` through `ControlTokens`.
 
 - `SectionHeader`: a group's title.
 - `ToggleRow { text, hint, on }`: "On" or "Off" in words, checkable for screen readers.
-- `ChoiceRow { text, hint, fid-prefix, choices: [ChoiceData], value, stack }`: one of a few options;
+- `ChoiceRow { text, hint, fid-prefix, choices: [ChoiceData], value, stack, columns }`: one of a few options
+  (in a row, stacked, or in a grid of `columns`);
   ids `<fid-prefix>-<value>`. The arrows move between options and OK picks, so exploring never
   changes a setting. `KeyboardChoiceRow` is the on-screen keyboard choice.
 - `StepperRow { text, value, less-fid, more-fid, less-text, more-text }`.

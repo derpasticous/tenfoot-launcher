@@ -154,7 +154,8 @@ export component ChoiceOption inherits Focusable {
 }
 
 // A label over a few options (pick one). `stack`: one under the other (long
-// option names, or large text in a narrow column).
+// option names, or large text in a narrow column). `columns` > 0: in a grid
+// of that many equal columns (more options than fit on one line).
 export component ChoiceRow inherits VerticalLayout {
     in property <string> text;
     in property <string> hint;
@@ -162,6 +163,7 @@ export component ChoiceRow inherits VerticalLayout {
     in property <[ChoiceData]> choices;
     in property <string> value;
     in property <bool> stack;
+    in property <int> columns: 0;
     spacing: ControlTokens.gap-s;
     // No label: the section header above already names it.
     if root.text != "": Label {
@@ -174,7 +176,17 @@ export component ChoiceRow inherits VerticalLayout {
         font-size: Tokens.font-size-body;
         color: Tokens.color-text-muted;
     }
-    if !root.stack: HorizontalLayout {
+    if !root.stack && root.columns > 0: GridLayout {
+        spacing: ControlTokens.gap-m;
+        for c[i] in root.choices: ChoiceOption {
+            row: floor(i / root.columns);
+            col: mod(i, root.columns);
+            fid: root.fid-prefix + "-" + c.value;
+            text: c.label;
+            chosen: c.value == root.value;
+        }
+    }
+    if !root.stack && root.columns <= 0: HorizontalLayout {
         spacing: ControlTokens.gap-m;
         alignment: start;
         for c in root.choices: ChoiceOption {

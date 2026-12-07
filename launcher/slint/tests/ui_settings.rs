@@ -118,6 +118,22 @@ fn hint(app: &AppRc) -> String {
     app.borrow().ui().global::<Keyboard>().get_typing_hint().to_string()
 }
 
+/// With `TENFOOT_UI_SETTINGS_SHOTS` set, saves the window as
+/// `shots/slint/ui-settings-<name>.png` (the typing bar is not a view of its own).
+fn shot(app: &AppRc, name: &str) {
+    if std::env::var_os("TENFOOT_UI_SETTINGS_SHOTS").is_none() {
+        return;
+    }
+    let out = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/slint");
+    std::fs::create_dir_all(&out).expect("shots/slint");
+    let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
+    let file = std::fs::File::create(out.join(format!("ui-settings-{name}.png"))).expect("the picture");
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), buf.width(), buf.height());
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header().and_then(|mut w| w.write_image_data(buf.as_bytes())).expect("the picture is saved");
+}
+
 fn has_label(app: &AppRc, label: &str) -> bool {
     i_slint_backend_testing::ElementHandle::find_by_accessible_label(app.borrow().ui(), label).next().is_some()
 }
@@ -193,6 +209,12 @@ fn each_choice_on_a_text_field() {
     assert!(hint(&app).contains("Settings, On-screen keyboard"), "the hint says where to turn it on");
     type_text(&app, "Bern");
     assert_eq!(ui.global::<SettingsState>().get_town(), "Bern");
+    shot(&app, "typing-off-1x");
+    app.borrow_mut().set_display(common::display(true, 1.5));
+    common::settle();
+    shot(&app, "typing-off-lite-1.5x");
+    app.borrow_mut().set_display(common::display(false, 1.0));
+    common::settle();
     press(&app, Key::Return);
     assert!(app.borrow().typing().is_none(), "Enter ends typing");
     assert!(!ui.global::<Keyboard>().get_typing());
@@ -263,6 +285,7 @@ fn off_and_a_real_keyboard() {
     type_text(&app, "192.168.1.20:8096");
     let label = "Server address: 192.168.1.20:8096";
     assert!(has_label(&app, label), "the field shows the address");
+    shot(&app, "jellyfin-typing-off-1x");
     one_focus(&app, "typing the address");
     act(&app, Action::Back);
     assert!(app.borrow().typing().is_none());
