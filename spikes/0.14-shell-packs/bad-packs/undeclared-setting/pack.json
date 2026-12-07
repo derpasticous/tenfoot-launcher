@@ -1,0 +1,15 @@
+{
+    "api": 1,
+    "name": "Bad pack: undeclared-setting",
+    "author": "Tenfoot tests",
+    "licence": "Same licence as Tenfoot",
+    "version": "0.0.1",
+    "settings": [
+        {
+            "id": "accent",
+            "label": "Accent",
+            "type": "color",
+            "default": "#123456"
+        }
+    ]
+}

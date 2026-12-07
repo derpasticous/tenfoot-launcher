@@ -1,0 +1,15 @@
+{
+    "good": "PASSED",
+    "covers-ring": "hidden or covered",
+    "faded": "hidden or covered",
+    "transparent": "no focusable items",
+    "no-settings": "open-settings",
+    "escapes-folder": "inside the pack",
+    "imports-outside": "only .slint files inside the pack",
+    "steals-clicks": "uses TouchArea",
+    "hides-ring-colour": "writes Tokens.color-focus",
+    "endless-motion": "uses animation-tick",
+    "compile-error": "error",
+    "newer-api": "needs a newer Tenfoot",
+    "undeclared-setting": "PackSettings"
+}
