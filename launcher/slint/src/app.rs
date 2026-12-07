@@ -45,6 +45,8 @@ pub struct Options {
     /// Start with this skin file (`skin.json` or a theme code).
     pub skin: Option<PathBuf>,
     pub display: Display,
+    /// How the focused item is marked (`--focus-style`; a prototype setting).
+    pub focus_style: crate::FocusStyle,
     /// The real window: hide it while an app runs, start the timers.
     pub manage_window: bool,
     /// Read the rows from this config folder instead of `TV_LAUNCHER_CONFIG`
@@ -238,6 +240,7 @@ impl App {
     pub fn start(&mut self) {
         let tokens = self.ui.global::<Tokens>();
         tokens.set_scrim_corner(skin::corner_scrim());
+        tokens.set_focus_style(self.options.focus_style);
         data::show_icons(&self.ui);
         data::show_clock(&self.ui);
         skin::apply_display(&self.ui, self.shared.display);

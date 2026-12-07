@@ -3,8 +3,13 @@
 //!
 //! - every item can be reached with the arrows, and exactly one item is
 //!   focused (with exactly one ring) after every key;
-//! - the ring is at least 4 px wide and the focused item is on screen (in the
-//!   setup wizard: wholly inside its scrolling body);
+//! - the focused item is on screen (in the setup wizard: wholly inside its
+//!   scrolling body), and its focus mark meets WCAG 2.2 Focus Appearance in
+//!   every focus style: the pixels that change by at least 3:1 against the
+//!   unfocused picture cover at least a 2 px perimeter (measured on the
+//!   rendered pixels, tests/common/appearance.rs), on the default and a light
+//!   skin; the ring is at least 2 px wide, and the bold style's ring still at
+//!   least 4 px;
 //! - Home goes to the home screen's first item and tells the daemon `home`
 //!   (in the setup wizard: its list of steps, with the first item focused);
 //! - no text is clipped at 1.5× text size;
@@ -31,7 +36,13 @@ use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
-use tenfoot_ui::{Diagnostics, Focus, SetupState, Tokens};
+use tenfoot_ui::{Diagnostics, Focus, FocusStyle, SetupState, Tokens};
+
+/// The bold style keeps the old rule: a ring at least 4 px wide.
+const BOLD_RING: f32 = 4.0;
+
+/// Items measured per view for Focus Appearance (the first, then spread out).
+const APPEARANCE_SAMPLES: usize = 4;
 
 const ARROWS: [Action; 4] = [Action::Up, Action::Down, Action::Left, Action::Right];
 
@@ -62,6 +73,7 @@ fn shell_contract() {
     for (screen, view) in common::views() {
         no_clipped_text(&app, screen, view, &mut failures);
     }
+    focus_appearance(&app, &mut failures);
     mouse_rules(&app, &mut failures);
     heartbeat_follows_the_session(&app, &mut failures);
 
@@ -105,10 +117,11 @@ fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>) {
         return;
     }
     let ring = rings[0].size();
-    let offset = a.ui().global::<Tokens>().get_focus_ring_offset();
-    let width = (ring.width - item.rect.width) / 2.0 - offset;
-    if width < 3.99 {
-        failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least 4)"));
+    let t = a.ui().global::<Tokens>();
+    let width = (ring.width - item.rect.width) / 2.0 - t.get_focus_gap();
+    let least = if t.get_focus_style() == FocusStyle::Bold { BOLD_RING } else { common::appearance::MIN_PERIMETER };
+    if width < least - 0.01 {
+        failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least {least})"));
     }
     let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
     let (cx, cy) = item.rect.center();
@@ -132,6 +145,58 @@ fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>) {
 /// The setup wizard's footer buttons (outside its scrolling body).
 fn setup_footer(id: &str) -> bool {
     id == "overview-leave" || ["-next", "-skip", "-back"].iter().any(|end| id.ends_with(end))
+}
+
+/// WCAG 2.2 Focus Appearance in every focus style, every view, full and
+/// Lite, on a sample of items per view; then the Living Room's first row
+/// (a dark, a purple and the white YouTube tile) on the light test skin.
+fn focus_appearance(app: &AppRc, failures: &mut Vec<String>) {
+    for (style_name, style) in common::FOCUS_STYLES {
+        common::set_focus_style(app, style);
+        for (mode, lite) in common::MODES {
+            for (screen, view) in common::views() {
+                let name = format!("{} ({mode}, focus {style_name})", common::label(screen, view));
+                common::show(app, screen, view, common::display(lite, 1.0));
+                let items = app.borrow().items();
+                let step = (items.len() / APPEARANCE_SAMPLES).max(1);
+                for item in items.iter().step_by(step).take(APPEARANCE_SAMPLES) {
+                    appearance_of(app, &name, &item.id, failures);
+                }
+                if screen == "living-room" {
+                    common::daylight(app);
+                    let first_row: Vec<String> =
+                        app.borrow().items().into_iter().map(|i| i.id).filter(|id| id.starts_with("tile-0-")).collect();
+                    for id in first_row {
+                        appearance_of(app, &format!("{name} on the light skin"), &id, failures);
+                    }
+                    common::set_home_default(app, screen);
+                }
+            }
+        }
+    }
+    common::set_focus_style(app, FocusStyle::Bold);
+}
+
+fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<String>) {
+    if !common::focus(app, id) {
+        failures.push(format!("{name}: {id} cannot take the focus"));
+        return;
+    }
+    // Items scrolled out of the window are measured when the core brings them in.
+    let Some(item) = app.borrow().items().into_iter().find(|i| i.id == id) else { return };
+    let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
+    let r = item.rect;
+    if r.x < 0.0 || r.y < 0.0 || r.x + r.width > w || r.y + r.height > h {
+        return;
+    }
+    match common::appearance::measure(app, id) {
+        Some(m) if !m.passes() => failures.push(format!(
+            "{name}: the focus mark on {id} changes {:.0} px by 3:1, under the 2 px perimeter ({:.0} px)",
+            m.area, m.needed
+        )),
+        Some(_) => {}
+        None => failures.push(format!("{name}: {id} disappeared when its focus was cleared")),
+    }
 }
 
 /// Every item can be reached with the arrows from the first one.

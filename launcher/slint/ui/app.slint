@@ -10,7 +10,7 @@ import "fonts/atkinson-650.ttf";
 import "fonts/lexend-450.ttf";
 import "fonts/lexend-650.ttf";
 
-import { Tokens } from "tokens.slint";
+import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
 import { Nav, HomeData } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
@@ -26,7 +26,7 @@ import { NetworkScreen } from "screens/network/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData, PackHostData }
+export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData, PackHostData }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";

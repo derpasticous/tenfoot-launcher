@@ -7,7 +7,7 @@
 //!
 //! tenfoot [--setup] [--safe-theme] [--sample] [--shell living-room|big-clear]
 //!         [--skin <skin.json | theme code file>] [--text 1.5] [--lite] [--reduce-motion]
-//!         [--size 1920x1080]
+//!         [--size 1920x1080] [--focus-style a|b|c|bold]
 //!         [--shell-pack <folder>] [--pack-set <id>=<value>] [--check-pack <folder>]   (feature shell-packs)
 //!
 //!   --setup        open the setup wizard (launcherd --setup passes it on)
@@ -19,6 +19,8 @@
 //!                  that does not load is reported and the built-in shell used
 //!   --pack-set     a pack setting or widget slot, e.g. tile-width=14 (repeatable)
 //!   --check-pack   run the pack self-check headless, print it, exit 0 or 1
+//!   --focus-style  the focus mark: c the accent ring (default), bold the thick
+//!                  yellow outline, a a soft ring, b a lift
 //!
 //! Environment:
 //!   TV_LAUNCHER_WINDOWED  a 1280x720 window instead of full screen (laptop checks)
@@ -82,6 +84,9 @@ fn args() -> Result<Args, String> {
             }
             "--lite" => display.lite = true,
             "--reduce-motion" => display.reduce_motion = true,
+            "--focus-style" => {
+                o.focus_style = skin::parse_focus_style(&value()?).ok_or("--focus-style takes a, b, c or bold")?;
+            }
             "--size" => {
                 let v = value()?;
                 let (w, h) = v.split_once('x').ok_or("--size takes WIDTHxHEIGHT")?;
