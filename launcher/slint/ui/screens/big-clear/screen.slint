@@ -1,36 +1,111 @@
-// Big & Clear home (launcher/ui/src/shells/big-clear/), from spike 0.13's
-// minimal version: one line of tiles from the same rows, the clock and the
-// weather in words, and the focused app's name under the line. Wave 2
-// completes it against the React screen.
+// Big & Clear home (launcher/ui/src/shells/big-clear/): the accessibility
+// shell. One line of very large tiles, a big clock, today's weather in words,
+// and the focused tile's name repeated in large text. Nothing on this screen
+// moves: focus changes colour at once, and the line jumps (never slides) to
+// keep the focused tile in view with half a neighbour showing.
 //
-// Focus ids: "tile-<index on the line>". src/screens/big_clear/mod.rs sets
-// BigClearState.active from the focused id (the line slides with it).
+// Deliberate changes from React (owner, after the Wyse test): the network and
+// USB chips and the Settings button sit top right, above the weather (Settings
+// leaves the line of tiles), and the sizes are smaller (tokens.slint).
+//
+// Focus ids: "big-clear-settings" (top right) and "tile-<index on the line>".
+// src/screens/big_clear/mod.rs sets BigClearState from the focused id.
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { HomeData, TileData } from "../../core/data.slint";
+import { HomeData, Nav, TileData } from "../../core/data.slint";
 import { BigClearTokens } from "tokens.slint";
 
 export { BigClearTokens }
 
 export global BigClearState {
-    // Every app tile and Settings on one line, each row a group.
+    // Every app on one line, each row a group.
     in property <[TileData]> line;
+    // The focused tile on the line (-1: Settings has the focus).
     in property <int> active: 0;
+    // Group starts on the line up to and including the focused tile, and in all.
+    in property <int> active-groups: 0;
+    in property <int> groups: 0;
     in property <string> focused-name;
+    in property <bool> focused-running;
+    // Today's weather in words: "34° Partly cloudy", "High 38°, low 27°".
+    in property <string> weather-now;
+    in property <string> weather-day;
+    in property <bool> weather-stale;
+}
+
+// One line of text in a CSS line box, the glyphs centred in it.
+component LineText inherits Text {
+    in property <float> line-height: Tokens.line-height;
+    height: self.font-size * root.line-height;
+    vertical-alignment: center;
+}
+
+// A chip or the Settings button's face: an icon and a word on a plain pill.
+component ChipFace inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> warning;
+    in property <bool> on;
+    property <color> ink: on ? Tokens.color-on-accent : warning ? Tokens.color-warning : Tokens.color-text;
+    height: max(BigClearTokens.chip-height, row.preferred-height);
+    width: row.preferred-width;
+    border-radius: Tokens.radius-tile;
+    border-width: BigClearTokens.tile-border;
+    border-color: on ? Tokens.color-accent : BigClearTokens.edge;
+    background: on ? Tokens.color-accent : Tokens.color-surface;
+    row := HorizontalLayout {
+        padding-left: BigClearTokens.chip-pad;
+        padding-right: BigClearTokens.chip-pad;
+        spacing: Tokens.space-s;
+        Rectangle {
+            width: BigClearTokens.chip-icon;
+            height: BigClearTokens.chip-icon;
+            y: (parent.height - self.height) / 2;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.icon;
+                colorize: root.ink;
+            }
+
+            if root.warning: Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M4 3.5l16 17";
+                stroke: root.ink;
+                stroke-width: BigClearTokens.off-stroke;
+                stroke-line-cap: round;
+            }
+        }
+
+        if root.text != "": Label {
+            text: root.text;
+            wrap: no-wrap;
+            vertical-alignment: center;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-label;
+            font-weight: Tokens.font-weight-strong;
+            color: root.ink;
+        }
+    }
 }
 
 component BigTile inherits Focusable {
     in property <TileData> data;
     property <bool> on: self.has-focus;
-    label: data.running ? data.name + ", still open" : data.name;
+    property <color> ink: on ? Tokens.color-on-accent : Tokens.color-text;
+    label: data.running ? data.name + ", in use" : data.name;
     width: BigClearTokens.tile-width;
     radius: Tokens.radius-tile;
     ring-width: BigClearTokens.focus-ring-width;
     Rectangle {
         border-radius: Tokens.radius-tile;
         border-width: BigClearTokens.tile-border;
+        // Focused: the whole tile turns the accent colour with dark text, inside the core's ring.
         border-color: on ? Tokens.color-accent : BigClearTokens.edge;
         background: on ? Tokens.color-accent : Tokens.color-surface;
         VerticalLayout {
@@ -39,11 +114,18 @@ component BigTile inherits Focusable {
             alignment: start;
             HorizontalLayout {
                 alignment: center;
+                // The plate: the surface under the app's own colour, so a
+                // see-through colour never mixes with the accent.
                 Rectangle {
                     width: BigClearTokens.plate-size;
                     height: BigClearTokens.plate-size;
                     border-radius: BigClearTokens.plate-radius;
-                    background: data.face;
+                    clip: true;
+                    background: Tokens.color-surface;
+                    Rectangle {
+                        background: data.face;
+                    }
+
                     if data.kind == 0: Text {
                         text: data.letters;
                         horizontal-alignment: center;
@@ -77,118 +159,282 @@ component BigTile inherits Focusable {
                 font-family: Tokens.font-body;
                 font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
-                color: on ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.ink;
+            }
+
+            if data.running: HorizontalLayout {
+                alignment: center;
+                spacing: Tokens.space-xs;
+                Rectangle {
+                    width: BigClearTokens.marker-size;
+                    height: BigClearTokens.marker-size;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: root.ink;
+                }
+
+                Label {
+                    text: "In use";
+                    wrap: no-wrap;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-label;
+                    color: root.ink;
+                }
             }
         }
     }
 }
 
-export component BigClearScreen inherits Rectangle {
-    property <length> gap: Tokens.space-l;
-    property <length> slide: max(0, BigClearState.active - 3) * (BigClearTokens.tile-width + gap);
+// A "more this way" arrow in a side margin, over the cut-off tiles.
+component More inherits Rectangle {
+    in property <string> commands;
     background: Tokens.color-background;
-    VerticalLayout {
-        padding-top: Tokens.space-l;
-        padding-bottom: Tokens.space-l;
-        padding-left: BigClearTokens.gutter;
-        padding-right: BigClearTokens.gutter;
-        HorizontalLayout {
-            VerticalLayout {
-                alignment: start;
-                Text {
-                    text: HomeData.time + " " + HomeData.period;
-                    font-family: Tokens.font-display;
-                    font-size: min(Tokens.font-size-clock, BigClearTokens.clock-max);
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text;
-                }
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: BigClearTokens.arrow-size;
+        height: BigClearTokens.arrow-size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.commands;
+        stroke: Tokens.color-text;
+        stroke-width: BigClearTokens.arrow-stroke;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
 
-                Text {
-                    text: HomeData.date;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-title;
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text;
+export component BigClearScreen inherits Rectangle {
+    property <length> tile-w: BigClearTokens.tile-width;
+    property <length> gap: BigClearTokens.tile-gap;
+    property <length> gutter: BigClearTokens.gutter;
+    property <int> count: BigClearState.line.length;
+    // The line's whole width, side margins included (the track's scrollWidth).
+    property <length> track-w: count * tile-w + max(0, count - 1) * gap + BigClearState.groups * BigClearTokens.group-gap + 2 * gutter;
+    property <length> scroll: 0;
+    property <bool> more-before: scroll > BigClearTokens.slack;
+    property <bool> more-after: scroll + self.width < track-w - BigClearTokens.slack;
+    background: Tokens.color-background;
+
+    // Home.tsx reveal(): keep the focused tile in view with half a neighbour showing.
+    function reveal() {
+        let most = max(0, track-w - self.width);
+        if BigClearState.active >= 0 {
+            let peek = tile-w / 2;
+            let left = gutter + BigClearState.active * (tile-w + gap) + BigClearState.active-groups * BigClearTokens.group-gap;
+            let right = left + tile-w;
+            if left - peek < scroll {
+                scroll = max(0, left - peek);
+            } else if right + peek > scroll + self.width {
+                scroll = right + peek - self.width;
+            }
+        }
+        scroll = min(scroll, most);
+    }
+    property <int> active: BigClearState.active;
+    changed active => {
+        reveal();
+    }
+    changed track-w => {
+        reveal();
+    }
+    changed width => {
+        reveal();
+    }
+
+    // The middle: the line of tiles and the focused name, centred together under
+    // the top. It comes first in the tree, so Home lands on the first tile.
+    Rectangle {
+        x: gutter;
+        y: Tokens.space-l + top.height;
+        width: parent.width - 2 * gutter;
+        height: parent.height - 2 * Tokens.space-l - top.height;
+        middle := VerticalLayout {
+            y: max(0, (parent.height - self.preferred-height) / 2);
+            height: self.preferred-height;
+            spacing: Tokens.space-s;
+            Rectangle {
+                height: strip.preferred-height + 2 * BigClearTokens.ring-room;
+                Rectangle {
+                    x: -gutter;
+                    width: parent.width + 2 * gutter;
+                    clip: true;
+                    Rectangle {
+                        x: gutter - root.scroll;
+                        y: BigClearTokens.ring-room;
+                        width: strip.preferred-width;
+                        height: strip.preferred-height;
+                        strip := HorizontalLayout {
+                            spacing: root.gap;
+                            alignment: start;
+                            for t[i] in BigClearState.line: HorizontalLayout {
+                                if t.group-start && i > 0: Rectangle {
+                                    width: BigClearTokens.group-gap;
+                                }
+                                BigTile {
+                                    fid: "tile-" + i;
+                                    data: t;
+                                }
+                            }
+                        }
+                    }
+
+                    More {
+                        visible: root.more-before;
+                        x: 0;
+                        width: gutter;
+                        commands: "M15 4l-8 8 8 8";
+                    }
+
+                    More {
+                        visible: root.more-after;
+                        x: parent.width - self.width;
+                        width: gutter;
+                        commands: "M9 4l8 8-8 8";
+                    }
                 }
             }
 
+            // The tile itself carries the name for screen readers; this is for the eyes.
             VerticalLayout {
-                alignment: start;
-                Text {
-                    text: HomeData.has-weather ? HomeData.temperature + " " + HomeData.summary : "";
+                LineText {
+                    text: BigClearState.focused-name;
+                    horizontal-alignment: center;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-display;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                    accessible-role: none;
+                }
+
+                LineText {
+                    text: BigClearState.focused-name == "" ? "" : BigClearState.focused-running ? "Press OK to go back to it." : "Press OK to open.";
+                    horizontal-alignment: center;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-label;
+                    color: Tokens.color-text-muted;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    // Top: the time on the left; the chips, Settings and today's weather on the right.
+    top := HorizontalLayout {
+        x: gutter;
+        y: Tokens.space-l;
+        width: parent.width - 2 * gutter;
+        height: self.preferred-height;
+        spacing: Tokens.space-xl;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            LineText {
+                line-height: 1;
+                text: HomeData.time + " " + HomeData.period;
+                font-family: Tokens.font-display;
+                font-size: min(Tokens.font-size-clock, BigClearTokens.clock-max);
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+
+            Rectangle {
+                height: Tokens.space-s;
+            }
+
+            LineText {
+                text: HomeData.date;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+        }
+
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            spacing: Tokens.space-s;
+            HorizontalLayout {
+                alignment: end;
+                spacing: Tokens.space-m;
+                if HomeData.usb: ChipFace {
+                    icon: HomeData.usb-icon;
+                    text: "USB stick plugged in";
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+
+                ChipFace {
+                    icon: HomeData.network-icon;
+                    text: HomeData.online ? "" : "No internet";
+                    warning: !HomeData.online;
+                    accessible-role: text;
+                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
+                }
+
+                settings := Focusable {
+                    fid: "big-clear-settings";
+                    label: "Settings";
+                    radius: Tokens.radius-tile;
+                    ring-width: BigClearTokens.focus-ring-width;
+                    ChipFace {
+                        icon: HomeData.gear-icon;
+                        text: "Settings";
+                        on: settings.has-focus;
+                    }
+                }
+            }
+
+            // A message such as "YouTube did not open." takes the weather's place.
+            if Nav.notice != "": Text {
+                text: Nav.notice;
+                horizontal-alignment: right;
+                wrap: word-wrap;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-warning;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+            if Nav.notice == "" && HomeData.has-weather: VerticalLayout {
+                LineText {
+                    text: BigClearState.weather-now;
                     horizontal-alignment: right;
-                    wrap: word-wrap;
                     font-family: Tokens.font-display;
                     font-size: Tokens.font-size-title;
                     font-weight: Tokens.font-weight-strong;
                     color: Tokens.color-text;
                 }
 
-                Text {
+                LineText {
+                    text: BigClearState.weather-day;
+                    horizontal-alignment: right;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-label;
+                    color: Tokens.color-text;
+                }
+
+                if BigClearState.weather-stale && HomeData.online: Text {
+                    text: "This may be out of date.";
+                    horizontal-alignment: right;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-small;
+                    color: Tokens.color-text-muted;
+                }
+                Rectangle {
+                    height: Tokens.space-xs;
+                }
+
+                LineText {
                     text: HomeData.credit;
                     horizontal-alignment: right;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-small;
-                    font-weight: Tokens.font-weight-regular;
                     color: Tokens.color-text-muted;
                 }
             }
-        }
-
-        Rectangle {
-            vertical-stretch: 1;
-            Rectangle {
-                x: -BigClearTokens.gutter;
-                width: parent.width + 2 * BigClearTokens.gutter;
-                y: (parent.height - self.height) / 2;
-                height: strip.preferred-height + 2 * BigClearTokens.ring-room;
-                clip: true;
-                Rectangle {
-                    x: BigClearTokens.gutter - root.slide;
-                    y: BigClearTokens.ring-room;
-                    width: strip.preferred-width;
-                    height: strip.preferred-height;
-                    animate x {
-                        duration: Tokens.motion-focus;
-                        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-                    }
-                    strip := HorizontalLayout {
-                        spacing: root.gap;
-                        alignment: start;
-                        for t[i] in BigClearState.line: HorizontalLayout {
-                            if t.group-start && i > 0: Rectangle {
-                                width: BigClearTokens.group-gap;
-                            }
-                            BigTile {
-                                fid: "tile-" + i;
-                                data: t;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Text {
-            text: BigClearState.focused-name;
-            horizontal-alignment: center;
-            font-family: Tokens.font-display;
-            font-size: Tokens.font-size-display;
-            font-weight: Tokens.font-weight-strong;
-            color: Tokens.color-text;
-        }
-
-        Text {
-            text: "Press OK to open.";
-            horizontal-alignment: center;
-            font-family: Tokens.font-body;
-            font-size: Tokens.font-size-body;
-            font-weight: Tokens.font-weight-regular;
-            color: Tokens.color-text-muted;
-        }
-
-        Rectangle {
-            height: BigClearTokens.bottom-room;
         }
     }
 }
