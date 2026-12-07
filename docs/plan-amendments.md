@@ -119,6 +119,20 @@ The handoff's six agents, plus three with their own folders so no file is shared
   to the autolaunch-and-shell-mode agent.
 
 
+## Lightness budget (owner's goal, 6 December 2026)
+
+The owner wants Tenfoot as light as the small community Android TV launchers, which use far less than the
+stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then on every build:
+- **Idle:** no CPU use on the home screen when nothing changes (no timers but the clock once a minute),
+  no network except weather every 30 minutes.
+- **Memory:** daemon under 20 MB; UI process plus its WebView2 helpers as low as WebView2 allows, aim
+  under 200 MB, and it is hidden and its timers stopped while an app is in front.
+- **Start:** home screen ready in under 3 s after the UI starts; focus moves within one frame.
+- **Disk:** the installed launcher (UI, daemon, fonts, icons, wallpapers) under 30 MB, without the apps.
+- **Honest floor:** a web view (WebView2 on Windows, WebKitGTK on Linux) costs more than a native
+  launcher. If spike 0.1 shows the floor is too high on the Wyse, Lite mode trims further (no wallpaper
+  photo, no shadows); a native UI is a later decision, not a Phase 1 change.
+
 ## Later: a Debian appliance (owner's idea, 6 December 2026; not scheduled)
 
 Tenfoot as the whole interface of a minimal Debian system for old hardware, like LibreELEC but plain
@@ -195,6 +209,14 @@ as a `.deb` from its own apt repository.
     the phone as the remote is the dependable route; the Android TV app through Waydroid is unconfirmed.
     Punktfunk (unom, open source, Rust, QUIC) runs on Linux as host and client (Flatpak
     `io.unom.Punktfunk`), so it fits as an ordinary tile.
+  - **Proposed, not yet agreed (lead, 6 December 2026):** the kiosk session runs on labwc (Wayland,
+    Openbox-like, light), with X11 + Openbox as the fallback the self-test picks on old GPUs. The optional
+    desktop, off by default and reached from Settings, is XFCE (proven on the Wyse under Linux Mint;
+    X11 first). Owner to confirm.
+  - **Built-in updater and everything on the TV (owner):** Settings has "Check for updates", which takes a
+    snapshot, then runs apt (Debian and Tenfoot's own repository), then reports in plain words with "Go
+    back to yesterday" if something broke. Every setting the appliance has is reachable from the TV with
+    the remote; the desktop is never needed for normal use.
   - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with a "punktfunk"
     client (to be identified); strong enough for Waydroid, which brings Android TV apps such as Spotify's
     10-foot interface.
