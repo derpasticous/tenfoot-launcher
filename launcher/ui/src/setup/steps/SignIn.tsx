@@ -212,7 +212,7 @@ export function SignIn() {
       step="signIn"
       intro={
         <p>
-          Some apps need you to sign in once. A carer can do this. Each app opens; sign in, then press Home to come
+          Some apps need you to sign in once. Each app opens; sign in, then press Home to come
           back here.
         </p>
       }

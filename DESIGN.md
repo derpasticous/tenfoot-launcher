@@ -5,8 +5,8 @@ screen. Where this file and the code disagree, the code and `theme/tokens.css` a
 
 ## Direction
 
-- **Mode: Operate.** The screen is a tool used from a sofa, three metres away, by elderly people
-  with a TV remote. Calm and precise; nothing competes with the focused tile.
+- **Mode: Operate.** The screen is a tool used from a sofa, three metres away, by anyone with a
+  TV remote. Calm and precise; nothing competes with the focused tile.
 - **Thesis: a calm living-room wall.** A clock on the mantelpiece (top left), a weather card
   (top right) and the family's apps on a floating dock over a picture.
 - **World:** a deep dusk background with large cut-paper discs (indigo, apricot, terracotta) and

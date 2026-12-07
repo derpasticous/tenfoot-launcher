@@ -69,7 +69,7 @@ Use subagents with **git worktrees**, one branch per agent. Each agent gets `CLA
 The two daemon agents both touch `platform/windows*`. Split it into separate files (`windows/fullscreen.rs`, `windows/session.rs`) in Wave 1 so they never edit the same file.
 
 **Wave 3: audit (in parallel, report only; nobody edits):**
-- `better-accessibility` on every screen. The users are elderly, so focus visibility, text size and contrast are blocking issues.
+- `better-accessibility` on every screen. The screen is read from across a room, so focus visibility, text size and contrast are blocking issues.
 - Impeccable `critique` and `audit` against the design direction
 - `better-interface`
 - Emil's animation review against the §6.4 performance rules (Lite mode on the Wyse's GPU)
@@ -84,7 +84,7 @@ Then **one** agent applies the fixes in priority order, and the audits run again
 
 ## 4. Quality rules
 - Skill ownership per plan §6.3, plus `better-accessibility` as a required reviewer. Impeccable `init` runs once at the start of Wave 2 and becomes the design direction, using the design reference and the inspiration images as input.
-- "No slop": no generic gradient-wash tiles, no default-looking cards, real icons, and copy written for elderly users (short, plain, no jargon).
+- "No slop": no generic gradient-wash tiles, no default-looking cards, real icons, and copy anyone understands (short, plain, no jargon).
 - Every shell passes Lite mode, works with the remote alone, and is measured with the frame-time meter from spike 0.1.
 - Original designs only: no copied logos, wallpapers, sounds or fonts from Microsoft or anyone else (see the brief).
 - Before each wave, tell me in two lines what's starting. After each wave, tell me in five lines or fewer what merged, what failed and what needs a device test. Don't stop for my approval between waves unless something in sections 1–2 is blocked or contradicts a trial result.

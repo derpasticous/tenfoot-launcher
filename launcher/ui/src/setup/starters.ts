@@ -12,7 +12,7 @@ export type ProgramComponent = "vacuumTube" | "backWhenTv";
 export interface Starter {
   id: string;
   name: string;
-  /** One short line for the carer. */
+  /** One short line shown under the app's name. */
   about: string;
   /** Needs a sign-in to be useful (step 6). */
   signIn: boolean;

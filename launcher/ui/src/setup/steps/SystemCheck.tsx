@@ -160,8 +160,7 @@ export function SystemCheck() {
               {c.id === "graphicsDriver" && driverHelp && !c.present && (
                 <p className="setup-row__about">
                   Tenfoot cannot add this driver by itself. On a computer with a keyboard, open Windows Update,
-                  choose Optional updates and install the AMD display driver. If none is offered, ask your carer to
-                  get the driver for the AMD Radeon HD 8330E from amd.com.
+                  choose Optional updates and install the AMD display driver. If none is offered, get the driver for the AMD Radeon HD 8330E from amd.com.
                 </p>
               )}
             </li>

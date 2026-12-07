@@ -531,3 +531,12 @@ Glow and orb effects become static images in Lite mode.
 - `npm run dist` stages the installer's folder `dist\tenfoot\` (the three programs, `setup\` and the
   bundled icons in `resources\icons\`). The installer now ships the bundled icons too: before this, a
   fresh install had none.
+
+## Audience and licence (owner, 6 December 2026)
+
+- **Audience:** Tenfoot is an easy-to-use, good-looking TV launcher for anyone. The "elderly users and
+  their carer" framing is dropped from the product, the design direction and the screens' wording. The
+  setup wizard speaks to whoever is setting up the TV. Accessibility rules stay blocking (rule 8) as
+  good design for a screen read across a room, not as a special audience.
+- **Licence:** permissive open source. Anyone may do anything with it, and it is never to become closed
+  source. Any UI technology must fit that (see spike 0.13 on Slint's licences).

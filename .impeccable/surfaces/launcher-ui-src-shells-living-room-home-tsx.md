@@ -6,7 +6,7 @@ related_targets: []
 ---
 
 Scope: the Living Room shell's home screen (default shell). Mode: Operate, 10-foot.
-Audience and job: two elderly parents on the sofa, three metres from a 1080p TV, with a remote. Find a service, press OK, get back with Home. Glance at the time and the weather.
+Audience and job: anyone on the sofa, three metres from a 1080p TV, with a remote. Find a service, press OK, get back with Home. Glance at the time and the weather.
 Constraints: Dell Wyse 5020 GPU (transform and opacity only, 150 ms focus, no live blur, shadows as images, Lite mode); tokens only; thick yellow focus ring drawn by the core; text scales to 1.5x without clipping; plain copy.
 
 ## Direction contract
