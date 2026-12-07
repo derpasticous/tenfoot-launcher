@@ -6,5 +6,6 @@ foreach ($file in @((Join-Path $env:ProgramData 'ssh\administrators_authorized_k
 }
 Stop-Service sshd -ErrorAction SilentlyContinue
 Set-Service sshd -StartupType Disabled -ErrorAction SilentlyContinue
-Remove-WindowsCapability -Online -Name (Get-WindowsCapability -Online -Name 'OpenSSH.Server*').Name | Out-Null
+Remove-WindowsCapability -Online -Name (Get-WindowsCapability -Online -Name "OpenSSH.Server*").Name | Out-Null
+netsh advfirewall firewall delete rule name="OpenSSH Server (sshd)" | Out-Null
 Write-Host 'SSH is off and the laptop key is removed.'
