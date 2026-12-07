@@ -8,8 +8,9 @@ with a remote, gamepad, keyboard or mouse. Open source, for anyone.
 GX-415GA, Radeon HD 8330E, 6 GB, a small flash drive): if a feature is smooth there, it is smooth on
 almost anything. Nothing is called working until it has run on that device.
 
-**Status:** Phase 1, the Rust/Slint rebuild on branch `slint-rebuild`, alongside the low-spec trials.
-What's done and what's left: `docs/STATUS.md`.
+**Status:** Phase 1. The Rust/Slint build (`launcher/slint/`, the UI, and `launcherd`, the daemon) is the
+main line; it has not yet been proven on the Wyse. The older React/Tauri UI (`launcher/ui/`) stays until
+it is retired. What's done and what's left: `docs/STATUS.md`.
 
 | Folder | What is in it |
 |---|---|
