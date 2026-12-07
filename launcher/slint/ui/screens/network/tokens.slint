@@ -1,0 +1,21 @@
+// Network screen sizes, derived from the shared tokens.
+
+import { Tokens } from "../../tokens.slint";
+
+export global NetworkTokens {
+    // The page column (the settings column's width).
+    out property <length> column: 70 * Tokens.rem;
+    // The connection card's icon and a list row's signal and lock icons.
+    out property <length> status-icon: 4 * Tokens.rem * max(1, Tokens.text-scale);
+    out property <length> row-icon: 2.4 * Tokens.rem * max(1, Tokens.text-scale);
+    out property <length> lock-icon: 1.8 * Tokens.rem * max(1, Tokens.text-scale);
+    // Padding inside the card, the rows and the buttons.
+    out property <length> pad-x: Tokens.space-l;
+    out property <length> pad-y: Tokens.space-m;
+    out property <length> gap: Tokens.space-m;
+    out property <length> gap-s: Tokens.space-s;
+    // The code: square boxes and a three-column pad.
+    out property <length> code-box: Tokens.font-size-display * 1.4;
+    out property <length> key-cell: 8 * Tokens.rem * max(1, Tokens.text-scale);
+    out property <length> code-border: Tokens.focus-inner-width;
+}

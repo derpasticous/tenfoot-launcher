@@ -46,6 +46,7 @@ component LineText inherits Text {
 component ChipFace inherits Rectangle {
     in property <image> icon;
     in property <string> text;
+    // No connection or no internet (the offline icon carries its own stroke).
     in property <bool> warning;
     in property <bool> on;
     property <color> ink: on ? Tokens.color-on-accent : warning ? Tokens.color-warning : Tokens.color-text;
@@ -68,17 +69,6 @@ component ChipFace inherits Rectangle {
                 height: parent.height;
                 source: root.icon;
                 colorize: root.ink;
-            }
-
-            if root.warning: Path {
-                width: parent.width;
-                height: parent.height;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                commands: "M4 3.5l16 17";
-                stroke: root.ink;
-                stroke-width: BigClearTokens.off-stroke;
-                stroke-line-cap: round;
             }
         }
 
@@ -369,12 +359,18 @@ export component BigClearScreen inherits Rectangle {
                     accessible-label: self.text;
                 }
 
-                ChipFace {
-                    icon: HomeData.network-icon;
-                    text: HomeData.online ? "" : "No internet";
-                    warning: !HomeData.online;
-                    accessible-role: text;
-                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
+                // The network chip opens the network screen.
+                network := Focusable {
+                    fid: "big-clear-network";
+                    label: HomeData.network-label;
+                    radius: Tokens.radius-tile;
+                    ring-width: BigClearTokens.focus-ring-width;
+                    ChipFace {
+                        icon: HomeData.network-icon;
+                        text: HomeData.network-text;
+                        warning: HomeData.network-warning;
+                        on: network.has-focus;
+                    }
                 }
 
                 settings := Focusable {

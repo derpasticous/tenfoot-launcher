@@ -10,6 +10,7 @@ use std::rc::Rc;
 use chrono::Local;
 use launcher_core::apps::{AppEntry, IconRef, TileBackground};
 use launcher_core::config::ConfigPaths;
+use launcher_core::protocol::{ConnectionKind, NetworkStatus, signal_bars};
 use launcher_core::skin::HexColor;
 use launcher_core::weather::{UiWeather, WeatherKind};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
@@ -376,10 +377,43 @@ pub fn show_clock(ui: &AppWindow) {
 /// The status icons, in white (tinted where they are drawn).
 pub fn show_icons(ui: &AppWindow) {
     let home = ui.global::<HomeData>();
-    home.set_network_icon(icons::image(&icons::network()));
+    show_network(ui, None);
     home.set_gear_icon(icons::image(&icons::gear()));
     home.set_usb_icon(icons::image(&icons::usb()));
     home.set_warning_icon(icons::image(&icons::warning()));
+}
+
+/// The home chip for a network status: (icon, words on the chip, what a
+/// screen reader says, warning colour). `None`: no `network` message yet.
+pub fn network_chip(status: Option<&NetworkStatus>) -> (String, &'static str, String, bool) {
+    let Some(s) = status else { return (icons::network(), "", "Network".into(), false) };
+    let (icon, link) = match s.kind {
+        ConnectionKind::Wired => (icons::wired(), "connected by cable".to_string()),
+        ConnectionKind::Wifi => (
+            icons::wifi(signal_bars(s.signal.unwrap_or(0))),
+            match &s.ssid {
+                Some(name) => format!("connected to {name}"),
+                None => "connected by Wi-Fi".to_string(),
+            },
+        ),
+        ConnectionKind::None => return (icons::offline(), "Not connected", "Network: not connected".into(), true),
+    };
+    if s.internet {
+        (icon, "", format!("Network: {link}"), false)
+    } else {
+        (icon, "No internet", format!("Network: {link}, no internet"), true)
+    }
+}
+
+/// The home chips' network state (the daemon's `network` message).
+pub fn show_network(ui: &AppWindow, status: Option<&NetworkStatus>) {
+    let (icon, text, label, warning) = network_chip(status);
+    let home = ui.global::<HomeData>();
+    home.set_network_icon(icons::image(&icon));
+    home.set_network_text(text.into());
+    home.set_network_label(label.into());
+    home.set_network_warning(warning);
+    home.set_online(status.is_none_or(|s| s.internet));
 }
 
 #[cfg(test)]

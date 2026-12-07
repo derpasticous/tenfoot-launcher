@@ -1,8 +1,9 @@
 //! Big & Clear home (launcher/ui/src/shells/big-clear/Home.tsx). Owns
 //! ui/screens/big-clear/ and this folder.
 //!
-//! Focus ids: "big-clear-settings" (top right, a deliberate change from React,
-//! where Settings was the line's last tile) and "tile-<index on the line>".
+//! Focus ids: "big-clear-network" and "big-clear-settings" (top right, a
+//! deliberate change from React, where Settings was the line's last tile) and
+//! "tile-<index on the line>".
 
 use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
@@ -13,6 +14,10 @@ use crate::skin::{Look, token_color, token_rem};
 use crate::{BigClearState, BigClearTokens};
 
 pub const SETTINGS: &str = "big-clear-settings";
+pub const NETWORK: &str = "big-clear-network";
+/// `BigClearState.active` while a chip at the top has the focus.
+const ON_SETTINGS: i32 = -1;
+const ON_NETWORK: i32 = -2;
 
 pub fn make() -> Box<dyn Screen> {
     Box::new(BigClear::default())
@@ -78,7 +83,8 @@ impl BigClear {
     fn focus(&self, ctx: &mut Ctx, item: Option<&str>) {
         let state = ctx.ui.global::<BigClearState>();
         let active = match item {
-            Some(SETTINGS) => -1,
+            Some(SETTINGS) => ON_SETTINGS,
+            Some(NETWORK) => ON_NETWORK,
             Some(id) => index(id).map(|i| i as i32).unwrap_or(state.get_active()),
             None => state.get_active(),
         };
@@ -87,7 +93,8 @@ impl BigClear {
         state.set_active(active);
         state.set_active_groups(groups.unwrap_or(0) as i32);
         state.set_focused_name(match (active, tile) {
-            (-1, _) => "Settings".into(),
+            (ON_SETTINGS, _) => "Settings".into(),
+            (ON_NETWORK, _) => "Network".into(),
             (_, Some(t)) => t.name.as_str().into(),
             _ => "".into(),
         });
@@ -110,9 +117,10 @@ impl Screen for BigClear {
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
-        if item == SETTINGS {
-            ctx.open("settings", "");
-            return;
+        match item {
+            SETTINGS => return ctx.open("settings", ""),
+            NETWORK => return ctx.open("network", ""),
+            _ => {}
         }
         if let Some(tile) = index(item).and_then(|i| self.line.get(i)).cloned() {
             ctx.open_tile(&tile);

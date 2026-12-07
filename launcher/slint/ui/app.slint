@@ -15,14 +15,16 @@ import { Focus, Diagnostics } from "core/focus.slint";
 import { Nav, HomeData } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
+import { Keyboard, KeyData, OnScreenKeyboard } from "core/keyboard.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { BigClearScreen } from "screens/big-clear/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
 import { SetupScreen } from "screens/setup/screen.slint";
+import { NetworkScreen } from "screens/network/screen.slint";
 
-export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle }
+export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
@@ -31,6 +33,7 @@ export { SettingsState, SettingsTokens } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
 export { SetupState, SetupTokens } from "screens/setup/screen.slint";
+export { NetworkState, NetworkTokens, NetRow } from "screens/network/screen.slint";
 
 // Keys and the mouse, to the Rust core.
 export global CoreInput {
@@ -110,6 +113,16 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "setup": SetupScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "network": NetworkScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+
+        // The core's on-screen keyboard, over whichever screen asked for text.
+        if Keyboard.open: OnScreenKeyboard {
             width: parent.width;
             height: parent.height;
         }

@@ -6,11 +6,12 @@
 //! - `windows/window_list.rs`, `windows/processes.rs`, `windows/fullscreen.rs`:
 //!   launch-and-fullscreen agent
 //! - `windows/session.rs`: autolaunch-and-shell-mode agent
+//! - `windows/network.rs`: network agent (slint-rebuild, owner's request)
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use launcher_core::protocol::{AutolaunchMethod, AutolaunchStatus, ShellMethod};
+use launcher_core::protocol::{AutolaunchMethod, AutolaunchStatus, NetworkStatus, ShellMethod, WifiNetwork};
 
 use crate::watchdog::{Window, WindowId};
 
@@ -99,4 +100,75 @@ pub trait SessionControl {
     fn shell(&self, method: ShellMethod) -> Result<Option<String>, String>;
     /// Sets the shell for the TV account; `None` puts Explorer back.
     fn set_shell(&mut self, method: ShellMethod, command: Option<&str>) -> Result<(), String>;
+}
+
+/// Why a Wi-Fi request did not work. `network::result_message` turns each
+/// into a plain sentence for the TV.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WifiError {
+    /// No Wi-Fi adapter (a wired-only PC).
+    NoAdapter,
+    /// The Windows WLAN service (WlanSvc) is missing or stopped.
+    ServiceMissing,
+    /// The Wi-Fi radio is switched off (airplane mode, a switch, Windows' Wi-Fi button).
+    RadioOff,
+    /// The network is not in reach.
+    NotFound,
+    /// A secured network the TV does not know, and no password was given.
+    NeedsPassword,
+    WrongPassword,
+    /// The network did not answer in time.
+    TimedOut,
+    /// A kind of security Tenfoot cannot join (WEP, a company sign-in).
+    Unsupported(String),
+    /// Anything else, with the details.
+    Failed(String),
+}
+
+/// Network status and Wi-Fi (added on slint-rebuild, owner's request). The
+/// daemon calls it only from background threads (a scan takes seconds), so it
+/// is `Send + Sync` and takes `&self`. A PC without Wi-Fi reports `None` or
+/// `Wired` with `wifi_adapter: false` and answers `WifiError::NoAdapter`.
+pub trait NetworkControl: Send + Sync {
+    /// How the PC is connected now (cheap: polled every few seconds).
+    fn status(&self) -> NetworkStatus;
+    /// Asks the adapter to look again, waits for it (a few seconds), and lists the networks.
+    fn scan(&self) -> Result<Vec<WifiNetwork>, WifiError>;
+    /// The networks Windows knows of now, without a new scan.
+    fn networks(&self) -> Result<Vec<WifiNetwork>, WifiError>;
+    /// Joins a network and waits until it is joined or refused.
+    fn connect(&self, ssid: &str, password: Option<&str>) -> Result<(), WifiError>;
+    /// Removes a network's saved profile (and password).
+    fn forget(&self, ssid: &str) -> Result<(), WifiError>;
+    /// Leaves the Wi-Fi network.
+    fn disconnect(&self) -> Result<(), WifiError>;
+    /// A `MISSING: ...` line when something Windows should provide is absent.
+    fn missing(&self) -> Option<String> {
+        None
+    }
+}
+
+/// Stands in where there is no network code (other platforms, tests): no
+/// Wi-Fi adapter, not connected.
+pub struct NoNetworkControl;
+
+impl NetworkControl for NoNetworkControl {
+    fn status(&self) -> NetworkStatus {
+        NetworkStatus::default()
+    }
+    fn scan(&self) -> Result<Vec<WifiNetwork>, WifiError> {
+        Err(WifiError::NoAdapter)
+    }
+    fn networks(&self) -> Result<Vec<WifiNetwork>, WifiError> {
+        Err(WifiError::NoAdapter)
+    }
+    fn connect(&self, _: &str, _: Option<&str>) -> Result<(), WifiError> {
+        Err(WifiError::NoAdapter)
+    }
+    fn forget(&self, _: &str) -> Result<(), WifiError> {
+        Err(WifiError::NoAdapter)
+    }
+    fn disconnect(&self) -> Result<(), WifiError> {
+        Err(WifiError::NoAdapter)
+    }
 }

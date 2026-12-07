@@ -43,7 +43,7 @@ use launcher_core::protocol::{
 use crate::fullscreen::{self, AppKind, Scene, Takeover};
 use crate::input::{Context as InputContext, InputShared};
 use crate::ipc::{Incoming, JobDone, UiOutbox};
-use crate::platform::{AppProcesses, FullscreenControl, SystemFacts, WindowSystem};
+use crate::platform::{AppProcesses, FullscreenControl, NetworkControl, NoNetworkControl, SystemFacts, WindowSystem};
 use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
 use crate::watchdog::{self, Action as WdAction, DEFAULT_EXCEPTIONS, Phase, Snapshot, UiProcess, Watchdog, WindowId};
@@ -168,6 +168,8 @@ pub struct Services {
     pub network: Arc<dyn crate::jellyfin::Network>,
     /// Weather lookups (`weather::http_get` in the daemon).
     pub http_get: fn(&str) -> Result<String, String>,
+    /// Network status and Wi-Fi (`network.rs`; added on slint-rebuild).
+    pub wifi: Arc<dyn NetworkControl>,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -183,6 +185,7 @@ impl Default for Services {
             jobs: None,
             network: Arc::new(crate::jellyfin::NoNetwork),
             http_get: no_http,
+            wifi: Arc::new(NoNetworkControl),
         }
     }
 }
@@ -236,6 +239,8 @@ pub struct Daemon<D: Desktop> {
     self_test: Option<SelfTest>,
     /// The last launch failure (app, message), for a running self-test.
     last_failure: Option<(String, String)>,
+    /// The last network status the watcher reported (`None` before its first look).
+    network: Option<launcher_core::protocol::NetworkStatus>,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -282,6 +287,7 @@ impl<D: Desktop> Daemon<D> {
             services: Services::default(),
             self_test: None,
             last_failure: None,
+            network: None,
         };
         d.reload();
         d.apply(effects, now);
@@ -684,7 +690,13 @@ impl<D: Desktop> Daemon<D> {
             safe_theme: self.safe_theme,
             autolaunch: self.handler.autolaunch_status(),
             shell_mode: self.handler.shell_mode_status(),
+            network: self.network.clone().unwrap_or_default(),
         }
+    }
+
+    /// The last network status, as `launcherctl status` and the UI see it.
+    pub fn network(&self) -> Option<&launcher_core::protocol::NetworkStatus> {
+        self.network.as_ref()
     }
 
     fn running_message(&self) -> DaemonMessage {
@@ -738,6 +750,9 @@ impl<D: Desktop> Daemon<D> {
                 let display = self.display_message();
                 self.send(display);
                 self.send_input_map();
+                if let Some(status) = self.network.clone() {
+                    self.send(DaemonMessage::Network { status });
+                }
             }
             UiMessage::Heartbeat { .. } => self.last_heartbeat = Some(now),
             UiMessage::Launch { app_id } => {
@@ -806,6 +821,13 @@ impl<D: Desktop> Daemon<D> {
             }
             UiMessage::CallForHelp { .. } => {
                 self.send(DaemonMessage::HelpFailed { message: "Call for help is not built yet.".into() })
+            }
+            UiMessage::Wifi(request) => {
+                let control = self.services.wifi.clone();
+                self.job("wifi", move |_| JobDone {
+                    messages: crate::network::handle(control.as_ref(), &request),
+                    ..JobDone::default()
+                });
             }
         }
     }
@@ -941,7 +963,17 @@ impl<D: Desktop> Daemon<D> {
         if done.rescan_browsers {
             self.opts.browsers = find_browsers();
         }
-        done.messages.into_iter().for_each(|m| self.send(m));
+        for m in done.messages {
+            // The network status is kept, and sent only when it changed.
+            if let DaemonMessage::Network { status } = &m {
+                if self.network.as_ref() == Some(status) {
+                    continue;
+                }
+                self.log(format!("network: {}", describe_network(status)));
+                self.network = Some(status.clone());
+            }
+            self.send(m);
+        }
         if let Some(what) = done.changed {
             self.config_changed(what);
         }
@@ -1240,6 +1272,21 @@ pub struct Hooks {
     pub session: Option<Box<dyn SessionHandler>>,
     /// Runs the setup scripts (Windows PowerShell, hidden).
     pub scripts: Option<Arc<dyn Scripts>>,
+    /// Network status and Wi-Fi; watched every `network::POLL`.
+    pub network: Option<Arc<dyn NetworkControl>>,
+}
+
+/// The network status in a log line (no network names: the log may be shared).
+fn describe_network(status: &launcher_core::protocol::NetworkStatus) -> String {
+    use launcher_core::protocol::ConnectionKind;
+    let kind = match status.kind {
+        ConnectionKind::Wired => "cable".to_string(),
+        ConnectionKind::Wifi => format!("Wi-Fi, signal {}", status.signal.unwrap_or(0)),
+        ConnectionKind::None => "not connected".to_string(),
+    };
+    let internet = if status.internet { "internet" } else { "no internet" };
+    let adapter = if status.wifi_adapter { "" } else { ", no Wi-Fi adapter" };
+    format!("{kind}, {internet}{adapter}")
 }
 
 /// `MISSING: <what>  How to fix: <how>` (CLAUDE.md).
@@ -1394,7 +1441,10 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
     let handler = hooks.session.unwrap_or_else(|| Box::new(NoSession));
     let clock = RealClock::new();
     let mut daemon = Daemon::new(desk, opts, outbox, handler, clock.now());
+    let wifi: Arc<dyn NetworkControl> = hooks.network.unwrap_or_else(|| Arc::new(NoNetworkControl));
+    crate::network::watch(wifi.clone(), incoming_tx.clone());
     daemon.set_services(Services {
+        wifi,
         scripts: hooks.scripts.unwrap_or_else(|| Arc::new(NoScripts)),
         scripts_dir: crate::setup::find_scripts_dir(),
         input,

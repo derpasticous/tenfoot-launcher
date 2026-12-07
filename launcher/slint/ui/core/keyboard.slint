@@ -1,0 +1,139 @@
+// Tenfoot's on-screen keyboard (the Slint side of src/core/keyboard.rs).
+// Core-owned: a screen never shows it. It asks for text with
+// `Ctx::request_text`; the core decides which keyboard opens and draws this
+// one over the whole window while it is open. The keys are Focusables, so
+// the core's ring (and any new ring style) is the only focus mark.
+
+import { Tokens } from "../tokens.slint";
+import { Focus, Focusable } from "focus.slint";
+import { Label } from "widgets.slint";
+
+// One key: position and width in half-key units (24 across), row 0-4.
+export struct KeyData {
+    id: string,
+    label: string,
+    // What a screen reader says ("Letter Q", "Shift").
+    name: string,
+    row: int,
+    x: int,
+    span: int,
+    // A word rather than one character.
+    word: bool,
+    // A toggle (Shift, Caps, Show), and whether it is on.
+    toggle: bool,
+    on: bool,
+    // Done.
+    primary: bool,
+}
+
+export global Keyboard {
+    in property <bool> open;
+    // What is being typed ("Password for Home-5G").
+    in property <string> title;
+    // The field: the text, or dots for a hidden password.
+    in property <string> shown;
+    // The field for screen readers ("Password for Home-5G: 8 characters, hidden").
+    in property <string> spoken;
+    in property <[KeyData]> keys;
+}
+
+component Key inherits Focusable {
+    in property <KeyData> key;
+    property <bool> filled: key.primary || key.on;
+    fid: key.id;
+    label: key.name;
+    checkable: key.toggle;
+    checked: key.on;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: root.filled ? Tokens.color-accent : Tokens.color-surface-strong;
+        Label {
+            text: root.key.label;
+            wrap: no-wrap;
+            font-size: root.key.word ? Tokens.font-size-label : Tokens.font-size-title;
+            font-weight: Tokens.font-weight-strong;
+            color: root.filled ? Tokens.color-on-accent : Tokens.color-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component OnScreenKeyboard inherits Rectangle {
+    background: Tokens.color-background;
+    property <length> row-height: Tokens.keyboard-key-height + Tokens.keyboard-gap;
+
+    // Takes the clicks and the hover the keys leave, so nothing underneath
+    // reacts; right-click is Back (closes the keyboard, keeps the text).
+    TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        padding-left: (root.width - Tokens.keyboard-width) / 2;
+        padding-right: self.padding-left;
+        spacing: Tokens.space-m;
+        Text {
+            text: Keyboard.title;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-title;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            border-radius: Tokens.radius-card;
+            border-width: Tokens.keyboard-field-border;
+            border-color: Tokens.color-text-muted;
+            background: Tokens.color-surface-strong;
+            accessible-role: text;
+            accessible-label: Keyboard.spoken;
+            accessible-description: hint.text;
+            // The focus stays on the keys: each change of the field is announced.
+            accessible-live-region: polite;
+            HorizontalLayout {
+                padding-left: Tokens.space-l;
+                padding-right: Tokens.space-l;
+                padding-top: Tokens.space-m;
+                padding-bottom: Tokens.space-m;
+                Text {
+                    // A space keeps the empty field one line high.
+                    text: Keyboard.shown == "" ? " " : Keyboard.shown;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-label;
+                    color: Tokens.color-text;
+                    wrap: char-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        hint := Text {
+            text: "Type with the keys below or a keyboard. Back keeps what you typed.";
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            height: 5 * root.row-height;
+            for key in Keyboard.keys: Key {
+                key: key;
+                x: key.x * Tokens.keyboard-half;
+                y: key.row * root.row-height;
+                width: key.span * Tokens.keyboard-half - Tokens.keyboard-gap;
+                height: Tokens.keyboard-key-height;
+            }
+        }
+    }
+}

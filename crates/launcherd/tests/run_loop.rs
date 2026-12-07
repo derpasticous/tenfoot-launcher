@@ -626,6 +626,58 @@ fn setup_requests_run_scripts_through_the_runner() {
     assert!(config.first_run_at.is_some());
 }
 
+/// Network status and Wi-Fi (slint-rebuild, owner's request): the watcher's
+/// changes reach the UI once each, `ready` and `launcherctl status` carry the
+/// last one, and Wi-Fi requests run as jobs on the fake network.
+#[test]
+fn network_status_and_wifi_on_the_fake() {
+    use launcher_core::protocol::{ConnectionKind, NetworkStatus, WifiRequest};
+    use launcherd::ipc::JobDone;
+    use launcherd::platform::fake::network::{FakeNetwork, NetCall};
+
+    let mut r = Rig::new("network", &[], &[]);
+    let fake = Arc::new(FakeNetwork::sample());
+    r.d.set_services(Services { wifi: fake.clone(), ..Services::default() });
+    let wired = NetworkStatus { kind: ConnectionKind::Wired, internet: true, wifi_adapter: true, ..Default::default() };
+    let watcher = |status: &NetworkStatus| {
+        Incoming::JobDone(JobDone {
+            messages: vec![DaemonMessage::Network { status: status.clone() }],
+            ..Default::default()
+        })
+    };
+    let networks = |m: &[DaemonMessage]| m.iter().filter(|x| matches!(x, DaemonMessage::Network { .. })).count();
+
+    // Before the watcher's first look, `ready` sends no guess.
+    assert!(r.d.network().is_none());
+    r.d.handle(watcher(&wired), r.now);
+    r.d.handle(watcher(&wired), r.now);
+    assert_eq!(networks(&r.drain()), 1, "the same status is sent once");
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    assert!(r.drain().contains(&DaemonMessage::Network { status: wired.clone() }), "ready carries the status");
+    assert_eq!(r.ctl(CtlRequest::Status).status.unwrap().network, wired);
+
+    // Scan, then join a new secured network with its password.
+    r.ui(UiMessage::Wifi(WifiRequest::Scan));
+    let m = r.drain();
+    assert!(matches!(&m[0], DaemonMessage::WifiNetworks { networks } if networks[0].ssid == "Home-5G"));
+    r.ui(UiMessage::Wifi(WifiRequest::Connect { ssid: "Upstairs".into(), password: Some("correct horse".into()) }));
+    let m = r.drain();
+    assert!(m.contains(&DaemonMessage::WifiResult { ok: true, message: "Connected to Upstairs.".into() }), "{m:?}");
+    assert!(
+        fake.calls().contains(&NetCall::Connect { ssid: "Upstairs".into(), password: Some("correct horse".into()) })
+    );
+
+    // Off the cable: the job's own status reaches the UI and `launcherctl status`.
+    fake.with(|n| n.status.kind = ConnectionKind::None);
+    r.ui(UiMessage::Wifi(WifiRequest::Connect { ssid: "Home-5G".into(), password: None }));
+    let status = r.ctl(CtlRequest::Status).status.unwrap().network;
+    assert_eq!((status.kind, status.ssid.as_deref()), (ConnectionKind::Wifi, Some("Home-5G")));
+    let m = r.drain();
+    assert_eq!(networks(&m), 1);
+    r.ui(UiMessage::Wifi(WifiRequest::Forget { ssid: "Nowhere".into() }));
+    assert!(matches!(r.drain().last(), Some(DaemonMessage::WifiResult { ok: false, .. })));
+}
+
 #[test]
 fn setup_self_test_opens_and_comes_back() {
     let mut r = Rig::new("selftest", &[program("game", FullscreenMode::Auto)], &[]);

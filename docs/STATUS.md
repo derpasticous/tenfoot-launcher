@@ -43,9 +43,21 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
 - **Next:** wire the screens to the new core hooks (Home in setup opens the step list, text fields,
   input capture, in-screen notices), then Wave 3 (review), then Wave 4 (installer, retire Tauri, move
   the shell JSON out of `launcher/ui`).
+- **Network status and Wi-Fi (owner's request, 7 December 2026):** additive protocol messages
+  (`network`, `wifi`, `wifiNetworks`, `wifiResult`, `DaemonStatus.network`; contracts §4 and §8).
+  - In the daemon: `NetworkControl` with a fake and a Windows version (GetAdaptersAddresses, NLM,
+    and the WLAN API loaded at run time). A poll every 5 s sends `network` only on a change. Wi-Fi
+    work runs as background jobs. `launcherctl network status` and `wifi scan`.
+  - In the UI: the home chips are buttons that show the cable, Wi-Fi bars or offline icon and open
+    the network screen, which Settings also lists. The core's shared on-screen keyboard
+    (`Ctx::request_text`) takes the password; Forget asks for the settings code when one is set.
+  - On this laptop, reading the status and a scan were tried (the radio is off: a plain message);
+    joining is tested only on the fake.
+  - **Needs device test:** the status on the Wyse (cable and Wi-Fi), a scan, joining a WPA2 network,
+    a wrong password, rejoining after a restart, forgetting, a Tiny10 without the WLAN service (one
+    MISSING line, no Wi-Fi list), the keyboard with the family's remote, and the chip at 1.5× from
+    across the room.
 - **Open:**
-  - The network chip always shows "online": the protocol has no network status (React hard-codes it
-    too). Needs an additive message: a contract decision.
   - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) ship in the release build (focus walk).
 - **Needs device test:** all of it.
 

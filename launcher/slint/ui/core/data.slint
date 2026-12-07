@@ -63,7 +63,15 @@ export global HomeData {
     in property <string> time;
     in property <string> period;
     in property <string> date;
+    // The internet works (the daemon's `network` message; true until it says).
     in property <bool> online: true;
+    // The network chip (src/data.rs `network_chip`): the words on it ("" when
+    // all is well, "No internet", "Not connected"), what a screen reader says
+    // ("Network: connected by cable"), and whether it takes the warning colour.
+    // `network-icon` below is the cable, the Wi-Fi bars or the struck-through fan.
+    in property <string> network-text;
+    in property <string> network-label: "Network";
+    in property <bool> network-warning;
     in property <bool> usb;
     // Weather; `has-weather` is false until the first answer.
     in property <bool> has-weather;

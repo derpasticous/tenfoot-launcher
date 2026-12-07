@@ -3,5 +3,6 @@
 
 pub mod focus;
 pub mod input;
+pub mod keyboard;
 pub mod navigation;
 pub mod walk;

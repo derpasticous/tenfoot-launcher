@@ -10,12 +10,15 @@
 pub mod big_clear;
 pub mod icons;
 pub mod living_room;
+pub mod network;
 pub mod settings;
 pub mod setup;
 pub mod themes;
 
 use launcher_core::protocol::{Action, DaemonMessage, SetupRequest, UiMessage};
 use launcher_core::weather::UiWeather;
+
+pub use crate::core::keyboard::{TextMode, TextRequest};
 
 use crate::AppWindow;
 use crate::data::{Row, Tile, TileAction};
@@ -40,6 +43,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
+    ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
 ];
 
 /// What `Screen::text` receives for Backspace in a text field.
@@ -68,6 +72,8 @@ pub struct Shared {
     /// Offline mode (`--sample`, tests, screenshots): no daemon, sample data.
     pub offline: bool,
     pub safe_theme: bool,
+    /// The daemon's last `network` message (`None` until the first).
+    pub network: Option<launcher_core::protocol::NetworkStatus>,
 }
 
 impl Shared {
@@ -92,6 +98,8 @@ pub enum Command {
     Notice(String),
     /// Input capture on or off (see `Ctx::capture_input`).
     Capture(bool),
+    /// Text entry (see `Ctx::request_text`).
+    RequestText(TextRequest),
 }
 
 /// The core, as a screen sees it during one call.
@@ -163,6 +171,15 @@ impl Ctx<'_> {
         self.commands.push(Command::Capture(on));
     }
 
+    /// Asks for text (a password, a town, an address). The core decides how
+    /// it is typed (today Tenfoot's on-screen keyboard; see
+    /// `core::keyboard::choice`) and gives it back through
+    /// `Screen::text_entered` with the request's `key`. A screen never shows
+    /// a keyboard itself.
+    pub fn request_text(&mut self, request: TextRequest) {
+        self.commands.push(Command::RequestText(request));
+    }
+
     /// What choosing a tile does (core/actions.ts): an app tile asks the
     /// daemon to start it; an action tile opens a screen.
     pub fn open_tile(&mut self, tile: &Tile) {
@@ -222,6 +239,10 @@ pub trait Screen {
     /// While a `TextField` (ui/core/focus.slint) is focused, Space arrives here
     /// as " " and Backspace as [`BACKSPACE`] (not as OK and Back).
     fn text(&mut self, _ctx: &mut Ctx, _text: &str) {}
+
+    /// The answer to `Ctx::request_text` with this `key`: `done` after Done,
+    /// false after Back (or Home), which keeps what was typed so far.
+    fn text_entered(&mut self, _ctx: &mut Ctx, _key: &str, _text: &str, _done: bool) {}
 
     /// Every message from the daemon, whether or not the screen is on top.
     fn message(&mut self, _ctx: &mut Ctx, _message: &DaemonMessage) {}

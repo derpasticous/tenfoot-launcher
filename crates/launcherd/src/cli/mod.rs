@@ -8,6 +8,7 @@
 //! | `theme.rs` | `theme set/reset/export/import/shell` | theme agent |
 //! | `session.rs` | `autolaunch …`, `shell on/off/status/check` | autolaunch-and-shell agent |
 //! | `daemon.rs` | `status`, `inject`, `launch`, `weather set`, `doctor` | app-shell agent |
+//! | `network.rs` | `network status`, `wifi scan` (read only) | network agent (slint-rebuild) |
 //!
 //! Every group exposes `HELP` and `run(args) -> Result<(), String>`; an error
 //! is printed in plain words and the exit code is 1.
@@ -15,6 +16,7 @@
 mod apps;
 mod daemon;
 mod icons;
+mod network;
 mod session;
 mod theme;
 
@@ -32,6 +34,8 @@ const GROUPS: &[(&str, Run, &str)] = &[
     ("launch", daemon::run_launch, daemon::LAUNCH_HELP),
     ("weather", daemon::run_weather, daemon::WEATHER_HELP),
     ("doctor", daemon::run_doctor, daemon::DOCTOR_HELP),
+    ("network", network::run_network, network::NETWORK_HELP),
+    ("wifi", network::run_wifi, network::WIFI_HELP),
 ];
 
 pub fn usage() -> String {

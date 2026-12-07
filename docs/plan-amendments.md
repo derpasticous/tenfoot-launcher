@@ -678,3 +678,14 @@ and better than "just use Waydroid plus an Android TV launcher". What carries th
   (`input.json`), without redoing setup.
 - **Native and light:** one Rust program, about a tenth of WebView2's memory, no Android layer; real
   browsers with one profile per app; Home always wins (the daemon owns windows).
+## Network status and Wi-Fi screen (owner's request, 7 December 2026)
+
+The home chips show how the TV is connected (cable, Wi-Fi with signal bars, or not connected, in the warning
+colour when there is no internet). The chip is a button that opens a network screen, which Settings also
+lists. The screen shows the connection, lists the Wi-Fi networks strongest first with a lock on secured ones,
+scans again on request, joins a network (the password is typed on the core's on-screen keyboard), and
+forgets a saved one. Opening the screen and joining need no code, because joining Wi-Fi is everyday use, but
+Forget asks for the settings code when one is set. A TV without Wi-Fi says so plainly. Only the daemon
+touches the network (rule 1): additive messages `network`, `wifi`, `wifiNetworks` and `wifiResult`
+(contracts §4 and §8), a `NetworkControl` trait with a Windows version, and a status poll every 5 seconds
+that sends a message only when something changes. Disconnecting is in the protocol but has no button yet.

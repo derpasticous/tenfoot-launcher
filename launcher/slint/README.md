@@ -87,6 +87,37 @@ The contract test and the screenshots then cover every view in `views` automatic
   takes Back (the most deeply nested runs first), `notice(text)`, `open_tile`.
 - Home always goes to the home screen's first item; a screen cannot stop it.
 
+### Asking for text (the on-screen keyboard)
+
+A screen never shows a keyboard itself. It asks the core:
+
+```rust
+ctx.request_text(TextRequest {
+    key: "password".into(),            // given back, so one screen can ask for several fields
+    mode: TextMode::Password,          // Text | Password (dots, with Show/Hide) | Address
+    title: format!("Password for {ssid}"),
+    initial: self.typed_before.clone(), // the field starts with this
+});
+```
+
+and gets the answer in `Screen::text_entered(ctx, key, text, done)`: `done` is true after Done,
+false after Back or Home, which keep what was typed so far (store it and pass it as `initial` next
+time). After `text_entered` the focus returns to the item that was focused before, unless the screen
+calls `focus_item`.
+
+- `core::keyboard::choice()` is the one place that decides which keyboard opens. Today it is always
+  Tenfoot's keyboard (`src/core/keyboard.rs`, drawn by `ui/core/keyboard.slint`). The TODO there
+  names the future config field `onScreenKeyboard: tenfoot | system | off`; "system" and "off" are
+  not built yet (with "off", a real keyboard types into a focused `TextField`).
+- The keyboard: QWERTY with digits, Shift (one letter) and Caps (sticks), a symbols page with every
+  ASCII punctuation mark, Space, Delete, Clear, Done, Show/Hide for passwords, and a hidden slot for a
+  microphone key (`VOICE_KEY`). The arrows wrap. The focus comes back to the last key used. A
+  real keyboard types into it too. Back closes it and keeps the text; Home closes it and goes home.
+  The keys use the core's focus ring (`Focusable`); while it is open only its keys take the focus.
+- `tests/keyboard.rs` drives it like the remote (every key reachable, every printable character,
+  bursts of presses, Back and Home); the contract test visits it as the network screen's
+  "password" view.
+
 ## Running
 
 ```
@@ -108,6 +139,8 @@ Flags: `--sample`, `--setup`, `--safe-theme`, `--shell <id>`, `--skin <folder|sk
 cargo test -p tenfoot-ui                                    # unit tests and the contract test
 cargo test -p tenfoot-ui --test contract                    # the contract test alone
 cargo test -p tenfoot-ui --test behaviour                   # launching, returning, adding an app (with the real daemon's handlers)
+cargo test -p tenfoot-ui --test keyboard                    # the on-screen keyboard, driven like the remote
+cargo test -p tenfoot-ui --test network                     # the network chip and screen on sample networks
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint
