@@ -4,14 +4,12 @@
 // writes a file (CLAUDE.md rule 1).
 
 import { useEffect, useState } from "react";
-import { useDisplay } from "../../core/data/hooks";
-import { stores } from "../../core/data/store";
-import type { DisplaySettings } from "../../core/data/types";
+import { useDisplay, useWeather } from "../../core/data/hooks";
 import { link } from "../../core/link";
-import type { AppEntry, AutolaunchStatus, CheckItem, FullscreenMode, ShellModeStatus } from "../../core/protocol";
+import type { AppEntry, AutolaunchStatus, CheckItem, FullscreenMode, Place, ShellModeStatus, TemperatureUnit } from "../../core/protocol";
 import { loadApps } from "../../core/tauriLink";
-import { ChoiceRow, Panel, SettingsButton, Switch, type Choice } from "./controls";
-import { SHELL_MODE_AFTER_DAYS, TEXT_SIZES, daysOfUse, saveDisplayPrefs } from "./prefs";
+import { ChoiceRow, Panel, SettingsButton, Switch, useSettingsItem, type Choice } from "./controls";
+import { SHELL_MODE_AFTER_DAYS, TEXT_SIZES, daysOfUse } from "./prefs";
 import "./settings.css";
 
 /** The daemon's latest answers about start-up and shell mode, kept while settings is open. */
@@ -49,6 +47,7 @@ export function GeneralSection() {
       {asking && shellPanel}
       <StartupPanel status={autolaunch} />
       <DisplayPanel />
+      <WeatherPanel />
       <FullscreenPanel />
       {!asking && shellPanel}
     </div>
@@ -88,14 +87,93 @@ function StartupPanel({ status }: { status: AutolaunchStatus | null }) {
   );
 }
 
+const UNITS: readonly Choice<TemperatureUnit>[] = [
+  { value: "celsius", label: "°C" },
+  { value: "fahrenheit", label: "°F" },
+];
+
+/** The weather card's place and unit (`weather` requests; places come back as `weatherPlaces`). */
+function WeatherPanel() {
+  const weather = useWeather();
+  const [unit, setUnit] = useState<TemperatureUnit>(weather?.unit === "C" ? "celsius" : "fahrenheit");
+  const [name, setName] = useState("");
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const field = useSettingsItem("general-weather-name", () => {});
+
+  useEffect(
+    () =>
+      link().onMessage((m) => {
+        if (m.type === "weatherPlaces") {
+          setPlaces(m.places);
+          setStatus(m.places.length ? "Choose your place." : "No place with that name was found.");
+        }
+      }),
+    [],
+  );
+
+  const search = () => {
+    if (!name.trim()) {
+      setStatus("Type the name of a town first.");
+      return;
+    }
+    setStatus("Looking…");
+    link().send({ type: "weather", action: "search", name: name.trim() });
+  };
+  const choose = (place: Place) => {
+    link().send({ type: "weather", action: "set", place });
+    setPlaces(null);
+    setStatus(`The weather is now for ${place.name}.`);
+  };
+
+  return (
+    <Panel title="Weather">
+      <p className="settings-hint">{weather ? `Now showing: ${weather.place}` : "No place chosen yet."}</p>
+      <ChoiceRow
+        id="general-unit"
+        label="Temperature"
+        choices={UNITS}
+        value={unit}
+        onChange={(next) => {
+          setUnit(next);
+          link().send({ type: "weather", action: "unit", unit: next });
+        }}
+      />
+      <label className="settings-choice-label" htmlFor="general-weather-name">
+        Town or city
+      </label>
+      <input
+        id="general-weather-name"
+        className="settings-input"
+        ref={field.ref}
+        {...field.props}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <SettingsButton id="general-weather-find" label="Find this place" onSelect={search} />
+      <output className="settings-hint" aria-live="polite">
+        {status ?? ""}
+      </output>
+      {places?.map((p, i) => (
+        <SettingsButton
+          key={`${p.name}-${p.latitude}-${p.longitude}`}
+          id={`general-weather-place-${i}`}
+          label={p.name}
+          hint={[p.region, p.country].filter(Boolean).join(", ")}
+          onSelect={() => choose(p)}
+        />
+      ))}
+    </Panel>
+  );
+}
+
 function DisplayPanel() {
   const display = useDisplay();
-  // From the store, not from useDisplay(), which adds the skin's part of the text size.
-  const update = (change: Partial<DisplaySettings>) => {
-    const next = { ...stores.display.get(), ...change };
-    stores.display.set(next);
-    saveDisplayPrefs({ reduceMotion: next.reduceMotion, textScale: next.textScale });
-  };
+  // The daemon saves it in config.json and answers with `display`, which App puts on screen.
+  const update = (change: { textScale?: number; reduceMotion?: boolean; lite?: boolean }) =>
+    link().send({ type: "display", ...change });
   return (
     <Panel title="Screen">
       <ChoiceRow
@@ -112,7 +190,6 @@ function DisplayPanel() {
         on={display.lite}
         onChange={(lite) => {
           update({ lite });
-          link().send({ type: "theme", action: "lite", on: lite });
         }}
       />
       <Switch

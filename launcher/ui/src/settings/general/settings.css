@@ -249,3 +249,16 @@
 .settings-section-header .settings-button {
   min-width: 0;
 }
+
+/* A text field (the weather place): typed with a keyboard, reached with the remote. */
+.settings-input {
+  align-self: flex-start;
+  min-width: 40%;
+  box-sizing: border-box;
+  padding: var(--space-m) var(--space-l);
+  border: var(--hairline) solid var(--color-text-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-label) / var(--line-height) var(--font-body);
+}

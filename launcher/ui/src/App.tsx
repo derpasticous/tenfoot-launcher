@@ -78,6 +78,7 @@ export function App() {
       if (m.type === "state") stores.session.set(m.state);
       if (m.type === "input") dispatchAction(m.action);
       if (m.type === "launchFailed") stores.notice.set(m.message);
+      if (m.type === "display") stores.display.set({ textScale: m.textScale, reduceMotion: m.reduceMotion, lite: m.lite });
       if (m.type === "adminMenu") screen.set("settings");
       if (m.type === "configChanged" && inTauri) {
         void loadHomeIntoStores().then((home) => {

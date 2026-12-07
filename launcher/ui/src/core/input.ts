@@ -32,10 +32,9 @@ const KEYS: Record<string, Action> = {
 let remapped = new Set<number>();
 
 /**
- * For the daemon bridge: the keys input.json remaps (Windows VK codes, which
- * WebView2 reports as KeyboardEvent.keyCode).
- * TODO(protocol): the source is a daemon message carrying input.json's
- * keyboard entries; until it exists nothing calls this and no key is skipped.
+ * For the daemon bridge (`inputMap` message, core/tauriLink.ts): the keys
+ * input.json remaps, as Windows VK codes, which WebView2 reports as
+ * KeyboardEvent.keyCode.
  */
 export function setRemappedKeys(vks: readonly number[]): void {
   remapped = new Set(vks);

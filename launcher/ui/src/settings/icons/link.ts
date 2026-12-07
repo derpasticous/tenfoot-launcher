@@ -1,68 +1,18 @@
 // The settings screen's icon messages (feature A). The UI only asks; the
 // daemon reads disks, downloads and writes app files (CLAUDE.md rule 1).
-//
-// PROPOSED PROTOCOL ADDITION (docs/contracts.md §4 is frozen; the lead adds it):
-//   UI -> daemon   { type: "icons", ...IconsRequest }
+//   UI -> daemon   { type: "icons", request: IconsRequest }
 //   daemon -> UI   { type: "icons", reply: IconsReply }
-// Rust mirror and handler: crates/core/src/icons/requests.rs. Until the lead
-// adds the message to core/protocol.ts, this file talks to the daemon link with
-// a cast, and the browser preview uses the mock below.
+// Types are core/protocol.ts's (mirror of crates/core/src/icons/requests.rs);
+// the browser preview uses the mock below.
 
 import { link } from "../../core/link";
-import type { DaemonMessage, IconSource, UiMessage } from "../../core/protocol";
+import type { Crop, FolderEntry, IconColors, IconsReply, IconsRequest, TileBackground } from "../../core/protocol";
 import { bundledUrl } from "./bundled";
 import { readToken } from "./contrast";
 
-export type IconPick =
-  | { from: "bundled"; name: string }
-  /** A picture file (PNG, JPG, SVG, ICO) from a folder or USB stick. */
-  | { from: "file"; path: string }
-  /** A program (.exe) or shortcut whose own picture is used. */
-  | { from: "program"; path: string };
-
-export interface Crop {
-  mode: "fit" | "fill";
-  /** 1 to 4. */
-  zoom: number;
-  /** The point of the picture kept in the middle, 0 to 1. */
-  centerX: number;
-  centerY: number;
-}
+export type { BrowseWant, Crop, IconPick, IconsReply, IconsRequest, TileBackground } from "../../core/protocol";
 
 export const DEFAULT_CROP: Crop = { mode: "fit", zoom: 1, centerX: 0.5, centerY: 0.5 };
-
-export type TileBackground = { mode: "auto" } | { mode: "color"; color: string };
-export type BrowseWant = "picture" | "program";
-
-export type IconsRequest =
-  | { action: "describe"; appId: string }
-  | { action: "browse"; path?: string; want: BrowseWant }
-  | { action: "preview"; appId: string; pick: IconPick; crop: Crop }
-  | { action: "set"; appId: string; pick: IconPick; crop: Crop }
-  | { action: "reset"; appId: string }
-  | { action: "refresh"; appId?: string }
-  | { action: "background"; appId: string; background: TileBackground };
-
-export interface Colors {
-  background: string;
-  foreground: string;
-}
-
-export type EntryKind = "drive" | "usb" | "folder" | "picture" | "program";
-
-export interface FolderEntry {
-  name: string;
-  path: string;
-  kind: EntryKind;
-}
-
-export type IconsReply =
-  | { kind: "tile"; appId: string; source: IconSource; background: TileBackground; autoColors: Colors }
-  /** `parent` null: this is the list of places; "" means "back to the list of places". */
-  | { kind: "folder"; path: string | null; parent: string | null; entries: FolderEntry[]; more: boolean }
-  | { kind: "preview"; appId: string; image: string; colors: Colors }
-  | { kind: "done"; appId: string | null; message: string }
-  | { kind: "failed"; appId: string | null; message: string };
 
 export interface IconsLink {
   send(request: IconsRequest): void;
@@ -73,12 +23,11 @@ export interface IconsLink {
 export function createDaemonIconsLink(): IconsLink {
   return {
     send(request) {
-      link().send({ type: "icons", ...request } as unknown as UiMessage);
+      link().send({ type: "icons", request });
     },
     onReply(listener) {
-      return link().onMessage((m: DaemonMessage) => {
-        const message = m as unknown as { type: string; reply?: IconsReply };
-        if (message.type === "icons" && message.reply) listener(message.reply);
+      return link().onMessage((m) => {
+        if (m.type === "icons") listener(m.reply);
       });
     },
   };
@@ -96,7 +45,7 @@ export function createMockIconsLink(): IconsLink {
   const backgrounds = new Map<string, TileBackground>();
   const custom = new Set<string>();
   const reply = (r: IconsReply) => queueMicrotask(() => listeners.forEach((l) => l(r)));
-  const autoColors = (): Colors => ({
+  const autoColors = (): IconColors => ({
     background: readToken(["--sample-tile-2", "--color-surface-strong"]) ?? "",
     foreground: readToken(["--color-text"]) ?? "",
   });

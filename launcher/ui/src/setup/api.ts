@@ -5,9 +5,16 @@
 
 import { stores } from "../core/data/store";
 import { link } from "../core/link";
-import type { AppEntry, AutolaunchRequest, AutolaunchStatus, DaemonMessage, UiMessage } from "../core/protocol";
 import { createMockSetupApi } from "./mock";
-import type { SetupDaemonMessage, SetupEvent, SetupRequest, SetupResults, SetupUiMessage } from "./protocol";
+import type {
+  AppEntry,
+  AutolaunchRequest,
+  AutolaunchStatus,
+  DaemonMessage,
+  SetupEvent,
+  SetupRequest,
+  SetupResults,
+} from "../core/protocol";
 
 export type SetupKind = SetupRequest["kind"];
 export type RequestOf<K extends SetupKind> = Extract<SetupRequest, { kind: K }>;
@@ -35,18 +42,14 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /** Signing in can take a while; after this the wizard stops waiting. */
 const OPEN_APP_TIMEOUT_MS = 30 * 60_000;
 
-/**
- * The real adapter over the daemon link. The setup messages are not in the
- * frozen protocol yet (see protocol.ts), hence the two casts at the boundary.
- */
+/** The real adapter over the daemon link (`setup` / `setupReply` / `setupEvent`). */
 export function createLinkSetupApi(): SetupApi {
   const daemon = link();
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   const listeners = new Set<(e: SetupEvent) => void>();
   let nextId = 1;
 
-  daemon.onMessage((raw) => {
-    const m = raw as unknown as SetupDaemonMessage;
+  daemon.onMessage((m) => {
     if (m.type === "setupEvent") for (const l of listeners) l(m.event);
     if (m.type === "setupReply") {
       const p = pending.get(m.id);
@@ -60,7 +63,6 @@ export function createLinkSetupApi(): SetupApi {
   return {
     call(request) {
       const id = nextId++;
-      const message: SetupUiMessage = { type: "setup", id, request };
       return new Promise((resolve, reject) => {
         const timer = window.setTimeout(() => {
           if (pending.delete(id)) reject(new Error("Tenfoot's helper did not answer."));
@@ -68,6 +70,7 @@ export function createLinkSetupApi(): SetupApi {
         pending.set(id, {
           resolve: (v) => {
             window.clearTimeout(timer);
+            // The daemon answers each request kind with that kind's result (SetupResults).
             resolve(v as never);
           },
           reject: (e) => {
@@ -75,7 +78,7 @@ export function createLinkSetupApi(): SetupApi {
             reject(e);
           },
         });
-        daemon.send(message as unknown as UiMessage);
+        daemon.send({ type: "setup", id, request });
       });
     },
     onEvent(listener) {

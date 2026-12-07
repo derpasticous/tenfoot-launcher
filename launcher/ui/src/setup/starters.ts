@@ -4,8 +4,7 @@
 // window mode and the YouTube H.264 method are left to the defaults the
 // Phase 0 trials choose (docs/contracts.md §5).
 
-import type { AppEntry } from "../core/protocol";
-import type { JellyfinServer } from "./protocol";
+import type { AppEntry, JellyfinServer } from "../core/protocol";
 
 /** A program the system check installs (its path becomes launch.command). */
 export type ProgramComponent = "vacuumTube" | "backWhenTv";

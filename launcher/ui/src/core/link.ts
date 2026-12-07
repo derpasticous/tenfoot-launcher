@@ -2,6 +2,7 @@
 // (built in Wave 2 by the app-shell agent); in a plain browser (npm run shots,
 // development) it is a mock that answers like a daemon and records what was sent.
 
+import { stores } from "./data/store";
 import type { DaemonMessage, UiMessage } from "./protocol";
 
 export interface DaemonLink {
@@ -30,6 +31,25 @@ export function createMockLink(): DaemonLink {
       if (message.type === "ready") emit({ type: "state", state: { name: "home" } });
       if (message.type === "launch") emit({ type: "state", state: { name: "launching", appId: message.appId } });
       if (message.type === "home") emit({ type: "state", state: { name: "home" } });
+      if (message.type === "running") emit({ type: "running", appIds: [], background: [] });
+      if (message.type === "weather" && message.action === "search") {
+        emit({
+          type: "weatherPlaces",
+          places: [
+            { name: message.name, region: "Sample region", country: "US", latitude: 40, longitude: -83 },
+            { name: message.name, region: "Other region", country: "GB", latitude: 52, longitude: -1 },
+          ],
+        });
+      }
+      if (message.type === "display") {
+        const now = stores.display.get();
+        emit({
+          type: "display",
+          textScale: message.textScale ?? now.textScale,
+          reduceMotion: message.reduceMotion ?? now.reduceMotion,
+          lite: message.lite ?? now.lite,
+        });
+      }
     },
     onMessage(listener) {
       listeners.add(listener);
