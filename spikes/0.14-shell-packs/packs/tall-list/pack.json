@@ -1,0 +1,17 @@
+{
+    "api": 1,
+    "name": "Tall List",
+    "author": "Tenfoot contributors",
+    "licence": "Same licence as Tenfoot",
+    "version": "0.1.0",
+    "description": "A tall menu of big words; the focused word's apps slide out beside it over a backdrop that changes with the row.",
+    "component": "Home",
+    "settings": [
+        { "id": "accent", "label": "Marker colour", "type": "color", "default": "#f2c14e" },
+        { "id": "menu-width", "label": "Menu width", "type": "number", "unit": "rem", "default": 34, "min": 24, "max": 44 },
+        { "id": "backdrop-dim", "label": "Darken the picture", "type": "number", "unit": "percent", "default": 35, "min": 0, "max": 80 }
+    ],
+    "slots": [
+        { "id": "corner", "label": "Top right corner", "accepts": ["clock", "weather"], "default": "clock" }
+    ]
+}

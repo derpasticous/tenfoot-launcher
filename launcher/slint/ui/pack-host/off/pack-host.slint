@@ -1,0 +1,9 @@
+// The default build has no shell packs (spike 0.14): an empty stand-in, so
+// app.slint is the same file in both builds. The `shell-packs` build compiles
+// ui/pack-host/on/pack-host.slint instead (build.rs).
+
+export global PackHostData {
+    in property <bool> available: false;
+}
+
+export component PackHost { }

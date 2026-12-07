@@ -76,7 +76,19 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - A setup Look card is 1193 px tall at 2× text in Lite.
   - The focus style: the owner's pick is pending (C, the accent ring, is recommended); it is on branch
     `worktree-agent-a26c268d94527aaf0`.
-  - The shell-pack spike (`spikes/0.14-shell-packs/`) is still running.
+- **Shell packs (spike 0.14, merged behind the `shell-packs` feature; `spikes/0.14-shell-packs/RESULTS.md`):**
+  - A pack is `.slint` code loaded at run time (`--shell-pack <folder>`, about 10–25 ms to compile). The
+    focus, Home, Back, the overlays and Lite mode keep working. `--check-pack` passes the two sample
+    packs and refuses all 12 bad ones.
+  - On the laptop the feature adds 4.5 MB to the exe and about 15 MB of memory while a pack is shown.
+  - Next, before any shell is built as a pack:
+    - the core draws the focus ring for packs;
+    - a frame-time check;
+    - a fall-back to the built-in shell at run time;
+    - a timeout and memory cap for the check.
+  - The pack's Living Room was ported before the network button and Glide/Fade; port it again.
+  - Packs can't use `Glide`/`Fade` yet (`@tenfoot` must export them).
+  - Needs device test: memory, start time and frame time on the Wyse.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

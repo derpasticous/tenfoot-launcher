@@ -8,12 +8,17 @@
 //! tenfoot [--setup] [--safe-theme] [--sample] [--shell living-room|big-clear]
 //!         [--skin <skin.json | theme code file>] [--text 1.5] [--lite] [--reduce-motion]
 //!         [--size 1920x1080]
+//!         [--shell-pack <folder>] [--pack-set <id>=<value>] [--check-pack <folder>]   (feature shell-packs)
 //!
 //!   --setup        open the setup wizard (launcherd --setup passes it on)
 //!   --safe-theme   the default shell with its own look, always on the
 //!                  software renderer, even in a femtovg build (launcherd adds
 //!                  it after three failed starts in a row)
 //!   --sample       offline mode: the sample data, no daemon (screens, demos)
+//!   --shell-pack   a shell pack folder as the home screen (spike 0.14); a pack
+//!                  that does not load is reported and the built-in shell used
+//!   --pack-set     a pack setting or widget slot, e.g. tile-width=14 (repeatable)
+//!   --check-pack   run the pack self-check headless, print it, exit 0 or 1
 //!
 //! Environment:
 //!   TV_LAUNCHER_WINDOWED  a 1280x720 window instead of full screen (laptop checks)
@@ -42,12 +47,22 @@ const WINDOWED_SIZE: (u32, u32) = (1280, 720);
 struct Args {
     options: Options,
     size: Option<(u32, u32)>,
+    packs: PackArgs,
+}
+
+/// Spike 0.14's flags (they do nothing without the `shell-packs` feature).
+#[derive(Default)]
+struct PackArgs {
+    shell_pack: Option<PathBuf>,
+    check_pack: Option<PathBuf>,
+    settings: Vec<(String, String)>,
 }
 
 fn args() -> Result<Args, String> {
     let mut o = Options { manage_window: true, ..Options::default() };
     let mut size = None;
     let mut display = Display::default();
+    let mut packs = PackArgs::default();
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         let mut value = || it.next().ok_or_else(|| format!("{arg} needs a value"));
@@ -58,6 +73,13 @@ fn args() -> Result<Args, String> {
             "--shell" => o.shell = Some(value()?),
             "--skin" => o.skin = Some(PathBuf::from(value()?)),
             "--text" => display.text_scale = value()?.parse().map_err(|_| "--text takes a number such as 1.5")?,
+            "--shell-pack" => packs.shell_pack = Some(PathBuf::from(value()?)),
+            "--check-pack" => packs.check_pack = Some(PathBuf::from(value()?)),
+            "--pack-set" => {
+                let v = value()?;
+                let (k, val) = v.split_once('=').ok_or("--pack-set takes id=value")?;
+                packs.settings.push((k.to_string(), val.to_string()));
+            }
             "--lite" => display.lite = true,
             "--reduce-motion" => display.reduce_motion = true,
             "--size" => {
@@ -69,7 +91,7 @@ fn args() -> Result<Args, String> {
         }
     }
     o.display = display;
-    Ok(Args { options: o, size })
+    Ok(Args { options: o, size, packs })
 }
 
 /// Every program checks what it needs at start and says how to fix it.
@@ -106,7 +128,7 @@ fn log_panics() {
 fn main() {
     platform::attach_parent_console();
     log_panics();
-    let Args { options, size } = match args() {
+    let Args { mut options, size, packs } = match args() {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");
@@ -114,11 +136,55 @@ fn main() {
         }
     };
     startup_checks(&options);
+    use_shell_pack(&mut options, packs);
     if let Err(e) = run(options, size) {
         println!(
             "MISSING: a window for the home screen ({e})  How to fix: check the graphics driver, or try SLINT_BACKEND=winit-software"
         );
         std::process::exit(1);
+    }
+}
+
+/// Spike 0.14: `--check-pack` checks a pack and exits; `--shell-pack` loads one
+/// as the home screen, or says why not and keeps the built-in shell.
+#[cfg(feature = "shell-packs")]
+fn use_shell_pack(options: &mut Options, packs: PackArgs) {
+    use tenfoot_ui::packs;
+    if let Some(folder) = packs.check_pack {
+        std::process::exit(if packs::check::run_headless(&folder) { 0 } else { 1 });
+    }
+    let Some(folder) = packs.shell_pack else { return };
+    let choices: packs::manifest::Choices = packs
+        .settings
+        .into_iter()
+        .map(|(k, v)| {
+            let value = serde_json::from_str(&v).unwrap_or(serde_json::Value::String(v));
+            (k, value)
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    match packs::load(&folder, &choices) {
+        Ok(pack) => {
+            println!(
+                "TIMING pack checked in {} ms, compiled in {} ms (load {} ms)",
+                pack.check_time.as_millis(),
+                pack.compile_time.as_millis(),
+                started.elapsed().as_millis()
+            );
+            for w in &pack.warnings {
+                println!("shell pack warning: {w}");
+            }
+            packs::activate(pack);
+            options.shell = Some(packs::SCREEN.into());
+        }
+        Err(problems) => println!("{}", packs::refused(&folder, &problems)),
+    }
+}
+
+#[cfg(not(feature = "shell-packs"))]
+fn use_shell_pack(_options: &mut Options, packs: PackArgs) {
+    if packs.shell_pack.is_some() || packs.check_pack.is_some() || !packs.settings.is_empty() {
+        println!("MISSING: shell packs in this build  How to fix: build with --features shell-packs");
     }
 }
 

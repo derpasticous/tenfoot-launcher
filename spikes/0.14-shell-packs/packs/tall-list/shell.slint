@@ -1,0 +1,236 @@
+// Tall List: an example shell pack (spike 0.14) that shares nothing with the
+// Living Room but the "@tenfoot" API. A tall menu of big words down the left
+// (one per row of apps, then Settings), the focused word's apps sliding out
+// beside it as large cards, and a full-screen backdrop that changes with the
+// row. Original art (backdrops/*.svg), bundled fonts only.
+//
+// Focus ids: "row-<r>" (a menu word; OK goes to its first app),
+// "tile-<r>-<c>" (an app card) and "open-settings".
+
+import { Tokens, Focusable, Label, HomeData, TileData, RowData, ShellApi } from "@tenfoot";
+import { TallTokens, PackSettings } from "tokens.slint";
+
+export { PackSettings }
+
+// One big word of the menu.
+component MenuEntry inherits Focusable {
+    in property <string> text;
+    // The row whose apps are showing (not focused): an accent bar marks it.
+    in property <bool> current;
+    radius: TallTokens.entry-radius;
+    Rectangle {
+        border-radius: TallTokens.entry-radius;
+        background: root.has-focus ? Tokens.color-text : transparent;
+        HorizontalLayout {
+            padding-left: TallTokens.entry-pad-x;
+            padding-right: TallTokens.entry-pad-x;
+            padding-top: TallTokens.entry-pad-y;
+            padding-bottom: TallTokens.entry-pad-y;
+            spacing: TallTokens.entry-pad-x / 2;
+            Rectangle {
+                width: TallTokens.bar-width;
+                border-radius: TallTokens.bar-width / 2;
+                background: PackSettings.accent;
+                opacity: root.current && !root.has-focus ? 1 : 0;
+            }
+
+            Label {
+                text: root.text;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+                color: root.has-focus ? Tokens.color-surface-strong : Tokens.color-text;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// An app as a wide card: its icon square, then its name.
+component AppCard inherits Focusable {
+    in property <TileData> data;
+    radius: Tokens.radius-card;
+    Rectangle {
+        min-height: TallTokens.card-height;
+        border-radius: Tokens.radius-card;
+        background: root.has-focus ? Tokens.color-surface : Tokens.color-surface-strong.with-alpha(TallTokens.card-alpha);
+        HorizontalLayout {
+            padding: TallTokens.card-pad;
+            spacing: TallTokens.card-pad * 1.5;
+            Rectangle {
+                width: TallTokens.card-icon;
+                height: TallTokens.card-icon;
+                y: (parent.height - self.height) / 2;
+                border-radius: Tokens.radius-tile;
+                background: root.data.face;
+                if root.data.kind == 0: Text {
+                    text: root.data.letters;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-strong;
+                    color: root.data.fg;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if root.data.kind == 1: Image {
+                    width: TallTokens.card-icon-art;
+                    height: TallTokens.card-icon-art;
+                    source: root.data.icon;
+                    colorize: root.data.fg;
+                }
+                if root.data.kind == 2: Image {
+                    width: TallTokens.card-icon-art;
+                    height: TallTokens.card-icon-art;
+                    source: root.data.icon;
+                }
+            }
+
+            Label {
+                text: root.data.name;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                vertical-alignment: center;
+            }
+
+            if root.data.running: Rectangle {
+                width: TallTokens.running-dot;
+                height: TallTokens.running-dot;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: TallTokens.running;
+                accessible-role: text;
+                accessible-label: "Open";
+            }
+        }
+    }
+}
+
+export component Home inherits Rectangle {
+    // The row whose apps show: the focused word or card, else the last one.
+    property <int> shown: ShellApi.focused-row >= 0 ? ShellApi.focused-row : ShellApi.last-row;
+    property <int> backdrop: Math.mod(max(0, shown), 3);
+    background: Tokens.color-background;
+
+    // ----- The backdrop: three pictures, cross-faded -----
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: TallTokens.dusk;
+        image-fit: cover;
+        opacity: root.backdrop == 0 ? 1 : 0;
+        visible: self.opacity > 0;
+        animate opacity { duration: Tokens.motion-screen; }
+    }
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: TallTokens.night;
+        image-fit: cover;
+        opacity: root.backdrop == 1 ? 1 : 0;
+        visible: self.opacity > 0;
+        animate opacity { duration: Tokens.motion-screen; }
+    }
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: TallTokens.dawn;
+        image-fit: cover;
+        opacity: root.backdrop == 2 ? 1 : 0;
+        visible: self.opacity > 0;
+        animate opacity { duration: Tokens.motion-screen; }
+    }
+
+    Rectangle {
+        background: Tokens.scrim-color.with-alpha(TallTokens.dim * Tokens.scrim-strength);
+    }
+
+    // ----- The menu -----
+    Rectangle {
+        x: 0;
+        width: TallTokens.menu-width;
+        height: parent.height;
+        background: Tokens.color-surface-strong.with-alpha(TallTokens.panel-alpha);
+        VerticalLayout {
+            padding-left: TallTokens.edge / 2;
+            padding-right: TallTokens.edge / 2;
+            padding-top: TallTokens.menu-top;
+            padding-bottom: TallTokens.edge;
+            spacing: TallTokens.menu-gap;
+            alignment: start;
+            for rd[r] in ShellApi.rows: MenuEntry {
+                fid: "row-" + r;
+                label: rd.title;
+                text: rd.title;
+                current: r == root.shown;
+            }
+            MenuEntry {
+                fid: "open-settings";
+                label: "Settings";
+                text: "Settings";
+            }
+        }
+    }
+
+    // ----- The focused row's apps, sliding out beside the menu -----
+    property <length> list-top: TallTokens.menu-top;
+    property <length> pitch: TallTokens.card-height + TallTokens.card-gap;
+    property <length> room: self.height - list-top - TallTokens.edge;
+    property <length> lift: max(0, (max(0, ShellApi.focused-col) + 1) * pitch - room);
+    for rd[r] in ShellApi.rows: Rectangle {
+        x: TallTokens.menu-width + TallTokens.sub-gap - (r == root.shown ? 0 : TallTokens.sub-slide);
+        y: root.list-top - root.lift;
+        width: TallTokens.sub-width;
+        height: cards.preferred-height;
+        opacity: r == root.shown ? 1 : 0;
+        visible: self.opacity > 0;
+        animate x, opacity { duration: Tokens.motion-screen; easing: ease-out; }
+        cards := VerticalLayout {
+            spacing: TallTokens.card-gap;
+            alignment: start;
+            for t[c] in rd.tiles: AppCard {
+                fid: "tile-" + r + "-" + c;
+                label: t.name;
+                data: t;
+            }
+        }
+    }
+
+    // ----- Top right: one widget slot (pack.json "corner") -----
+    VerticalLayout {
+        x: parent.width - self.width - TallTokens.edge;
+        y: TallTokens.edge / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        alignment: start;
+        if PackSettings.corner == "clock": Text {
+            text: HomeData.time + " " + HomeData.period;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            horizontal-alignment: right;
+        }
+        if PackSettings.corner == "clock": Text {
+            text: HomeData.date;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text;
+            horizontal-alignment: right;
+        }
+        if PackSettings.corner == "weather" && HomeData.has-weather: Text {
+            text: HomeData.temperature + "  " + HomeData.summary;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-title;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            horizontal-alignment: right;
+        }
+        if PackSettings.corner == "weather" && HomeData.has-weather: Text {
+            text: ShellApi.weather-credit;
+            font-size: Tokens.font-size-small;
+            color: Tokens.color-text-muted;
+            horizontal-alignment: right;
+        }
+    }
+}

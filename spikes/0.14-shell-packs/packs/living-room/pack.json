@@ -1,0 +1,18 @@
+{
+    "api": 1,
+    "name": "Living Room (pack)",
+    "author": "Tenfoot contributors",
+    "licence": "Same licence as Tenfoot",
+    "version": "0.1.0",
+    "description": "The default home screen, rebuilt as a shell pack: the time like a clock on the mantelpiece and your apps in floating docks.",
+    "component": "Home",
+    "settings": [
+        { "id": "tile-width", "label": "Tile width", "type": "number", "unit": "rem", "default": 17.6, "min": 12, "max": 24 },
+        { "id": "tile-height", "label": "Tile height", "type": "number", "unit": "rem", "default": 9.2, "min": 7, "max": 14 },
+        { "id": "dock-top", "label": "Space above the apps", "type": "number", "unit": "rem", "default": 26, "min": 18, "max": 34 },
+        { "id": "running", "label": "Colour of the 'open' dot", "type": "color", "default": "#8ef0b0" }
+    ],
+    "slots": [
+        { "id": "header-right", "label": "Top right, under the buttons", "accepts": ["weather"], "default": "weather" }
+    ]
+}

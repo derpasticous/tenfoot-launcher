@@ -1,0 +1,37 @@
+import { Tokens, Focusable, Label, ShellApi } from "@tenfoot";
+
+export component Home inherits Rectangle {
+    background: Tokens.color-background;
+    
+    content := Rectangle {
+        opacity: 0.3;
+        VerticalLayout {
+            padding: Tokens.space-xl;
+            spacing: Tokens.space-l;
+            alignment: start;
+            for rd[r] in ShellApi.rows: HorizontalLayout {
+                spacing: Tokens.space-m;
+                alignment: start;
+                for t[c] in rd.tiles: Focusable {
+                    fid: "tile-" + r + "-" + c;
+                    label: t.name;
+                    radius: Tokens.radius-tile;
+                    Rectangle {
+                        background: t.face;
+                        border-radius: Tokens.radius-tile;
+                        Label {
+                            text: t.name;
+                            color: t.fg;
+                        }
+                    }
+                }
+            }
+            Focusable {
+                fid: "open-settings";
+                label: "Settings";
+                Label { text: "Settings"; }
+            }
+        }
+    }
+    
+}

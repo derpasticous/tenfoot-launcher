@@ -1,0 +1,49 @@
+// Tenfoot's shell-pack API, draft 1 (spike 0.14; spikes/0.14-shell-packs/API.md).
+//
+// A shell pack imports everything it may use from "@tenfoot":
+//     import { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData, ShellApi } from "@tenfoot";
+// These are the core's own files (tokens, focus, widgets, data), compiled
+// again for the pack; the core copies its live values into them. The core's
+// `Focus` global is not exported: a pack cannot set the focus, choose an item
+// or press Home. It marks items with `Focusable` (which draws the core's ring)
+// and the core does the rest.
+//
+// Focus ids a pack uses (the core acts on them):
+// - "tile-<row>-<col>": the tile at ShellApi.rows[row].tiles[col]; OK opens it;
+// - "row-<row>": a row's entry in a menu; OK moves to its first tile;
+// - "open-settings": opens Settings. Every pack must show it (the self-check
+//   refuses a pack without it), so nobody is locked out of Settings.
+// Any other id can be focused but OK does nothing.
+
+import { Tokens } from "../tokens.slint";
+import { Focusable } from "../core/focus.slint";
+import { Label } from "../core/widgets.slint";
+import { HomeData, TileData, RowData, DayData } from "../core/data.slint";
+
+export { Tokens, Focusable, Label, HomeData, TileData, RowData, DayData }
+
+// What the core tells a pack beyond the shared data. Set by the core only.
+export global ShellApi {
+    // The API version this Tenfoot speaks (pack.json "api" must not be newer).
+    out property <int> api: 1;
+    // The rows as a home screen shows them: the Settings tile and empty rows
+    // left out; never empty ("Add an app" instead).
+    in property <[RowData]> rows;
+    // The focused item's id; for "tile-r-c" and "row-r" its row (else -1) and
+    // for a tile its column (else -1).
+    in property <string> focused;
+    in property <int> focused-row: -1;
+    in property <int> focused-col: -1;
+    // The last tile that had the focus (where to slide the rows back to).
+    in property <int> last-row: 0;
+    in property <int> last-col: 0;
+    // "Weather in Springfield", and the weather card's last line ("Last
+    // checked at 7:05 PM. " while stale, then the credit, which must show).
+    in property <string> weather-label: "Weather";
+    in property <string> weather-credit;
+    // The core shows notices itself; a pack may react to one (dim, move aside).
+    in property <string> notice;
+    // Safe theme mode (after failed starts the core uses a built-in shell, so
+    // a pack only sees false; here for completeness).
+    in property <bool> safe-theme;
+}

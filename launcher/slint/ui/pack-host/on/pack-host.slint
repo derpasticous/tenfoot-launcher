@@ -1,0 +1,18 @@
+// The `shell-packs` build (spike 0.14): a shell pack's component, compiled at
+// run time by slint-interpreter, shown in place of a built-in home screen.
+// The core's FocusScope, notice, "Opening ..." and on-screen Home button stay
+// around it in app.slint, so a pack can neither take a key nor cover them.
+
+export global PackHostData {
+    in property <bool> available: true;
+    // Set by src/packs/: builds the pack's component inside this window.
+    in property <component-factory> factory;
+}
+
+export component PackHost {
+    ComponentContainer {
+        width: parent.width;
+        height: parent.height;
+        component-factory: PackHostData.factory;
+    }
+}

@@ -1,0 +1,8 @@
+// The core's side of a shell pack (spike 0.14): only the root file the core
+// writes around a pack imports this ("@tenfoot-core"); packs may not. It
+// gives Rust the globals a pack's items talk to, so the core can copy its
+// values in and take the items' clicks, hovers and the wheel.
+
+import { Focus, Diagnostics } from "../core/focus.slint";
+
+export { Focus, Diagnostics }

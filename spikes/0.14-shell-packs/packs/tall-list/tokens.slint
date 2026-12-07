@@ -1,0 +1,39 @@
+// Tall List's own sizes and colours (the only file of the pack with literal
+// sizes and colours). Sizes in rem: 1 rem = 20 px at 1920 px.
+
+import { Tokens } from "@tenfoot";
+
+// The pack's settings and widget slot (pack.json); Tenfoot sets them.
+export global PackSettings {
+    in property <color> accent: #f2c14e;
+    in property <float> menu-width: 34;
+    in property <float> backdrop-dim: 35;
+    in property <string> corner: "clock";
+}
+
+export global TallTokens {
+    out property <length> edge: 4 * Tokens.rem;
+    out property <length> menu-width: PackSettings.menu-width * Tokens.rem;
+    out property <length> menu-top: 9 * Tokens.rem;
+    out property <length> menu-gap: 0.6 * Tokens.rem;
+    out property <length> entry-pad-x: 1.6 * Tokens.rem;
+    out property <length> entry-pad-y: 0.8 * Tokens.rem;
+    out property <length> entry-radius: 1.2 * Tokens.rem;
+    out property <length> bar-width: 0.5 * Tokens.rem;
+    out property <length> sub-gap: 3 * Tokens.rem;
+    out property <length> sub-width: 30 * Tokens.rem;
+    out property <length> sub-slide: 4 * Tokens.rem;
+    out property <length> card-height: 6 * Tokens.rem;
+    out property <length> card-gap: 1 * Tokens.rem;
+    out property <length> card-pad: 0.8 * Tokens.rem;
+    out property <length> card-icon: 4.4 * Tokens.rem;
+    out property <length> card-icon-art: 2.8 * Tokens.rem;
+    out property <length> running-dot: 0.8 * Tokens.rem;
+    out property <float> panel-alpha: 0.9;
+    out property <float> card-alpha: 0.94;
+    out property <float> dim: PackSettings.backdrop-dim / 100;
+    out property <color> running: #8ef0b0;
+    out property <image> dusk: @image-url("backdrops/dusk.png");
+    out property <image> night: @image-url("backdrops/night.png");
+    out property <image> dawn: @image-url("backdrops/dawn.png");
+}

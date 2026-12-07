@@ -29,6 +29,10 @@ path = "src/lib.rs"
 default = ["software"]
 software = ["slint/renderer-software"]
 femtovg = ["slint/renderer-femtovg", "slint/renderer-software"]
+# Spike 0.14: shell packs, a folder of .slint files compiled at run time
+# (`--shell-pack <folder>`), and the headless pack self-check
+# (`--check-pack <folder>`, on the testing backend's software renderer).
+shell-packs = ["dep:slint-interpreter", "i-slint-backend-testing/renderer-software"]
 
 [dependencies]
 slint = { version = "=1.19.1", default-features = false, features = [
@@ -44,6 +48,15 @@ i-slint-backend-testing = { version = "=1.19.1", default-features = false }
 # The same walk reads the item tree itself (items scrolled out of view
 # included; the testing crate skips them). Already in the build through slint.
 i-slint-core = { version = "=1.19.1", default-features = false }
+# Spike 0.14: shell packs, a folder of .slint files compiled at run time.
+# `internal`: `create_embedded` (a component inside this window's
+# ComponentContainer) has no stable API yet, hence the exact version pin.
+slint-interpreter = { version = "=1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "internal",
+    "image-default-formats",
+], optional = true }
 launcher-core = { path = "../../crates/core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
