@@ -12,7 +12,13 @@
 
 fn main() {
     #[cfg(windows)]
-    let _console = launcherd::platform::windows::process::attach_parent_console();
+    if !launcherd::platform::windows::process::attach_parent_console()
+        && let Some(paths) = launcher_core::config::ConfigPaths::from_env()
+    {
+        launcherd::platform::windows::process::log_to_file_without_console(&paths.logs_dir());
+    }
+    let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    eprintln!("launcherd {} starting (Unix time {started})", env!("CARGO_PKG_VERSION"));
     #[cfg(windows)]
     if !launcherd::platform::windows::process::first_instance() {
         println!("launcherd is already running; this copy exits.");

@@ -47,6 +47,14 @@
   Wording to fix: `launch` while the daemon is still booting says "Another app is still open or
   starting". Not tried here: the setup wizard from the installer's last page, shell mode, autolaunch, and
   the WebView2 install. All of it needs a device test on the Wyse.
+- **First Wyse report (6 December 2026, trial 0.1.0):** in the setup wizard, "Skip this step" made the
+  launcher window close and reopen several times, then stay closed. The cause is unknown: 0.1.0 wrote
+  no logs, and the same skip works on the laptop. Trial 0.1.1 adds logs:
+  - the daemon writes `%APPDATA%	v-launcher\logs\launcherd.log` when started without a console;
+  - the launcher window writes its crashes to `tenfoot.log`.
+
+  `scripts/wyse/Collect-Tenfoot-Logs.cmd` gathers these logs, the setup progress and Windows' crash
+  records. It reads only.
 
 ## Done
 

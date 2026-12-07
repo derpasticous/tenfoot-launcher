@@ -20,6 +20,7 @@ mod memory;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 fn main() {
+    log_panics();
     tauri::Builder::default()
         .manage(bridge::Bridge::new())
         .register_uri_scheme_protocol("tvl", |ctx, request| home::serve_file(ctx.app_handle(), request))
@@ -43,4 +44,21 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("the launcher window could not start");
+}
+
+/// A crash (panic) is written to `<config>/logs/tenfoot.log` before the
+/// program ends: the window has no console, so it would leave no trace.
+fn log_panics() {
+    let Some(dir) = launcher_core::config::ConfigPaths::from_env().map(|p| p.logs_dir()) else { return };
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("tenfoot.log")) {
+            let now =
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let _ = writeln!(f, "tenfoot {} crashed (Unix time {now}): {info}", env!("CARGO_PKG_VERSION"));
+        }
+        default(info);
+    }));
 }
