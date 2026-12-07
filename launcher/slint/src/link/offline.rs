@@ -15,10 +15,11 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, clean_home_widgets};
 use launcher_core::protocol::{
-    ConfigFile, ConnectionKind, DaemonMessage, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork,
-    WifiRequest,
+    CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp, InstalledKind,
+    NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork, WifiRequest,
 };
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
@@ -70,6 +71,20 @@ pub struct OfflineLink {
     /// config.json's `onScreenKeyboard` and `homeWidgets`, as the daemon keeps them.
     keyboard: OnScreenKeyboard,
     widgets: HomeWidgets,
+}
+
+/// The library's Windows apps that are "on this PC" offline.
+pub const SAMPLE_PROGRAMS: [&str; 2] = ["steam-big-picture", "kodi"];
+
+/// Made-up apps "on this PC" offline (never the names of a real PC's apps).
+pub fn sample_installed() -> Vec<InstalledApp> {
+    let app = |name: &str, kind, target: &str| InstalledApp { name: name.into(), kind, target: target.into() };
+    vec![
+        app("Arcade Classics", InstalledKind::Shortcut, r"C:\ProgramData\Start Menu\Arcade Classics.lnk"),
+        app("Family Photos", InstalledKind::StoreApp, "Example.FamilyPhotos_0abc!App"),
+        app("Home Movies Player", InstalledKind::Shortcut, r"C:\Users\Public\Desktop\Home Movies Player.lnk"),
+        app("Puzzle Time", InstalledKind::StoreApp, "Example.PuzzleTime_0abc!App"),
+    ]
 }
 
 /// The password of the sample network "Upstairs".
@@ -188,6 +203,37 @@ impl OfflineLink {
         self.answer(DaemonMessage::WifiNetworks { networks: self.wifi.clone() });
     }
 
+    /// `catalog {...}` as the daemon answers it (launcherd library.rs), on the
+    /// built-in list with [`SAMPLE_PROGRAMS`] on this PC.
+    fn catalog(&mut self, request: &CatalogRequest) {
+        let list = Catalog::builtin();
+        let reply = match request {
+            CatalogRequest::Categories => CatalogReply::Categories { categories: list.categories.clone() },
+            CatalogRequest::Search { query, category } => {
+                let entries: Vec<_> = list.search(query, category.as_deref()).into_iter().cloned().collect();
+                let installed =
+                    entries.iter().filter(|e| SAMPLE_PROGRAMS.contains(&e.id.as_str())).map(|e| e.id.clone()).collect();
+                CatalogReply::Results { entries, installed }
+            }
+            CatalogRequest::Add { entry_id, .. } => match list.find(entry_id) {
+                Some(e) if e.kind == CatalogKind::Website || SAMPLE_PROGRAMS.contains(&e.id.as_str()) => {
+                    self.config_changed(ConfigFile::Apps);
+                    let message = format!("{} is on the home screen now.", e.name);
+                    CatalogReply::Done { entry_id: entry_id.clone(), app_id: Some(e.id.clone()), message }
+                }
+                _ => CatalogReply::Failed {
+                    entry_id: Some(entry_id.clone()),
+                    message: "It is not on this PC. Install it first, then add it here.".into(),
+                },
+            },
+            CatalogRequest::Install { entry_id } => CatalogReply::Failed {
+                entry_id: Some(entry_id.clone()),
+                message: "Tenfoot does not install apps yet.".into(),
+            },
+        };
+        self.answer(DaemonMessage::Catalog { reply });
+    }
+
     /// `theme {...}` as the daemon answers it (supervisor/requests.rs).
     fn theme(&mut self, request: &ThemeRequest) {
         match request {
@@ -290,6 +336,28 @@ impl DaemonLink for OfflineLink {
             UiMessage::SaveRows { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Wifi(request) => self.wifi(request),
+            UiMessage::Catalog(request) => self.catalog(request),
+            UiMessage::InstalledApps => {
+                self.answer(DaemonMessage::InstalledApps { apps: sample_installed(), message: None })
+            }
+            UiMessage::AddApp { app, .. } => {
+                let reply = match app.validate() {
+                    Ok(()) => DaemonMessage::AppAdded {
+                        ok: true,
+                        app_id: Some(catalog::slug(&app.id)),
+                        message: format!("{} is on the home screen now.", app.name),
+                    },
+                    Err(p) => DaemonMessage::AppAdded {
+                        ok: false,
+                        app_id: None,
+                        message: format!("{} was not added: {}", app.name, p.join("; ")),
+                    },
+                };
+                if matches!(reply, DaemonMessage::AppAdded { ok: true, .. }) {
+                    self.config_changed(ConfigFile::Apps);
+                }
+                self.answer(reply);
+            }
             _ => {}
         }
     }

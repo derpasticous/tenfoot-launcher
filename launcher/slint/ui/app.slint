@@ -23,6 +23,7 @@ import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
 import { SetupScreen } from "screens/setup/screen.slint";
 import { NetworkScreen } from "screens/network/screen.slint";
+import { AddAppScreen } from "screens/add-app/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
@@ -36,6 +37,7 @@ export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
 export { SetupState, SetupTokens } from "screens/setup/screen.slint";
 export { NetworkState, NetworkTokens, NetRow } from "screens/network/screen.slint";
+export { AddAppState, AddAppTokens, LibEntry } from "screens/add-app/screen.slint";
 
 // Keys and the mouse, to the Rust core.
 export global CoreInput {
@@ -115,6 +117,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "setup": SetupScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "add-app": AddAppScreen {
             width: parent.width;
             height: parent.height;
         }

@@ -1,0 +1,546 @@
+//! "Add an app" (the app library, built on slint-rebuild; plan-amendments
+//! "Find and add apps from inside Tenfoot" and "App types"). Opened from the
+//! home screens' "Add an app" tile and after the setup wizard when "add my
+//! own apps" was chosen. The same in every shell.
+//!
+//! - **The library:** Tenfoot's own list (`resources/catalog.json`, served by
+//!   the daemon as `catalog {categories / search}`), browsed by category or
+//!   searched; OK on an entry adds it at once (`catalog add`). A Windows app
+//!   that is not on this PC says "Install first": Tenfoot installs nothing.
+//! - **Apps on this PC:** Start-menu and desktop shortcuts and Store apps,
+//!   listed read only by the daemon (`installedApps`); OK adds one (`addApp`).
+//! - **A website or web app** (full screen, or a PWA-style app window) and **a
+//!   program or shortcut** (`.exe` with options, `.lnk`, `.url`), typed with
+//!   the core's text entry (`Ctx::request_text`, the keyboard choice).
+//!
+//! Rule 1: the screen starts and scans nothing itself; the daemon writes the
+//! tile under a free ID (nothing is overwritten) in the chosen row.
+//!
+//! Views: "" (the library), "installed", "website", "program".
+
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use launcher_core::apps::WindowMode;
+use launcher_core::catalog::{self, Catalog};
+use launcher_core::protocol::{
+    CatalogEntry, CatalogKind, CatalogReply, CatalogRequest, DaemonMessage, InstalledApp, InstalledKind, UiMessage,
+};
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+use super::{Ctx, Screen, TextMode, TextRequest};
+use crate::{AddAppState, ChoiceData, LibEntry};
+
+pub const VIEWS: &[&str] = &["", "installed", "website", "program"];
+
+/// The Back handler of the views under the library.
+const SUB: &str = "add-sub";
+/// The most apps on this PC listed at once (a long list is slow to walk with
+/// the remote; the filter finds the rest).
+const MAX_INSTALLED: usize = 60;
+
+pub fn make() -> Box<dyn Screen> {
+    Box::new(AddApp::default())
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum View {
+    #[default]
+    Library,
+    Installed,
+    Website,
+    Program,
+}
+
+impl View {
+    fn name(self) -> &'static str {
+        match self {
+            View::Library => "library",
+            View::Installed => "installed",
+            View::Website => "website",
+            View::Program => "program",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            View::Library => "Add an app",
+            View::Installed => "Apps on this PC",
+            View::Website => "Add a website",
+            View::Program => "Add a program",
+        }
+    }
+
+    /// The library's button that opens it (the focus goes back there).
+    fn opener(self) -> &'static str {
+        match self {
+            View::Library => "add-search",
+            View::Installed => "add-open-installed",
+            View::Website => "add-open-website",
+            View::Program => "add-open-program",
+        }
+    }
+}
+
+#[derive(Default)]
+struct AddApp {
+    view: View,
+    categories: Vec<String>,
+    /// Index into `categories`; `None` for all.
+    category: Option<usize>,
+    query: String,
+    entries: Vec<CatalogEntry>,
+    /// Windows apps of `entries` found on this PC.
+    here: BTreeSet<String>,
+    searching: bool,
+    /// The row new tiles go in (`None`: the first).
+    row: Option<String>,
+    /// The last result: (sentence, is a problem).
+    message: Option<(String, bool)>,
+    installed: Option<Vec<InstalledApp>>,
+    installed_note: Option<String>,
+    filter: String,
+    /// Apps on this PC added during this visit (their targets).
+    added: BTreeSet<String>,
+    /// The installed app an `addApp` is for.
+    adding: Option<String>,
+    web_address: String,
+    web_name: String,
+    web_app: bool,
+    prog_path: String,
+    prog_args: String,
+    prog_name: String,
+}
+
+fn state<'a>(ctx: &'a Ctx) -> AddAppState<'a> {
+    ctx.ui.global::<AddAppState>()
+}
+
+fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
+    ModelRc::from(Rc::new(VecModel::from(items)))
+}
+
+fn region_words(code: &str) -> String {
+    match code {
+        "US" => "Only in the US".into(),
+        "GB" => "Only in the UK".into(),
+        other => format!("Only in {other}"),
+    }
+}
+
+/// An entry's tags in words: remote, account, region.
+fn tags(e: &CatalogEntry) -> String {
+    let mut t = vec![if e.remote_friendly { "Works with the remote" } else { "May need a mouse" }.to_string()];
+    if e.sign_in {
+        t.push("Needs an account".into());
+    }
+    if let Some(r) = &e.region {
+        t.push(region_words(r));
+    }
+    t.push(match e.kind {
+        CatalogKind::Website => "Website".into(),
+        CatalogKind::WindowsApp => "Windows app".into(),
+    });
+    t.join(" · ")
+}
+
+/// What a typed file is, in words.
+fn file_kind(path: &str) -> &'static str {
+    let lower = path.trim().trim_matches('"').to_ascii_lowercase();
+    if lower.is_empty() {
+        ""
+    } else if lower.ends_with(".exe") {
+        "A program. The options below are given to it when it starts."
+    } else if lower.ends_with(".lnk") || lower.ends_with(".url") {
+        "A shortcut. It starts what it points to; options are not used."
+    } else {
+        "Type the full path of an .exe, .lnk or .url file."
+    }
+}
+
+impl AddApp {
+    fn category_name(&self) -> Option<&str> {
+        self.category.and_then(|i| self.categories.get(i)).map(String::as_str)
+    }
+
+    fn on_home(ctx: &Ctx, app_id: &str) -> bool {
+        ctx.shared.find_tile(app_id).is_some()
+    }
+
+    fn search(&mut self, ctx: &mut Ctx) {
+        self.searching = true;
+        let category = self.category_name().map(str::to_string);
+        ctx.send(UiMessage::Catalog(CatalogRequest::Search { query: self.query.clone(), category }));
+    }
+
+    /// The installed apps that match the filter, at most `MAX_INSTALLED`.
+    fn shown_installed(&self) -> (Vec<&InstalledApp>, usize) {
+        let wanted = catalog::words(&self.filter);
+        let all: Vec<&InstalledApp> = self
+            .installed
+            .iter()
+            .flatten()
+            .filter(|a| {
+                let name = catalog::words(&a.name);
+                wanted.iter().all(|w| name.iter().any(|n| n.contains(w.as_str())))
+            })
+            .collect();
+        let total = all.len();
+        (all.into_iter().take(MAX_INSTALLED).collect(), total)
+    }
+
+    fn library_entry(&self, ctx: &Ctx, e: &CatalogEntry) -> LibEntry {
+        let added = Self::on_home(ctx, &e.id);
+        let here = e.kind == CatalogKind::Website || self.here.contains(&e.id);
+        let (status, ready, said) = if added {
+            ("Added", false, "Already on the home screen.")
+        } else if here {
+            ("Add", true, "Press OK to add it.")
+        } else {
+            ("Install first", false, "Not on this PC yet. Install it first.")
+        };
+        let tags = tags(e);
+        LibEntry {
+            name: e.name.as_str().into(),
+            about: e.about.as_str().into(),
+            label: format!("{}. {} {}. {said}", e.name, e.about, tags).into(),
+            tags: tags.into(),
+            status: status.into(),
+            ready,
+        }
+    }
+
+    fn show(&self, ctx: &Ctx) {
+        let s = state(ctx);
+        s.set_view(self.view.name().into());
+        s.set_title(self.view.title().into());
+        let rows: Vec<ChoiceData> = ctx
+            .shared
+            .rows
+            .iter()
+            .map(|r| ChoiceData { value: r.id.as_str().into(), label: r.title.as_str().into() })
+            .collect();
+        let row = self.row.clone().or_else(|| ctx.shared.rows.first().map(|r| r.id.clone())).unwrap_or_default();
+        s.set_rows(model(rows));
+        s.set_row(row.into());
+        s.set_query(self.query.as_str().into());
+        let mut cats = vec![ChoiceData { value: "all".into(), label: "All".into() }];
+        cats.extend(
+            self.categories
+                .iter()
+                .enumerate()
+                .map(|(i, c)| ChoiceData { value: i.to_string().into(), label: c.into() }),
+        );
+        s.set_categories(model(cats));
+        s.set_category(self.category.map_or_else(|| "all".to_string(), |i| i.to_string()).into());
+        let entries: Vec<LibEntry> = self.entries.iter().map(|e| self.library_entry(ctx, e)).collect();
+        s.set_entries(model(entries));
+        let (message, warning) = self.message.clone().unwrap_or_default();
+        s.set_message(message.into());
+        s.set_message_warning(warning);
+        let (installed, total) = self.shown_installed();
+        let rows_installed: Vec<LibEntry> = installed
+            .iter()
+            .map(|a| {
+                let added = self.added.contains(&a.target);
+                let kind = match a.kind {
+                    InstalledKind::Shortcut => "Shortcut",
+                    InstalledKind::StoreApp => "Store app",
+                };
+                let (status, said) = if added { ("Added", "Added.") } else { ("Add", "Press OK to add it.") };
+                LibEntry {
+                    name: a.name.as_str().into(),
+                    about: kind.into(),
+                    tags: "".into(),
+                    status: status.into(),
+                    ready: !added,
+                    label: format!("{}, {kind}. {said}", a.name).into(),
+                }
+            })
+            .collect();
+        s.set_installed(model(rows_installed));
+        s.set_filter(self.filter.as_str().into());
+        s.set_list_note(self.list_note(total).into());
+        s.set_web_address(self.web_address.as_str().into());
+        s.set_web_name(self.web_name.as_str().into());
+        s.set_web_mode(if self.web_app { "app" } else { "full" }.into());
+        s.set_prog_path(self.prog_path.as_str().into());
+        s.set_prog_args(self.prog_args.as_str().into());
+        s.set_prog_name(self.prog_name.as_str().into());
+        s.set_prog_kind(file_kind(&self.prog_path).into());
+    }
+
+    fn list_note(&self, installed_total: usize) -> String {
+        match self.view {
+            View::Library if self.entries.is_empty() && self.searching => "Looking…".into(),
+            View::Library if self.entries.is_empty() => {
+                "No app in Tenfoot's list matches. Try another word, or add a website or program of your own.".into()
+            }
+            View::Installed => match &self.installed {
+                None => "Looking for the apps on this PC…".into(),
+                Some(_) => {
+                    let mut note = match installed_total {
+                        0 if self.filter.is_empty() => "No apps were found on this PC.".to_string(),
+                        0 => "No app on this PC has that name.".to_string(),
+                        n if n > MAX_INSTALLED => {
+                            format!("Showing {MAX_INSTALLED} of {n}. Type part of a name to find the others.")
+                        }
+                        _ => String::new(),
+                    };
+                    if let Some(extra) = &self.installed_note {
+                        note = format!("{note} {extra}").trim().to_string();
+                    }
+                    note
+                }
+            },
+            _ => String::new(),
+        }
+    }
+
+    fn open_view(&mut self, ctx: &mut Ctx, view: View) {
+        self.view = view;
+        self.message = None;
+        match view {
+            View::Library => {}
+            View::Installed => {
+                if self.installed.is_none() {
+                    ctx.send(UiMessage::InstalledApps);
+                }
+                ctx.push_back(SUB);
+            }
+            View::Website | View::Program => ctx.push_back(SUB),
+        }
+        self.show(ctx);
+        let first = match view {
+            View::Library => "add-search",
+            View::Installed => "add-installed-filter",
+            View::Website => "add-web-address",
+            View::Program => "add-prog-path",
+        };
+        ctx.focus_item(first);
+    }
+
+    fn back_to_library(&mut self, ctx: &mut Ctx) {
+        let from = self.view;
+        ctx.pop_back(SUB);
+        self.view = View::Library;
+        self.message = None;
+        self.show(ctx);
+        ctx.focus_item(from.opener());
+    }
+
+    fn say(&mut self, ctx: &Ctx, text: impl Into<String>, problem: bool) {
+        self.message = Some((text.into(), problem));
+        self.show(ctx);
+    }
+
+    fn add_entry(&mut self, ctx: &mut Ctx, index: usize) {
+        let Some(e) = self.entries.get(index).cloned() else { return };
+        if Self::on_home(ctx, &e.id) {
+            return self.say(ctx, format!("{} is already on the home screen.", e.name), false);
+        }
+        if e.kind == CatalogKind::WindowsApp && !self.here.contains(&e.id) {
+            let text = format!(
+                "{} is not on this PC yet. Install it from its maker's website or the Microsoft Store, then add it here.",
+                e.name
+            );
+            return self.say(ctx, text, true);
+        }
+        let row_id = self.row_id(ctx);
+        ctx.send(UiMessage::Catalog(CatalogRequest::Add { entry_id: e.id.clone(), row_id }));
+        self.say(ctx, format!("Adding {}…", e.name), false);
+    }
+
+    fn row_id(&self, ctx: &Ctx) -> String {
+        self.row.clone().or_else(|| ctx.shared.rows.first().map(|r| r.id.clone())).unwrap_or_default()
+    }
+
+    fn add(&mut self, ctx: &mut Ctx, app: launcher_core::apps::AppEntry) {
+        let name = app.name.clone();
+        let row_id = Some(self.row_id(ctx)).filter(|r| !r.is_empty());
+        ctx.send(UiMessage::AddApp { app: Box::new(app), row_id });
+        self.say(ctx, format!("Adding {name}…"), false);
+    }
+
+    fn add_installed(&mut self, ctx: &mut Ctx, index: usize) {
+        let Some(app) = self.shown_installed().0.get(index).map(|a| (*a).clone()) else { return };
+        if self.added.contains(&app.target) {
+            return self.say(ctx, format!("{} is already on the home screen.", app.name), false);
+        }
+        self.adding = Some(app.target.clone());
+        self.add(ctx, catalog::installed_app(&app));
+    }
+
+    fn add_website(&mut self, ctx: &mut Ctx) {
+        let Some(url) = catalog::normalise_url(&self.web_address) else {
+            return self.say(ctx, "Type a web address first, for example example.com.", true);
+        };
+        let name = Some(catalog::tidy_name(&self.web_name)).filter(|n| !n.is_empty());
+        let name = name.unwrap_or_else(|| catalog::name_from_url(&url));
+        let mode = if self.web_app { WindowMode::App } else { WindowMode::Fullscreen };
+        self.add(ctx, catalog::website_app(&name, &url, mode));
+    }
+
+    fn add_program(&mut self, ctx: &mut Ctx) {
+        let path = self.prog_path.trim().trim_matches('"').to_string();
+        let lower = path.to_ascii_lowercase();
+        if !(lower.ends_with(".exe") || lower.ends_with(".lnk") || lower.ends_with(".url")) {
+            return self.say(ctx, "Type the full path of an .exe, .lnk or .url file first.", true);
+        }
+        let name = Some(catalog::tidy_name(&self.prog_name)).filter(|n| !n.is_empty());
+        let name = name.unwrap_or_else(|| catalog::name_from_path(&path));
+        self.add(ctx, catalog::program_app(&name, &path, catalog::split_args(&self.prog_args)));
+    }
+
+    fn ask(ctx: &mut Ctx, key: &str, title: &str, mode: TextMode, initial: &str) {
+        ctx.request_text(TextRequest { key: key.into(), mode, title: title.into(), initial: initial.into() });
+    }
+}
+
+impl Screen for AddApp {
+    fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        *self = AddApp { searching: true, ..AddApp::default() };
+        ctx.send(UiMessage::Catalog(CatalogRequest::Categories));
+        self.search(ctx);
+        self.show(ctx);
+        match view {
+            "installed" => self.open_view(ctx, View::Installed),
+            "website" => self.open_view(ctx, View::Website),
+            "program" => self.open_view(ctx, View::Program),
+            _ => ctx.focus_item("add-search"),
+        }
+    }
+
+    fn select(&mut self, ctx: &mut Ctx, item: &str) {
+        let index = |prefix: &str| item.strip_prefix(prefix).and_then(|i| i.parse::<usize>().ok());
+        match item {
+            "add-back" if self.view == View::Library => ctx.close(),
+            "add-back" => self.back_to_library(ctx),
+            "add-open-installed" => self.open_view(ctx, View::Installed),
+            "add-open-website" => self.open_view(ctx, View::Website),
+            "add-open-program" => self.open_view(ctx, View::Program),
+            "add-search" => Self::ask(ctx, "search", "Search Tenfoot's app list", TextMode::Text, &self.query.clone()),
+            "add-installed-filter" => Self::ask(ctx, "filter", "Find an app", TextMode::Text, &self.filter.clone()),
+            "add-web-address" => {
+                Self::ask(ctx, "web-address", "Website address", TextMode::Address, &self.web_address.clone())
+            }
+            "add-web-name" => Self::ask(ctx, "web-name", "Name on the tile", TextMode::Text, &self.web_name.clone()),
+            "add-web-mode-full" | "add-web-mode-app" => {
+                self.web_app = item.ends_with("app");
+                self.show(ctx);
+            }
+            "add-web-add" => self.add_website(ctx),
+            "add-prog-path" => {
+                Self::ask(ctx, "prog-path", "Program or shortcut file", TextMode::Text, &self.prog_path.clone())
+            }
+            "add-prog-args" => Self::ask(ctx, "prog-args", "Options", TextMode::Text, &self.prog_args.clone()),
+            "add-prog-name" => Self::ask(ctx, "prog-name", "Name on the tile", TextMode::Text, &self.prog_name.clone()),
+            "add-prog-add" => self.add_program(ctx),
+            _ => {
+                if let Some(i) = index("add-entry-") {
+                    self.add_entry(ctx, i);
+                } else if let Some(i) = index("add-installed-") {
+                    self.add_installed(ctx, i);
+                } else if let Some(cat) = item.strip_prefix("add-cat-") {
+                    self.category = cat.parse().ok().filter(|i| *i < self.categories.len());
+                    self.show(ctx);
+                    self.search(ctx);
+                } else if let Some(row) = item.strip_prefix("add-row-") {
+                    self.row = Some(row.to_string());
+                    self.show(ctx);
+                }
+            }
+        }
+    }
+
+    fn back(&mut self, ctx: &mut Ctx, key: &str) {
+        if key == SUB {
+            self.back_to_library(ctx);
+        }
+    }
+
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, _done: bool) {
+        match key {
+            "search" => {
+                self.query = text.to_string();
+                self.search(ctx);
+            }
+            "filter" => self.filter = text.to_string(),
+            "web-address" => self.web_address = text.to_string(),
+            "web-name" => self.web_name = text.to_string(),
+            "prog-path" => self.prog_path = text.to_string(),
+            "prog-args" => self.prog_args = text.to_string(),
+            "prog-name" => self.prog_name = text.to_string(),
+            _ => return,
+        }
+        self.show(ctx);
+    }
+
+    fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
+        match message {
+            DaemonMessage::Catalog { reply } => match reply {
+                CatalogReply::Categories { categories } => {
+                    self.categories = categories.clone();
+                    if self.category.is_some_and(|i| i >= self.categories.len()) {
+                        self.category = None;
+                    }
+                }
+                CatalogReply::Results { entries, installed } => {
+                    self.searching = false;
+                    // A late answer to an older search is filtered again for the current one.
+                    let got = Catalog { schema: catalog::CATALOG_SCHEMA, categories: vec![], entries: entries.clone() };
+                    self.entries = got.search(&self.query, self.category_name()).into_iter().cloned().collect();
+                    self.here = installed.iter().cloned().collect();
+                }
+                CatalogReply::Done { message, .. } => self.message = Some((message.clone(), false)),
+                CatalogReply::Failed { message, .. } => self.message = Some((message.clone(), true)),
+                CatalogReply::Progress { message, .. } => self.message = Some((message.clone(), false)),
+            },
+            DaemonMessage::InstalledApps { apps, message } => {
+                self.installed = Some(apps.clone());
+                self.installed_note = message.clone();
+            }
+            DaemonMessage::AppAdded { ok, message, .. } => {
+                if let Some(target) = self.adding.take()
+                    && *ok
+                {
+                    self.added.insert(target);
+                }
+                self.message = Some((message.clone(), !ok));
+            }
+            DaemonMessage::ConfigChanged { .. } => {}
+            _ => return,
+        }
+        if ctx.screen_id() == "add-app" {
+            self.show(ctx);
+        }
+    }
+
+    fn data_changed(&mut self, ctx: &mut Ctx) {
+        if ctx.screen_id() == "add-app" {
+            self.show(ctx);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_are_described() {
+        assert_eq!(file_kind(""), "");
+        assert!(file_kind(r"C:\G\game.EXE").starts_with("A program"));
+        assert!(file_kind(r#""C:\G\Game.lnk""#).starts_with("A shortcut"));
+        assert!(file_kind("game").starts_with("Type"));
+    }
+
+    #[test]
+    fn tags_say_remote_account_and_region() {
+        let c = Catalog::builtin();
+        let roku = c.find("roku-channel").expect("in the list");
+        assert_eq!(tags(roku), "May need a mouse · Needs an account · Only in the US · Website");
+        let steam = c.find("steam-big-picture").expect("in the list");
+        assert_eq!(tags(steam), "Works with the remote · Windows app");
+    }
+}

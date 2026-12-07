@@ -44,8 +44,8 @@ use crate::fullscreen::{self, AppKind, Scene, Takeover};
 use crate::input::{Context as InputContext, InputShared};
 use crate::ipc::{Incoming, JobDone, UiOutbox};
 use crate::platform::{
-    AppProcesses, FullscreenControl, NetworkControl, NoNetworkControl, NoSystemKeyboard, SystemFacts, SystemKeyboard,
-    WindowSystem,
+    AppProcesses, AppScan, FullscreenControl, NetworkControl, NoAppScan, NoNetworkControl, NoSystemKeyboard,
+    SystemFacts, SystemKeyboard, WindowSystem,
 };
 use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
@@ -175,6 +175,8 @@ pub struct Services {
     pub wifi: Arc<dyn NetworkControl>,
     /// The system's on-screen keyboard (`systemKeyboard`; added on slint-rebuild).
     pub keyboard: Arc<dyn SystemKeyboard>,
+    /// The apps already on this PC, read only (the app library; added on slint-rebuild).
+    pub apps: Arc<dyn AppScan>,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -192,6 +194,7 @@ impl Default for Services {
             http_get: no_http,
             wifi: Arc::new(NoNetworkControl),
             keyboard: Arc::new(NoSystemKeyboard),
+            apps: Arc::new(NoAppScan),
         }
     }
 }
@@ -247,6 +250,8 @@ pub struct Daemon<D: Desktop> {
     last_failure: Option<(String, String)>,
     /// The last network status the watcher reported (`None` before its first look).
     network: Option<launcher_core::protocol::NetworkStatus>,
+    /// The app library (`resources/catalog.json`, or the built-in copy).
+    catalog: Arc<launcher_core::catalog::Catalog>,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -294,7 +299,13 @@ impl<D: Desktop> Daemon<D> {
             self_test: None,
             last_failure: None,
             network: None,
+            catalog: Arc::new(launcher_core::catalog::Catalog::builtin()),
         };
+        let (catalog, refused) = launcher_core::catalog::Catalog::load();
+        if let Some(why) = refused {
+            d.log(why);
+        }
+        d.catalog = Arc::new(catalog);
         d.reload();
         d.apply(effects, now);
         d
@@ -814,18 +825,20 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::Radio(_) => self.send(DaemonMessage::Radio {
                 reply: launcher_core::protocol::RadioReply::Failed { message: "Radio is not built yet.".into() },
             }),
-            UiMessage::Catalog(request) => {
-                let entry_id = match request {
-                    launcher_core::protocol::CatalogRequest::Add { entry_id, .. }
-                    | launcher_core::protocol::CatalogRequest::Install { entry_id } => Some(entry_id),
-                    _ => None,
-                };
-                self.send(DaemonMessage::Catalog {
-                    reply: launcher_core::protocol::CatalogReply::Failed {
-                        entry_id,
-                        message: "Finding new apps is not built yet.".into(),
-                    },
+            UiMessage::Catalog(request) => self.catalog(request),
+            UiMessage::InstalledApps => {
+                let scan = self.services.apps.clone();
+                self.job("installed-apps", move |_| JobDone {
+                    messages: vec![crate::library::installed(scan.as_ref())],
+                    ..JobDone::default()
                 });
+            }
+            UiMessage::AddApp { app, row_id } => {
+                let (reply, changed) = crate::library::add_app(&self.opts.paths, &app, row_id.as_deref());
+                if changed {
+                    self.config_changed(ConfigFile::Apps);
+                }
+                self.send(reply);
             }
             UiMessage::CallForHelp { .. } => {
                 self.send(DaemonMessage::HelpFailed { message: "Call for help is not built yet.".into() })
@@ -850,6 +863,38 @@ impl<D: Desktop> Daemon<D> {
                     };
                     JobDone { messages, ..JobDone::default() }
                 });
+            }
+        }
+    }
+
+    /// The app library (`library.rs`): a search runs as a job (it may list the
+    /// Store apps once); adding writes the files here, on the loop.
+    fn catalog(&mut self, request: launcher_core::protocol::CatalogRequest) {
+        use launcher_core::protocol::{CatalogReply, CatalogRequest};
+        match request {
+            CatalogRequest::Categories => {
+                let categories = self.catalog.categories.clone();
+                self.send(DaemonMessage::Catalog { reply: CatalogReply::Categories { categories } });
+            }
+            CatalogRequest::Search { query, category } => {
+                let (catalog, scan) = (self.catalog.clone(), self.services.apps.clone());
+                self.job("catalog", move |_| JobDone {
+                    messages: vec![crate::library::search(&catalog, scan.as_ref(), &query, category.as_deref())],
+                    ..JobDone::default()
+                });
+            }
+            CatalogRequest::Add { entry_id, row_id } => {
+                let scan = self.services.apps.clone();
+                let (reply, changed) =
+                    crate::library::add_entry(&self.catalog, scan.as_ref(), &self.opts.paths, &entry_id, &row_id);
+                if changed {
+                    self.config_changed(ConfigFile::Apps);
+                }
+                self.send(reply);
+            }
+            CatalogRequest::Install { entry_id } => {
+                let reply = crate::library::install(&self.catalog, &entry_id);
+                self.send(reply);
             }
         }
     }
@@ -1306,6 +1351,8 @@ pub struct Hooks {
     pub network: Option<Arc<dyn NetworkControl>>,
     /// The system's on-screen keyboard (added on slint-rebuild).
     pub keyboard: Option<Arc<dyn SystemKeyboard>>,
+    /// The apps already on this PC, read only (the app library; added on slint-rebuild).
+    pub apps: Option<Arc<dyn AppScan>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).
@@ -1484,6 +1531,7 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         network: Arc::new(crate::jellyfin::RealNetwork),
         http_get: launcher_core::weather::http_get,
         keyboard: hooks.keyboard.unwrap_or_else(|| Arc::new(NoSystemKeyboard)),
+        apps: hooks.apps.unwrap_or_else(|| Arc::new(NoAppScan)),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

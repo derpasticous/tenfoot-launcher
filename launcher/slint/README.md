@@ -148,6 +148,17 @@ come from `Tokens` through `ControlTokens`.
 - `TextRow { fid, text, value, shown, placeholder }` and `TextBox`: a field that shows what the screen
   got from `request_text`; OK on it asks for the text.
 
+### Add an app (`add-app`)
+
+Opened by the home screens' "Add an app" tile (`TileAction::Screen("addApp")`) and after the setup
+wizard. Views: the library (`""`), `installed`, `website`, `program`. The library comes from the daemon
+(`catalog {categories / search / add}`, list in `resources/catalog.json`), the PC's own apps from
+`installedApps` (read only), and typed websites, web apps, programs and shortcuts go out as
+`addApp {app, rowId}`; the daemon picks a free ID. Text comes from the core (`request_text`). The
+pure helpers (search, IDs, names from addresses and paths, splitting program options) are in
+`launcher_core::catalog`. `tests/add_app.rs` drives the flow; `--ignored` writes pictures at 1× and 2×
+text to `shots/slint/add-app/`.
+
 ### Home-screen widgets (`src/core/widgets.rs`)
 
 Each home shell declares fixed slots (`pub static SLOTS: ShellSlots` in its `mod.rs`: id, name, size
@@ -183,6 +194,7 @@ cargo test -p tenfoot-ui --test behaviour                   # launching, returni
 cargo test -p tenfoot-ui --test keyboard                    # the on-screen keyboard, driven like the remote
 cargo test -p tenfoot-ui --test network                     # the network chip and screen on sample networks
 cargo test -p tenfoot-ui --test ui_settings                 # the keyboard choice and the home-screen widgets
+cargo test -p tenfoot-ui --test add_app                     # the app library and "Add an app"
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

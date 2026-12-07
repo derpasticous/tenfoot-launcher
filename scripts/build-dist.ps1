@@ -118,6 +118,8 @@ foreach ($exe in @('tenfoot.exe', 'launcherd.exe', 'launcherctl.exe')) {
 Copy-Item (Join-Path $root 'scripts\setup\*') (Join-Path $stage 'setup')
 New-Item -ItemType Directory -Path (Join-Path $stage 'resources') | Out-Null
 Copy-Item -Recurse (Join-Path $root 'resources\icons') (Join-Path $stage 'resources\icons')
+# The app library's list (a copy is also built into the programs; this one can be updated in place).
+Copy-Item (Join-Path $root 'resources\catalog.json') (Join-Path $stage 'resources\catalog.json')
 
 if ($TestMedia) {
     $ffmpeg = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue

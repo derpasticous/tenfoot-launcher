@@ -127,6 +127,19 @@ pub enum UiMessage {
     SystemKeyboard {
         show: bool,
     },
+    /// "Add an app": list the programs, shortcuts and Store apps already on
+    /// this PC (read only; added on slint-rebuild). Answered by `installedApps`.
+    InstalledApps,
+    /// "Add an app": add a new tile. The daemon picks a free ID from
+    /// `app.id` (an existing app is never overwritten) and puts the tile at
+    /// the end of `rowId` (the first row when absent or unknown). Answered by
+    /// `appAdded` (and `configChanged {what: apps}`).
+    #[serde(rename_all = "camelCase")]
+    AddApp {
+        app: Box<AppEntry>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        row_id: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -354,6 +367,22 @@ pub enum DaemonMessage {
     UiSettings {
         on_screen_keyboard: OnScreenKeyboard,
         home_widgets: HomeWidgets,
+    },
+    /// Answer to `installedApps`, sorted by name. `message`: a plain sentence
+    /// when part of the list could not be read (Store apps on a Windows
+    /// without them).
+    InstalledApps {
+        apps: Vec<InstalledApp>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
+    /// Answer to `addApp`: `appId` is the tile that was added.
+    #[serde(rename_all = "camelCase")]
+    AppAdded {
+        ok: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app_id: Option<String>,
+        message: String,
     },
 }
 
@@ -918,6 +947,43 @@ pub struct CatalogEntry {
     /// One plain sentence.
     pub about: String,
     pub category: String,
+    // ----- added on slint-rebuild (the app library) -----
+    /// Windows apps: where the program usually is, with `%VARIABLE%`s
+    /// (`%LOCALAPPDATA%\Programs\X\X.exe`); the first that exists is used.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
+    /// Windows apps: the program's options (`-bigpicture`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    /// A Store app's application user model ID, when the app comes from the Store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_app: Option<String>,
+    /// How the daemon makes it fill the screen (default `auto`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fullscreen: Option<crate::apps::FullscreenMode>,
+    /// More words search finds it by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+}
+
+/// What kind of thing an installed app is (`installedApps`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstalledKind {
+    /// A `.lnk` or `.url` in the Start menu or on the desktop.
+    Shortcut,
+    /// A Store (UWP) app.
+    StoreApp,
+}
+
+/// One app already on this PC (`installedApps`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledApp {
+    pub name: String,
+    pub kind: InstalledKind,
+    /// The shortcut's full path, or the Store app's application user model ID.
+    pub target: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -928,6 +994,10 @@ pub enum CatalogReply {
     },
     Results {
         entries: Vec<CatalogEntry>,
+        /// The entries (of `entries`) found on this PC, so they can be added
+        /// now (added on slint-rebuild; websites are always ready).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        installed: Vec<String>,
     },
     #[serde(rename_all = "camelCase")]
     Progress {
@@ -1442,6 +1512,48 @@ mod tests {
             DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::System, home_widgets: widgets },
             r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
         )]);
+    }
+
+    #[test]
+    fn app_library_wire_format() {
+        let app = crate::catalog::website_app("News", "https://news.example", crate::apps::WindowMode::App);
+        let added = UiMessage::AddApp { app: Box::new(app.clone()), row_id: Some("watch".into()) };
+        let text = serde_json::to_string(&added).unwrap();
+        assert!(text.starts_with(r#"{"type":"addApp","app":{"schema":1,"id":"news""#), "{text}");
+        assert!(text.ends_with(r#""rowId":"watch"}"#), "{text}");
+        assert_eq!(serde_json::from_str::<UiMessage>(&text).unwrap(), added);
+        let no_row: UiMessage = serde_json::from_value(serde_json::json!({"type": "addApp", "app": app})).unwrap();
+        assert!(matches!(no_row, UiMessage::AddApp { row_id: None, .. }));
+        ui_cases(vec![(UiMessage::InstalledApps, r#"{"type":"installedApps"}"#)]);
+        daemon_cases(vec![
+            (
+                DaemonMessage::InstalledApps {
+                    apps: vec![InstalledApp {
+                        name: "Game".into(),
+                        kind: InstalledKind::StoreApp,
+                        target: "Pub.Game_x!App".into(),
+                    }],
+                    message: None,
+                },
+                r#"{"type":"installedApps","apps":[{"name":"Game","kind":"storeApp","target":"Pub.Game_x!App"}]}"#,
+            ),
+            (
+                DaemonMessage::AppAdded { ok: true, app_id: Some("news".into()), message: "Added News.".into() },
+                r#"{"type":"appAdded","ok":true,"appId":"news","message":"Added News."}"#,
+            ),
+            (
+                DaemonMessage::Catalog {
+                    reply: CatalogReply::Results { entries: vec![], installed: vec!["kodi".into()] },
+                },
+                r#"{"type":"catalog","reply":{"kind":"results","entries":[],"installed":["kodi"]}}"#,
+            ),
+        ]);
+        // An older reply without `installed` still reads.
+        let old: DaemonMessage =
+            serde_json::from_str(r#"{"type":"catalog","reply":{"kind":"results","entries":[]}}"#).unwrap();
+        assert!(
+            matches!(old, DaemonMessage::Catalog { reply: CatalogReply::Results { installed, .. } } if installed.is_empty())
+        );
     }
 
     #[test]

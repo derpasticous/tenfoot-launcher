@@ -39,6 +39,7 @@ fn races() {
     text_size_changes_deep_in_settings();
     setup_with_a_daemon_that_never_answers();
     a_notice_while_opening_is_up();
+    the_app_library_list_changes_under_the_focus();
 }
 
 // ----- Helpers -----
@@ -350,6 +351,46 @@ fn setup_with_a_daemon_that_never_answers() {
     press(&r, Key::Return);
     settle(&r);
     ok(&r, "moving on in the wizard after the timeouts");
+}
+
+/// "Add an app" with a daemon that answers late: the library first shows
+/// nothing, then the whole list; the focus goes deep into it, then a late
+/// answer with a short list removes the focused entry, the text size jumps to
+/// 2x, an app is added and the rows change. One focus, on screen, throughout.
+fn the_app_library_list_changes_under_the_focus() {
+    use launcher_core::catalog::Catalog;
+    use launcher_core::protocol::CatalogReply;
+    let r = rig();
+    r.app.borrow_mut().show_view("add-app", "");
+    settle(&r);
+    ok(&r, "the app library before the daemon answered");
+    let list = Catalog::builtin();
+    let results = |n: usize| DaemonMessage::Catalog {
+        reply: CatalogReply::Results { entries: list.entries.iter().take(n).cloned().collect(), installed: vec![] },
+    };
+    r.model
+        .borrow()
+        .say(DaemonMessage::Catalog { reply: CatalogReply::Categories { categories: list.categories.clone() } });
+    r.model.borrow().say(results(list.entries.len()));
+    settle(&r);
+    focus(&r, "add-entry-30");
+    ok(&r, "deep in the app library");
+    r.model.borrow().say(results(2));
+    settle(&r);
+    ok(&r, "after a late answer removed the focused entry");
+    r.model.borrow().say(results(list.entries.len()));
+    settle(&r);
+    focus(&r, "add-entry-25");
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 2.0, reduce_motion: false, lite: false });
+    settle(&r);
+    assert_eq!(focused(&r), "add-entry-25", "the same entry keeps the focus at 2x");
+    ok(&r, "after the text size became 2x in the app library");
+    r.model.borrow().say(DaemonMessage::AppAdded { ok: true, app_id: Some("x".into()), message: "Added.".into() });
+    r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    settle(&r);
+    ok(&r, "after an app was added and the rows changed");
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 1.0, reduce_motion: false, lite: false });
+    settle(&r);
 }
 
 /// A notice that arrives while "Opening ..." covers the screen is drawn over it.

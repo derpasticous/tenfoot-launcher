@@ -2,6 +2,7 @@
 //! (see `platform/mod.rs`). Unsafe code is allowed only in these files, each
 //! block with a `SAFETY` comment (CLAUDE.md rule 9).
 
+pub mod apps;
 pub mod fullscreen;
 pub mod keyboard;
 pub mod network;

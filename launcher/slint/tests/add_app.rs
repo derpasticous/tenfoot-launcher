@@ -1,0 +1,282 @@
+//! "Add an app" (the app library, slint-rebuild) on the offline link: the
+//! built-in catalog stands in for the daemon's `catalog` answers, Steam Big
+//! Picture and Kodi are "on this PC", and four made-up apps are the PC's own
+//! (`link::offline::sample_installed`). Nothing is scanned, installed or
+//! started; input is driven from inside the program.
+//!
+//!   cargo test -p tenfoot-ui --test add_app
+//!   cargo test -p tenfoot-ui --test add_app -- --ignored    # pictures at 1x and 2x text
+
+mod common;
+
+use std::path::PathBuf;
+
+use launcher_core::apps::{Launch, WindowMode};
+use launcher_core::protocol::{Action, CatalogRequest, UiMessage};
+use slint::platform::Key;
+use slint::{ComponentHandle, Model};
+use tenfoot_ui::AddAppState;
+use tenfoot_ui::app::AppRc;
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::core::keyboard::KeyAct;
+
+#[test]
+fn add_app() {
+    common::init();
+    let app = common::app();
+    the_home_tile_opens_the_library(&app);
+    the_library_lists_searches_and_filters(&app);
+    one_press_adds_a_website(&app);
+    a_windows_app_must_be_on_this_pc(&app);
+    apps_on_this_pc_are_added_as_shortcuts_and_store_apps(&app);
+    a_website_or_web_app_is_typed(&app);
+    a_program_with_options_or_a_shortcut_is_typed(&app);
+    back_and_home(&app);
+}
+
+// ----- Helpers -----
+
+fn focus(app: &AppRc, id: &str) {
+    assert!(common::focus(app, id), "{id} can take the focus");
+}
+
+fn ok(app: &AppRc) {
+    app.borrow_mut().key(&KeyPress::key(Key::Return));
+    common::settle();
+}
+
+fn press(app: &AppRc, id: &str) {
+    focus(app, id);
+    ok(app);
+}
+
+fn focused(app: &AppRc) -> String {
+    app.borrow().focused().unwrap_or_default()
+}
+
+fn last_sent(app: &AppRc) -> Option<UiMessage> {
+    app.borrow().sent().last().cloned()
+}
+
+fn message(app: &AppRc) -> (String, bool) {
+    let a = app.borrow();
+    let s = a.ui().global::<AddAppState>();
+    (s.get_message().to_string(), s.get_message_warning())
+}
+
+fn entry_names(app: &AppRc) -> Vec<String> {
+    let a = app.borrow();
+    a.ui().global::<AddAppState>().get_entries().iter().map(|e| e.name.to_string()).collect()
+}
+
+fn entry_index(app: &AppRc, name: &str) -> usize {
+    entry_names(app).iter().position(|n| n == name).unwrap_or_else(|| panic!("{name} is listed"))
+}
+
+fn open(app: &AppRc, view: &str) {
+    app.borrow_mut().show_view("add-app", view);
+    common::settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+/// OK on a field opens Tenfoot's keyboard; Clear, then type on a real
+/// keyboard, then Done.
+fn type_into(app: &AppRc, field: &str, text: &str) {
+    press(app, field);
+    assert!(app.borrow().keyboard_open(), "OK on {field} opens Tenfoot's keyboard (the default choice)");
+    let clear = app.borrow().keyboard().keys().into_iter().find(|k| k.act == KeyAct::Clear).expect("Clear").id;
+    app.borrow_mut().click(&clear);
+    for c in text.chars() {
+        app.borrow_mut().key(&KeyPress::text(&c.to_string()));
+    }
+    let done = app.borrow().keyboard().keys().into_iter().find(|k| k.act == KeyAct::Done).expect("Done").id;
+    app.borrow_mut().click(&done);
+    common::settle();
+}
+
+fn added_app(app: &AppRc) -> launcher_core::apps::AppEntry {
+    match last_sent(app) {
+        Some(UiMessage::AddApp { app, .. }) => *app,
+        other => panic!("addApp was sent, not {other:?}"),
+    }
+}
+
+// ----- Scenarios -----
+
+fn the_home_tile_opens_the_library(app: &AppRc) {
+    app.borrow_mut().set_home("living-room");
+    common::settle();
+    press(app, "tile-1-0");
+    assert_eq!(app.borrow().current_screen(), "add-app", "the home screen's Add an app tile");
+    assert_eq!(focused(app), "add-search", "the search field first");
+    let sent = app.borrow().sent();
+    assert!(sent.contains(&UiMessage::Catalog(CatalogRequest::Categories)));
+    assert!(sent.iter().any(|m| matches!(m, UiMessage::Catalog(CatalogRequest::Search { .. }))));
+}
+
+fn the_library_lists_searches_and_filters(app: &AppRc) {
+    open(app, "");
+    let all = entry_names(app);
+    assert!(all.len() >= 20, "the whole list: {all:?}");
+    let cats = app.borrow().ui().global::<AddAppState>().get_categories().row_count();
+    assert!(cats >= 5, "All and the categories");
+
+    type_into(app, "add-search", "radio");
+    let found = entry_names(app);
+    assert!(found.contains(&"Radio Garden".to_string()), "{found:?}");
+    assert!(found.len() < all.len());
+
+    type_into(app, "add-search", "");
+    // Games: only games, Steam among them.
+    let games = (0..cats - 1)
+        .find(|i| app.borrow().ui().global::<AddAppState>().get_categories().row_data(*i + 1).unwrap().label == "Games")
+        .expect("a Games category");
+    press(app, &format!("add-cat-{games}"));
+    let names = entry_names(app);
+    assert!(names.contains(&"Steam Big Picture".to_string()) && !names.contains(&"Tubi".to_string()), "{names:?}");
+    press(app, "add-cat-all");
+    assert_eq!(entry_names(app).len(), all.len());
+}
+
+fn one_press_adds_a_website(app: &AppRc) {
+    open(app, "");
+    let tubi = entry_index(app, "Tubi");
+    press(app, &format!("add-entry-{tubi}"));
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::Catalog(CatalogRequest::Add { entry_id: "tubi".into(), row_id: "watch".into() }))
+    );
+    assert_eq!(message(app), ("Tubi is on the home screen now.".into(), false));
+    // Another row, chosen first.
+    press(app, "add-row-make-it-yours");
+    let pluto = entry_index(app, "Pluto TV");
+    press(app, &format!("add-entry-{pluto}"));
+    assert!(
+        matches!(last_sent(app), Some(UiMessage::Catalog(CatalogRequest::Add { row_id, .. })) if row_id == "make-it-yours")
+    );
+    // Already on the home screen (the sample rows have YouTube): nothing is sent.
+    let before = app.borrow().sent().len();
+    let youtube = entry_index(app, "YouTube in the browser");
+    press(app, &format!("add-entry-{youtube}"));
+    assert_eq!(app.borrow().sent().len(), before, "an app already there is not added twice");
+    assert!(message(app).0.contains("already on the home screen"));
+}
+
+fn a_windows_app_must_be_on_this_pc(app: &AppRc) {
+    open(app, "");
+    let before = app.borrow().sent().len();
+    let vlc = entry_index(app, "VLC media player");
+    let status = app.borrow().ui().global::<AddAppState>().get_entries().row_data(vlc).unwrap().status;
+    assert_eq!(status, "Install first");
+    press(app, &format!("add-entry-{vlc}"));
+    assert_eq!(app.borrow().sent().len(), before, "nothing is installed or sent");
+    let (text, warning) = message(app);
+    assert!(warning && text.contains("not on this PC"), "{text}");
+    let steam = entry_index(app, "Steam Big Picture");
+    press(app, &format!("add-entry-{steam}"));
+    assert!(
+        matches!(last_sent(app), Some(UiMessage::Catalog(CatalogRequest::Add { entry_id, .. })) if entry_id == "steam-big-picture")
+    );
+}
+
+fn apps_on_this_pc_are_added_as_shortcuts_and_store_apps(app: &AppRc) {
+    open(app, "");
+    press(app, "add-open-installed");
+    assert_eq!(focused(app), "add-installed-filter");
+    assert_eq!(last_sent(app), Some(UiMessage::InstalledApps));
+    let names: Vec<String> =
+        app.borrow().ui().global::<AddAppState>().get_installed().iter().map(|e| e.name.to_string()).collect();
+    assert_eq!(names, ["Arcade Classics", "Family Photos", "Home Movies Player", "Puzzle Time"]);
+    press(app, "add-installed-0");
+    assert!(matches!(added_app(app).launch, Launch::Shortcut { ref path } if path.ends_with("Arcade Classics.lnk")));
+    let status = app.borrow().ui().global::<AddAppState>().get_installed().row_data(0).unwrap().status;
+    assert_eq!(status, "Added");
+    type_into(app, "add-installed-filter", "puzzle");
+    let shown = app.borrow().ui().global::<AddAppState>().get_installed().row_count();
+    assert_eq!(shown, 1, "the filter");
+    press(app, "add-installed-0");
+    assert!(
+        matches!(added_app(app).launch, Launch::StoreApp { ref app_user_model_id } if app_user_model_id.ends_with("!App"))
+    );
+}
+
+fn a_website_or_web_app_is_typed(app: &AppRc) {
+    open(app, "website");
+    assert_eq!(focused(app), "add-web-address");
+    let before = app.borrow().sent().len();
+    press(app, "add-web-add");
+    assert_eq!(app.borrow().sent().len(), before, "no address, nothing sent");
+    assert!(message(app).1);
+    type_into(app, "add-web-address", "music.example.com");
+    press(app, "add-web-mode-app");
+    press(app, "add-web-add");
+    let added = added_app(app);
+    assert_eq!(added.name, "Example");
+    assert!(
+        matches!(added.launch, Launch::Website { ref url, window_mode: WindowMode::App, .. } if url == "https://music.example.com")
+    );
+    assert_eq!(message(app), ("Example is on the home screen now.".into(), false));
+}
+
+fn a_program_with_options_or_a_shortcut_is_typed(app: &AppRc) {
+    open(app, "program");
+    type_into(app, "add-prog-path", r"C:\Games\My Game.exe");
+    type_into(app, "add-prog-args", r#"--tv --profile "Living room""#);
+    press(app, "add-prog-add");
+    let added = added_app(app);
+    assert_eq!(added.name, "My Game");
+    assert!(matches!(&added.launch, Launch::Program { command, args, .. }
+        if command == r"C:\Games\My Game.exe" && args == &["--tv", "--profile", "Living room"]));
+    type_into(app, "add-prog-path", r"C:\Users\Public\Desktop\Game.url");
+    type_into(app, "add-prog-name", "Weekend game");
+    press(app, "add-prog-add");
+    let added = added_app(app);
+    assert_eq!(added.name, "Weekend game");
+    assert!(matches!(added.launch, Launch::Shortcut { .. }));
+}
+
+fn back_and_home(app: &AppRc) {
+    open(app, "");
+    press(app, "add-open-website");
+    app.borrow_mut().action(Action::Back);
+    common::settle();
+    assert_eq!(app.borrow().current_screen(), "add-app", "Back leaves the website view only");
+    assert_eq!(focused(app), "add-open-website", "the focus returns to its button");
+    press(app, "add-back");
+    assert_ne!(app.borrow().current_screen(), "add-app", "Back in the library closes it");
+    open(app, "program");
+    app.borrow_mut().action(Action::Home);
+    common::settle();
+    assert_eq!(app.borrow().current_screen(), app.borrow().home_screen(), "Home goes home");
+}
+
+// ----- Pictures -----
+
+#[test]
+#[ignore = "writes pictures; run with --ignored"]
+fn pictures() {
+    common::init();
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/slint/add-app");
+    std::fs::create_dir_all(&out).expect("shots/slint/add-app");
+    let app = common::app();
+    let save = |name: &str| {
+        let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
+        let file = std::fs::File::create(out.join(format!("add-app-{name}.png"))).expect("the file");
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), buf.width(), buf.height());
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().and_then(|mut w| w.write_image_data(buf.as_bytes())).expect("written");
+    };
+    for view in tenfoot_ui::screens::add_app::VIEWS {
+        for (scale, text) in [("1x", 1.0), ("2x", 2.0)] {
+            common::show(&app, "add-app", view, common::display(false, text));
+            let name = if view.is_empty() { "library" } else { view };
+            save(&format!("{name}-{scale}"));
+            if view.is_empty() {
+                // The list itself: the focus on the second entry scrolls it into view.
+                common::focus(&app, "add-entry-1");
+                save(&format!("library-list-{scale}"));
+            }
+        }
+    }
+}
