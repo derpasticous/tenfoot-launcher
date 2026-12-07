@@ -107,6 +107,10 @@ pub struct Shared {
     pub startup_unlocked: bool,
     /// The code was typed right since Tenfoot was last on its home screen.
     pub visit_ok: bool,
+    /// Voice to text: the daemon's last `voiceStatus` (`None` before the first).
+    pub voice: Option<launcher_core::protocol::VoiceStatus>,
+    /// "search <words>" said aloud: the app library takes the words when it opens.
+    pub voice_search: std::cell::RefCell<Option<String>>,
 }
 
 /// The code in offline mode (`--sample`, tests, screenshots), as the React

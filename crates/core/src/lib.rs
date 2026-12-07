@@ -14,4 +14,5 @@ pub mod icons;
 pub mod protocol;
 pub mod skin;
 pub mod theme;
+pub mod voice;
 pub mod weather;

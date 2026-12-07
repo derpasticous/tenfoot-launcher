@@ -140,8 +140,9 @@ impl Typing {
     }
 }
 
-/// The voice-to-text key's slot (bottom row). Hidden until voice input is built.
-pub const VOICE_KEY: bool = false;
+/// The voice-to-text key ("Speak", bottom row). Never on a password field:
+/// a password said aloud is heard by the room.
+pub const VOICE_KEY: bool = true;
 /// Every key's focus id starts with this (the core keeps the focus on them while open).
 pub const KEY_PREFIX: &str = "kb-";
 /// Longest text the keyboard takes (a Wi-Fi password is at most 64 characters).
@@ -164,7 +165,7 @@ pub enum KeyAct {
     /// Show or hide the password.
     Show,
     Done,
-    /// Voice to text (hidden for now, see [`VOICE_KEY`]).
+    /// Voice to text: the daemon listens and the words are typed here.
     Voice,
 }
 
@@ -194,6 +195,8 @@ pub struct Key {
 pub enum Outcome {
     None,
     Done(String),
+    /// The Speak key: listen (or stop listening).
+    Speak,
 }
 
 const SYMBOLS: [&str; 3] = ["!@#$%^&*()-_", "=+[]{};:'\",.", "<>/?\\|`~"];
@@ -365,10 +368,10 @@ impl Keyboard {
             rows.push(bottom);
         }
         let password = self.mode() == TextMode::Password;
-        let voice = usize::from(VOICE_KEY) * 2;
+        let voice = if VOICE_KEY && !password { 4 } else { 0 };
         let space = ROW_UNITS - 4 - voice - 8 - if password { 4 } else { 0 };
         let mut last = vec![(KeyAct::Page, 4)];
-        if VOICE_KEY {
+        if voice > 0 {
             last.push((KeyAct::Voice, voice));
         }
         last.push((KeyAct::Space, space));
@@ -479,7 +482,7 @@ impl Keyboard {
             KeyAct::Clear => self.text.clear(),
             KeyAct::Show => self.show = !self.show,
             KeyAct::Done => return Outcome::Done(self.text.clone()),
-            KeyAct::Voice => {}
+            KeyAct::Voice => return Outcome::Speak,
         }
         Outcome::None
     }
@@ -586,9 +589,15 @@ mod tests {
     }
 
     #[test]
-    fn the_voice_slot_is_hidden() {
-        let k = open(TextMode::Text);
-        assert!(!k.keys().iter().any(|key| key.act == KeyAct::Voice));
+    fn speak_is_there_except_for_passwords() {
+        let mut k = open(TextMode::Text);
+        let speak = id_of(&k, KeyAct::Voice);
+        assert_eq!(k.press(&speak), Outcome::Speak);
+        assert_eq!(k.text(), "", "the key types nothing itself");
+        assert!(k.keys().iter().filter(|key| key.row == ROWS - 1).map(|key| key.span).sum::<usize>() == ROW_UNITS);
+        let p = open(TextMode::Password);
+        assert!(!p.keys().iter().any(|key| key.act == KeyAct::Voice));
+        assert!(p.keys().iter().filter(|key| key.row == ROWS - 1).map(|key| key.span).sum::<usize>() == ROW_UNITS);
     }
 
     #[test]

@@ -32,6 +32,9 @@ pub enum Incoming {
     RawPress(RawPress),
     /// A background job (downloads, installers) has finished.
     JobDone(JobDone),
+    /// Voice to text: listening ended, words recognized, the model download
+    /// (added on slint-rebuild; `crate::voice`).
+    Voice(crate::voice::VoiceEvent),
 }
 
 /// What a background job hands back to the run loop.

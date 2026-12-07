@@ -75,6 +75,9 @@ pub struct Config {
     pub shell_options: ShellOptions,
     /// What the settings code protects (`admin::CodeAsks`; the five switches).
     pub code_asks: CodeAsks,
+    /// Voice to text (owner, 7 December 2026): on or off, and the microphone
+    /// chosen in Settings (`launcher_core::voice`).
+    pub voice: crate::voice::VoiceSettings,
 }
 
 /// Shell id -> option id -> value (config.json `shellOptions`).
@@ -296,6 +299,7 @@ impl Default for Config {
             shell_skins: BTreeMap::new(),
             shell_options: ShellOptions::new(),
             code_asks: CodeAsks::default(),
+            voice: crate::voice::VoiceSettings::default(),
         }
     }
 }

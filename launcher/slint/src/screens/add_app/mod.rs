@@ -400,6 +400,10 @@ impl AddApp {
 impl Screen for AddApp {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
         *self = AddApp { searching: true, ..AddApp::default() };
+        // "search <words>" said aloud (voice to text) opens the library on those words.
+        if let Some(words) = ctx.shared.voice_search.borrow_mut().take() {
+            self.query = words;
+        }
         ctx.send(UiMessage::Catalog(CatalogRequest::Categories));
         self.search(ctx);
         self.show(ctx);

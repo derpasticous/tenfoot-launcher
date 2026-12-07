@@ -1,0 +1,117 @@
+// Voice to text over every screen and shell (the core draws it; screens do
+// nothing). While the microphone is open it always says so (privacy); then
+// what was heard and what Tenfoot does with it, or why nothing happened.
+// Not focusable: the remote keeps its place on the screen underneath.
+// Nothing moves: it appears and goes, and draws nothing while hidden.
+
+import { Tokens } from "../../tokens.slint";
+import { VoiceTokens } from "tokens.slint";
+import { Label } from "../widgets.slint";
+
+export { VoiceTokens }
+
+export global Voice {
+    // "": hidden; "listening", "working", "heard", "failed".
+    in property <string> phase;
+    // Listening: stop by letting go of the voice button (else press it again).
+    in property <bool> hold;
+    // "heard": the words; "failed": the plain sentence.
+    in property <string> heard;
+    // "heard": what happens now ("Opening YouTube.", "Try 'open' and an app name.").
+    in property <string> outcome;
+}
+
+// The microphone, drawn: a capsule, a stem and a foot.
+component MicMark inherits Rectangle {
+    in property <color> ink;
+    width: VoiceTokens.disc;
+    height: VoiceTokens.disc;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height - VoiceTokens.stem-height - VoiceTokens.base-height) / 2;
+        width: VoiceTokens.mic-width;
+        height: VoiceTokens.mic-height;
+        border-radius: self.width / 2;
+        background: root.ink;
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height + VoiceTokens.mic-height - VoiceTokens.stem-height - VoiceTokens.base-height) / 2;
+        width: VoiceTokens.stem-width;
+        height: VoiceTokens.stem-height;
+        background: root.ink;
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height + VoiceTokens.mic-height + VoiceTokens.stem-height - VoiceTokens.base-height) / 2;
+        width: VoiceTokens.base-width;
+        height: VoiceTokens.base-height;
+        border-radius: self.height / 2;
+        background: root.ink;
+    }
+}
+
+export component VoiceOverlay inherits Rectangle {
+    in property <length> area-width;
+    property <bool> listening: Voice.phase == "listening";
+    property <bool> failed: Voice.phase == "failed";
+    property <string> title: Voice.phase == "listening" ? "Listening…"
+        : Voice.phase == "working" ? "Working out what you said…"
+        : Voice.phase == "heard" ? "You said “" + Voice.heard + "”"
+        : Voice.heard;
+    property <string> line: Voice.phase == "listening"
+        ? (Voice.hold ? "Speak now, and let go of the voice button when you are done." : "Speak now. Tenfoot stops listening when you pause, or press the voice button again.")
+        : Voice.phase == "heard" ? Voice.outcome
+        : Voice.phase == "working" ? "The microphone is off." : "";
+    visible: Voice.phase != "";
+    x: (root.area-width - self.width) / 2;
+    y: VoiceTokens.panel-top;
+    width: min(root.area-width - 2 * Tokens.space-xxl, VoiceTokens.panel-max-width);
+    height: row.preferred-height;
+    border-radius: Tokens.radius-card;
+    border-width: VoiceTokens.border-width;
+    border-color: root.listening ? Tokens.color-accent : root.failed ? Tokens.color-warning : Tokens.color-text-muted;
+    background: Tokens.color-surface-strong;
+    accessible-role: text;
+    accessible-label: root.line == "" ? root.title : root.title + " " + root.line;
+    accessible-live-region: assertive;
+    row := HorizontalLayout {
+        padding: Tokens.space-m;
+        padding-left: Tokens.space-l;
+        padding-right: Tokens.space-l;
+        spacing: Tokens.space-l;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: VoiceTokens.disc;
+                height: VoiceTokens.disc;
+                border-radius: self.width / 2;
+                background: root.listening ? Tokens.color-accent : Tokens.color-surface;
+                MicMark {
+                    ink: root.listening ? Tokens.color-on-accent : root.failed ? Tokens.color-warning : Tokens.color-text-muted;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: VoiceTokens.text-gap;
+            Label {
+                text: root.title;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+
+            if root.line != "": Label {
+                text: root.line;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-label;
+                color: Tokens.color-text;
+            }
+        }
+    }
+}

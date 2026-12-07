@@ -4,7 +4,7 @@
 //! messages out of order, the pipe dropping mid-launch, rows removed under the
 //! focus, a skin change mid-animation, text size changed deep in Settings,
 //! the setup wizard with a daemon that never answers, a notice under
-//! "Opening ...". After each: one item focused, one ring, on screen, and the
+//! "Opening ...", voice results at odd moments. After each: one item focused, one ring, on screen, and the
 //! rules of tests/random's `check`.
 //!
 //!   cargo test -p tenfoot-ui --test races
@@ -41,6 +41,7 @@ fn races() {
     a_notice_while_opening_is_up();
     the_app_library_list_changes_under_the_focus();
     a_button_capture_with_late_and_stray_messages();
+    voice_results_at_odd_moments();
 }
 
 // ----- Helpers -----
@@ -460,4 +461,75 @@ fn a_notice_while_opening_is_up() {
     r.app.borrow_mut().pump();
     settle(&r);
     ok(&r, "after Home with a notice up");
+}
+
+/// Voice to text: the daemon's listening and results arrive while the user
+/// keeps moving, deep in Settings, over a voice view and after Home. The
+/// overlay never takes the focus, OK and Back go to the microphone while it
+/// listens, and a late result still does one thing.
+fn voice_results_at_odd_moments() {
+    use launcher_core::protocol::{UiMessage, VoiceRequest, VoiceState};
+    use tenfoot_ui::Voice;
+    let say = |r: &Rig, state: VoiceState| {
+        r.model.borrow().say(DaemonMessage::Voice { state });
+        r.app.borrow_mut().pump();
+        settle(r);
+    };
+    let phase = |r: &Rig| r.app.borrow().ui().global::<Voice>().get_phase().to_string();
+    let sent_voice = |r: &Rig| {
+        r.model
+            .borrow()
+            .sent
+            .iter()
+            .filter_map(|m| if let UiMessage::Voice(v) = m { Some(v.clone()) } else { None })
+            .collect::<Vec<_>>()
+    };
+    let r = rig();
+    focus(&r, TILE);
+    say(&r, VoiceState::Listening { hold: false });
+    assert!(r.app.borrow().listening());
+    assert_eq!(phase(&r), "listening");
+    assert_eq!(focused(&r), TILE, "the overlay leaves the focus where it was");
+    ok(&r, "listening on home");
+    press(&r, Key::RightArrow);
+    settle(&r);
+    assert_eq!(focused(&r), OTHER, "arrows still move while listening");
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(sent_voice(&r).last(), Some(&VoiceRequest::Stop), "OK stops listening");
+    assert_eq!(opening(&r), "", "OK while listening opens nothing");
+    say(&r, VoiceState::Recognizing);
+    // The result arrives deep in Settings: the words are not a field's, so
+    // "go home" goes home.
+    r.app.borrow_mut().show_view("settings", "general");
+    settle(&r);
+    for _ in 0..6 {
+        press(&r, Key::DownArrow);
+        settle(&r);
+    }
+    say(&r, VoiceState::Heard { text: "Go home.".into() });
+    assert_eq!(phase(&r), "heard");
+    assert_eq!(r.app.borrow().current_screen(), r.app.borrow().home_screen(), "go home went home");
+    ok(&r, "after a late \"go home\"");
+    // Listening over the Voice settings view; Back cancels, it does not leave.
+    r.app.borrow_mut().show_view("settings", "voice");
+    settle(&r);
+    say(&r, VoiceState::Listening { hold: true });
+    press(&r, Key::Escape);
+    settle(&r);
+    assert_eq!(sent_voice(&r).last(), Some(&VoiceRequest::Cancel), "Back cancels listening");
+    assert_eq!(r.app.borrow().current_screen(), "settings", "Back while listening stays on the screen");
+    say(&r, VoiceState::Idle);
+    assert_eq!(phase(&r), "");
+    ok(&r, "the voice view after a cancel");
+    // Home while listening cancels and goes home; a stray result after that
+    // (an app name) opens one app at most.
+    say(&r, VoiceState::Listening { hold: false });
+    press(&r, Key::Home);
+    settle(&r);
+    assert_eq!(sent_voice(&r).last(), Some(&VoiceRequest::Cancel), "Home cancels listening");
+    say(&r, VoiceState::Failed { message: "Nothing was heard. Try again, a little closer to the microphone.".into() });
+    assert_eq!(phase(&r), "failed");
+    ok(&r, "a failure shown on home");
+    say(&r, VoiceState::Idle);
 }

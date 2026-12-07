@@ -39,6 +39,7 @@ fn main() {
         network: Some(std::sync::Arc::new(launcherd::platform::windows::network::WinNetwork::new())),
         keyboard: Some(std::sync::Arc::new(launcherd::platform::windows::keyboard::WinSystemKeyboard)),
         apps: Some(std::sync::Arc::new(launcherd::platform::windows::apps::WinAppScan::default())),
+        microphones: Some(std::sync::Arc::new(launcherd::voice::microphone::CpalMicrophones)),
     };
     #[cfg(not(windows))]
     let hooks = launcherd::supervisor::Hooks::default();

@@ -17,10 +17,13 @@
 //! code and removing it always ask. Whether anything asks is never decided
 //! here: `Ctx::needs_code` (the gate in `launcher_core::admin`) decides.
 //!
-//! Views: "code", "list", "general", "widgets", "code-asks". The start ("")
+//! Views: "code", "list", "general", "widgets", "code-asks", "voice"
+//! (`voice.rs`). The start ("")
 //! asks for the code when the gate says Settings asks; "code-then-<screen>"
 //! opens that screen once the code is right (the home screen's Themes, Add
 //! an app and setup tiles, through `Ctx::open_guarded`).
+
+mod voice;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -43,7 +46,7 @@ use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
-pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", CODE_ASKS];
+pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW];
 
 const CODE_LENGTH: usize = 4;
 /// TV-only mode is offered after a week of everyday use.
@@ -442,6 +445,21 @@ impl Settings {
         }
     }
 
+    // ----- Voice (voice.rs) -----
+
+    fn open_voice(&mut self, ctx: &mut Ctx) {
+        voice::open(ctx);
+        self.show(ctx, voice::VIEW);
+        ctx.push_back(voice::VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_voice(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(voice::VIEW);
+        self.show(ctx, "list");
+        ctx.focus_item("settings-voice");
+    }
+
     // ----- Home screen widgets -----
 
     fn open_widgets(&mut self, ctx: &mut Ctx) {
@@ -764,6 +782,7 @@ impl Screen for Settings {
             GENERAL => self.open_general(ctx),
             WIDGETS_VIEW => self.open_widgets(ctx),
             CODE_ASKS => self.open_section(ctx),
+            voice::VIEW => self.open_voice(ctx),
             "code" => self.show(ctx, "code"),
             _ if self.then_open.is_some() => self.show(ctx, "code"),
             // The gate decides (`codeAsks.settings`; no code set: nothing asks).
@@ -795,6 +814,9 @@ impl Screen for Settings {
             "settings-code" => self.enter_section(ctx),
             "settings-back" if view == WIDGETS_VIEW => self.leave_widgets(ctx),
             "settings-back" if view == CODE_ASKS => self.leave_section(ctx),
+            "settings-voice" => self.open_voice(ctx),
+            "settings-back" if view == voice::VIEW => self.leave_voice(ctx),
+            _ if item.starts_with("voice-") && voice::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
@@ -818,6 +840,7 @@ impl Screen for Settings {
             WIDGETS_VIEW => self.leave_widgets(ctx),
             CODE_ASKS => self.leave_section(ctx),
             CODE_VIEW => self.leave_code(ctx),
+            voice::VIEW => self.leave_voice(ctx),
             _ => {}
         }
     }
@@ -872,6 +895,7 @@ impl Screen for Settings {
                 self.checks = Some(items.clone());
                 self.show_shell(ctx);
             }
+            DaemonMessage::VoiceStatus { .. } => voice::show(ctx),
             DaemonMessage::WeatherPlaces { places } => {
                 self.places = places.clone();
                 self.show_town(ctx);

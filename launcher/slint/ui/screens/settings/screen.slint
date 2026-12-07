@@ -3,12 +3,13 @@
 // screen, then lists the sections. Rust (src/screens/settings) holds the
 // state; this file only draws it.
 //
-// Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks".
+// Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks",
+// "voice" (voice.slint).
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
 //            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
-//            "settings-widgets", "settings-setup", "settings-close"
+//            "settings-widgets", "settings-voice", "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
 //            "code-new", "code-remove"
@@ -26,8 +27,9 @@ import { Label } from "../../core/widgets.slint";
 import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, KeyboardChoiceRow, SectionHeader, StepperRow, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
+import { VoiceSettings, VoiceView } from "voice.slint";
 
-export { SettingsTokens }
+export { SettingsTokens, VoiceSettings }
 
 export struct PlaceData {
     name: string,
@@ -205,8 +207,8 @@ component ShellPanel inherits Panel {
 }
 
 export component SettingsScreen inherits SettingsFrame {
-    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : SettingsState.view == "code-asks" ? "Settings code" : "Settings";
-    back: SettingsState.view == "general" || SettingsState.view == "widgets" || SettingsState.view == "code-asks";
+    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : SettingsState.view == "code-asks" ? "Settings code" : SettingsState.view == "voice" ? "Voice" : "Settings";
+    back: SettingsState.view == "general" || SettingsState.view == "widgets" || SettingsState.view == "code-asks" || SettingsState.view == "voice";
 
     // ----- The code (the settings code's own prompt, or a new code twice) -----
     if SettingsState.view == "code": CodeEntry {
@@ -276,6 +278,13 @@ export component SettingsScreen inherits SettingsFrame {
             fid: "settings-code";
             text: "Settings code";
             hint: "What asks for the 4-digit code, and changing or removing it";
+            wide: true;
+        }
+
+        SettingsButton {
+            fid: "settings-voice";
+            text: "Voice";
+            hint: "Speak instead of typing; the speech model and the microphone";
             wide: true;
         }
 
@@ -456,6 +465,8 @@ export component SettingsScreen inherits SettingsFrame {
             }
         }
     }
+    // ----- Voice (voice.slint) -----
+    if SettingsState.view == "voice": VoiceView { }
 
     // ----- Home screen widgets -----
     if SettingsState.view == "widgets": VerticalLayout {

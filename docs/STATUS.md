@@ -167,7 +167,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     `buttons {action}` / `buttons {file}`, actions `voice` / `voiceEnd`, `rawPress.released`, `input.json`
     `voiceMode` and per-controller `slot` (`docs/contracts.md` §3, §4). Default voice codes: the
     browser-search key and HID Voice Command. The daemon applies the map, so every screen and shell gets
-    it; nothing consumes `voice` yet (voice input is later work).
+    it; voice to text (below) consumes `voice` and `voiceEnd`.
   - **Always a way out (chosen):** Home buttons can never be captured or reassigned (Home ends every
     capture); a keyboard's arrows, Enter, Escape and Home and a controller's D-pad, stick and Back+Start
     chord are fixed; a controller always keeps an OK and a Back (refused, and repaired when a hand-edited
@@ -226,6 +226,87 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     code screen's handler under Settings before).
   - **Needs device test:** reading 0.75 and 2 from the sofa; the code screen at start-up on the Wyse with
     the family's remote; that the code screen survives the daemon restarting the launcher.
+- **Voice to text (7 December 2026; `launcher_core::voice`, `launcherd/src/voice`, `launcher/slint/README.md`
+  "Voice"):** offline, no cloud. The voice button on Home, or the Speak key on Tenfoot's keyboard, opens the
+  microphone; "Listening…" shows on every screen while it is open. In a text field the words are typed in;
+  elsewhere "open <app>", "go home", "settings" and "search <words>" work, and anything else shows what was
+  heard with "Try 'open' and an app name." Settings, "Voice": on/off, the model download, the microphone,
+  and a link to Buttons for hold or tap.
+  - **Engine: whisper.cpp** (`base.en`, 5-bit, 60 MB), through `whisper-rs` behind the `launcherd` feature
+    `voice` (off by default; `npm run dist -- -Voice`). Compared on this laptop with 272 of the generated
+    samples each (below); "dyn" is a window cut to the phrase (the sound plus 2.5 s):
+
+    | engine | size | word accuracy | ms per phrase (4 threads) | ms (1 thread) |
+    |---|---|---|---|---|
+    | Vosk small 0.15 | 41 MB zip, 68 MB unpacked, plus a 26 MB DLL and 26 MB libstdc++ | 35.0 % | 438 (1 thread) | 438 |
+    | whisper tiny.en q5_1, dyn | 32 MB | 33.6 % | 148 | 480 |
+    | whisper tiny.en q8_0, dyn | 44 MB | 37.5 % | 111 | – |
+    | **whisper base.en q5_1, dyn** | **60 MB** | **47.4 %** | **279** | **946** |
+    | whisper tiny.en q5_1, full 30 s window | 32 MB | 51.1 % (75 files) | 2014 | – |
+    | whisper base.en q5_1, full 30 s window | 60 MB | 55.6 % (75 files) | 4093 | – |
+
+    Why: base.en with the short window is the most accurate choice that stays fast (the full window is
+    15 times slower for a few points); it understands open speech (Vosk's pure-Rust port takes only fixed
+    grammars, and the Vosk DLL alone breaks the size budget); MIT licence (Vosk: Apache 2.0); it builds
+    into `launcherd.exe` with no extra DLL. The cost: building needs CMake and libclang (`pip install
+    cmake libclang`; `CMAKE`, `LIBCLANG_PATH`), and the cmake crate leaves whisper.cpp unoptimised on
+    MSVC (ten times slower) unless `crates/launcherd/voice-msvc.cmake` puts `/O2` back
+    (`.cargo/config.toml`). It is built for AVX without AVX2, FMA or BMI2, so it runs on the Wyse's
+    Jaguar cores. A short window makes whisper repeat itself ("Open YouTube. Open YouTube. …");
+    `collapse_repeats` keeps the phrase once (a wider second try was measured and did not help).
+  - **The model is never bundled:** Settings offers "Voice: download the speech model, about 60 MB" from
+    a pinned Hugging Face commit with a pinned SHA-256 and size; it is written as `.part` and kept only
+    when both match. Nothing downloaded is run. Without it: "Voice needs the speech model. Download it in
+    Settings."
+  - **Privacy and lightness:** only the daemon opens the microphone (rule 1), only while listening (tap:
+    until a 1 s pause, 6 s of nothing or 15 s; hold: until let go, at most 20 s), and closes it when an app
+    comes to the front. Recognition runs on its own thread (at most 3 of 4 cores), loads the model for one
+    phrase and frees it afterwards (nothing stays in memory). No microphone: "No microphone was found…".
+  - **Recognition test** (`cargo test -p launcherd --features voice --release --test voice_samples --
+    --nocapture`): 816 WAVs from `scripts/make_voice_samples.py` (51 phrases from `tests/voice/phrases.txt`,
+    four of the owner's Piper voices, normal and fast, clean and with TV noise at 10 dB). It skips with a
+    plain message without the feature, the samples or the model. "commands" is the share of phrases that
+    did the right thing (`interpret` against `tests/voice/tiles.txt`). This laptop, base.en q5_1:
+
+    | voice | speed | noise | words | commands | ms |
+    |---|---|---|---|---|---|
+    | voice A | fast | clean | 64.0 % | 62.7 % | 319 |
+    | voice A | fast | noisy | 57.3 % | 66.7 % | 315 |
+    | voice A | normal | clean | 60.0 % | 64.7 % | 330 |
+    | voice A | normal | noisy | 64.7 % | 66.7 % | 328 |
+    | voice B | fast | clean | 4.7 % | 33.3 % | 310 |
+    | voice B | fast | noisy | -0.7 % | 31.4 % | 312 |
+    | voice B | normal | clean | 2.0 % | 31.4 % | 322 |
+    | voice B | normal | noisy | -6.0 % | 29.4 % | 323 |
+    | voice C | fast | clean | 76.0 % | 70.6 % | 322 |
+    | voice C | fast | noisy | 76.0 % | 80.4 % | 323 |
+    | voice C | normal | clean | 74.0 % | 74.5 % | 329 |
+    | voice C | normal | noisy | 76.7 % | 82.4 % | 331 |
+    | voice D | fast | clean | 62.0 % | 54.9 % | 325 |
+    | voice D | fast | noisy | 48.0 % | 47.1 % | 321 |
+    | voice D | normal | clean | 73.3 % | 62.7 % | 336 |
+    | voice D | normal | noisy | 62.0 % | 52.9 % | 332 |
+    | **all** | | | **49.6 %** | **57.0 %** | **324** |
+
+    The generated voices are character voices and hard: Vosk understood 3 % of voice B and 10 % of
+    voice D too, so those samples say little about real speech. Noise at 10 dB costs only a few points.
+    Common misses: short app names heard as other words ("Kodi" → "code it", "Plex" → "Prx"), "go home"
+    heard as "give him", and loops that keep only part of the phrase ("find find find"). The test fails
+    below 50 % commands right (a guard against getting worse).
+  - Tests: matcher unit and property tests and `collapse_repeats` in `crates/core`; the endpointer,
+    resampler, WAV reader and run loop with fake microphones and a fake recognizer
+    (`launcherd/tests/voice.rs`); `launcher/slint/tests/voice.rs` (words into the keyboard, the Speak key,
+    OK/Back/Home while listening, every command, search into the app library, the Settings view); the
+    Settings Voice view is in the contract and stress tests and a voice race is in the races test.
+    Pictures: `cargo test -p tenfoot-ui --test voice_shots -- --ignored` (`shots/slint/voice/`).
+  - **Not done:** a "Say something" test button in Settings; voice outside Home with the voice button (the
+    daemon listens to the button only on Home; the Speak key works in any text field); a different model
+    choice in Settings; a model update path (a new pin means a new download).
+  - **Needs device test:** recognition time on the Wyse (expected about 1–3 s for a phrase from the
+    1-thread numbers; whether the UI stays smooth while 3 cores recognize), a real USB microphone and
+    a voice remote (which capture device Windows offers, its sample rate), real voices from across the
+    room, the endpointer's thresholds with a TV playing, the download on Tiny10 (TLS through the
+    platform verifier), and the overlay and Settings view at 1.5× and 2× on the TV.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

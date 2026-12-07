@@ -175,7 +175,7 @@ code (browser-search, a media or F-key, a vendor HID usage) and picks hold-to-ta
 release, else tap. The rules (always a way out) are `launcher_core::buttons`, shared with the daemon,
 which applies the map to every key, remote button and controller; remapped keys reach the core as `input`
 messages, so every screen and shell gets them. `voice` / `voiceEnd` reach the screen on top as
-`Screen::action`; nothing consumes them yet. `tests/buttons.rs` drives it; `--ignored` writes pictures
+`Screen::action`; the daemon itself starts and stops listening on them (Voice, below). `tests/buttons.rs` drives it; `--ignored` writes pictures
 at 1x and 2x text to `shots/slint/buttons/`.
 
 ### The settings code and what it protects
@@ -209,6 +209,34 @@ preview. Below 1 the type tokens never go under `Tokens.font-size-floor` (the 1�
 titles shrink, the smallest text does not. The contract test runs every view and home shell at 0.75× and
 2× too (reachable, one focus, Home, nothing clipped), and the stress test's fast navigation covers every
 shell and screen at both.
+### Voice (voice to text)
+
+The daemon owns the microphone (rule 1) and the recognizer; the window only shows what happens and
+uses the words. The voice button (on Home) or the keyboard's Speak key asks the daemon to listen
+(`voice {action: start}`); while the microphone is open every screen shows the core overlay
+`ui/core/voice/overlay.slint` ("Listening…", never focused, nothing moves). OK stops and recognizes,
+Back cancels, Home cancels and goes home; arrows still move underneath. The daemon answers
+`voice {state: heard{text}}` and the window decides what the words do (`App::use_words`):
+
+- the on-screen keyboard is open, or a field takes text in place: the words are typed in;
+- otherwise `launcher_core::voice::interpret`: "open <app>" (fuzzy against the tiles' names),
+  "go home", "settings", "search <words>" (the app library's search, behind the settings code);
+  anything else shows what was heard and "Try 'open' and an app name."
+
+Settings, "Voice" (`ui/screens/settings/voice.slint`, `src/screens/settings/voice.rs`): on or off, the
+speech model (an optional download of about 60 MB, from a pinned address with a pinned SHA-256,
+`launcher_core::voice::MODEL`), the microphone (automatic or one by name) and a link to Buttons for
+hold or tap. `tests/voice.rs` drives it with the offline link; `tests/voice_shots.rs --ignored` writes
+pictures to `shots/slint/voice/`.
+
+The recognizer is whisper.cpp (`launcherd` feature `voice`, off by default). Building it needs CMake
+and libclang (`pip install cmake libclang` in a venv is enough), named by `CMAKE` and `LIBCLANG_PATH`
+(`<venv>/Lib/site-packages/clang/native`). `.cargo/config.toml` builds it for AVX-only CPUs and
+optimised. The recognition test reads samples made by `scripts/make_voice_samples.py`:
+
+```
+cargo test -p launcherd --features voice --release --test voice_samples -- --nocapture
+```
 
 ### Home-screen widgets (`src/core/widgets.rs`)
 
@@ -271,6 +299,8 @@ cargo test -p tenfoot-ui --test ui_settings                 # the keyboard choic
 cargo test -p tenfoot-ui --test add_app                     # the app library and "Add an app"
 cargo test -p tenfoot-ui --test buttons                     # the Buttons screen, captures and the voice button
 cargo test -p tenfoot-ui --test settings_code               # what the settings code protects, the start-up code screen, text size
+cargo test -p tenfoot-ui --test voice                       # voice to text: where words go, the overlay, Settings Voice
+cargo test -p tenfoot-ui --test voice_shots -- --ignored    # pictures of the overlay and Settings Voice
 cargo test -p tenfoot-ui --test shots -- --ignored          # screenshots into shots/slint/
 TENFOOT_SHOTS_ONLY=settings cargo test -p tenfoot-ui --test shots -- --ignored
 python scripts/check_tokens.py launcher/slint

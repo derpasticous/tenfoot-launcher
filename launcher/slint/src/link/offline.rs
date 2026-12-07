@@ -20,7 +20,8 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, NetworkStatus, SessionState, ThemeRequest, UiMessage, WifiNetwork, WifiRequest,
+    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, SessionState, ThemeRequest, UiMessage, VoiceRequest,
+    VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
@@ -82,6 +83,22 @@ pub struct OfflineLink {
     shell_options: ShellOptions,
     /// `theme-codes` in memory: (file name, its text), newest first.
     code_files: Vec<(String, String)>,
+    /// Voice to text as the sample daemon has it (no microphone is opened).
+    voice: VoiceStatus,
+}
+
+/// Voice to text in offline mode: two sample microphones, no model yet.
+pub fn sample_voice() -> VoiceStatus {
+    let mic = |name: &str, usb| MicrophoneInfo { id: name.into(), name: name.into(), usb };
+    VoiceStatus {
+        enabled: true,
+        engine: true,
+        model: ModelState::Missing,
+        model_mb: launcher_core::voice::MODEL.megabytes(),
+        microphones: vec![mic("Microphone (USB receiver)", true), mic("Microphone Array (built in)", false)],
+        microphone: None,
+        listening_with: Some("Microphone (USB receiver)".into()),
+    }
 }
 
 /// The theme code folder as offline mode shows it (no real path, no user name).
@@ -160,7 +177,44 @@ impl OfflineLink {
             shell_skins: BTreeMap::new(),
             shell_options: ShellOptions::new(),
             code_files: sample_code_files(),
+            voice: sample_voice(),
         }
+    }
+
+    /// Voice as the sample daemon answers it: the download finishes at once,
+    /// and listening "hears" a sample sentence when stopped.
+    fn voice(&mut self, request: &VoiceRequest) {
+        let state = |state| DaemonMessage::Voice { state };
+        match request {
+            VoiceRequest::Status => {}
+            VoiceRequest::Download => self.voice.model = ModelState::Ready,
+            VoiceRequest::Settings { enabled, microphone } => {
+                if let Some(on) = enabled {
+                    self.voice.enabled = *on;
+                }
+                if let Some(id) = microphone {
+                    self.voice.microphone = (!id.is_empty()).then(|| id.clone());
+                    self.voice.listening_with =
+                        Some(self.voice.microphone.clone().unwrap_or_else(|| {
+                            self.voice.microphones.first().map(|m| m.id.clone()).unwrap_or_default()
+                        }));
+                }
+            }
+            VoiceRequest::Start => {
+                let answer = if self.voice.model != ModelState::Ready {
+                    VoiceState::Failed { message: "Voice needs the speech model. Download it in Settings.".into() }
+                } else {
+                    VoiceState::Listening { hold: false }
+                };
+                return self.answer(state(answer));
+            }
+            VoiceRequest::Stop => {
+                self.answer(state(VoiceState::Recognizing));
+                return self.answer(state(VoiceState::Heard { text: "Open YouTube.".into() }));
+            }
+            VoiceRequest::Cancel => return self.answer(state(VoiceState::Idle)),
+        }
+        self.answer(DaemonMessage::VoiceStatus { status: self.voice.clone() });
     }
 
     fn shell_settings(&self) -> DaemonMessage {
@@ -452,7 +506,9 @@ impl DaemonLink for OfflineLink {
                 self.answer(DaemonMessage::Network { status: Self::network_status() });
                 self.answer(self.ui_settings());
                 self.answer(self.shell_settings());
+                self.answer(DaemonMessage::VoiceStatus { status: self.voice.clone() });
             }
+            UiMessage::Voice(request) => self.voice(request),
             UiMessage::ShellSettings { shell, options } => {
                 self.set_shell_options(shell, options);
                 self.config_changed(ConfigFile::Config);

@@ -155,6 +155,10 @@ pub enum UiMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         row_id: Option<String>,
     },
+    // ----- Added on slint-rebuild (voice to text, owner, 7 December 2026) -----
+    /// Voice to text: listen, stop, the model download and the Voice settings.
+    /// Answered by `voice` (the listening state) and `voiceStatus`.
+    Voice(VoiceRequest),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -441,6 +445,17 @@ pub enum DaemonMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         app_id: Option<String>,
         message: String,
+    },
+    // ----- Added on slint-rebuild (voice to text, owner, 7 December 2026) -----
+    /// The microphone and the recognizer: listening, working, the words heard
+    /// or why not. Every change is sent; the UI shows it on every screen.
+    Voice {
+        state: VoiceState,
+    },
+    /// Voice settings and the speech model: after `ready`, after every
+    /// `voice {action: status / settings}` and while the model downloads.
+    VoiceStatus {
+        status: VoiceStatus,
     },
 }
 
@@ -747,6 +762,90 @@ pub enum ButtonsRequest {
     },
     /// How the voice button works (hold, or tap to start and stop).
     VoiceMode { mode: crate::buttons::VoiceMode },
+}
+
+/// `voice {action}` (added on slint-rebuild: voice to text).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum VoiceRequest {
+    /// Send `voiceStatus` (and look for microphones again).
+    Status,
+    /// Open the microphone and listen (the keyboard's microphone key, the
+    /// Settings test; the voice button is the daemon's own). Listening stops
+    /// by itself after a pause, or with `stop`.
+    Start,
+    /// Stop listening and turn what was said into words.
+    Stop,
+    /// Stop listening and throw the sound away.
+    Cancel,
+    /// Download the speech model (pinned address and hash).
+    Download,
+    /// Change the Voice settings: only the fields given change; `microphone`
+    /// `""` goes back to picking one automatically.
+    Settings {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        enabled: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        microphone: Option<String>,
+    },
+}
+
+/// What the microphone and the recognizer are doing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum VoiceState {
+    /// The microphone is closed.
+    Idle,
+    /// The microphone is open (always shown on screen). `hold`: it stops when
+    /// the voice button is let go; otherwise after a pause or a second press.
+    Listening { hold: bool },
+    /// The microphone is closed; the words are being worked out.
+    Recognizing,
+    /// The words heard (never empty).
+    Heard { text: String },
+    /// Nothing heard, no microphone, no model ...: a plain sentence.
+    Failed { message: String },
+}
+
+/// The speech model on this PC.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ModelState {
+    Missing,
+    Downloading { percent: u8 },
+    Ready,
+    Failed { message: String },
+}
+
+/// A microphone the system offers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MicrophoneInfo {
+    /// What config.json `voice.microphone` stores (the device's name).
+    pub id: String,
+    pub name: String,
+    /// It looks like a USB microphone (a voice remote's receiver).
+    #[serde(default)]
+    pub usb: bool,
+}
+
+/// `voiceStatus`: the Voice settings and what this PC has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceStatus {
+    pub enabled: bool,
+    /// This build has a speech recognizer (`launcherd` feature `voice`).
+    pub engine: bool,
+    pub model: ModelState,
+    /// The model's download size, for "about N MB".
+    pub model_mb: u64,
+    pub microphones: Vec<MicrophoneInfo>,
+    /// The microphone chosen in Settings (`None`: automatic).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub microphone: Option<String>,
+    /// The one that would listen now (`None`: no microphone).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listening_with: Option<String>,
 }
 
 /// The buttons the input test checks.
@@ -1699,6 +1798,48 @@ mod tests {
         assert!(press.released && press.action == Some(Action::Voice));
         assert_eq!(serde_json::to_string(&press).unwrap(), released);
         assert_eq!(serde_json::to_string(&Action::VoiceEnd).unwrap(), r#""voiceEnd""#);
+    }
+
+    #[test]
+    fn voice_wire_format() {
+        ui_cases(vec![
+            (UiMessage::Voice(VoiceRequest::Start), r#"{"type":"voice","action":"start"}"#),
+            (UiMessage::Voice(VoiceRequest::Cancel), r#"{"type":"voice","action":"cancel"}"#),
+            (UiMessage::Voice(VoiceRequest::Download), r#"{"type":"voice","action":"download"}"#),
+            (
+                UiMessage::Voice(VoiceRequest::Settings { enabled: Some(false), microphone: None }),
+                r#"{"type":"voice","action":"settings","enabled":false}"#,
+            ),
+            (
+                UiMessage::Voice(VoiceRequest::Settings { enabled: None, microphone: Some(String::new()) }),
+                r#"{"type":"voice","action":"settings","microphone":""}"#,
+            ),
+        ]);
+        daemon_cases(vec![
+            (
+                DaemonMessage::Voice { state: VoiceState::Listening { hold: true } },
+                r#"{"type":"voice","state":{"kind":"listening","hold":true}}"#,
+            ),
+            (
+                DaemonMessage::Voice { state: VoiceState::Heard { text: "open YouTube".into() } },
+                r#"{"type":"voice","state":{"kind":"heard","text":"open YouTube"}}"#,
+            ),
+            (DaemonMessage::Voice { state: VoiceState::Idle }, r#"{"type":"voice","state":{"kind":"idle"}}"#),
+            (
+                DaemonMessage::VoiceStatus {
+                    status: VoiceStatus {
+                        enabled: true,
+                        engine: true,
+                        model: ModelState::Downloading { percent: 40 },
+                        model_mb: 60,
+                        microphones: vec![MicrophoneInfo { id: "USB".into(), name: "USB".into(), usb: true }],
+                        microphone: None,
+                        listening_with: Some("USB".into()),
+                    },
+                },
+                r#"{"type":"voiceStatus","status":{"enabled":true,"engine":true,"model":{"kind":"downloading","percent":40},"modelMb":60,"microphones":[{"id":"USB","name":"USB","usb":true}],"listeningWith":"USB"}}"#,
+            ),
+        ]);
     }
 
     #[test]

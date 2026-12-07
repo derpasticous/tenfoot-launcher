@@ -2,3 +2,20 @@
 # Visual C++ redistributable (VCRUNTIME140.dll), which Tiny10 may lack.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Speech recognition (launcherd feature `voice`, whisper.cpp): built for any
+# x86-64 CPU with AVX, without AVX2, FMA or BMI2 (the Wyse's AMD Jaguar cores
+# lack them; a build for this laptop's CPU would crash there). The toolchain
+# file puts back the optimisation the cmake crate leaves out on MSVC (without
+# it recognition is about ten times slower). Building it also needs CMake and
+# libclang (CMAKE, LIBCLANG_PATH): see launcher/slint/README.md, "Voice".
+[env]
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "OFF"
+GGML_FMA = "OFF"
+GGML_F16C = "ON"
+GGML_BMI2 = "OFF"
+GGML_AVX512 = "OFF"
+GGML_AVX_VNNI = "OFF"
+CMAKE_TOOLCHAIN_FILE = { value = "crates/launcherd/voice-msvc.cmake", relative = true }

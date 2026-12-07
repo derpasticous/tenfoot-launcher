@@ -25,6 +25,7 @@
 //!   a background thread and comes back as `Incoming::JobDone`.
 
 mod requests;
+mod voice;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -177,6 +178,11 @@ pub struct Services {
     pub keyboard: Arc<dyn SystemKeyboard>,
     /// The apps already on this PC, read only (the app library; added on slint-rebuild).
     pub apps: Arc<dyn AppScan>,
+    /// Voice to text (added on slint-rebuild): the microphones, the
+    /// recognizer and the model download.
+    pub microphones: Arc<dyn crate::voice::Microphones>,
+    pub recognizer: Arc<dyn crate::voice::Recognizer>,
+    pub download: voice::DownloadFn,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -195,6 +201,9 @@ impl Default for Services {
             wifi: Arc::new(NoNetworkControl),
             keyboard: Arc::new(NoSystemKeyboard),
             apps: Arc::new(NoAppScan),
+            microphones: Arc::new(crate::voice::NoMicrophones),
+            recognizer: Arc::new(crate::voice::NoRecognizer),
+            download: Arc::new(voice::no_download),
         }
     }
 }
@@ -252,6 +261,8 @@ pub struct Daemon<D: Desktop> {
     network: Option<launcher_core::protocol::NetworkStatus>,
     /// The app library (`resources/catalog.json`, or the built-in copy).
     catalog: Arc<launcher_core::catalog::Catalog>,
+    /// Voice to text: listening, recognizing, the model download.
+    voice: crate::voice::VoiceRun,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -300,6 +311,7 @@ impl<D: Desktop> Daemon<D> {
             last_failure: None,
             network: None,
             catalog: Arc::new(launcher_core::catalog::Catalog::builtin()),
+            voice: crate::voice::VoiceRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -681,6 +693,12 @@ impl<D: Desktop> Daemon<D> {
         if action == Action::Home {
             self.feed(Event::HomePressed, now);
         }
+        // The voice button is the daemon's: it owns the microphone (rule 1).
+        match action {
+            Action::Voice => self.voice_button(true),
+            Action::VoiceEnd => self.voice_button(false),
+            _ => {}
+        }
     }
 
     /// The hidden admin combination: bring the launcher to the front and ask
@@ -745,6 +763,7 @@ impl<D: Desktop> Daemon<D> {
                 }
             }
             Incoming::JobDone(done) => self.job_done(done),
+            Incoming::Voice(event) => self.voice_event(event),
         }
     }
 
@@ -771,6 +790,7 @@ impl<D: Desktop> Daemon<D> {
                 let shells = self.shell_settings_message();
                 self.send(shells);
                 self.send_input_map();
+                self.send_voice_status(false);
                 if let Some(status) = self.network.clone() {
                     self.send(DaemonMessage::Network { status });
                 }
@@ -866,6 +886,7 @@ impl<D: Desktop> Daemon<D> {
                     self.send_input_map();
                 }
             }
+            UiMessage::Voice(request) => self.voice_request(request),
             UiMessage::SystemKeyboard { show } => {
                 let keyboard = self.services.keyboard.clone();
                 self.job("keyboard", move |_| {
@@ -1094,6 +1115,7 @@ impl<D: Desktop> Daemon<D> {
     /// One pass of the loop: snapshot, exits, timeouts, watchdog, fullscreen.
     pub fn tick(&mut self, now: Millis) {
         self.start_ui_if_due(now);
+        self.voice_check_front();
         let reply = self.handler.tick(now);
         if !reply.messages.is_empty() || reply.error.is_some() {
             self.forward(reply);
@@ -1366,6 +1388,8 @@ pub struct Hooks {
     pub keyboard: Option<Arc<dyn SystemKeyboard>>,
     /// The apps already on this PC, read only (the app library; added on slint-rebuild).
     pub apps: Option<Arc<dyn AppScan>>,
+    /// The microphones (voice to text; added on slint-rebuild).
+    pub microphones: Option<Arc<dyn crate::voice::Microphones>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).
@@ -1545,6 +1569,9 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         http_get: launcher_core::weather::http_get,
         keyboard: hooks.keyboard.unwrap_or_else(|| Arc::new(NoSystemKeyboard)),
         apps: hooks.apps.unwrap_or_else(|| Arc::new(NoAppScan)),
+        microphones: hooks.microphones.unwrap_or_else(|| Arc::new(crate::voice::NoMicrophones)),
+        recognizer: crate::voice::default_recognizer(),
+        download: Arc::new(voice::download_model),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

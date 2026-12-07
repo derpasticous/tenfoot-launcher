@@ -1,0 +1,61 @@
+# TV phrases for the voice test (docs/plan-amendments.md, "Testing voice to text with
+# generated speech"). One per line: what is said | what Tenfoot should do with it, on the
+# sample tiles of tests/voice/tiles.txt. The action is one of:
+#   open <tile id>     "open <app name>"
+#   home               "go home"
+#   settings           "settings"
+#   search <words>     "search <words>" (the app library's search)
+#   unknown            not a command (outside a text field: "Try 'open' and an app name.")
+# `scripts/make_voice_samples.py` speaks the left side; the recognition test
+# (crates/launcherd/tests/voice_samples.rs) checks the words and the action.
+open YouTube | open youtube
+open Netflix | open netflix
+open Jellyfin | open jellyfin
+open Plex | open plex
+open Spotify | open spotify
+open Kodi | open kodi
+open Twitch | open twitch
+open Disney Plus | open disney-plus
+open Prime Video | open prime-video
+open BBC iPlayer | open bbc-iplayer
+open Steam | open steam
+open the radio | open radio
+open the weather | open weather
+please open YouTube | open youtube
+can you open Netflix | open netflix
+open up Spotify | open spotify
+start Jellyfin | open jellyfin
+play Spotify | open spotify
+launch Kodi | open kodi
+YouTube | open youtube
+go home | home
+go back home | home
+home screen | home
+take me home | home
+settings | settings
+open settings | settings
+show the settings | settings
+search cooking shows | search cooking shows
+search for cooking shows | search cooking shows
+search for a cartoon | search cartoon
+search football highlights | search football highlights
+search for music videos | search music videos
+search the news | search news
+search for games | search games
+search nature documentaries | search nature documentaries
+search for the weather | search weather
+find a film | search film
+look for comedy | search comedy
+what is the weather today | unknown
+turn up the volume | unknown
+hello there | unknown
+good evening | unknown
+how are you | unknown
+the quick brown fox jumps over the lazy dog | unknown
+my favourite show is on tonight | unknown
+cooking shows | unknown
+nature documentaries about the ocean | unknown
+football tonight | unknown
+cartoons for children | unknown
+pancake recipes | unknown
+the news at six | unknown
