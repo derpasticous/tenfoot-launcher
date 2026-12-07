@@ -133,7 +133,7 @@ stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then o
   launcher. If spike 0.1 shows the floor is too high on the Wyse, Lite mode trims further (no wallpaper
   photo, no shadows); a native UI is a later decision, not a Phase 1 change.
 
-## Screen and sound from the TV (owner's request, 6 December 2026; proposed for Wave 2b)
+## Screen, sound and drivers from the TV (owner's request, 6 December 2026; Wave 2b, approved)
 
 From the owner's Android TV x86 trial on a Dell Latitude 7420: the internal screen had to be unplugged,
 120 Hz and per-app refresh rates could not be set, and HDMI sound took hours to get working. Tenfoot's
@@ -148,6 +148,23 @@ daemon can own these on Windows (and later Linux), set from the TV with the remo
   daemon sets the default device (Windows audio policy; Linux PipeWire/WirePlumber) and remembers it,
   switching back to HDMI when the TV returns.
 - Setup's system check gains "Picture" and "Sound" steps using the same screens.
+
+- **Driver selector (owner):** a "Drivers" screen in Settings and in setup's system check. For the
+  graphics, sound, network and Bluetooth devices it shows, in plain words, the device, its driver and
+  date, and whether video decoding and HDMI sound work (the self-tests above). Choices offered:
+  Windows Update's optional driver, the maker's official driver (for example AMD's legacy driver for the
+  Wyse's Radeon HD 8330E; official sites only, signature checked), or "Go back to the previous driver"
+  (pnputil / Device Manager rollback). Installing a driver needs administrator rights: the daemon asks
+  once through a helper with a Windows prompt, never stores a password, and makes a restore point first.
+  On the Debian appliance the same screen picks kernel modules, firmware and Mesa (plan above).
+
+### Wave 2b assignment (lead)
+1. **Keeping apps open:** keep-open per app, VacuumTube started hidden at sign-in, the close spot, night idle.
+2. **Media and TV:** media sessions and remote controls, one sound at a time, volume bar, HDMI-CEC.
+3. **Screen, sound and drivers:** screen choice, resolution and refresh rate (per app), sound output
+   with test, driver selector, and the setup "Picture" and "Sound" steps.
+4. **Ambient and radio:** photo slideshow, music visualiser (optional), internet radio.
+5. **Apps and help:** the "Add an app" finder (catalog, winget, web apps) and Call for help.
 
 ## UI technology and the lightness goal (owner's question, 6 December 2026)
 
