@@ -330,7 +330,9 @@ impl<D: Desktop> Daemon<D> {
     fn log(&mut self, line: impl Into<String>) {
         let line = line.into();
         if self.opts.echo_log {
-            eprintln!("launcherd: {line}");
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let secs = START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64();
+            eprintln!("[{secs:7.1}s] launcherd: {line}");
         }
         if self.log.len() == LOG_LINES {
             self.log.pop_front();
@@ -686,7 +688,9 @@ impl<D: Desktop> Daemon<D> {
     }
 
     fn running_message(&self) -> DaemonMessage {
-        DaemonMessage::Running { app_ids: self.status().running, background: Vec::new() }
+        // Not `self.status()`: that also asks for the session state, which may be slow.
+        let app_ids = self.desk.running().into_iter().filter(|a| a != UI_KEY).collect();
+        DaemonMessage::Running { app_ids, background: Vec::new() }
     }
 
     /// One message from the pipe servers, the input thread or a job.
@@ -1082,7 +1086,11 @@ impl<D: Desktop> Daemon<D> {
     fn watchdog_action(&mut self, action: WdAction, windows: &[watchdog::Window], now: Millis) {
         match action {
             WdAction::UiFailed(why) => {
-                self.log(format!("restarting the launcher screen: {why}"));
+                let heard = match self.last_heartbeat {
+                    Some(t) => format!("last heartbeat {:.1} s ago", now.saturating_sub(t) as f64 / 1000.0),
+                    None => "no heartbeat yet".to_owned(),
+                };
+                self.log(format!("restarting the launcher screen: {why} ({heard})"));
                 self.feed(Event::UiFailed, now);
             }
             WdAction::EndUi(pid) => {
@@ -1162,6 +1170,15 @@ impl Clock for RealClock {
 pub fn run_loop<D: Desktop>(daemon: &mut Daemon<D>, incoming: &Receiver<Incoming>, clock: &dyn Clock) {
     let mut next_tick = clock.now();
     loop {
+        // What queued up while the loop was busy comes first: a slow step in
+        // the daemon must never count as a missed UI heartbeat.
+        while let Ok(message) = incoming.try_recv() {
+            daemon.handle(message, clock.now());
+            if daemon.exit_requested() {
+                daemon.shutdown();
+                return;
+            }
+        }
         let now = clock.now();
         if now >= next_tick {
             daemon.tick(now);

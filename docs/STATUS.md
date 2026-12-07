@@ -55,6 +55,33 @@
 
   `scripts/wyse/Collect-Tenfoot-Logs.cmd` gathers these logs, the setup progress and Windows' crash
   records. It reads only.
+- **Wyse logs (trial 0.1.1, Windows 10 Enterprise LTSC 2021, HD 8330E driver 26.20 from 2019):** Windows
+  recorded no crash. The window opened white, the daemon restarted it again and again because it "stopped
+  responding" (no heartbeat), and this went on through setup and after it.
+  - **Likely cause (to confirm):** WebView2 took its full-screen window for hidden (Chromium's occlusion
+    check). It stopped drawing, and the page stopped its own heartbeat while hidden.
+  - **Trial 0.1.2 fixes:**
+    - the heartbeat follows the daemon's session, not the page's visibility;
+    - WebView2 runs with the occlusion check and background throttling off;
+    - after three failed starts, the safe theme also turns WebView2's GPU drawing off
+      (`TENFOOT_NO_GPU=1` forces it);
+    - the daemon log has times and the heartbeat's age.
+  - The Visual C++ runtime is not installed on the Wyse: the crt-static build was needed.
+- **Real cause, found over SSH on the Wyse (trial 0.1.3):**
+  - **The cause:** the daemon, not the screen, was blocking. LTSC is an Enterprise edition, so it has Shell
+    Launcher. Every time the screen connected, and on every `status`, the daemon ran
+    `shell-launcher.ps1 -Action get`, and that PowerShell run took 6.6 s on the Wyse. The heartbeat
+    limit is 6 s. The page itself stayed alive and drew fine (checked through WebView2 remote debugging).
+    The laptop (Windows 11 Pro, no Shell Launcher) never ran that script.
+  - **Fixes:**
+    - the Shell Launcher value is asked for once and remembered; set and remove update it;
+    - the `running` message no longer builds the whole status;
+    - the run loop handles queued messages before the watchdog tick, so a slow daemon step can
+      never count as a missed heartbeat.
+  - **Result on the Wyse:** no restarts, `launcherctl status` answers in 0.2 s instead of timing out,
+    and injected keys work.
+  - **Still to do:** rebuild the installer with this daemon (only `launcherd.exe`/`launcherctl.exe` were
+    copied onto the Wyse for the test).
 
 ## Done
 

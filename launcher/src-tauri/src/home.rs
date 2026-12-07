@@ -78,7 +78,7 @@ fn has_flag(flag: &str) -> bool {
     std::env::args().skip(1).any(|a| a == flag)
 }
 
-fn safe_theme() -> bool {
+pub(crate) fn safe_theme() -> bool {
     has_flag(SAFE_THEME_FLAG)
 }
 

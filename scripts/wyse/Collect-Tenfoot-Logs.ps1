@@ -41,3 +41,4 @@ $info += "Running now: $((Get-Process launcherd, tenfoot -ErrorAction SilentlyCo
 $info | Set-Content (Join-Path $out 'computer.txt')
 
 Write-Host "Saved in $out. Bring that folder back."
+Start-Process explorer.exe -ArgumentList "/select,`"$out`""  # shows exactly where it is
