@@ -66,7 +66,7 @@ Each section names the code that is the source of truth; the tests named there p
 ## 3. Config folder: `crates/core/src/config.rs`
 
 `%APPDATA%\tv-launcher` (override: `TV_LAUNCHER_CONFIG`): `config.json` (language, defaultBrowser,
-youtubeH264, lite, reduceMotion, **textScale** (1.0, 1.25, 1.5, 1.75, 2.0; `snap_text_scale`), activeShell,
+youtubeH264, lite, reduceMotion, **textScale** (0.75, 0.85, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0 since slint-rebuild; `snap_text_scale`; the type tokens keep text at the 1x small size below 1), activeShell,
 activeSkin, weather place, temperatureUnit, autolaunch, shellMode, adminCodeHash, kioskLock, **firstRunAt**
 (Unix seconds the setup wizard first saved), and for Wave 2b **maxBackgroundApps** (2), **nightIdle**
 `{enabled: false, afterMinutes: 60, from: "23:00", to: "06:00"}`, **cec** `{enabled: false, adapter:
@@ -103,6 +103,11 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
 - *Added on slint-rebuild (7 December 2026):* `config.json` **shellSkins** (`{<shell id>: <skin name>}`) and
   **shellOptions** (`{<shell id>: {<option id>: <value>}}`): each shell keeps its own look, settings and
   widgets; switching shells restores them. Absent = the shells' defaults.
+- *Added on slint-rebuild, owner's request (7 December 2026):* `config.json` **codeAsks**, what the
+  settings code protects: `{settings: true, addingApps: true, wifiChanges: true, look: true, onStartup:
+  false}` (`launcher_core::admin::CodeAsks`; a missing field or object reads its default). With no
+  `adminCodeHash` nothing asks. `admin::Gate::needs_code` is the one place that decides; turning a switch
+  off, changing the code and removing it always ask (the UI keeps the switches behind the code).
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -135,7 +140,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `installedApps` | *added on slint-rebuild (the app library).* Lists the shortcuts and Store apps already on this PC, read only, as a job; answered by `installedApps` |
 | `addApp {app, rowId?}` | *added on slint-rebuild (the app library).* A new tile: the daemon picks a free ID from `app.id` (an existing app is never overwritten; `news-2`) and puts it at the end of `rowId` (the first row when absent or unknown); answered by `appAdded` and `configChanged {what: apps}` |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
-| `uiSettings {onScreenKeyboard?, homeWidgets?}` | *added on slint-rebuild, owner's request (7 December 2026).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
+| `uiSettings {onScreenKeyboard?, homeWidgets?, codeAsks?}` | *added on slint-rebuild, owner's request (7 December 2026); `codeAsks` the same day.* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
 | `buttons {action: get / set{device, button, to} / reset{device?} / voiceMode{mode}}` | *added on slint-rebuild, owner's request (7 December 2026).* The Buttons screen. `device`: `keyboard`, `xinput-<n>` or `xinput` (every controller); `button`: a `rawPress` button text; `to`: an action or `null` (off). Refusals follow `InputFile::assign`. Answered by `buttons`, and `inputMap` when the keys the UI must leave alone changed |
 | `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
 | `wifi {action: scan / connect{ssid, password?} / forget{ssid} / disconnect}` | *added on slint-rebuild, owner's request (7 December 2026).* The network screen. `scan` is answered by `wifiNetworks`, the others by `wifiResult` (plus `network` and `wifiNetworks` when something changed). Runs as a background job, one request at a time (`launcherd/src/network.rs`) |
@@ -158,7 +163,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
 | `buttons {file, ok, message?}` | *added on slint-rebuild, owner's request (7 December 2026).* The answer to every `buttons` request: `file` is `input.json` as it now is (the defaults, with `message`, when the file could not be used); `ok: false` with `message` when a change was refused or not saved |
-| `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
+| `uiSettings {onScreenKeyboard, homeWidgets, codeAsks}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always every field (`codeAsks` missing from an older daemon: the defaults) |
 | `shellSettings {options, skins}` | *added on slint-rebuild (7 December 2026).* After `ready` and after every theme change |
 | `themeCodeFiles {folder, files, saved?}` | *added on slint-rebuild (7 December 2026).* The theme-code folder's files; `saved` names the file `exportFile` wrote |
 
@@ -167,7 +172,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | kind | result |
 |---|---|
 | `loadProgress` / `saveProgress {progress}` | the saved JSON or `null` / `null` (`setup.json`; the first save sets `firstRunAt`) |
-| `setAdminCode {code}` | `null`; refused unless 4 digits |
+| `setAdminCode {code}` | `null`; refused unless 4 digits; then `configChanged {what: config}` (slint-rebuild) |
+| `clearAdminCode` | *added on slint-rebuild:* `null`; `adminCodeHash` becomes null (nothing asks); then `configChanged {what: config}`. The UI asks for the code first |
 | `systemCheck` | `[ComponentStatus {id, present, detail?, path?, downloadMb?, installers}]` from `setup/Test-Components.ps1`; ids `browser, stremioService, mpv, vacuumTube, backWhenTv, graphicsDriver` |
 | `install {installer}` | `InstallResult {ok, message}`; installers `brave, chrome, stremioService, mpv, vacuumTube, backWhenTv` → `setup/Install-<X>.ps1` (Brave and Chrome: `Install-Browser.ps1 -Browser <name>`); progress as `setupEvent {kind: installProgress, installer, stage: downloading/checking/installing/done/failed, message}` from the script's `STAGE: <stage>` and info lines (`scripts/setup/SetupCommon.psm1`); the last `RESULT: <json>` line is the result |
 | `openDriverHelp` | `null` (`Get-GraphicsDriverHelp.ps1 -Open`) |

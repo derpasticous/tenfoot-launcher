@@ -1,9 +1,9 @@
-//! Step 7: the look (shell and its theme), the text size
-//! (setup/steps/Look.tsx) and the on-screen keyboard (`uiSettings`, stored
-//! by the daemon at once like the text size). Each shell is shown as a small still preview in
-//! its own skin colours. `setLook` makes the daemon switch the shell and the
-//! text size at once (it answers with `skin` and `display`), so the wizard
-//! itself becomes the live preview.
+//! Step 9: the look (shell and its theme; setup/steps/Look.tsx) and the
+//! on-screen keyboard (`uiSettings`, stored by the daemon at once). Each
+//! shell is shown as a small still preview in its own skin colours.
+//! `setLook` makes the daemon switch the shell (it answers with `skin` and
+//! `display`), so the wizard itself becomes the live preview. The text size
+//! has its own step ("textSize"); `setLook` keeps the size in use.
 
 use launcher_core::protocol::{SetupRequest, UiMessage};
 use launcher_core::theme::safe_skin;
@@ -18,12 +18,6 @@ use crate::{SetupChoice, SetupPreview};
 /// The shells, in the order of the shell list (launcher_core::theme::shells).
 const SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
 
-const SIZES: [(f64, &str); 3] = [(1.0, "Normal"), (1.25, "Large"), (1.5, "Largest")];
-
-fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() < 0.01
-}
-
 fn shell_name(id: &str) -> String {
     launcher_core::theme::find_shell(id).map_or_else(|| id.to_string(), |s| s.name)
 }
@@ -35,8 +29,11 @@ pub struct Look {
 }
 
 impl Look {
+    /// The saved choice with the text size in use (the "textSize" step may
+    /// have changed it since).
     fn current(w_progress: &crate::screens::setup::progress::Progress, text_scale: f64) -> LookChoice {
-        w_progress.look.clone().unwrap_or(LookChoice { shell: SHELLS[0].into(), text_scale })
+        let shell = w_progress.look.as_ref().map_or_else(|| SHELLS[0].to_string(), |l| l.shell.clone());
+        LookChoice { shell, text_scale }
     }
 
     fn save(w: &mut Wiz, next: LookChoice) {
@@ -52,19 +49,14 @@ impl Step for Look {
             if SHELLS.contains(&shell) {
                 Look::save(w, LookChoice { shell: shell.into(), ..look });
             }
-        } else if let Some(size) = item.strip_prefix("size-")
-            && let Some((scale, _)) = SIZES.iter().find(|(s, _)| s.to_string() == size)
-        {
-            Look::save(w, LookChoice { text_scale: *scale, ..look });
         } else if let Some(choice) = item.strip_prefix("keyboard-").and_then(keyboard::from_value) {
-            w.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None });
+            w.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None, code_asks: None });
             self.keyboard = Some(choice);
         }
     }
 
     fn show(&self, s: &Show) {
-        s.state
-            .set_intro(strings(&["Choose how the home screen looks, how big the words are, and how you type.".into()]));
+        s.state.set_intro(strings(&["Choose how the home screen looks and how you type.".into()]));
         let look = Look::current(s.progress, s.shared.display.text_scale);
         let previews = SHELLS
             .iter()
@@ -97,21 +89,6 @@ impl Step for Look {
             })
             .collect();
         s.state.set_choices(model(looks));
-        let sizes = SIZES
-            .iter()
-            .map(|(scale, name)| {
-                let chosen = same(look.text_scale, *scale);
-                SetupChoice {
-                    id: format!("size-{scale}").into(),
-                    name: (*name).into(),
-                    mark: if chosen { "Chosen" } else { "Not chosen" }.into(),
-                    pressed: chosen,
-                    preview: -1,
-                    ..SetupChoice::default()
-                }
-            })
-            .collect();
-        s.state.set_choices_2(model(sizes));
         s.state.set_keyboard(keyboard::value_of(self.keyboard.unwrap_or(s.shared.keyboard)).into());
     }
 }

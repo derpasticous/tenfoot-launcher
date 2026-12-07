@@ -1,4 +1,4 @@
-//! The setup wizard (launcher/ui/src/setup/index.tsx and frame.tsx): nine
+//! The setup wizard (launcher/ui/src/setup/index.tsx and frame.tsx): eleven
 //! steps, each skippable; progress is saved after every step and every
 //! answer, so a restart resumes where it stopped. Remote first; mouse and
 //! gamepad through the same core. Rule 1: everything outside the screen goes
@@ -31,14 +31,27 @@ use slint::ComponentHandle;
 
 use super::{Ctx, Screen};
 use crate::core::input::digit_of;
+use crate::core::navigation::{self, Direction};
 use crate::core::walk;
 use crate::{SetupChoice, SetupLine, SetupState};
 use progress::{DONE, Progress, SKIPPED, STEPS};
 use steps::{Show, Step};
 use wiz::{Io, Local, Nav, TICK, Wiz, model};
 
-pub const VIEWS: &[&str] =
-    &["welcome", "system", "input", "weather", "apps", "signIn", "look", "startup", "finalCheck", "overview"];
+pub const VIEWS: &[&str] = &[
+    "welcome",
+    "codeAsks",
+    "textSize",
+    "system",
+    "input",
+    "weather",
+    "apps",
+    "signIn",
+    "look",
+    "startup",
+    "finalCheck",
+    "overview",
+];
 
 /// The core's back handler for the whole wizard (Back never closes it).
 const BACK_KEY: &str = "wizard";
@@ -381,7 +394,11 @@ impl Setup {
         let room = ctx.ui.global::<crate::SetupTokens>().get_ring_room();
         let (y, h) = (item.rect.y, item.rect.height);
         let mut next = self.scroll;
-        if y + h > bottom - room {
+        if y + self.scroll + h <= bottom - room {
+            // It fits on the first page: show the page from the top, with the
+            // step's introduction (it scrolls with the body).
+            next = 0.0;
+        } else if y + h > bottom - room {
             next += y + h - (bottom - room);
         } else if y < top + room {
             next -= top + room - y;
@@ -498,6 +515,20 @@ impl Screen for Setup {
             _ if item == format!("{current}-back") => self.with_step(ctx, |_, w| w.nav = Some(Nav::Back)),
             _ => self.with_step(ctx, |s, w| s.select(w, item)),
         }
+    }
+
+    /// Down inside the step's body goes to the next body item below before
+    /// the footer, even when that item is scrolled out of sight under the
+    /// footer (large text): the body is read to its end, then Next.
+    fn arrow(&mut self, ctx: &mut Ctx, from: &str, action: Action) -> Option<String> {
+        if action != Action::Down || wiz::is_footer(from) {
+            return None;
+        }
+        let body: Vec<_> = walk::focusable_items(ctx.ui).into_iter().filter(|i| !wiz::is_footer(&i.id)).collect();
+        let current = body.iter().position(|i| i.id == from)?;
+        let rects: Vec<_> = body.iter().map(|i| i.rect).collect();
+        let next = navigation::next_index(&rects, current, Direction::Down);
+        (next != current).then(|| body[next].id.clone())
     }
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {

@@ -9,9 +9,13 @@ use launcher_core::protocol::{JellyfinServer, Place, SelfTestResult};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// The steps in order, with their titles.
-pub const STEPS: [(&str, &str); 9] = [
+/// The steps in order, with their titles. "codeAsks" and "textSize" were
+/// added on slint-rebuild (owner, 7 December 2026): what asks for the code
+/// right after it is chosen, and the text size before the rest is read.
+pub const STEPS: [(&str, &str); 11] = [
     ("welcome", "Welcome"),
+    ("codeAsks", "What asks for the code"),
+    ("textSize", "Text size"),
     ("system", "Check this computer"),
     ("input", "Test your buttons"),
     ("weather", "Weather"),
@@ -171,9 +175,11 @@ mod tests {
 
     #[test]
     fn steps_in_order() {
-        assert_eq!(next_step("welcome"), Some("system"));
+        assert_eq!(next_step("welcome"), Some("codeAsks"));
+        assert_eq!(next_step("codeAsks"), Some("textSize"));
+        assert_eq!(next_step("textSize"), Some("system"));
         assert_eq!(next_step("finalCheck"), None);
         assert_eq!(previous_step("welcome"), None);
-        assert_eq!(number_of("finalCheck"), 9);
+        assert_eq!(number_of("finalCheck"), 11);
     }
 }

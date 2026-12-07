@@ -852,8 +852,8 @@ impl<D: Desktop> Daemon<D> {
                     ..JobDone::default()
                 });
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
-                self.ui_settings(on_screen_keyboard, home_widgets)
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
+                self.ui_settings(on_screen_keyboard, home_widgets, code_asks)
             }
             UiMessage::ShellSettings { shell, options } => self.shell_settings(&shell, &options),
             UiMessage::Buttons(request) => {

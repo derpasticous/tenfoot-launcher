@@ -1,13 +1,16 @@
-//! The nine steps (launcher/ui/src/setup/steps/). Each one keeps its own
-//! state while it is on screen and starts fresh when it is opened again.
+//! The eleven steps (launcher/ui/src/setup/steps/, plus "codeAsks" and
+//! "textSize" from the Slint rebuild). Each one keeps its own state while it
+//! is on screen and starts fresh when it is opened again.
 
 mod apps;
+mod code_asks;
 mod final_check;
 mod input;
 mod look;
 mod sign_in;
 mod startup;
 mod system;
+mod text_size;
 mod weather;
 mod welcome;
 
@@ -72,6 +75,8 @@ pub trait Step {
 
 pub fn make(step: &str, p: &Progress) -> Box<dyn Step> {
     match step {
+        "codeAsks" => Box::new(code_asks::CodeAsksStep::default()),
+        "textSize" => Box::new(text_size::TextSize),
         "system" => Box::new(system::System::default()),
         "input" => Box::new(input::Input::default()),
         "weather" => Box::new(weather::Weather::default()),

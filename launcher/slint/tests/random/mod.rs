@@ -432,7 +432,7 @@ pub enum Op {
     Time(u16),
 }
 
-pub const SCALES: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
+pub const SCALES: [f64; 8] = [0.75, 0.85, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0];
 const ACTIONS: [Action; 7] =
     [Action::Up, Action::Down, Action::Left, Action::Right, Action::Ok, Action::Back, Action::Home];
 
@@ -587,7 +587,8 @@ pub fn run(rig: &Rig, op: &Op) -> Did {
         Op::Open(i) if !in_app && !opening(app) => {
             let views: Vec<_> = common::views()
                 .into_iter()
-                .filter(|(s, _)| tenfoot_ui::screens::find(s).is_some_and(|d| !d.home))
+                // Not the startup code screen: only the code leaves it.
+                .filter(|(s, _)| *s != "lock" && tenfoot_ui::screens::find(s).is_some_and(|d| !d.home))
                 .collect();
             let (screen, view) = views[*i % views.len()];
             app.borrow_mut().open(screen, view);

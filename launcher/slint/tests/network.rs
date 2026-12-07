@@ -109,6 +109,15 @@ fn type_and_done(app: &AppRc, text: &str) {
     common::settle();
 }
 
+/// Joining a new network asks for the settings code first (1234 offline;
+/// `codeAsks.wifiChanges` is on by default); the code counts for the visit.
+fn type_the_code(app: &AppRc) {
+    assert_eq!(app.borrow().ui().global::<NetworkState>().get_view(), "code", "joining a new network asks");
+    for d in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
+        act(app, d);
+    }
+}
+
 // ----- Scenarios -----
 
 /// The daemon's `network` message changes the chip's icon, words and spoken label.
@@ -182,6 +191,7 @@ fn a_password_is_typed_then_sent(app: &AppRc) {
     open_network(app);
     focus(app, "network-row-1");
     act(app, Action::Ok);
+    type_the_code(app);
     assert!(app.borrow().keyboard_open(), "a new secured network asks for its password");
     type_and_done(app, SAMPLE_PASSWORD);
     assert_eq!(
@@ -208,6 +218,7 @@ fn a_wrong_password_says_so(app: &AppRc) {
     open_network(app);
     focus(app, "network-row-1");
     act(app, Action::Ok);
+    type_the_code(app);
     assert!(app.borrow().keyboard_open());
     type_and_done(app, "wrong one");
     assert_eq!(state_message(app), ("The password is not right. Try again.".into(), true));

@@ -5,8 +5,9 @@
 //! nothing itself).
 //!
 //! - Opened from the home screens' network chip without the settings code
-//!   (joining Wi-Fi is everyday use) and from Settings' list. Forgetting a
-//!   network asks for the settings code when one is set.
+//!   (opening the screen never asks) and from Settings' list. Joining a new
+//!   network and forgetting one ask for the code when the gate says so
+//!   (`codeAsks.wifiChanges`, `Ctx::needs_code`); joining a saved one never asks.
 //! - A password comes from the core (`Ctx::request_text`), never from a
 //!   keyboard of this screen's own. Back on the keyboard keeps what was typed
 //!   for the next try.
@@ -22,15 +23,13 @@ use launcher_core::protocol::{
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::{Ctx, Screen, TextMode, TextRequest};
+use super::{Ctx, Guarded, Screen, TextMode, TextRequest};
 use crate::core::input::digit_of;
 use crate::{NetRow, NetworkState, icons};
 
 pub const VIEWS: &[&str] = &["", "password", "code", "no-adapter"];
 
 const CODE_LENGTH: usize = 4;
-/// The settings code in offline mode (`--sample`, tests), as Settings has it.
-const OFFLINE_CODE: &str = "1234";
 /// The `Ctx::request_text` key of the password.
 const PASSWORD: &str = "password";
 /// The Back handler of the code view.
@@ -53,6 +52,22 @@ enum Waiting {
     Forget(String),
 }
 
+/// A Wi-Fi change that asks for the settings code first (`codeAsks.wifiChanges`).
+#[derive(Clone, Debug, PartialEq)]
+enum Change {
+    Forget(String),
+    /// Joining a network the TV has not joined before.
+    Join(String),
+}
+
+impl Change {
+    fn ssid(&self) -> &str {
+        match self {
+            Change::Forget(s) | Change::Join(s) => s,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Network {
     status: Option<NetworkStatus>,
@@ -63,8 +78,8 @@ struct Network {
     /// The network a password is being typed for, and the text so far.
     joining: Option<String>,
     password: String,
-    /// The code view: the network to forget and the digits typed.
-    forgetting: Option<String>,
+    /// The code view: the change it is for and the digits typed.
+    asking: Option<Change>,
     typed: String,
     code_message: String,
     /// The "no-adapter" view's stand-in status.
@@ -128,20 +143,6 @@ impl Network {
         self.status(ctx).is_none_or(|s| s.wifi_adapter)
     }
 
-    fn code_needed(ctx: &Ctx) -> bool {
-        ctx.shared.offline || ctx.shared.admin_code_hash.is_some()
-    }
-
-    fn code_is_right(&self, ctx: &Ctx) -> bool {
-        if ctx.shared.offline {
-            return self.typed == OFFLINE_CODE;
-        }
-        match &ctx.shared.admin_code_hash {
-            None => true,
-            Some(stored) => launcher_core::admin::code_matches(stored, &self.typed),
-        }
-    }
-
     fn show(&self, ctx: &Ctx) {
         let s = state(ctx);
         let status = self.status(ctx);
@@ -190,8 +191,9 @@ impl Network {
         s.set_message_warning(warning);
         s.set_code_typed(self.typed.len() as i32);
         s.set_code_message(self.code_message.as_str().into());
-        let title = match &self.forgetting {
-            Some(ssid) => format!("Type the 4-digit settings code to forget {ssid}."),
+        let title = match &self.asking {
+            Some(Change::Forget(ssid)) => format!("Type the 4-digit settings code to forget {ssid}."),
+            Some(Change::Join(ssid)) => format!("Type the 4-digit settings code to join {ssid}."),
             None => String::new(),
         };
         s.set_code_title(title.into());
@@ -215,6 +217,15 @@ impl Network {
             self.show(ctx);
             return;
         }
+        if !n.known && ctx.needs_code(Guarded::WifiChanges) {
+            self.ask_code(ctx, Change::Join(n.ssid));
+            return;
+        }
+        self.join(ctx, &n);
+    }
+
+    /// Joins a network (the code, when asked, is already right).
+    fn join(&mut self, ctx: &mut Ctx, n: &WifiNetwork) {
         if n.secure && !n.known {
             self.ask_password(ctx, &n.ssid);
         } else {
@@ -245,11 +256,16 @@ impl Network {
 
     fn start_forget(&mut self, ctx: &mut Ctx, index: usize) {
         let Some(ssid) = self.networks.get(index).map(|n| n.ssid.clone()) else { return };
-        if !Self::code_needed(ctx) {
+        if !ctx.needs_code(Guarded::WifiChanges) {
             self.forget(ctx, &ssid);
             return;
         }
-        self.forgetting = Some(ssid);
+        self.ask_code(ctx, Change::Forget(ssid));
+    }
+
+    /// The code view, before a change the gate protects.
+    fn ask_code(&mut self, ctx: &mut Ctx, change: Change) {
+        self.asking = Some(change);
         self.typed.clear();
         self.code_message.clear();
         state(ctx).set_view(CODE.into());
@@ -265,17 +281,19 @@ impl Network {
         self.show(ctx);
     }
 
+    /// Back to the list, the focus on the item the change started from.
     fn leave_code(&mut self, ctx: &mut Ctx) {
-        let ssid = self.forgetting.take();
+        let change = self.asking.take();
         self.typed.clear();
         self.code_message.clear();
         ctx.pop_back(CODE);
         state(ctx).set_view("list".into());
         self.show(ctx);
-        let index = ssid.and_then(|s| self.networks.iter().position(|n| n.ssid == s));
-        match index {
-            Some(i) => ctx.focus_item(&format!("network-forget-{i}")),
-            None => ctx.focus_item("network-back"),
+        let index = change.as_ref().and_then(|c| self.networks.iter().position(|n| n.ssid == c.ssid()));
+        match (index, change) {
+            (Some(i), Some(Change::Forget(_))) => ctx.focus_item(&format!("network-forget-{i}")),
+            (Some(i), _) => ctx.focus_item(&format!("network-row-{i}")),
+            (None, _) => ctx.focus_item("network-back"),
         }
     }
 
@@ -286,10 +304,19 @@ impl Network {
         self.typed.push(digit);
         self.code_message.clear();
         if self.typed.len() == CODE_LENGTH {
-            if self.code_is_right(ctx) {
-                let ssid = self.forgetting.clone().unwrap_or_default();
+            if ctx.code_is_right(&self.typed) {
+                ctx.code_entered();
+                let change = self.asking.clone();
                 self.leave_code(ctx);
-                self.forget(ctx, &ssid);
+                match change {
+                    Some(Change::Forget(ssid)) => self.forget(ctx, &ssid),
+                    Some(Change::Join(ssid)) => {
+                        if let Some(n) = self.networks.iter().find(|n| n.ssid == ssid).cloned() {
+                            self.join(ctx, &n);
+                        }
+                    }
+                    None => {}
+                }
                 return;
             }
             self.typed.clear();
@@ -338,7 +365,7 @@ impl Screen for Network {
     }
 
     fn leave(&mut self, _ctx: &mut Ctx) {
-        self.forgetting = None;
+        self.asking = None;
         self.typed.clear();
     }
 
@@ -374,7 +401,7 @@ impl Screen for Network {
 
     fn action(&mut self, ctx: &mut Ctx, action: Action) {
         if let Some(d) = digit_of(action)
-            && self.forgetting.is_some()
+            && self.asking.is_some()
         {
             self.type_digit(ctx, char::from(b'0' + d));
         }

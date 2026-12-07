@@ -11,8 +11,12 @@
 //!   skin; the ring is at least 2 px wide, and the bold style's ring still at
 //!   least 4 px;
 //! - Home goes to the home screen's first item and tells the daemon `home`
-//!   (in the setup wizard: its list of steps, with the first item focused);
-//! - no text is clipped at 1.5× text size;
+//!   (in the setup wizard: its list of steps, with the first item focused;
+//!   on the startup code screen: its first key, the screen stays);
+//! - every view and home shell also at the smallest (0.75×) and largest (2×)
+//!   text size: reachable, one item focused, Home;
+//! - no text is clipped at 0.75×, 1.5× or 2× text size, and no text size
+//!   goes under the readable floor below 1×;
 //! - Lite animates only position, scale and opacity;
 //! - the mouse rules: hover focuses, click opens, right-click is Back, the
 //!   wheel moves between rows, the on-screen Home button shows while a mouse
@@ -46,6 +50,12 @@ const APPEARANCE_SAMPLES: usize = 4;
 
 const ARROWS: [Action; 4] = [Action::Up, Action::Down, Action::Left, Action::Right];
 
+/// The smallest and largest text sizes (`config::TEXT_SCALES`).
+const EXTREMES: [(&str, f64); 2] = [("0.75x", 0.75), ("2x", 2.0)];
+
+/// The text sizes the clipped-text check runs at.
+const CLIP_SCALES: [f64; 3] = [0.75, 1.5, 2.0];
+
 /// The properties Lite may animate (plan §6.4 rule 1: transform and opacity).
 const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
 
@@ -54,7 +64,6 @@ fn shell_contract() {
     common::init();
     let app = common::app();
     let mut failures = Vec::new();
-
     lite_animates_only_position_scale_and_opacity(&mut failures);
     for (mode, lite) in common::MODES {
         for (screen, view) in common::views() {
@@ -70,9 +79,21 @@ fn shell_contract() {
         common::show(&app, screen, view, common::display(false, 1.5));
         check_view(&app, &name, screen, view, false, &mut failures);
     }
-    for (screen, view) in common::views() {
-        no_clipped_text(&app, screen, view, &mut failures);
+    // The smallest and the largest text size (owner, 7 December 2026): every
+    // screen and every home shell, every item reachable, one item focused.
+    for (label, scale) in EXTREMES {
+        for (screen, view) in common::views() {
+            let name = format!("{} ({label})", common::label(screen, view));
+            common::show(&app, screen, view, common::display(false, scale));
+            check_view(&app, &name, screen, view, false, &mut failures);
+        }
     }
+    for (screen, view) in common::views() {
+        for scale in CLIP_SCALES {
+            no_clipped_text(&app, screen, view, scale, &mut failures);
+        }
+    }
+    text_never_under_the_floor(&app, &mut failures);
     focus_appearance(&app, &mut failures);
     mouse_rules(&app, &mut failures);
     heartbeat_follows_the_session(&app, &mut failures);
@@ -262,11 +283,16 @@ fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut 
     if !used {
         failures.push(format!("{name}: the Home key was not used"));
     }
-    // The one exception: in the setup wizard Home opens its list of steps
+    // The exceptions: in the setup wizard Home opens its list of steps
     // (`Screen::home`, React's onHome) with the focus on its first item; the
-    // wizard stays open and the daemon hears nothing.
+    // wizard stays open and the daemon hears nothing. The startup code screen
+    // stays too (nothing opens before the code), its first key focused.
     if screen == SETUP {
         setup_home(app, name, before, failures);
+        return;
+    }
+    if screen == LOCK {
+        lock_home(app, name, before, failures);
         return;
     }
     let a = app.borrow();
@@ -280,6 +306,28 @@ fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut 
     let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
     if after != before + 1 {
         failures.push(format!("{name}: Home did not tell the daemon"));
+    }
+}
+
+/// The startup code screen (config.json `codeAsks.onStartup`).
+const LOCK: &str = "lock";
+
+/// Home on the startup code screen: it stays, its first key focused, and
+/// the daemon hears nothing.
+fn lock_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<String>) {
+    one_focus(app, name, "after Home on the startup code screen", failures);
+    let a = app.borrow();
+    if a.current_screen() != LOCK {
+        failures.push(format!("{name}: Home left the startup code screen without the code"));
+        return;
+    }
+    let first = a.items().first().map(|i| i.id.clone());
+    if a.focused() != first {
+        failures.push(format!("{name}: Home focused {:?}, not the first key {first:?}", a.focused()));
+    }
+    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
+    if after != before {
+        failures.push(format!("{name}: Home on the startup code screen told the daemon `home`"));
     }
 }
 
@@ -306,8 +354,8 @@ fn setup_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<String>
     }
 }
 
-/// No Label is cut off at 1.5× text size (ui/core/widgets.slint reports it).
-fn no_clipped_text(app: &AppRc, screen: &str, view: &str, failures: &mut Vec<String>) {
+/// No Label is cut off at this text size (ui/core/widgets.slint reports it).
+fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failures: &mut Vec<String>) {
     let clipped = Rc::new(RefCell::new(Vec::<String>::new()));
     let ui = app.borrow().ui().clone_strong();
     let diagnostics = ui.global::<Diagnostics>();
@@ -315,7 +363,7 @@ fn no_clipped_text(app: &AppRc, screen: &str, view: &str, failures: &mut Vec<Str
     let sink = clipped.clone();
     diagnostics.on_clipped(move |text| sink.borrow_mut().push(text.to_string()));
     for (mode, lite) in common::MODES {
-        common::show(app, screen, view, common::display(lite, 1.5));
+        common::show(app, screen, view, common::display(lite, scale));
         // The check turns on after the screen has its final size, so every
         // Label that is cut off reports it (a change, not the first value).
         diagnostics.set_check_text(true);
@@ -327,7 +375,41 @@ fn no_clipped_text(app: &AppRc, screen: &str, view: &str, failures: &mut Vec<Str
         let mut texts = std::mem::take(&mut *clipped.borrow_mut());
         texts.dedup();
         if !texts.is_empty() {
-            failures.push(format!("{} ({mode}, 1.5x): clipped text {texts:?}", common::label(screen, view)));
+            failures.push(format!("{} ({mode}, {scale}x): clipped text {texts:?}", common::label(screen, view)));
+        }
+    }
+}
+
+/// Below 1x the type tokens keep every text size at the readable floor
+/// (CLAUDE.md rule 8): the smallest at 0.75x is the smallest at 1x.
+fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
+    let ui = app.borrow().ui().clone_strong();
+    let t = ui.global::<Tokens>();
+    let sizes = |t: &Tokens| {
+        [
+            t.get_font_size_small(),
+            t.get_font_size_body(),
+            t.get_font_size_label(),
+            t.get_font_size_title(),
+            t.get_font_size_display(),
+            t.get_font_size_clock(),
+        ]
+    };
+    common::show(app, "living-room", "", common::display(false, 1.0));
+    let usual = sizes(&t);
+    let floor = usual.iter().copied().fold(f32::MAX, f32::min);
+    if (t.get_font_size_floor() - floor).abs() > 0.01 {
+        failures.push(format!("the floor is {} px, the smallest text at 1x {floor} px", t.get_font_size_floor()));
+    }
+    for scale in [0.75, 0.85] {
+        common::show(app, "living-room", "", common::display(false, scale));
+        for (i, size) in sizes(&t).into_iter().enumerate() {
+            if size < floor - 0.01 {
+                failures.push(format!("text size {i} is {size:.1} px at {scale}x, under the {floor:.1} px floor"));
+            }
+            if size > usual[i] + 0.01 {
+                failures.push(format!("text size {i} grew at {scale}x ({size:.1} px > {:.1} px)", usual[i]));
+            }
         }
     }
 }

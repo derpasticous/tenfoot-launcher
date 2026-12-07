@@ -12,6 +12,7 @@ pub mod big_clear;
 pub mod buttons;
 pub mod icons;
 pub mod living_room;
+pub mod lock;
 pub mod menu_shell;
 pub mod network;
 #[cfg(feature = "shell-packs")]
@@ -20,6 +21,8 @@ pub mod settings;
 pub mod setup;
 pub mod themes;
 
+pub use launcher_core::admin::Guarded;
+use launcher_core::admin::{CodeAsks, Gate};
 use launcher_core::protocol::{Action, DaemonMessage, SetupRequest, UiMessage};
 use launcher_core::weather::UiWeather;
 
@@ -54,6 +57,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
+    ScreenDef { id: "lock", home: false, views: &[""], make: lock::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
     // through the pack self-check (src/packs/check.rs, tests/packs.rs).
     #[cfg(feature = "shell-packs")]
@@ -97,7 +101,17 @@ pub struct Shared {
     pub shell_options: launcher_core::config::ShellOptions,
     /// The saved skin each shell comes back with (the daemon's `shellSettings`).
     pub shell_skins: std::collections::BTreeMap<String, launcher_core::skin::SkinV1>,
+    /// config.json's `codeAsks`: what the settings code protects.
+    pub code_asks: CodeAsks,
+    /// The startup code screen was answered (until Tenfoot restarts).
+    pub startup_unlocked: bool,
+    /// The code was typed right since Tenfoot was last on its home screen.
+    pub visit_ok: bool,
 }
+
+/// The code in offline mode (`--sample`, tests, screenshots), as the React
+/// browser preview had it.
+pub const OFFLINE_CODE: &str = "1234";
 
 impl Shared {
     pub fn find_tile(&self, id: &str) -> Option<&Tile> {
@@ -111,6 +125,22 @@ impl Shared {
             .map(|info| info.resolve_options(self.shell_options.get(shell)))
             .and_then(|mut all| all.remove(option))
             .unwrap_or_default()
+    }
+
+    /// What decides whether something asks for the settings code now
+    /// (`launcher_core::admin::Gate`; the only place that decides it).
+    pub fn gate(&self) -> Gate {
+        Gate {
+            code_set: self.admin_code_hash.is_some(),
+            asks: self.code_asks,
+            startup_unlocked: self.startup_unlocked,
+            visit_ok: self.visit_ok,
+        }
+    }
+
+    /// True when `typed` is the settings code.
+    pub fn code_is_right(&self, typed: &str) -> bool {
+        self.admin_code_hash.as_deref().is_some_and(|stored| launcher_core::admin::code_matches(stored, typed))
     }
 }
 
@@ -132,6 +162,10 @@ pub enum Command {
     Capture(bool),
     /// Text entry (see `Ctx::request_text`).
     RequestText(TextRequest),
+    /// The settings code was typed right (see `Ctx::code_entered`).
+    CodeEntered,
+    /// The settings code's stored hash changed (see `Ctx::code_changed`).
+    CodeChanged(Option<String>),
 }
 
 /// The core, as a screen sees it during one call.
@@ -213,6 +247,41 @@ impl Ctx<'_> {
         self.commands.push(Command::RequestText(request));
     }
 
+    /// True when `what` must ask for the settings code first (the gate in
+    /// `launcher_core::admin`, from config.json `codeAsks`). Screens ask this
+    /// and never decide themselves.
+    pub fn needs_code(&self, what: Guarded) -> bool {
+        self.shared.gate().needs_code(what)
+    }
+
+    /// True when `typed` is the settings code.
+    pub fn code_is_right(&self, typed: &str) -> bool {
+        self.shared.code_is_right(typed)
+    }
+
+    /// The code was typed right: nothing else asks until Tenfoot is back on
+    /// its home screen, and the startup code screen is answered.
+    pub fn code_entered(&mut self) {
+        self.commands.push(Command::CodeEntered);
+    }
+
+    /// The daemon confirmed a new code (`Some`) or its removal (`None`): the
+    /// gate uses it at once (the daemon's `configChanged` follows).
+    pub fn code_changed(&mut self, code: Option<&str>) {
+        let hash = code.and_then(|c| launcher_core::admin::hash_code(c).ok());
+        self.commands.push(Command::CodeChanged(hash));
+    }
+
+    /// Opens `screen`, through the settings code first when `what` asks for
+    /// it (Settings' code view, "code-then-<screen>").
+    pub fn open_guarded(&mut self, what: Guarded, screen: &str) {
+        if self.needs_code(what) {
+            self.open("settings", &format!("code-then-{screen}"));
+        } else {
+            self.open(screen, "");
+        }
+    }
+
     /// What choosing a tile does (core/actions.ts): an app tile asks the
     /// daemon to start it; an action tile opens a screen.
     pub fn open_tile(&mut self, tile: &Tile) {
@@ -224,11 +293,9 @@ impl Ctx<'_> {
             TileAction::App => self.send(UiMessage::Launch { app_id: tile.id.clone() }),
             TileAction::Screen(s) => match s.as_str() {
                 "settings" => self.open("settings", ""),
-                "themes" | "wallpaper" => self.open("settings", "code-then-themes"),
-                "setup" => self.open("setup", ""),
-                // Adding apps asks for the settings code when one is set (owner,
-                // 7 December 2026: children shouldn't add apps).
-                "addApp" => self.open("settings", "code-then-add-app"),
+                "themes" | "wallpaper" => self.open_guarded(Guarded::Look, "themes"),
+                "setup" => self.open_guarded(Guarded::Setup, "setup"),
+                "addApp" => self.open_guarded(Guarded::AddingApps, "add-app"),
                 _ => self.notice("This is not built yet."),
             },
         }
@@ -255,6 +322,13 @@ pub trait Screen {
 
     /// The focus moved to this item (by arrows, the mouse or the core).
     fn focus_changed(&mut self, _ctx: &mut Ctx, _item: &str) {}
+
+    /// An arrow from the focused item `from`: the screen may name where it
+    /// goes (the setup wizard keeps Down inside its scrolling body before the
+    /// footer). `None`, the default: the core's walk decides.
+    fn arrow(&mut self, _ctx: &mut Ctx, _from: &str, _action: Action) -> Option<String> {
+        None
+    }
 
     /// Back, while this screen's back handler `key` is the most recent.
     fn back(&mut self, _ctx: &mut Ctx, _key: &str) {}

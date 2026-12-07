@@ -16,6 +16,10 @@
 // - TextRow / TextBox: a field that shows the text a screen got from the core
 //   (`Ctx::request_text`); OK on it asks for the text. A real keyboard types
 //   into it while it has the focus (it is a TextField).
+// - CodeAsksRows: the settings code's five switches (what asks for it).
+// - CodeEntry: the 4-digit settings code (boxes, a warning, a number pad);
+//   key ids `<fid-prefix>-0` ... `-9`, `-delete`, and `-cancel` when there is
+//   a Cancel key. The screen counts the digits (`typed`).
 
 import { Tokens } from "../tokens.slint";
 import { Focusable, TextField } from "focus.slint";
@@ -25,6 +29,9 @@ import { Label } from "widgets.slint";
 // spacing (the settings pages' chrome; text keeps the shared sizes).
 export global ControlTokens {
     out property <float> compact: 0.82;
+    // Above this text size (1.75x and 2x) a ChoiceRow's options stand one
+    // under the other: side by side they would be cut short.
+    out property <float> stack-above-scale: 1.5;
     out property <length> pad-x: Tokens.space-l * compact;
     out property <length> pad-y: Tokens.space-m * compact;
     out property <length> option-pad-y: Tokens.space-s * compact;
@@ -42,6 +49,12 @@ export global ControlTokens {
     // A text field's edge, and its least width (40 % of a settings column).
     out property <length> field-border: Tokens.hairline;
     out property <length> field-width: 96 * Tokens.rem * 0.76 * 0.4;
+    // The code: square boxes 1.6 x the display size; the number pad is 45 %
+    // of a settings column, growing with large text so the word keys keep
+    // their words.
+    out property <length> code-box: Tokens.font-size-display * 1.6 * compact;
+    out property <length> key-pad: Tokens.space-m * compact;
+    out property <length> keypad-width: 96 * Tokens.rem * 0.76 * 0.45 * compact * max(1, Tokens.text-scale);
 }
 
 // One option of a ChoiceRow.
@@ -164,6 +177,7 @@ export component ChoiceRow inherits VerticalLayout {
     in property <string> value;
     in property <bool> stack;
     in property <int> columns: 0;
+    property <bool> stacked: root.stack || Tokens.text-scale > ControlTokens.stack-above-scale;
     spacing: ControlTokens.gap-s;
     // No label: the section header above already names it.
     if root.text != "": Label {
@@ -176,7 +190,7 @@ export component ChoiceRow inherits VerticalLayout {
         font-size: Tokens.font-size-body;
         color: Tokens.color-text-muted;
     }
-    if !root.stack && root.columns > 0: GridLayout {
+    if !root.stacked && root.columns > 0: GridLayout {
         spacing: ControlTokens.gap-m;
         for c[i] in root.choices: ChoiceOption {
             row: floor(i / root.columns);
@@ -186,7 +200,7 @@ export component ChoiceRow inherits VerticalLayout {
             chosen: c.value == root.value;
         }
     }
-    if !root.stack && root.columns <= 0: HorizontalLayout {
+    if !root.stacked && root.columns <= 0: HorizontalLayout {
         spacing: ControlTokens.gap-m;
         alignment: start;
         for c in root.choices: ChoiceOption {
@@ -195,7 +209,7 @@ export component ChoiceRow inherits VerticalLayout {
             chosen: c.value == root.value;
         }
     }
-    if root.stack: VerticalLayout {
+    if root.stacked: VerticalLayout {
         spacing: ControlTokens.gap-s;
         for c in root.choices: HorizontalLayout {
             alignment: start;
@@ -347,5 +361,147 @@ export component TextRow inherits VerticalLayout {
         value: root.value;
         shown: root.shown;
         placeholder: root.placeholder;
+    }
+}
+
+// What the settings code protects (config.json `codeAsks`): one switch each,
+// with the same words in Settings and in the setup wizard. Ids
+// `<fid-prefix>-settings`, `-adding-apps`, `-wifi-changes`, `-look`, `-on-startup`.
+export component CodeAsksRows inherits VerticalLayout {
+    in property <string> fid-prefix: "asks";
+    in property <bool> settings;
+    in property <bool> adding-apps;
+    in property <bool> wifi-changes;
+    in property <bool> look;
+    in property <bool> on-startup;
+    spacing: ControlTokens.gap-m;
+    ToggleRow {
+        fid: root.fid-prefix + "-settings";
+        text: "Settings";
+        hint: "Opening Settings.";
+        on: root.settings;
+    }
+
+    ToggleRow {
+        fid: root.fid-prefix + "-adding-apps";
+        text: "Adding apps";
+        hint: "The Add an app tile and the app library.";
+        on: root.adding-apps;
+    }
+
+    ToggleRow {
+        fid: root.fid-prefix + "-wifi-changes";
+        text: "Wi-Fi changes";
+        hint: "Joining a new network and forgetting one. Opening the network screen never asks.";
+        on: root.wifi-changes;
+    }
+
+    ToggleRow {
+        fid: root.fid-prefix + "-look";
+        text: "Look";
+        hint: "Themes and the wallpaper.";
+        on: root.look;
+    }
+
+    ToggleRow {
+        fid: root.fid-prefix + "-on-startup";
+        text: "On startup";
+        hint: "Tenfoot starts on a code screen. Once the code is right, nothing else asks until Tenfoot restarts.";
+        on: root.on-startup;
+    }
+}
+
+// One key of the code's number pad.
+component CodeKey inherits Focusable {
+    in property <string> text;
+    in property <bool> word;
+    label: text;
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding: ControlTokens.key-pad;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-size: root.word ? Tokens.font-size-label : Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// The 4-digit settings code: what to type, four boxes that fill as digits
+// are typed (said to screen readers as "2 of 4 numbers typed"), the warning
+// after a wrong code, and a number pad. The remote's number buttons type too
+// (the screen gets them as actions). Key ids `<fid-prefix>-<digit>`,
+// `<fid-prefix>-delete`, and `<fid-prefix>-cancel` when `cancel-text` is set.
+export component CodeEntry inherits VerticalLayout {
+    in property <string> prompt;
+    in property <int> typed;
+    in property <string> message;
+    in property <string> fid-prefix: "code";
+    // "" = no Cancel key (the startup code screen cannot be left).
+    in property <string> cancel-text;
+    property <bool> has-cancel: cancel-text != "";
+    property <[string]> keys: has-cancel ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "cancel", "0", "delete"] : ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "delete"];
+    property <length> key-cell: (ControlTokens.keypad-width - 2 * ControlTokens.gap-m) / 3;
+    spacing: ControlTokens.gap-l;
+    alignment: start;
+    if root.prompt != "": Label {
+        text: root.prompt;
+        font-size: Tokens.font-size-label;
+    }
+    HorizontalLayout {
+        spacing: ControlTokens.gap-m;
+        alignment: start;
+        accessible-role: text;
+        accessible-label: root.typed + " of 4 numbers typed";
+        for i in 4: Rectangle {
+            width: ControlTokens.code-box;
+            height: self.width;
+            border-radius: Tokens.radius-card;
+            border-width: Tokens.focus-inner-width;
+            border-color: i < root.typed ? Tokens.color-text : Tokens.color-text-muted;
+            background: Tokens.color-surface-strong;
+            Text {
+                text: i < root.typed ? "•" : "";
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if root.message != "": Text {
+        text: root.message;
+        wrap: word-wrap;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-body;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-warning;
+        accessible-role: text;
+        accessible-label: self.text;
+        accessible-live-region: assertive;
+    }
+    HorizontalLayout {
+        alignment: start;
+        GridLayout {
+            spacing: ControlTokens.gap-m;
+            for key[i] in root.keys: CodeKey {
+                row: i < 9 ? floor(i / 3) : 3;
+                col: i < 9 ? mod(i, 3) : root.has-cancel ? i - 9 : i - 8;
+                width: root.key-cell;
+                fid: root.fid-prefix + "-" + key;
+                text: key == "cancel" ? root.cancel-text : key == "delete" ? "Delete" : key;
+                word: key == "cancel" || key == "delete";
+            }
+        }
     }
 }

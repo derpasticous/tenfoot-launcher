@@ -1,0 +1,9 @@
+// The startup code screen's sizes, derived from the shared tokens.
+
+import { Tokens } from "../../tokens.slint";
+
+export global LockTokens {
+    // The page column (the settings column's width).
+    out property <length> column: 70 * Tokens.rem;
+    out property <length> gap: Tokens.space-l;
+}

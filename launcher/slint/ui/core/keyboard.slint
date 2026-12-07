@@ -199,14 +199,20 @@ export component OnScreenKeyboard inherits Rectangle {
             accessible-role: none;
         }
 
-        Rectangle {
-            height: 5 * root.row-height;
+        // Five rows at their full height when they fit; at the largest text
+        // sizes the rows give way (never the text) so the last row stays on
+        // screen.
+        keys := Rectangle {
+            vertical-stretch: 1;
+            min-height: 5 * (Tokens.keyboard-key-min + Tokens.keyboard-gap);
+            preferred-height: 5 * root.row-height;
+            max-height: 5 * root.row-height;
             for key in Keyboard.keys: Key {
                 key: key;
                 x: key.x * Tokens.keyboard-half;
-                y: key.row * root.row-height;
+                y: key.row * keys.height / 5;
                 width: key.span * Tokens.keyboard-half - Tokens.keyboard-gap;
-                height: Tokens.keyboard-key-height;
+                height: keys.height / 5 - Tokens.keyboard-gap;
             }
         }
     }

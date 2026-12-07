@@ -142,7 +142,7 @@ component ChipFace inherits Rectangle {
             wrap: no-wrap;
             vertical-alignment: center;
             font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
-            font-size: css.font-size > 0 ? css.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-small;
+            font-size: css.font-size > 0 ? max(Tokens.font-size-floor, css.font-size * Tokens.rem * Tokens.text-scale) : Tokens.font-size-small;
             font-weight: css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
             color: root.ink;
         }
@@ -523,7 +523,7 @@ component Tile inherits Focusable {
                     horizontal-alignment: center;
                     max-lines: 2;
                     font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
-                    font-size: css.font-size > 0 ? css.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-label;
+                    font-size: css.font-size > 0 ? max(Tokens.font-size-floor, css.font-size * Tokens.rem * Tokens.text-scale) : Tokens.font-size-label;
                     font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
                     color: fg;
                 }
@@ -661,7 +661,7 @@ component Dock inherits Rectangle {
         visible: LivingRoomState.row-names;
         text: row-data.title;
         font-family: tcss.font-family != "" ? tcss.font-family : Tokens.font-display;
-        font-size: tcss.font-size > 0 ? tcss.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-title * LivingRoomTokens.title-scale;
+        font-size: tcss.font-size > 0 ? max(Tokens.font-size-floor, tcss.font-size * Tokens.rem * Tokens.text-scale) : Tokens.font-size-title * LivingRoomTokens.title-scale;
         font-weight: tcss.font-weight > 0 ? tcss.font-weight : Tokens.font-weight-strong;
         color: tcss.set-color ? tcss.color : Tokens.color-text;
         opacity: tcss.set-opacity ? tcss.opacity : 1;

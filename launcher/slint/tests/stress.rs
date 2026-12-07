@@ -24,6 +24,7 @@
 mod common;
 mod random;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -88,7 +89,7 @@ fn random_viewers_keep_the_rules() {
 
 /// A place to navigate: rows layout, and a screen to open over home (or none).
 struct Place {
-    name: &'static str,
+    name: Cow<'static, str>,
     rows: usize,
     shell: &'static str,
     screen: Option<(&'static str, &'static str)>,
@@ -96,30 +97,85 @@ struct Place {
 }
 
 const PLACES: [Place; 11] = [
-    Place { name: "living room, sample rows", rows: 0, shell: "living-room", screen: None, text_scale: 1.0 },
-    Place { name: "living room, forty apps", rows: 2, shell: "living-room", screen: None, text_scale: 1.0 },
-    Place { name: "living room, long names", rows: 3, shell: "living-room", screen: None, text_scale: 1.5 },
-    Place { name: "big clear, many rows", rows: 3, shell: "big-clear", screen: None, text_scale: 1.0 },
-    Place { name: "reactor, forty apps", rows: 2, shell: "reactor", screen: None, text_scale: 1.0 },
-    Place { name: "meadow, long names", rows: 3, shell: "meadow", screen: None, text_scale: 1.5 },
-    Place { name: "marquee, forty apps", rows: 2, shell: "marquee", screen: None, text_scale: 1.0 },
     Place {
-        name: "settings general, 1.5x",
+        name: Cow::Borrowed("living room, sample rows"),
+        rows: 0,
+        shell: "living-room",
+        screen: None,
+        text_scale: 1.0,
+    },
+    Place {
+        name: Cow::Borrowed("living room, forty apps"),
+        rows: 2,
+        shell: "living-room",
+        screen: None,
+        text_scale: 1.0,
+    },
+    Place {
+        name: Cow::Borrowed("living room, long names"),
+        rows: 3,
+        shell: "living-room",
+        screen: None,
+        text_scale: 1.5,
+    },
+    Place { name: Cow::Borrowed("big clear, many rows"), rows: 3, shell: "big-clear", screen: None, text_scale: 1.0 },
+    Place { name: Cow::Borrowed("reactor, forty apps"), rows: 2, shell: "reactor", screen: None, text_scale: 1.0 },
+    Place { name: Cow::Borrowed("meadow, long names"), rows: 3, shell: "meadow", screen: None, text_scale: 1.5 },
+    Place { name: Cow::Borrowed("marquee, forty apps"), rows: 2, shell: "marquee", screen: None, text_scale: 1.0 },
+    Place {
+        name: Cow::Borrowed("settings general, 1.5x"),
         rows: 0,
         shell: "living-room",
         screen: Some(("settings", "general")),
         text_scale: 1.5,
     },
-    Place { name: "app library, 1.5x", rows: 0, shell: "living-room", screen: Some(("add-app", "")), text_scale: 1.5 },
-    Place { name: "buttons, 1.5x", rows: 0, shell: "living-room", screen: Some(("buttons", "")), text_scale: 1.5 },
     Place {
-        name: "themes share, 2x",
+        name: Cow::Borrowed("app library, 1.5x"),
+        rows: 0,
+        shell: "living-room",
+        screen: Some(("add-app", "")),
+        text_scale: 1.5,
+    },
+    Place {
+        name: Cow::Borrowed("buttons, 1.5x"),
+        rows: 0,
+        shell: "living-room",
+        screen: Some(("buttons", "")),
+        text_scale: 1.5,
+    },
+    Place {
+        name: Cow::Borrowed("themes share, 2x"),
         rows: 0,
         shell: "living-room",
         screen: Some(("themes", "share")),
         text_scale: 2.0,
     },
 ];
+
+/// The smallest and largest text sizes (`config::TEXT_SCALES`).
+const EXTREMES: [f64; 2] = [0.75, 2.0];
+
+/// The places above, then every home shell (forty apps) and every other
+/// screen's first view at the smallest and largest text size (owner,
+/// 7 December 2026). The startup code screen is left out: only the code leaves it.
+fn places() -> Vec<Place> {
+    let mut all: Vec<Place> = PLACES.iter().map(|p| Place { name: p.name.clone(), screen: p.screen, ..*p }).collect();
+    for scale in EXTREMES {
+        for def in tenfoot_ui::screens::REGISTRY.iter().filter(|d| d.id != "lock") {
+            let Some(view) = def.views.first() else { continue };
+            let (shell, screen, rows) =
+                if def.home { (def.id, None, 2) } else { ("living-room", Some((def.id, *view)), 0) };
+            all.push(Place {
+                name: Cow::Owned(format!("{}, {scale}x", def.id)),
+                rows,
+                shell,
+                screen,
+                text_scale: scale,
+            });
+        }
+    }
+    all
+}
 
 const ARROWS: [Key; 6] = [Key::UpArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow, Key::PageUp, Key::PageDown];
 
@@ -142,24 +198,27 @@ fn press(rig: &Rig, key: Key) {
     rig.app.borrow_mut().key(&KeyPress::key(key));
 }
 
-/// A tile size in tenths of a pixel.
-type Size = (i32, i32);
+/// A tile width in tenths of a pixel.
+type Width = i32;
 
 /// Tiles are `tile-<row>-<column>`: in each row every tile but the focused one
-/// has the same size once the animations have finished.
+/// has the same size once the animations have finished. Growth always changes
+/// the width; in a list (Meadow, Marquee) a long name wraps to a second line at
+/// the largest text sizes, which changes only the height, so a tile whose
+/// width matches counts as at rest.
 fn nothing_half_grown(rig: &Rig) -> Result<(), String> {
     let a = rig.app.borrow();
     let focused = a.focused().unwrap_or_default();
-    let mut rows: BTreeMap<String, Vec<(String, Size)>> = BTreeMap::new();
+    let mut rows: BTreeMap<String, Vec<(String, Width)>> = BTreeMap::new();
     for item in a.items() {
         let mut parts = item.id.split('-');
         if let (Some("tile"), Some(row), Some(_)) = (parts.next(), parts.next(), parts.next()) {
-            let size = ((item.rect.width * 10.0).round() as i32, (item.rect.height * 10.0).round() as i32);
+            let size = (item.rect.width * 10.0).round() as Width;
             rows.entry(row.to_string()).or_default().push((item.id.clone(), size));
         }
     }
     for (row, tiles) in rows {
-        let mut counts: BTreeMap<(i32, i32), usize> = BTreeMap::new();
+        let mut counts: BTreeMap<Width, usize> = BTreeMap::new();
         for (_, size) in &tiles {
             *counts.entry(*size).or_default() += 1;
         }
@@ -167,7 +226,7 @@ fn nothing_half_grown(rig: &Rig) -> Result<(), String> {
         for (id, size) in &tiles {
             if *size != rest && *id != focused {
                 return Err(format!(
-                    "row {row}: {id} is {size:?} (tenths of px), the others {rest:?}; {focused} has the focus"
+                    "row {row}: {id} is {size:?} (width in tenths of px), the others {rest:?}; {focused} has the focus"
                 ));
             }
         }
@@ -196,8 +255,8 @@ fn fast_navigation_ends_where_slow_navigation_ends() {
     let strategy = prop::collection::vec((0..ARROWS.len(), 0..=20u64), 50..=80);
     let frames = std::cell::RefCell::new(Vec::<f64>::new());
     let mut failures = Vec::new();
-    for (n, place) in PLACES.iter().enumerate() {
-        let shrink = if KNOWN_FAST_DIFFERENCES.contains(&place.name) { 0 } else { 12 };
+    for (n, place) in places().iter().enumerate() {
+        let shrink = if KNOWN_FAST_DIFFERENCES.contains(&place.name.as_ref()) { 0 } else { 12 };
         let mut runner = random::runner_shrinking(1, shrink);
         let result = runner.run(&strategy, |presses| {
             // Each press allowed to finish.
@@ -237,7 +296,7 @@ fn fast_navigation_ends_where_slow_navigation_ends() {
         });
         if let Err(e) = result {
             let line = format!("{}: {e}", place.name);
-            if KNOWN_FAST_DIFFERENCES.contains(&place.name) && line.contains("one at a time on") {
+            if KNOWN_FAST_DIFFERENCES.contains(&place.name.as_ref()) && line.contains("one at a time on") {
                 println!("KNOWN: {line}");
             } else {
                 failures.push(line);
@@ -268,7 +327,7 @@ const KNOWN_HELD_DIFFERENCES: [(&str, Key); 0] = [];
 fn a_held_key_repeats_like_single_presses() {
     let mut failures = Vec::new();
     // The home shells (the last place is Settings).
-    for place in PLACES.iter().take(PLACES.len() - 2) {
+    for place in PLACES.iter().take(PLACES.len() - 1) {
         for (key, repeats) in [(Key::RightArrow, 30), (Key::DownArrow, 8)] {
             let slow = rig_at(place);
             for _ in 0..repeats {
@@ -294,7 +353,7 @@ fn a_held_key_repeats_like_single_presses() {
                     "{}: {key:?} held for {repeats} repeats ends on {got:?}, single presses on {want:?}",
                     place.name
                 );
-                if KNOWN_HELD_DIFFERENCES.contains(&(place.name, key)) {
+                if KNOWN_HELD_DIFFERENCES.contains(&(place.name.as_ref(), key)) {
                     println!("KNOWN: {line}");
                 } else {
                     failures.push(line);

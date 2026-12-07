@@ -1,0 +1,37 @@
+// The startup code screen (config.json `codeAsks.onStartup`): Tenfoot starts
+// here until the 4-digit settings code is typed. Rust: src/screens/lock.
+// Focus ids: "lock-0" ... "lock-9", "lock-delete" (no Cancel: there is
+// nowhere to go before the code).
+
+import { Tokens } from "../../tokens.slint";
+import { ScreenFrame, Label } from "../../core/widgets.slint";
+import { CodeEntry } from "../../core/controls.slint";
+import { LockTokens } from "tokens.slint";
+
+export { LockTokens }
+
+export global LockState {
+    // How many digits are typed (0-4), and the warning after a wrong code.
+    in property <int> typed;
+    in property <string> message;
+}
+
+export component LockScreen inherits ScreenFrame {
+    title: "Welcome";
+    column-width: LockTokens.column;
+    VerticalLayout {
+        spacing: LockTokens.gap;
+        alignment: start;
+        Label {
+            text: "This TV asks for its 4-digit code when Tenfoot starts.";
+            font-size: Tokens.font-size-label;
+        }
+
+        CodeEntry {
+            prompt: "Type the code with the number buttons.";
+            fid-prefix: "lock";
+            typed: LockState.typed;
+            message: LockState.message;
+        }
+    }
+}
