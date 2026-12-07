@@ -19,12 +19,34 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     Screenshots: `cargo test -p tenfoot-ui --test shots -- --ignored` writes them to `shots/slint/`.
   - Screen readers: `accessible-delegate-focus` is wired to the focused item. Not yet tried with
     Narrator or NVDA: needs device test.
-- **Wave 2 (screens, parallel) next:** Living Room + Big & Clear, Settings + Icons, Themes, setup wizard.
+- **Wave 2 (screens, parallel) done:** every screen rebuilt in Slint and compared with the React
+  screenshots; every difference is listed in the agents' reports (summarised here):
+  - **Living Room and Big & Clear:** at React's level. Owner's changes: network/USB chips and Settings
+    at the top right; tiles, docks, chips and the weather card about 15–20 % smaller (text unchanged).
+    Slint's software renderer ignores transforms, so focus growth moves the tile's edges instead.
+  - **Settings** (code gate, list, General), **Icons** (every view), **Themes** (looks, colour editor
+    with live preview and contrast warnings, theme codes), **setup wizard** (nine steps and the step
+    list; the same `setup` requests, progress saved and resumed). The About line says Tenfoot uses
+    Slint (Royalty-free 2.0).
+  - **Owner's Wyse notes fixed:** the Win key is Home while the launcher is in front (the daemon's hook
+    is now on at home and in setup); a new app gets a place in `rows.json` (it never appeared once
+    `rows.json` existed, in React too); "Opening…" covers the screen from the click in the skin's
+    colours and the window is never white; the on-screen Home button is no longer yellow.
+  - **Core:** items below the fold are reachable (the focus walk no longer skips clipped items; the
+    contract test now counts every item); the heartbeat goes out only while the UI thread answers;
+    `Screen::home`, `Screen::text`, input capture, in-screen notices.
+  - **Behaviour tests** (`cargo test -p tenfoot-ui --test behaviour`): launch and return, a failed
+    launch, Home from every screen, still open, input capture, typing, the Home button colour, and an
+    add-launch-return test that joins the real daemon (fake desktop, temporary config) to the Slint
+    window.
+  - Release `tenfoot.exe`: 14.6 MB (software renderer), no WebView2.
+- **Next:** wire the screens to the new core hooks (Home in setup opens the step list, text fields,
+  input capture, in-screen notices), then Wave 3 (review), then Wave 4 (installer, retire Tauri, move
+  the shell JSON out of `launcher/ui`).
 - **Open:**
-  - The heartbeat comes from the pipe thread, so it doesn't prove the UI thread is alive (lead fix in
-    Wave 2).
-  - `launcher_core::theme` embeds shell JSON from `launcher/ui` (must move before Wave 4).
-  - `i-slint-backend-testing` ships in the release build (the focus walk uses it).
+  - The network chip always shows "online": the protocol has no network status (React hard-codes it
+    too). Needs an additive message: a contract decision.
+  - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) ship in the release build (focus walk).
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
