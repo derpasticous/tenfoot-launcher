@@ -607,3 +607,31 @@ on-screen keyboard: a microphone key on Tenfoot's keyboard, and a remote's voice
 - Needs a microphone: a remote with a voice button, a USB microphone or a webcam. It must be tested with the
   real remote.
 - Built after the keyboard lands.
+
+## Shells that feel different, not recolours (owner, 7 December 2026)
+
+The owner's words: an earlier attempt "only changed the colours". Themes must feel like new shells, with
+their own layout, navigation, movement and pictures, while behaviour stays the same (input rule, Home always
+wins, one item focused). Moved forward from Phase 2 into the Slint rebuild:
+- **Reactor** (original-Xbox era, brief §2): dark green-black, glowing translucent green panels, chunky
+  rounded menu blades that slide in from the side, an orb. The orb moves only around input and settles
+  within seconds (nothing runs when nothing changes); Lite shows it still.
+- **Meadow** (Windows XP era, brief §2): an original rolling-hills wallpaper, glossy blue and green bars,
+  a start-panel-style app list, rounded bubbly buttons.
+- **New: a media-centre shell (XBMC era):** a large horizontal or vertical main menu of words (Watch,
+  Music, Pictures, Apps, Settings), big readable type, a sub-menu sliding out for the focused entry, and a
+  full-screen backdrop that changes with the focus. Working name **Marquee**; the owner may rename it.
+- **Originality (PRODUCT.md):** inspired by those eras, never copies. No Xbox, Microsoft, Windows, XBMC or
+  Kodi logos, names, fonts, sounds or wallpapers (no Bliss photo, no Tahoma or Xbox fonts). Bundled open
+  fonts and original art only.
+- **Each shell is tested like the others:** the contract test, behaviour tests (launch, return, Home,
+  notices, still open), the random-input and fast-navigation tests, 1.5× text, Lite mode, and Impeccable's
+  `critique` plus `better-accessibility` on its screenshots.
+
+## Custom style import and export (owner, 7 December 2026)
+
+People can share their own look: a theme pack (skin, the restricted `pack.css` style sheet, pictures, icons)
+can be exported to a file and imported from a file or a USB stick in Themes, alongside `TVL1-` codes.
+Free-form CSS can't drive a Slint UI, so "custom CSS" means the `pack.css` subset (spike 0.13): named parts,
+an allow-list of properties, and a plain refusal message for anything else. The focus indicator can never be
+changed by a pack. Imported packs are checked before they apply: size limits, no `..` paths, valid pictures.
