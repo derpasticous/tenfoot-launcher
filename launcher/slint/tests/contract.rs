@@ -142,7 +142,12 @@ fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut V
     let mut queue = VecDeque::from([start]);
     while let Some(from) = queue.pop_front() {
         for arrow in ARROWS {
-            app.borrow_mut().focus(&from);
+            // An item hidden in the current state (the Living Room hides its
+            // top chips while a lower row is active) is reached from the view's start.
+            if !app.borrow_mut().focus(&from) && app.borrow().focused().as_deref() != Some(from.as_str()) {
+                common::show(app, screen, view, current_display(app));
+                app.borrow_mut().focus(&from);
+            }
             common::settle();
             app.borrow_mut().action(arrow);
             common::settle();
