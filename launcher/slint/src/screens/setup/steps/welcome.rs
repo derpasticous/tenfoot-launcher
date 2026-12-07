@@ -1,0 +1,151 @@
+//! Step 1: welcome, and the 4-digit admin code (setup/steps/Welcome.tsx).
+//! Digits come from the remote's number buttons or the on-screen pad; the
+//! daemon hashes and stores the code (`setAdminCode`).
+
+use launcher_core::protocol::SetupRequest;
+use serde_json::Value;
+
+use super::{NORMAL, Show, Step, WARNING, line};
+use crate::screens::setup::progress::Progress;
+use crate::screens::setup::wiz::{Wiz, model, strings};
+
+const CODE_LENGTH: usize = 4;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    First,
+    Again,
+    Saving,
+    Saved,
+}
+
+pub struct Welcome {
+    phase: Phase,
+    first: String,
+    typed: String,
+    message: Option<String>,
+}
+
+impl Welcome {
+    pub fn new(p: &Progress) -> Welcome {
+        let phase = if p.admin_code_set { Phase::Saved } else { Phase::First };
+        Welcome { phase, first: String::new(), typed: String::new(), message: None }
+    }
+
+    fn entering(&self) -> bool {
+        matches!(self.phase, Phase::First | Phase::Again)
+    }
+
+    fn restart(&mut self, why: Option<&str>) {
+        self.typed.clear();
+        self.first.clear();
+        self.message = why.map(str::to_string);
+        self.phase = Phase::First;
+    }
+
+    /// A full code was entered: remember it, or compare and save it.
+    fn complete(&mut self, w: &mut Wiz) {
+        let code = std::mem::take(&mut self.typed);
+        if self.phase == Phase::First {
+            self.first = code;
+            self.message = None;
+            self.phase = Phase::Again;
+            return;
+        }
+        if code != self.first {
+            self.restart(Some("The two codes were different. Please choose your code again."));
+            return;
+        }
+        self.typed = code.clone();
+        self.phase = Phase::Saving;
+        w.request(SetupRequest::SetAdminCode { code });
+    }
+
+    fn add(&mut self, w: &mut Wiz, digit: char) {
+        if !self.entering() || self.typed.len() >= CODE_LENGTH {
+            return;
+        }
+        self.typed.push(digit);
+        if self.typed.len() == CODE_LENGTH {
+            self.complete(w);
+        }
+    }
+}
+
+impl Step for Welcome {
+    fn select(&mut self, w: &mut Wiz, item: &str) {
+        match item {
+            "code-change" => self.restart(None),
+            "code-clear" => self.typed.clear(),
+            "code-delete" => {
+                self.typed.pop();
+            }
+            _ => {
+                if let Some(d) = item.strip_prefix("code-").and_then(|k| k.chars().next()).filter(char::is_ascii_digit)
+                {
+                    self.add(w, d);
+                }
+            }
+        }
+    }
+
+    fn digit(&mut self, w: &mut Wiz, digit: u8) {
+        self.add(w, char::from(b'0' + digit));
+    }
+
+    fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
+        if !matches!(request, SetupRequest::SetAdminCode { .. }) || self.phase != Phase::Saving {
+            return;
+        }
+        match result {
+            Ok(_) => {
+                w.update(|p| p.admin_code_set = true);
+                self.typed.clear();
+                self.message = None;
+                self.phase = Phase::Saved;
+            }
+            Err(_) => self.restart(Some("The code could not be saved. Please try again.")),
+        }
+    }
+
+    // Back during the second entry starts the code again.
+    fn back(&mut self, _w: &mut Wiz) -> bool {
+        if self.phase == Phase::Again {
+            self.restart(None);
+            return true;
+        }
+        false
+    }
+
+    fn can_next(&self, _p: &Progress) -> bool {
+        self.phase == Phase::Saved
+    }
+
+    fn show(&self, s: &Show) {
+        s.state.set_intro(strings(&[
+            "Welcome to Tenfoot. A few short steps get this TV ready.".into(),
+            "You can skip any step and come back to it later.".into(),
+        ]));
+        let phase = match self.phase {
+            Phase::Saved => "saved",
+            Phase::Saving => "saving",
+            _ => "entering",
+        };
+        s.state.set_code_phase(phase.into());
+        s.state.set_code_typed(self.typed.len() as i32);
+        let prompt = if self.phase == Phase::Again {
+            "Enter the same code again."
+        } else {
+            "Enter a code with the number buttons."
+        };
+        s.state.set_code_prompt(prompt.into());
+        let mut lines = Vec::new();
+        if self.phase == Phase::Saving {
+            lines.push(line("Saving your code…", NORMAL));
+        }
+        if let Some(m) = &self.message {
+            lines.push(line(m.clone(), WARNING));
+        }
+        s.state.set_lines(model(lines));
+    }
+}

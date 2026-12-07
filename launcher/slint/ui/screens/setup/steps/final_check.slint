@@ -1,0 +1,85 @@
+// Step 9: the launch-and-return check of each app, then what is ready and
+// what is left to do (setup/steps/FinalCheck.tsx).
+
+import { Label } from "../../../core/widgets.slint";
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { BodyText, StepHeading, StatusLines, SetupButton, RowList, Start } from "../parts.slint";
+
+component Bullets inherits VerticalLayout {
+    in property <[string]> items;
+    spacing: SetupTokens.line-gap;
+    for item in root.items: HorizontalLayout {
+        Label {
+            width: SetupTokens.bullet-width;
+            text: "•";
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            text: item;
+        }
+    }
+}
+
+export component FinalCheckBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    if SetupState.run-text != "": Start {
+        SetupButton {
+            fid: "final-run";
+            text: SetupState.run-text;
+            primary: true;
+        }
+    }
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    RowList {
+        rows: SetupState.rows;
+    }
+
+    HorizontalLayout {
+        spacing: SetupTokens.gap-large;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            spacing: SetupTokens.line-gap;
+            alignment: start;
+            StepHeading {
+                text: "Ready";
+            }
+
+            if SetupState.ready.length == 0: BodyText {
+                text: "Nothing yet.";
+            }
+            Bullets {
+                items: SetupState.ready;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            spacing: SetupTokens.line-gap;
+            alignment: start;
+            StepHeading {
+                text: "Still to do";
+            }
+
+            if SetupState.todo.length == 0: BodyText {
+                text: "Nothing. Everything is set up.";
+            }
+            Bullets {
+                items: SetupState.todo;
+            }
+
+            if SetupState.todo-note: BodyText {
+                text: "You can finish these later: Settings, then Run setup again.";
+            }
+        }
+    }
+}
