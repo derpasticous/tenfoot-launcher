@@ -138,10 +138,13 @@ stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then o
 The daemon and launcherctl are plain Rust. The screens are Tauri 2 (Rust) showing a React page in the
 system web view, as the build plan chose (§2, §5.1): no browser engine is shipped, theme packs and
 shells are CSS, and the design skills work on web front ends. The cost is the web view's memory floor.
-**Decision point:** spike 0.1 and the lightness budget measure it on the Wyse. If the UI is over budget
-after Lite mode, the screens move to a native Rust toolkit, most likely Slint (built for small devices,
-software or GPU rendering, a Linux KMS backend that needs no compositor, and an interpreter for run-time
-themes). The daemon, the protocol, the config files and the contract tests stay; the shells are redrawn.
+**Decision (owner, 6 December 2026):** the Windows build keeps Tauri + React; no restructuring. Spike 0.1
+measures the home screen on the Wyse against the lightness budget. If it is over, the quick fixes come
+first: Lite mode, WebView2's low memory target while the launcher is hidden
+(`MemoryUsageTargetLevel = Low`), and no wallpaper photo. A native UI for Windows is considered only if it
+is still clearly over budget and that is noticeable in use. The Debian appliance decides its UI at the
+start of that project: a native Rust UI (most likely Slint, which needs no compositor and is far lighter
+than WebKitGTK) reusing the daemon design and message formats, at the cost of a second set of screens.
 
 ## Later: a Debian appliance (owner's idea, 6 December 2026; not scheduled)
 
