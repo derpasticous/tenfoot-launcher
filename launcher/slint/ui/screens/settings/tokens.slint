@@ -1,8 +1,51 @@
-// Settings sizes (the code gate's keypad and dots).
+// Settings sizes (launcher/ui/src/settings/general/settings.css), derived
+// from the shared tokens. The owner found the React build's chrome a bit big
+// at 1080p: buttons, rows, panels and gaps here are about 18 % smaller than
+// React's (`compact`); text keeps the shared sizes.
 
 import { Tokens } from "../../tokens.slint";
 
 export global SettingsTokens {
-    out property <length> key-size: 6.6 * Tokens.rem;
-    out property <length> code-dot: 1.6 * Tokens.rem;
+    // Chrome scale against the React layout (text is not scaled).
+    out property <float> compact: 0.82;
+
+    // The page: React pads 12 % at the sides and --space-xxl at the top.
+    out property <float> side-share: 0.12;
+    // The column between those margins (1 rem = 1/96 of the window width).
+    out property <length> column: 96 * Tokens.rem * (1 - 2 * side-share);
+    out property <length> page-top: Tokens.space-xxl * compact;
+    out property <length> page-bottom: Tokens.space-xxl * compact;
+
+    // Gaps and padding.
+    out property <length> gap-xs: Tokens.space-xs;
+    out property <length> gap-s: Tokens.space-s * compact;
+    out property <length> gap-m: Tokens.space-m * compact;
+    out property <length> gap-l: Tokens.space-l * compact;
+    out property <length> gap-xl: Tokens.space-xl * compact;
+    out property <length> pad-x: Tokens.space-l * compact;
+    out property <length> pad-y: Tokens.space-m * compact;
+    out property <length> option-pad-y: Tokens.space-s * compact;
+
+    // A plain button is at least this share of the column wide (React: 40 %).
+    out property <float> button-share: 0.40;
+    // The keypad is this share of the column (React: 45 %).
+    out property <float> keypad-share: 0.45 * compact;
+    // A self-check line's state column (React: 25 %).
+    out property <float> check-share: 0.25;
+
+    // The code boxes: 1.6 x the display size, square.
+    out property <length> code-box: Tokens.font-size-display * 1.6 * compact;
+    out property <length> key-pad: Tokens.space-m * compact;
+
+    // The On / Off pill of a switch.
+    out property <length> pill-pad-x: Tokens.space-l * compact;
+    out property <length> pill-pad-y: Tokens.space-xs;
+    out property <length> pill-border: Tokens.focus-inner-width;
+    out property <length> pill-radius: Tokens.radius-dock;
+
+    // A chosen option's edge; an unchosen option has the same edge, unseen.
+    out property <length> option-border: Tokens.focus-inner-width;
+
+    // The town field's edge.
+    out property <length> field-border: Tokens.hairline;
 }
