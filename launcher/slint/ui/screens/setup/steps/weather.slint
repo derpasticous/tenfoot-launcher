@@ -1,0 +1,32 @@
+// Step 4: the weather place, picked from lists (country, then town). No
+// typing (setup/steps/Weather.tsx).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StepHeading, StatusLine, StatusLines, SetupButton, ChoiceGrid, Start } from "../parts.slint";
+
+export component WeatherBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StatusLines {
+        lines: SetupState.lines;
+    }
+
+    StepHeading {
+        text: SetupState.heading;
+    }
+
+    if SetupState.text != "": StatusLine {
+        text: SetupState.text;
+    }
+    ChoiceGrid {
+        choices: SetupState.choices;
+    }
+
+    if SetupState.extra-id != "": Start {
+        SetupButton {
+            fid: SetupState.extra-id;
+            text: SetupState.extra-text;
+        }
+    }
+}

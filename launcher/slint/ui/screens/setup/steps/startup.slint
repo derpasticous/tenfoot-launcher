@@ -1,0 +1,18 @@
+// Step 8: what happens when the computer is switched on
+// (setup/steps/Startup.tsx).
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StatusLines, RowList } from "../parts.slint";
+
+export component StartupBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    RowList {
+        rows: SetupState.rows;
+    }
+
+    StatusLines {
+        lines: SetupState.lines;
+    }
+}

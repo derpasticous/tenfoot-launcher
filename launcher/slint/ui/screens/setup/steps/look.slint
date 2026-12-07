@@ -1,0 +1,28 @@
+// Step 7: the look and the text size (setup/steps/Look.tsx). The chosen
+// look is applied to the whole screen at once (the daemon answers `setLook`
+// with `skin` and `display`), so the wizard is its own live preview.
+
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { StepHeading, ChoiceGrid } from "../parts.slint";
+
+export component LookBody inherits VerticalLayout {
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StepHeading {
+        text: "Look";
+    }
+
+    ChoiceGrid {
+        choices: SetupState.choices;
+        wide: true;
+    }
+
+    StepHeading {
+        text: "Text size";
+    }
+
+    ChoiceGrid {
+        choices: SetupState.choices-2;
+    }
+}

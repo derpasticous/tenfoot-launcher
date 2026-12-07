@@ -1,0 +1,142 @@
+// What the wizard's Rust side (src/screens/setup/) shows. One global for the
+// whole wizard: the frame (header, footer, banners) and each step's pieces.
+
+// A button inside a step. `choice`: drawn as a card (a Jellyfin server, the
+// autolaunch switch) with `detail` under the name.
+export struct SetupAct {
+    id: string,
+    text: string,
+    detail: string,
+    primary: bool,
+    // Still reachable, but does nothing (the text says why).
+    disabled: bool,
+    // Shown as chosen.
+    pressed: bool,
+    choice: bool,
+}
+
+// A status line. tone: 0 normal, 1 good, 2 warning.
+export struct SetupLine {
+    text: string,
+    tone: int,
+}
+
+// A row of a list (system check, devices, sign-in, start-up, final check).
+export struct SetupRowData {
+    name: string,
+    about: string,
+    state: string,
+    // The state is a warning (something is missing or failed).
+    warn: bool,
+    // Extra help under the state (the graphics driver).
+    help: string,
+    lines: [SetupLine],
+    actions: [SetupAct],
+    // The actions in two equal columns (the sign-in rows), so Left and Right
+    // stay on the row and Up and Down stay in the column.
+    columns: bool,
+    // The on-screen keyboard for the Jellyfin address.
+    keyboard: bool,
+    typed: string,
+    typing-hint: string,
+}
+
+// A card to choose (countries, towns, apps, looks, sizes, the list of steps).
+export struct SetupChoice {
+    id: string,
+    name: string,
+    detail: string,
+    warning: string,
+    mark: string,
+    pressed: bool,
+    // Index into SetupState.previews, or -1.
+    preview: int,
+}
+
+// A shell's still preview, in that shell's own skin colours.
+export struct SetupPreview {
+    background: color,
+    tile: color,
+    text: color,
+    accent: color,
+    // The skin's tile radius, in rem.
+    radius: float,
+}
+
+// A warning with its buttons (a program a chosen app needs).
+export struct SetupNotice {
+    text: string,
+    actions: [SetupAct],
+}
+
+export global SetupState {
+    // "loading", "overview" or a step id (welcome, system, input, weather,
+    // apps, signIn, look, startup, finalCheck).
+    in property <string> view: "loading";
+    // "Tenfoot setup · Step 1 of 9", the step's title and its intro lines.
+    in property <string> count;
+    in property <string> title;
+    in property <[string]> intro;
+    // Above the page: "Welcome back …", a load error.
+    in property <[SetupLine]> banners;
+    // The footer: Next (or another label), Skip, Go back; their focus ids
+    // start with `step-id` ("welcome-next" …).
+    in property <bool> footer: true;
+    in property <bool> show-next;
+    in property <string> next-label: "Next";
+    in property <bool> show-back;
+    in property <string> step-id;
+    // How far the step's body is scrolled (only the body scrolls: the
+    // header and the footer stay put, so Next is always on screen).
+    in property <length> scroll;
+    // The mouse test: report every pointer move.
+    in property <bool> watch-mouse;
+    callback mouse-moved();
+
+    // ----- Pieces several steps use -----
+    in property <[SetupLine]> lines;
+    in property <string> heading;
+    in property <string> text;
+    in property <[SetupRowData]> rows;
+    in property <[SetupChoice]> choices;
+    in property <string> heading-2;
+    in property <[SetupChoice]> choices-2;
+    // A button under the body's list ("Look for devices again" …): id and words.
+    in property <string> extra-id;
+    in property <string> extra-text;
+    in property <string> extra-note;
+
+    // ----- Welcome: the 4-digit code -----
+    // "entering", "saving" or "saved"
+    in property <string> code-phase: "entering";
+    in property <int> code-typed;
+    in property <string> code-prompt;
+
+    // ----- System check -----
+    in property <bool> install-all;
+
+    // ----- Input test -----
+    in property <bool> testing;
+    in property <string> test-title;
+    in property <string> test-count;
+    in property <string> test-prompt;
+    in property <string> test-text;
+    in property <string> test-hint;
+    in property <string> test-waiting;
+    in property <bool> mouse-click;
+
+    // ----- Apps -----
+    in property <[SetupNotice]> notices;
+
+    // ----- Look -----
+    in property <[SetupPreview]> previews;
+
+    // ----- Final check -----
+    in property <string> run-text;
+    in property <[string]> ready;
+    in property <[string]> todo;
+    in property <bool> todo-note;
+
+    // ----- The list of steps -----
+    in property <string> continue-text;
+}

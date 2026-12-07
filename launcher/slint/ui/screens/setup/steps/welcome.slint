@@ -1,0 +1,77 @@
+// Step 1: welcome, and the 4-digit admin code (setup/steps/Welcome.tsx).
+// Digits come from the remote's number buttons or the on-screen pad.
+
+import { Tokens } from "../../../tokens.slint";
+import { Label } from "../../../core/widgets.slint";
+import { SetupTokens } from "../tokens.slint";
+import { SetupState } from "../state.slint";
+import { BodyText, StepHeading, StatusLine, StatusLines, SetupButton } from "../parts.slint";
+
+export component WelcomeBody inherits VerticalLayout {
+    property <bool> saved: SetupState.code-phase == "saved";
+    property <[string]> pad: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "delete", "clear"];
+    spacing: SetupTokens.gap;
+    alignment: start;
+    StepHeading {
+        text: "Choose a 4-digit code";
+    }
+
+    BodyText {
+        text: "The code keeps the settings safe. Write it down and keep it somewhere safe.";
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: SetupTokens.gap-large;
+        VerticalLayout {
+            min-width: SetupTokens.text-side-min;
+            spacing: SetupTokens.gap;
+            alignment: start;
+            if root.saved: StatusLine {
+                text: "Your code is saved.";
+                tone: 1;
+            }
+            if !root.saved: Label {
+                text: SetupState.code-prompt;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+            }
+            if !root.saved: HorizontalLayout {
+                spacing: SetupTokens.code-gap;
+                alignment: start;
+                padding-top: SetupTokens.gap;
+                for i in 4: Rectangle {
+                    width: SetupTokens.code-dot;
+                    height: SetupTokens.code-dot;
+                    border-radius: SetupTokens.code-dot / 2;
+                    border-width: SetupTokens.border;
+                    border-color: Tokens.color-text;
+                    background: i < SetupState.code-typed ? Tokens.color-text : Tokens.color-text.with-alpha(0);
+                }
+            }
+            StatusLines {
+                lines: SetupState.lines;
+            }
+        }
+
+        if root.saved: VerticalLayout {
+            alignment: start;
+            SetupButton {
+                fid: "code-change";
+                text: "Choose a different code";
+            }
+        }
+        if !root.saved: GridLayout {
+            spacing: SetupTokens.gap;
+            for key[i] in root.pad: SetupButton {
+                row: floor(i / 4);
+                col: mod(i, 4);
+                fid: "code-" + key;
+                text: key == "delete" ? "Delete" : key == "clear" ? "Clear" : key;
+                centered: true;
+                min-w: SetupTokens.pad-key-size;
+                min-h: SetupTokens.pad-key-size;
+            }
+        }
+    }
+}
