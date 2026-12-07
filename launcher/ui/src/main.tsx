@@ -7,7 +7,7 @@ import { stores } from "./core/data/store";
 import { loadSampleData } from "./core/data/sample";
 import { setLink } from "./core/link";
 import { createTauriLink, inTauri, loadHomeIntoStores } from "./core/tauriLink";
-import { loadDisplayPrefs } from "./settings/general/prefs";
+import { createDaemonThemeAdapter, setThemeAdapter } from "./theme/adapter";
 import "./theme/fonts.css";
 import "./theme/tokens.css";
 import "./core/core.css";
@@ -28,11 +28,14 @@ function render(shellId: string | null) {
 if (inTauri) {
   // The launcher window: the daemon over the UI pipe, the real config folder.
   setLink(createTauriLink());
-  const prefs = loadDisplayPrefs();
-  stores.display.set({ lite: false, reduceMotion: prefs.reduceMotion, textScale: prefs.textScale });
+  // Before anything else listens: the daemon answers `ready` with `skin` and `display`.
+  setThemeAdapter(createDaemonThemeAdapter());
   loadHomeIntoStores().then(
     // Safe theme mode: the default shell with its own skin (findShell(null)).
-    (home) => render(home && !home.safeTheme ? home.shell : null),
+    (home) => {
+      if (home?.setup) screen.set("setup");
+      render(home && !home.safeTheme ? home.shell : null);
+    },
     () => render(null),
   );
 } else {

@@ -14,6 +14,8 @@
 
 mod bridge;
 mod home;
+#[cfg(windows)]
+mod memory;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 

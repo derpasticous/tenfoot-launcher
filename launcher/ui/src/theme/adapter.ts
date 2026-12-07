@@ -1,15 +1,16 @@
 // How the theme screens talk to the daemon (CLAUDE.md rule 1: the daemon is the
 // only writer of config files). Typed so the screens never build messages.
 //
-// Today's protocol has `theme {set{skin}, lite, reset}` only. The rest (save a
-// skin, switch shell, export, import, and the daemon telling the UI its skin)
-// is requested in the theme agent's report; until it exists, the mock below
-// answers in the browser with the same rules and messages as the Rust code,
-// and still sends the existing `theme` messages so tests can see them.
+// The launcher window uses the daemon adapter: `theme {save, reset, shell,
+// export, import}` out; `skin`, `themeCode` and `themeError` back. The browser
+// preview and the picture check use the mock, which answers with the same
+// rules and messages as the Rust code.
 
 import { setActiveShell } from "../core/activeShell";
 import { link } from "../core/link";
+import type { DaemonMessage, UiMessage } from "../core/protocol";
 import type { SkinV1 } from "../core/skin";
+import { themeState } from "./apply";
 import { decodeThemeCode, encodeThemeCode } from "./code";
 import { validateSkin } from "./validate";
 
@@ -25,8 +26,85 @@ export interface ThemeAdapter {
   /** Switch the look; the skin goes back to that look's own. */
   setShell(shellId: string): Promise<ThemeResult>;
   exportCode(skin: SkinV1): Promise<{ ok: true; code: string } | { ok: false; message: string }>;
-  /** Read a pasted code. Does not save: call save() with the skin to use it. */
-  importCode(code: string): Promise<{ ok: true; skin: SkinV1; message: string } | { ok: false; message: string }>;
+  /**
+   * Read a pasted code. `applied`: the daemon has already saved it and made it
+   * the active skin; otherwise call save() with the skin to use it.
+   */
+  importCode(code: string): Promise<{ ok: true; skin: SkinV1; message: string; applied: boolean } | { ok: false; message: string }>;
+}
+
+/** How long the daemon may take to answer a theme request. */
+const ANSWER_MS = 10_000;
+const NO_ANSWER = "Tenfoot's helper did not answer. Please try again.";
+
+/**
+ * Waits for the first daemon message `pick` accepts (returns a value for),
+ * or null after ANSWER_MS.
+ */
+function answer<T>(pick: (m: DaemonMessage) => T | undefined): Promise<T | null> {
+  return new Promise((resolve) => {
+    const off = link().onMessage((m) => {
+      const value = pick(m);
+      if (value === undefined) return;
+      off();
+      window.clearTimeout(timer);
+      resolve(value);
+    });
+    const timer = window.setTimeout(() => {
+      off();
+      resolve(null);
+    }, ANSWER_MS);
+  });
+}
+
+type Outcome = { ok: true; skin: SkinV1 | null } | { ok: false; message: string };
+
+/** The daemon's answer to a theme change: the new `skin`, or a `themeError`. */
+const skinOrError = (m: DaemonMessage): Outcome | undefined =>
+  m.type === "skin" ? { ok: true, skin: m.skin } : m.type === "themeError" ? { ok: false, message: m.message } : undefined;
+
+/** The launcher window: every change is a `theme` message; the daemon writes the files. */
+export function createDaemonThemeAdapter(): ThemeAdapter {
+  // The daemon sends `skin` on ready and after every change; keep the latest.
+  let latest: { skin: SkinV1 | null } | null = null;
+  link().onMessage((m) => {
+    if (m.type === "skin") latest = { skin: m.skin };
+  });
+  const change = async (message: UiMessage, done: string): Promise<ThemeResult> => {
+    const pending = answer(skinOrError);
+    link().send(message);
+    const result = await pending;
+    if (!result) return { ok: false, message: NO_ANSWER };
+    return result.ok ? { ok: true, message: done } : result;
+  };
+  return {
+    async current() {
+      if (latest) return latest.skin;
+      const result = await answer((m) => (m.type === "skin" ? m.skin : undefined));
+      return result ?? null;
+    },
+    save: (skin) => change({ type: "theme", action: "save", skin }, "Saved. The new colours are in use."),
+    reset: () => change({ type: "theme", action: "reset" }, "The colours are back to the look's own."),
+    setShell: (shell) => change({ type: "theme", action: "shell", shell }, "The new look is in use."),
+    // The daemon exports the saved skin: changes not saved yet are not in the code.
+    async exportCode() {
+      const pending = answer((m) =>
+        m.type === "themeCode" ? { ok: true as const, code: m.code } : m.type === "themeError" ? { ok: false as const, message: m.message } : undefined,
+      );
+      link().send({ type: "theme", action: "export" });
+      return (await pending) ?? { ok: false, message: NO_ANSWER };
+    },
+    async importCode(code) {
+      const pending = answer(skinOrError);
+      link().send({ type: "theme", action: "import", code: code.trim() });
+      const result = await pending;
+      if (!result) return { ok: false, message: NO_ANSWER };
+      if (!result.ok) return result;
+      const skin = result.skin ?? themeState.get().shellDefault;
+      if (!skin) return { ok: false, message: NO_ANSWER };
+      return { ok: true, skin, applied: true, message: `The theme "${skin.name}" is now in use.` };
+    },
+  };
 }
 
 const STORE_KEY = "tvl-mock-skin";
@@ -86,7 +164,7 @@ export function createMockThemeAdapter(): ThemeAdapter {
       if (result.skin.wallpaper.ref.startsWith("pack:")) {
         message += " Its picture comes with a theme pack, so a built-in picture is shown until the pack is added.";
       }
-      return { ok: true, skin: result.skin, message };
+      return { ok: true, skin: result.skin, message, applied: false };
     },
   };
 }

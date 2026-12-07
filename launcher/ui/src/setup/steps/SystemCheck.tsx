@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
-import type { ComponentId, ComponentStatus, InstallChoice, InstallStage } from "../protocol";
+import type { ComponentId, ComponentStatus, InstallChoice, InstallStage } from "../../core/protocol";
 
 const ABOUT: Record<ComponentId, { name: string; what: string }> = {
   webview2: { name: "WebView2", what: "Draws the Tenfoot screen. Tenfoot needs it." },

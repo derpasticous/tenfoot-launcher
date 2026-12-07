@@ -61,6 +61,9 @@ pub struct HomeData {
     /// Started with `--safe-theme` (plan §3.5 rule 6): the page uses the
     /// default shell and its own skin, whatever config.json says.
     pub safe_theme: bool,
+    /// Started with `--setup` (`launcherd --setup`, the installer's last page):
+    /// the page opens the setup wizard.
+    pub setup: bool,
     /// App files that could not be read, for the settings screen.
     pub broken: Vec<String>,
 }
@@ -68,8 +71,15 @@ pub struct HomeData {
 /// The daemon adds this after three failed UI starts in a row (`supervisor::SAFE_THEME_FLAG`).
 pub const SAFE_THEME_FLAG: &str = "--safe-theme";
 
+/// The daemon passes this on from `launcherd --setup` (`supervisor::SETUP_FLAG`).
+pub const SETUP_FLAG: &str = "--setup";
+
+fn has_flag(flag: &str) -> bool {
+    std::env::args().skip(1).any(|a| a == flag)
+}
+
 fn safe_theme() -> bool {
-    std::env::args().skip(1).any(|a| a == SAFE_THEME_FLAG)
+    has_flag(SAFE_THEME_FLAG)
 }
 
 /// Where icons and wallpapers are served from (the `tvl` scheme below).
@@ -96,6 +106,7 @@ pub fn load_home() -> Result<HomeData, String> {
         lite: config.lite,
         reduce_motion: config.reduce_motion,
         safe_theme: safe_theme(),
+        setup: has_flag(SETUP_FLAG),
         broken,
     })
 }

@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Status, StepFrame, useBack, useWizard } from "../frame";
-import type { Country, Place } from "../protocol";
+import type { Country, Place } from "../../core/protocol";
 
 export function Weather() {
   const w = useWizard();

@@ -3,7 +3,7 @@
 // Nothing here installs or starts anything.
 
 import type { SetupApi, SetupKind, RequestOf } from "./api";
-import type { ComponentStatus, Country, InstallChoice, Place, SetupEvent, SetupResults } from "./protocol";
+import type { ComponentStatus, Country, InstallChoice, Place, SetupEvent, SetupResults } from "../core/protocol";
 
 const PROGRESS_KEY = "tenfoot-setup-progress";
 /** Short pauses so the preview shows the waiting states. */

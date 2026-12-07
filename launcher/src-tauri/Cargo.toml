@@ -28,5 +28,10 @@ serde_json = { workspace = true }
 tokio = { version = "1.54", default-features = false, features = ["net", "io-util", "sync", "time", "macros"] }
 sha2 = "0.11"
 
+# The WebView2 memory target while hidden (memory.rs): the versions Tauri 2.13 uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [lints]
 workspace = true

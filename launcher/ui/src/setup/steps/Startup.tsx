@@ -4,9 +4,8 @@
 // deliberately not offered here: settings offers it after a week of use.
 
 import { useEffect, useState } from "react";
-import type { AutolaunchStatus } from "../../core/protocol";
+import type { AutolaunchStatus, TvAccountStatus } from "../../core/protocol";
 import { Button, Status, StepFrame, useWizard } from "../frame";
-import type { TvAccountStatus } from "../protocol";
 
 export function Startup() {
   const w = useWizard();

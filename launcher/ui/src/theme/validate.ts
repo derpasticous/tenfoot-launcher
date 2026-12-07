@@ -33,8 +33,9 @@ export function validateSkin(skin: SkinV1): string[] {
     if (!between(skin.radii?.[key], 0, 4)) p.push(`the ${key} corner radius must be 0 to 4 rem`);
   }
   const ref = skin.wallpaper?.ref;
-  const refOk = typeof ref === "string" && /^(bundled|pack|user):[^\\:]{1,120}$/.test(ref) && !ref.includes("..") && !ref.includes(":/");
-  if (!refOk) p.push(`wallpaper "${String(ref)}" must be bundled:<id>, pack:<file> or user:<file>`);
+  // "none": the shell draws no picture (Big and Clear).
+  const refOk = ref === "none" || (typeof ref === "string" && /^(bundled|pack|user):[^\\:]{1,120}$/.test(ref) && !ref.includes("..") && !ref.includes(":/"));
+  if (!refOk) p.push(`wallpaper "${String(ref)}" must be none, bundled:<id>, pack:<file> or user:<file>`);
   if (!between(skin.motion?.focusMs, 0, 150)) p.push("focus movement may take at most 150 ms");
   if (!between(skin.motion?.screenMs, 0, 200)) p.push("screen changes may take at most 200 ms");
   if (!between(skin.motion?.focusScale, 1, 1.06)) p.push("the focused tile may grow by at most 6 %");

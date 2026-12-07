@@ -7,8 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
 import { catchInput, deliverPress } from "../gate";
-import type { ButtonOutcome } from "../progress";
-import type { InputDevice, InputMap, RawPress, TestAction } from "../protocol";
+import type { ButtonOutcome, InputMap } from "../progress";
+import type { InputDevice, RawPress, TestAction } from "../../core/protocol";
 
 const SEQUENCE: TestAction[] = ["up", "down", "left", "right", "ok", "back", "home"];
 /** How long to wait for a press before offering another button. */

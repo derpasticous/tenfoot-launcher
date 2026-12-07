@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
 import type { SignInOutcome } from "../progress";
 import { Keyboard } from "../keyboard";
-import type { JellyfinServer } from "../protocol";
+import type { JellyfinServer } from "../../core/protocol";
 import { findStarter, normaliseJellyfinAddress, starterApp, starterName } from "../starters";
 
 type Phase = "idle" | "open" | "signedIn" | "checking" | "ask";

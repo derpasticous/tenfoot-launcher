@@ -148,8 +148,12 @@ fn deliver(app: &AppHandle, message: DaemonMessage) {
             // Plan §3.3: hidden while an app runs, which frees the GPU and memory.
             SessionState::App { .. } => {
                 let _ = window.hide();
+                #[cfg(windows)]
+                crate::memory::set_low(&window, true);
             }
             SessionState::Home => {
+                #[cfg(windows)]
+                crate::memory::set_low(&window, false);
                 let _ = window.show();
                 let _ = window.set_focus();
             }

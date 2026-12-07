@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
-import type { ComponentStatus } from "../protocol";
+import type { ComponentStatus } from "../../core/protocol";
 import { STARTERS, starterApp, type ProgramComponent, type Starter } from "../starters";
 
 const PROGRAM_NAMES: Record<ProgramComponent, string> = {
