@@ -10,6 +10,8 @@
 pub mod big_clear;
 pub mod icons;
 pub mod living_room;
+#[cfg(feature = "shell-packs")]
+pub mod pack;
 pub mod settings;
 pub mod setup;
 pub mod themes;
@@ -40,6 +42,10 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
+    // Spike 0.14: a shell pack's home. No views: the contract test visits it
+    // through the pack self-check (src/packs/check.rs, tests/packs.rs).
+    #[cfg(feature = "shell-packs")]
+    ScreenDef { id: "pack", home: true, views: &[], make: pack::make },
 ];
 
 /// What `Screen::text` receives for Backspace in a text field.

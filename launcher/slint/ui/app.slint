@@ -21,8 +21,10 @@ import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
 import { SetupScreen } from "screens/setup/screen.slint";
+// Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
+import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle }
+export { Tokens, Focus, Diagnostics, Nav, HomeData, PackStyle, PackHostData }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
@@ -110,6 +112,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "setup": SetupScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "pack": PackHost {
             width: parent.width;
             height: parent.height;
         }

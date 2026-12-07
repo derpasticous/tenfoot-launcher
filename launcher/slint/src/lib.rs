@@ -15,6 +15,8 @@ pub mod core;
 pub mod data;
 pub mod icons;
 pub mod link;
+#[cfg(feature = "shell-packs")]
+pub mod packs;
 pub mod platform;
 pub mod screens;
 pub mod skin;

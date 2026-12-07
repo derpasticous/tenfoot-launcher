@@ -1,0 +1,6 @@
+{
+    "edition": "1.18",
+    "main": "../../app.slint",
+    "include-paths": ["."],
+    "experimental-features": ["component-container"]
+}
