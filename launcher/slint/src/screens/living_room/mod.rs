@@ -9,12 +9,26 @@ use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
 
 use super::{Ctx, Screen};
+use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model};
 use crate::skin::{Look, token_color, token_rem};
 use crate::{LivingRoomState, LivingRoomTokens};
 
 pub const SETTINGS: &str = "living-room-settings";
 pub const NETWORK: &str = "living-room-network";
+
+/// The home screen's widget slots (`core::widgets`): the clock's place top
+/// left and the line under it, the chip row and the space under it top right.
+/// The defaults draw the home screen as it always was.
+pub static SLOTS: ShellSlots = ShellSlots {
+    slots: &[
+        Slot { id: "main", name: "Top left, big", size: Size::Large },
+        Slot { id: "under", name: "Below it, small", size: Size::Small },
+        Slot { id: "chips", name: "Top right, small", size: Size::Small },
+        Slot { id: "side", name: "Right side, big", size: Size::Large },
+    ],
+    defaults: &[("clock", "main"), ("date", "under"), ("network", "chips"), ("weather", "side")],
+};
 
 pub fn make() -> Box<dyn Screen> {
     Box::new(LivingRoom::default())
@@ -86,6 +100,11 @@ impl LivingRoom {
             state.set_credit(credit(w).into());
             state.set_weather_label(format!("Weather in {}", w.place).into());
         }
+        let layout = Layout::resolve(&SLOTS, ctx.shared.home_widgets.get("living-room").map(Vec::as_slice));
+        state.set_slot_main(layout.in_slot("main").into());
+        state.set_slot_under(layout.in_slot("under").into());
+        state.set_slot_chips(layout.in_slot("chips").into());
+        state.set_slot_side(layout.in_slot("side").into());
     }
 }
 

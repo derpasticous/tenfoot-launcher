@@ -15,7 +15,7 @@ import { Focus, Diagnostics } from "core/focus.slint";
 import { Nav, HomeData } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
-import { Keyboard, KeyData, OnScreenKeyboard } from "core/keyboard.slint";
+import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { BigClearScreen } from "screens/big-clear/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
@@ -131,6 +131,11 @@ export component AppWindow inherits Window {
         if Keyboard.open: OnScreenKeyboard {
             width: parent.width;
             height: parent.height;
+        }
+
+        // Text typed in place (no on-screen keyboard, or the system's).
+        if Keyboard.typing: TypingBar {
+            area-width: parent.width;
         }
 
         Opening {

@@ -6,6 +6,7 @@
 //! autolaunch-and-shell-mode agent, `network.rs` to the network agent; each may
 //! extend only its own file.
 
+pub mod keyboard;
 pub mod network;
 pub mod session;
 pub mod windows;

@@ -37,6 +37,7 @@ fn main() {
         })),
         scripts: Some(std::sync::Arc::new(launcherd::platform::windows::scripts::HiddenPowerShell)),
         network: Some(std::sync::Arc::new(launcherd::platform::windows::network::WinNetwork::new())),
+        keyboard: Some(std::sync::Arc::new(launcherd::platform::windows::keyboard::WinSystemKeyboard)),
     };
     #[cfg(not(windows))]
     let hooks = launcherd::supervisor::Hooks::default();

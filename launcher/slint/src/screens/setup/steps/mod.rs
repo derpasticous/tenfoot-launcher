@@ -45,8 +45,8 @@ pub trait Step {
         false
     }
     fn digit(&mut self, _w: &mut Wiz, _digit: u8) {}
-    /// Text from a real keyboard (`Screen::text`: a character, or `BACKSPACE`).
-    fn text(&mut self, _w: &mut Wiz, _text: &str) {}
+    /// Text asked for with `request_text` (`Screen::text_entered`).
+    fn text_entered(&mut self, _w: &mut Wiz, _key: &str, _text: &str, _done: bool) {}
     /// Next shows only once the step has what it needs (Skip is always there).
     fn can_next(&self, _p: &Progress) -> bool {
         true
@@ -77,7 +77,7 @@ pub fn make(step: &str, p: &Progress) -> Box<dyn Step> {
         "weather" => Box::new(weather::Weather::default()),
         "apps" => Box::new(apps::Apps::new(p)),
         "signIn" => Box::new(sign_in::SignIn::default()),
-        "look" => Box::new(look::Look),
+        "look" => Box::new(look::Look::default()),
         "startup" => Box::new(startup::Startup::default()),
         "finalCheck" => Box::new(final_check::FinalCheck::default()),
         _ => Box::new(welcome::Welcome::new(p)),

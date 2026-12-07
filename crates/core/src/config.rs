@@ -3,6 +3,7 @@
 //! Frozen contract: `docs/contracts.md` §3. Everything is plain JSON so it can
 //! be read and edited remotely. Writes are atomic (temporary file + rename).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -58,6 +59,69 @@ pub struct Config {
     pub ambient: Ambient,
     /// "Call for help". The token is never stored here (see `help_token_file`).
     pub help: HelpConfig,
+    // ----- Added on slint-rebuild (owner's request, 7 December 2026) -----
+    /// Which on-screen keyboard opens for text: Tenfoot's, the system's, or none.
+    pub on_screen_keyboard: OnScreenKeyboard,
+    /// The widgets on each shell's home screen, by shell id. A shell that is
+    /// not here shows its own defaults.
+    pub home_widgets: HomeWidgets,
+}
+
+/// Which on-screen keyboard opens when a screen asks for text (added on
+/// slint-rebuild). `off`: a real keyboard types into the field.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OnScreenKeyboard {
+    #[default]
+    Tenfoot,
+    System,
+    Off,
+}
+
+/// One widget on a home screen: which one, in which of the shell's slots, and
+/// whether it shows (added on slint-rebuild).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetPlacement {
+    pub widget: String,
+    pub slot: String,
+    #[serde(default = "shown")]
+    pub on: bool,
+}
+
+fn shown() -> bool {
+    true
+}
+
+/// Shell id -> its widgets.
+pub type HomeWidgets = BTreeMap<String, Vec<WidgetPlacement>>;
+
+/// Most shells, and widgets per shell, kept in `homeWidgets`.
+pub const MAX_WIDGET_SHELLS: usize = 16;
+pub const MAX_WIDGETS: usize = 16;
+
+/// An id in `homeWidgets` (a shell, widget or slot): `a-z`, `0-9`, `-`, 1–40 characters.
+fn widget_id_ok(id: &str) -> bool {
+    (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// `homeWidgets` as the daemon stores it: ids checked, at most
+/// [`MAX_WIDGET_SHELLS`] shells of at most [`MAX_WIDGETS`] widgets, each widget once.
+pub fn clean_home_widgets(widgets: HomeWidgets) -> HomeWidgets {
+    widgets
+        .into_iter()
+        .filter(|(shell, _)| widget_id_ok(shell))
+        .take(MAX_WIDGET_SHELLS)
+        .map(|(shell, list)| {
+            let mut seen = std::collections::HashSet::new();
+            let list = list
+                .into_iter()
+                .filter(|w| widget_id_ok(&w.widget) && widget_id_ok(&w.slot) && seen.insert(w.widget.clone()))
+                .take(MAX_WIDGETS)
+                .collect();
+            (shell, list)
+        })
+        .collect()
 }
 
 /// Text sizes the owner can choose.
@@ -178,6 +242,8 @@ impl Default for Config {
             cec: CecConfig::default(),
             ambient: Ambient::default(),
             help: HelpConfig::default(),
+            on_screen_keyboard: OnScreenKeyboard::Tenfoot,
+            home_widgets: HomeWidgets::new(),
         }
     }
 }
@@ -358,6 +424,27 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tvl-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         ConfigPaths::new(dir)
+    }
+
+    #[test]
+    fn ui_settings_read_and_clean() {
+        let c: Config = serde_json::from_str(
+            r#"{"onScreenKeyboard":"off","homeWidgets":{"living-room":[{"widget":"clock","slot":"card"},{"widget":"date","slot":"main","on":false}]}}"#,
+        )
+        .unwrap();
+        assert_eq!(c.on_screen_keyboard, OnScreenKeyboard::Off);
+        let lr = &c.home_widgets["living-room"];
+        assert!(lr[0].on, "on defaults to true");
+        assert!(!lr[1].on);
+        assert_eq!(Config::default().on_screen_keyboard, OnScreenKeyboard::Tenfoot);
+        let place = |w: &str, s: &str| WidgetPlacement { widget: w.into(), slot: s.into(), on: true };
+        let dirty = HomeWidgets::from([
+            ("Bad Shell".into(), vec![place("clock", "main")]),
+            ("big-clear".into(), vec![place("clock", "main"), place("clock", "side"), place("x/y", "main")]),
+        ]);
+        let clean = clean_home_widgets(dirty);
+        assert_eq!(clean.len(), 1);
+        assert_eq!(clean["big-clear"], vec![place("clock", "main")]);
     }
 
     #[test]

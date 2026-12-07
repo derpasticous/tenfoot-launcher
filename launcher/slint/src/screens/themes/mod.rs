@@ -17,13 +17,12 @@ mod tests;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
+use launcher_core::protocol::{DaemonMessage, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
-use super::{Ctx, Screen};
-use crate::core::input::digit_of;
+use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
 use crate::{PreviewLook, RoleItem, RoleRow, ShellCard, ThemesState, Tokens};
@@ -35,7 +34,7 @@ const STEP: f64 = 0.05;
 /// The text size buttons: focus id suffix and scale.
 const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
 
-/// The theme code box (a text field).
+/// The theme code box (a text field: OK asks the core for the text).
 const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
@@ -91,8 +90,6 @@ struct Themes {
     pending: Option<Pending>,
     paste_requests: i32,
     copy_requests: i32,
-    /// The focused item (the code box takes typing while it has the focus).
-    focused: String,
     /// Wallpapers by reference, loaded once (`None`: not on this computer).
     pictures: HashMap<String, Option<Image>>,
 }
@@ -191,7 +188,9 @@ impl Themes {
         let chosen = swatches.iter().position(|c| (c.red(), c.green(), c.blue()) == now);
         state.set_swatch_chosen(chosen.map_or(-1, |i| i as i32));
 
-        state.set_text_scale(shown.text_scale as f32);
+        let size =
+            TEXT_SIZES.iter().min_by(|a, b| (a.1 - shown.text_scale).abs().total_cmp(&(b.1 - shown.text_scale).abs()));
+        state.set_text_size(size.map_or("1", |(id, _)| *id).into());
         state.set_changed(changed);
         let warnings: Vec<SharedString> = colour::contrast_warnings(&shown).into_iter().map(Into::into).collect();
         state.set_warnings(ModelRc::new(VecModel::from(warnings)));
@@ -370,9 +369,19 @@ impl Screen for Themes {
                 ctx.ui.global::<ThemesState>().set_copy_request(self.copy_requests);
                 self.share_say(ctx, "The code is copied.", false);
             }
-            "themes-paste" | CODE_BOX => {
+            "themes-paste" => {
                 self.paste_requests += 1;
                 ctx.ui.global::<ThemesState>().set_paste_request(self.paste_requests);
+            }
+            CODE_BOX => {
+                let initial = ctx.ui.global::<ThemesState>().get_pasted().to_string();
+                ctx.request_text(TextRequest {
+                    key: CODE_BOX.into(),
+                    mode: TextMode::Text,
+                    title: "Theme code from someone else".into(),
+                    initial,
+                });
+                return;
             }
             "themes-import" => self.import(ctx),
             _ => {
@@ -402,7 +411,6 @@ impl Screen for Themes {
     }
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
-        self.focused = item.to_string();
         let highlighted = item.strip_prefix("themes-shell-").map(str::to_string);
         if highlighted != self.highlighted {
             self.highlighted = highlighted;
@@ -410,25 +418,15 @@ impl Screen for Themes {
         }
     }
 
-    /// A real keyboard types into the theme code box while it has the focus.
-    fn text(&mut self, ctx: &mut Ctx, text: &str) {
-        if self.focused != CODE_BOX {
+    /// The theme code, from the core (`request_text`): shown as it is typed;
+    /// Done (or Enter) uses it at once.
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, done: bool) {
+        if key != CODE_BOX {
             return;
         }
-        let state = ctx.ui.global::<ThemesState>();
-        let mut pasted = state.get_pasted().to_string();
-        if text == super::BACKSPACE {
-            pasted.pop();
-        } else {
-            pasted.push_str(text);
-        }
-        state.set_pasted(pasted.into());
-    }
-
-    /// Digits (from a keyboard or the remote) type into the code box too.
-    fn action(&mut self, ctx: &mut Ctx, action: Action) {
-        if let Some(d) = digit_of(action) {
-            self.text(ctx, &d.to_string());
+        ctx.ui.global::<ThemesState>().set_pasted(text.into());
+        if done && !text.trim().is_empty() {
+            self.import(ctx);
         }
     }
 

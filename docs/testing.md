@@ -19,6 +19,7 @@ Times are this laptop's, debug build, one suite at a time.
 | UI unit tests | `launcher/slint/src/**` | focus core, geometry, keys, skins, packs, the pipe link (heartbeat on its own thread, a hung UI stops it, a new connection sends `ready` first and drops what was queued) | `cargo test -p tenfoot-ui --lib` | < 1 s |
 | Shell contract | `launcher/slint/tests/contract.rs` | every screen and view, full and Lite: every item reachable, one focus and one ring after every key, ring ≥ 4 px, Home, no clipped text at 1.5×, Lite animates only position/scale/opacity, the mouse rules, the heartbeat follows the session | `cargo test -p tenfoot-ui --test contract` | ~60 s |
 | Behaviour | `launcher/slint/tests/behaviour.rs` | launch and return, a failed launch, Opening covers the screen from the click, Home from anywhere, still open, input capture, below the fold, and the real daemon's handlers joined to the window (add an app, launch, return) | `cargo test -p tenfoot-ui --test behaviour` | ~10 s |
+| UI settings | `launcher/slint/tests/ui_settings.rs` | the on-screen keyboard choice in setup and Settings (all three values sent and shown, turned back on with remote keys only), what each does on a text field (Tenfoot keyboard; `off` types in place with the hint; `system` sends `systemKeyboard` show/hide), a real keyboard on a field with `off`, the Jellyfin address; home-screen widgets on, off and moved on both home shells, the defaults unchanged | `cargo test -p tenfoot-ui --test ui_settings` | ~6 s |
 | UI stress | `launcher/slint/tests/stress.rs` | random viewers and a random daemon (see below), fast navigation and held keys; prints the software renderer's frame time during a burst | `cargo test -p tenfoot-ui --test stress -- --nocapture` | ~50 s |
 | Races | `launcher/slint/tests/races.rs` | named glitches: Home while an app starts, OK twice, OK on a second tile, `appExited` before `app`, `launchFailed` after `app`, the pipe dropping mid-launch and while an app is in front, the daemon restarting mid-launch, rows removed under the focus, a skin change mid-animation, text size changed deep in Settings, `--setup` with a daemon that never answers, a notice under "Opening …" | `cargo test -p tenfoot-ui --test races` | ~8 s |
 | Soak | `launcher/slint/tests/soak.rs` | 20 000 random steps on one window with the rules checked after each; working set every 1 000 steps; flags memory that keeps growing | `cargo test -p tenfoot-ui --test soak -- --ignored --nocapture` | ~4.5 min, ignored |
@@ -133,6 +134,10 @@ controller, and record the results in `docs/STATUS.md`.
       end-to-end result).
 - [ ] The admin sequence opens Settings from anywhere.
 - [ ] Mouse and touch: hover, click, right-click as Back, wheel, the on-screen Home button.
+- [ ] On-screen keyboard choice: with "Windows keyboard", OK on a field opens the Windows touch
+      keyboard and its keys type into Tenfoot; Enter or Back closes it. With "None", a USB keyboard
+      types into a field and the remote's OK shows the hint. Turn it back to Tenfoot with the remote.
+- [ ] Home-screen widgets: turn each off, move one, and look at both home shells from the sofa.
 
 **Graphics and performance**
 - [ ] The Radeon HD 8330E driver: the software renderer and the femtovg build; no flicker, no white

@@ -148,6 +148,29 @@ pub trait NetworkControl: Send + Sync {
     }
 }
 
+/// The system's on-screen keyboard (added on slint-rebuild, owner's request:
+/// `onScreenKeyboard: system`). Windows: the touch keyboard (TabTip), else
+/// On-Screen Keyboard (osk.exe); later on Linux, a command from the config.
+/// Called only off the run loop (starting a program may take a moment).
+pub trait SystemKeyboard: Send + Sync {
+    /// Shows it; `Err` is a plain sentence for the TV.
+    fn show(&self) -> Result<(), String>;
+    /// Hides it where the system allows (Windows' touch keyboard hides itself).
+    fn hide(&self) -> Result<(), String>;
+}
+
+/// Stands in where there is no system keyboard code (other platforms, tests).
+pub struct NoSystemKeyboard;
+
+impl SystemKeyboard for NoSystemKeyboard {
+    fn show(&self) -> Result<(), String> {
+        Err("This computer has no on-screen keyboard Tenfoot can open. Choose Tenfoot's keyboard in Settings.".into())
+    }
+    fn hide(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 /// Stands in where there is no network code (other platforms, tests): no
 /// Wi-Fi adapter, not connected.
 pub struct NoNetworkControl;

@@ -15,11 +15,13 @@ use crate::SetupAct;
 use crate::screens::setup::progress::Progress;
 use crate::screens::setup::starters::{find, name_of, normalise_jellyfin_address, starter_app};
 use crate::screens::setup::wiz::{Wiz, model, parse, strings};
+use crate::screens::{TextMode, TextRequest};
 
 /// Signing in can take a while; after this the wizard stops waiting.
 const OPEN_FOR: Duration = Duration::from_secs(30 * 60);
 const MAX_TYPED: usize = 120;
-const TYPABLE: &str = "1234567890qwertyuiopasdfghjkl:zxcvbnm.-/";
+/// The Jellyfin address field (a text field: OK asks the core for the text).
+const ADDRESS_FIELD: &str = "jellyfin-typed";
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Phase {
@@ -134,10 +136,15 @@ impl SignIn {
         w.focus("jellyfin-type");
     }
 
-    fn type_char(&mut self, ch: char) {
-        if self.jellyfin.phase == JfPhase::Typing && self.jellyfin.typed.len() < MAX_TYPED {
-            self.jellyfin.typed.push(ch);
-        }
+    /// Ask the core for the address (its keyboard, the Windows one or a real keyboard).
+    fn ask_address(&self, w: &mut Wiz) {
+        w.focus(ADDRESS_FIELD);
+        w.ctx.request_text(TextRequest {
+            key: ADDRESS_FIELD.into(),
+            mode: TextMode::Address,
+            title: "Jellyfin server address".into(),
+            initial: self.jellyfin.typed.clone(),
+        });
     }
 
     fn check_typed(&mut self, w: &mut Wiz) {
@@ -274,20 +281,16 @@ impl Step for SignIn {
             w.request(SetupRequest::JellyfinDiscover);
         } else if item == "jellyfin-type" {
             self.jellyfin.phase = JfPhase::Typing;
-            w.focus("jellyfin-key-1");
+            self.ask_address(w);
+        } else if item == ADDRESS_FIELD {
+            if self.jellyfin.phase == JfPhase::Typing {
+                self.ask_address(w);
+            }
         } else if item == "jellyfin-cancel" {
             self.leave_typing(w);
         } else if item == "jellyfin-check" {
             if !self.jellyfin.typed.is_empty() {
                 self.check_typed(w);
-            }
-        } else if item == "jellyfin-key-delete" {
-            self.jellyfin.typed.pop();
-        } else if item == "jellyfin-key-clear" {
-            self.jellyfin.typed.clear();
-        } else if let Some(key) = item.strip_prefix("jellyfin-key-") {
-            if let Some(ch) = key.chars().next().filter(|c| key.len() == 1 && TYPABLE.contains(*c)) {
-                self.type_char(ch);
             }
         } else if let Some(i) = item.strip_prefix("jellyfin-server-").and_then(|i| i.parse::<usize>().ok())
             && let Some(server) = self.jellyfin.servers.as_ref().and_then(|s| s.get(i)).cloned()
@@ -296,25 +299,18 @@ impl Step for SignIn {
         }
     }
 
-    fn digit(&mut self, _w: &mut Wiz, digit: u8) {
-        self.type_char(char::from(b'0' + digit));
-    }
-
-    /// A real keyboard types letters and . : - / while the keyboard shows;
-    /// Backspace (with the address field focused) deletes.
-    fn text(&mut self, _w: &mut Wiz, text: &str) {
-        if self.jellyfin.phase != JfPhase::Typing {
+    /// The address from the core: shown as it is typed; Done checks it.
+    fn text_entered(&mut self, w: &mut Wiz, key: &str, text: &str, done: bool) {
+        if key != ADDRESS_FIELD || self.jellyfin.phase != JfPhase::Typing {
             return;
         }
-        if text == crate::screens::BACKSPACE {
-            self.jellyfin.typed.pop();
-            return;
-        }
-        let mut chars = text.chars().map(|c| c.to_ascii_lowercase());
-        if let (Some(ch), None) = (chars.next(), chars.next())
-            && TYPABLE.contains(ch)
-        {
-            self.type_char(ch);
+        self.jellyfin.typed = text.chars().take(MAX_TYPED).collect();
+        if done {
+            if self.jellyfin.typed.trim().is_empty() {
+                w.focus(ADDRESS_FIELD);
+            } else {
+                self.check_typed(w);
+            }
         }
     }
 
@@ -370,14 +366,12 @@ impl Step for SignIn {
         }
     }
 
-    /// The keyboard: Back deletes the last character, and leaves when nothing is typed.
+    /// Back while the address field shows: leave it (the typed address stays).
     fn back(&mut self, w: &mut Wiz) -> bool {
         if self.jellyfin.phase != JfPhase::Typing {
             return false;
         }
-        if self.jellyfin.typed.pop().is_none() {
-            self.leave_typing(w);
-        }
+        self.leave_typing(w);
         true
     }
 

@@ -1,18 +1,14 @@
 // The settings controls (launcher/ui/src/settings/general/controls.tsx and
-// settings.css): the page frame, buttons, switches, choice rows and panel
-// titles. Shared by Settings and Icons (both this agent's folders). Every
-// choice is a core Focusable: the core draws the ring and owns the keys.
+// settings.css): the page frame, buttons and panel titles, shared by Settings
+// and Icons. Toggles, choice rows and text fields are the core's shared
+// controls (ui/core/controls.slint). Every choice is a core Focusable: the
+// core draws the ring and owns the keys.
 
 import { Tokens } from "../../tokens.slint";
 import { Focus, Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
+import { SectionHeader } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
-
-// One choice of a ChoiceRow.
-export struct ChoiceData {
-    value: string,
-    label: string,
-}
 
 // A button with a label and an optional hint under it (React SettingsButton).
 // `wide` fills the column; otherwise it is at least 40 % of the column wide.
@@ -65,136 +61,8 @@ export component SettingsButton inherits Focusable {
     }
 }
 
-// An on/off switch that says "On" or "Off" in words, not only in colour.
-export component Switch inherits Focusable {
-    in property <string> text;
-    in property <string> hint;
-    in property <bool> on;
-    label: hint == "" ? text : text + ". " + hint;
-    checkable: true;
-    checked: on;
-    radius: Tokens.radius-card;
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
-        HorizontalLayout {
-            padding-left: SettingsTokens.pad-x;
-            padding-right: SettingsTokens.pad-x;
-            padding-top: SettingsTokens.pad-y;
-            padding-bottom: SettingsTokens.pad-y;
-            spacing: SettingsTokens.gap-l;
-            VerticalLayout {
-                spacing: SettingsTokens.gap-xs;
-                alignment: center;
-                horizontal-stretch: 1;
-                Label {
-                    text: root.text;
-                    font-size: Tokens.font-size-label;
-                    font-weight: Tokens.font-weight-strong;
-                }
-
-                if root.hint != "": Label {
-                    text: root.hint;
-                    font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
-                }
-            }
-
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                Rectangle {
-                    border-radius: SettingsTokens.pill-radius;
-                    border-width: SettingsTokens.pill-border;
-                    border-color: root.on ? Tokens.color-accent : Tokens.color-text-muted;
-                    background: root.on ? Tokens.color-accent : transparent;
-                    HorizontalLayout {
-                        padding-left: SettingsTokens.pill-pad-x;
-                        padding-right: SettingsTokens.pill-pad-x;
-                        padding-top: SettingsTokens.pill-pad-y;
-                        padding-bottom: SettingsTokens.pill-pad-y;
-                        Label {
-                            text: root.on ? "On" : "Off";
-                            wrap: no-wrap;
-                            font-size: Tokens.font-size-label;
-                            font-weight: Tokens.font-weight-strong;
-                            color: root.on ? Tokens.color-on-accent : Tokens.color-text;
-                            horizontal-alignment: center;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// One option of a ChoiceRow; the chosen one is marked in words (for screen
-// readers, "chosen") and colour.
-export component ChoiceOption inherits Focusable {
-    in property <string> text;
-    in property <bool> chosen;
-    label: chosen ? text + ", chosen" : text;
-    checkable: true;
-    checked: chosen;
-    radius: Tokens.radius-card;
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        border-width: SettingsTokens.option-border;
-        border-color: root.chosen ? Tokens.color-accent : transparent;
-        background: root.chosen ? Tokens.color-accent : Tokens.color-surface-strong;
-        HorizontalLayout {
-            padding-left: SettingsTokens.pad-x;
-            padding-right: SettingsTokens.pad-x;
-            padding-top: SettingsTokens.option-pad-y;
-            padding-bottom: SettingsTokens.option-pad-y;
-            Label {
-                text: root.text;
-                wrap: no-wrap;
-                font-size: Tokens.font-size-label;
-                font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
-                color: root.chosen ? Tokens.color-on-accent : Tokens.color-text;
-                horizontal-alignment: center;
-            }
-        }
-    }
-}
-
-// A label over a few options side by side (React ChoiceRow). Option ids are
-// `<fid-prefix>-<value>`.
-export component ChoiceRow inherits VerticalLayout {
-    in property <string> text;
-    in property <string> fid-prefix;
-    in property <[ChoiceData]> choices;
-    in property <string> value;
-    spacing: SettingsTokens.gap-s;
-    Text {
-        text: root.text;
-        wrap: word-wrap;
-        font-family: Tokens.font-body;
-        font-size: Tokens.font-size-label;
-        font-weight: Tokens.font-weight-strong;
-        color: Tokens.color-text;
-    }
-
-    HorizontalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        for c in root.choices: ChoiceOption {
-            fid: root.fid-prefix + "-" + c.value;
-            text: c.label;
-            chosen: c.value == root.value;
-        }
-    }
-}
-
 // A panel's title (React .settings-panel-title).
-export component PanelTitle inherits Text {
-    wrap: word-wrap;
-    font-family: Tokens.font-display;
-    font-size: Tokens.font-size-title;
-    font-weight: Tokens.font-weight-strong;
-    color: Tokens.color-text;
-}
+export component PanelTitle inherits SectionHeader { }
 
 // Muted body text (React .settings-note and .settings-hint).
 export component Note inherits Text {

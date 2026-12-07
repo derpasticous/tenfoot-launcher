@@ -15,7 +15,7 @@ use slint::{ComponentHandle, Timer, TimerMode};
 use crate::core::focus::{FocusCore, Item, Outcome};
 use crate::core::input::{KeyMap, KeyPress, digit_of};
 use crate::core::keyboard::KEY_PREFIX;
-use crate::core::keyboard::{self, Keyboard, KeyboardChoice, TextRequest};
+use crate::core::keyboard::{self, Keyboard, KeyboardChoice, TextRequest, Typing};
 use crate::core::walk;
 use crate::data;
 use crate::icons::WeatherInk;
@@ -99,6 +99,11 @@ pub struct App {
     keyboard: Keyboard,
     keyboard_owner: Option<&'static str>,
     keyboard_return: Option<String>,
+    /// Text typed in place (no on-screen keyboard, or the system's), and the
+    /// screen that asked.
+    typing: Option<(&'static str, Typing)>,
+    /// A real keyboard is starting a text request (it then types in place).
+    typing_start: bool,
 }
 
 pub type AppRc = Rc<RefCell<App>>;
@@ -159,6 +164,8 @@ impl App {
             offline: options.offline,
             safe_theme: options.safe_theme,
             display,
+            keyboard: config.as_ref().map(|c| c.on_screen_keyboard).unwrap_or_default(),
+            home_widgets: config.as_ref().map(|c| c.home_widgets.clone()).unwrap_or_default(),
             ..Shared::default()
         };
         let app = App {
@@ -185,6 +192,8 @@ impl App {
             keyboard: Keyboard::default(),
             keyboard_owner: None,
             keyboard_return: None,
+            typing: None,
+            typing_start: false,
             ui,
         };
         let app = Rc::new(RefCell::new(app));
@@ -405,7 +414,7 @@ impl App {
     pub fn key(&mut self, press: &KeyPress) -> bool {
         // A focused text field or the on-screen keyboard: Space and Backspace
         // type instead of OK and Back.
-        let typing = self.focused_text_field() || self.keyboard.is_open();
+        let typing = self.focused_text_field() || self.keyboard.is_open() || self.typing_here();
         let Some(action) = self.keys.action(press, typing) else {
             return self.typed(press, typing);
         };
@@ -429,6 +438,11 @@ impl App {
             }
             // Home closes the keyboard (keeping the text), then goes home.
             self.close_keyboard(None);
+        }
+        if self.typing_action(action) {
+            self.refresh_focus(false);
+            self.pump();
+            return;
         }
         self.refresh_focus(false);
         match self.core.handle(action) {
@@ -496,6 +510,10 @@ impl App {
                 self.keyboard.type_char(c);
             }
             self.publish_keyboard();
+            return true;
+        }
+        // A focused field takes the keys in place (asking for its text first).
+        if typing && self.type_in_place(if backspace { None } else { Some(c) }) {
             return true;
         }
         let top = self.top();
@@ -596,6 +614,10 @@ impl App {
             self.keyboard.remember(&id);
             return;
         }
+        // Typing in place ends when the focus leaves the field.
+        if self.typing.as_ref().is_some_and(|(_, t)| t.field.as_deref() != Some(id.as_str())) {
+            self.end_typing(false);
+        }
         self.keep_in_view();
         let top = self.top();
         self.run_screen(top, |s, ctx| s.focus_changed(ctx, &id));
@@ -676,6 +698,7 @@ impl App {
             return;
         }
         let mut focus = None;
+        let mut text = None;
         for command in commands {
             match command {
                 Command::Send(message) => {
@@ -692,12 +715,7 @@ impl App {
                 Command::PopBack(key) => self.core.pop_back(from, &key),
                 Command::Notice(text) => self.show_notice(&text),
                 Command::Capture(on) => self.captured = on.then_some(from),
-                Command::RequestText(request) => {
-                    self.request_text(from, request);
-                    // The keyboard takes the focus (and `open` must not move it).
-                    focus = None;
-                    self.focus_asked = self.keyboard.is_open();
-                }
+                Command::RequestText(request) => text = Some(request),
             }
         }
         if let Some(id) = focus {
@@ -708,6 +726,13 @@ impl App {
             if self.core.focused() == Some(id.as_str()) {
                 self.focus_asked = true;
             }
+        }
+        // Last, so a screen can focus its field and ask for its text at once:
+        // the keyboard returns there, and typing in place types there.
+        if let Some(request) = text {
+            self.request_text(from, request);
+            // The keyboard takes the focus (and `open` must not move it).
+            self.focus_asked = self.keyboard.is_open() || self.focus_asked;
         }
     }
 
@@ -740,6 +765,7 @@ impl App {
             return;
         }
         self.close_keyboard(None);
+        self.end_typing(false);
         let Some(leaving) = self.stack.pop() else { return };
         self.run_screen(leaving, |s, ctx| s.leave(ctx));
         self.core.clear_back(leaving);
@@ -756,6 +782,7 @@ impl App {
     /// focus, and (`tell`) the daemon hears `home`.
     pub fn go_home(&mut self, tell: bool) {
         self.close_keyboard(None);
+        self.end_typing(false);
         while self.stack.len() > 1 {
             if let Some(leaving) = self.stack.pop() {
                 self.run_screen(leaving, |s, ctx| s.leave(ctx));
@@ -789,11 +816,13 @@ impl App {
     /// A screen asks for text. Which keyboard answers is decided here only
     /// (`keyboard::choice`).
     fn request_text(&mut self, from: &'static str, request: TextRequest) {
-        match keyboard::choice() {
-            KeyboardChoice::Tenfoot => {}
-            // Not built yet: a real keyboard types into the focused TextField.
-            KeyboardChoice::System | KeyboardChoice::Off => return,
+        // A real keyboard asked (a key typed on a field): it types in place.
+        let how = if self.typing_start { KeyboardChoice::Off } else { keyboard::choice(self.shared.keyboard) };
+        if how != KeyboardChoice::Tenfoot {
+            self.start_typing(from, request, how);
+            return;
         }
+        self.end_typing(false);
         self.close_keyboard(None);
         self.keyboard_return = self.core.focused().map(str::to_owned);
         self.keyboard_owner = Some(from);
@@ -908,6 +937,111 @@ impl App {
         {
             self.focus_moved();
         }
+    }
+
+    // ----- Text typed in place: no on-screen keyboard, or the system's -----
+
+    /// Starts typing in place into the focused item: with `system` the
+    /// daemon opens the system keyboard; with `off` (the remote's OK on a
+    /// field) the bar says how to turn a keyboard back on.
+    fn start_typing(&mut self, from: &'static str, request: TextRequest, how: KeyboardChoice) {
+        self.end_typing(false);
+        self.close_keyboard(None);
+        let system = how == KeyboardChoice::System;
+        let hint = match how {
+            _ if self.typing_start => keyboard::TYPING_HINT,
+            KeyboardChoice::System => keyboard::SYSTEM_HINT,
+            _ => keyboard::OFF_HINT,
+        };
+        let field = self.core.focused().map(str::to_owned);
+        self.typing = Some((from, Typing::new(request, field, system, hint)));
+        if system {
+            self.link.send(&UiMessage::SystemKeyboard { show: true });
+        }
+        self.publish_typing();
+    }
+
+    /// The focused item is the field being typed into.
+    fn typing_here(&self) -> bool {
+        self.typing.as_ref().is_some_and(|(_, t)| t.field.is_some() && t.field.as_deref() == self.core.focused())
+    }
+
+    /// An action while typing in place: Enter or OK ends it (done), Back
+    /// stops it (keeping the text), digits type. True when it was used.
+    fn typing_action(&mut self, action: Action) -> bool {
+        let digit = digit_of(action).map(|d| char::from(b'0' + d));
+        if self.typing.is_none() {
+            // A digit on a focused field asks for its text, as a letter does.
+            return digit.is_some() && self.focused_text_field() && self.type_in_place(digit);
+        }
+        match action {
+            Action::Ok if self.typing_here() => self.end_typing(true),
+            Action::Back => self.end_typing(false),
+            _ if digit.is_some() && self.typing_here() => {
+                self.type_in_place(digit);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A character (`None`: Backspace) for the focused field. With no typing
+    /// yet, the field is chosen as OK would, so its screen asks for the text,
+    /// which is then typed in place. False when the field asked for nothing.
+    fn type_in_place(&mut self, c: Option<char>) -> bool {
+        if !self.typing_here() {
+            let Some(id) = self.core.focused().map(str::to_owned) else { return false };
+            if !self.focused_text_field() {
+                return false;
+            }
+            self.typing_start = true;
+            let top = self.top();
+            self.run_screen(top, |s, ctx| s.select(ctx, &id));
+            self.typing_start = false;
+            if !self.typing_here() {
+                return false;
+            }
+        }
+        let Some((owner, typing)) = self.typing.as_mut() else { return false };
+        match c {
+            Some(c) => typing.type_char(c),
+            None => typing.backspace(),
+        }
+        let (owner, key, text) = (*owner, typing.request.key.clone(), typing.text.clone());
+        self.publish_typing();
+        self.run_screen(owner, |s, ctx| s.text_entered(ctx, &key, &text, false));
+        self.refresh_focus(false);
+        self.pump();
+        true
+    }
+
+    /// Ends typing in place; `done` (Enter or OK) gives the text to the screen
+    /// as finished. Every change before was already given as not done.
+    fn end_typing(&mut self, done: bool) {
+        let Some((owner, typing)) = self.typing.take() else { return };
+        if typing.system {
+            self.link.send(&UiMessage::SystemKeyboard { show: false });
+        }
+        self.publish_typing();
+        if done {
+            let (key, text) = (typing.request.key, typing.text);
+            self.run_screen(owner, |s, ctx| s.text_entered(ctx, &key, &text, true));
+        }
+    }
+
+    fn publish_typing(&self) {
+        let k = self.ui.global::<KeyboardState>();
+        let typing = self.typing.as_ref().map(|(_, t)| t);
+        k.set_typing(typing.is_some());
+        k.set_typing_title(typing.map(|t| t.request.title.clone()).unwrap_or_default().into());
+        k.set_typing_shown(typing.map(Typing::shown).unwrap_or_default().into());
+        k.set_typing_spoken(typing.map(Typing::spoken).unwrap_or_default().into());
+        k.set_typing_hint(typing.map(|t| t.hint).unwrap_or_default().into());
+    }
+
+    /// Text typed in place (tests): the request's key and the text.
+    pub fn typing(&self) -> Option<(String, String)> {
+        self.typing.as_ref().map(|(_, t)| (t.request.key.clone(), t.text.clone()))
     }
 
     /// Whether the on-screen keyboard is open (tests).
@@ -1095,6 +1229,11 @@ impl App {
             DaemonMessage::Network { status } => {
                 self.shared.network = Some(status.clone());
                 data::show_network(&self.ui, Some(status));
+            }
+            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets } => {
+                self.shared.keyboard = *on_screen_keyboard;
+                self.shared.home_widgets = home_widgets.clone();
+                self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             _ => {}
         }

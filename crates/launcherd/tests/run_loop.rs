@@ -583,6 +583,51 @@ fn theme_display_and_weather_requests() {
     assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().temperature_unit, TemperatureUnit::Celsius);
 }
 
+/// The UI's own settings (slint-rebuild): `uiSettings` changes only what it
+/// names, is kept in config.json, is answered and sent again on `ready`; the
+/// system keyboard opens through the platform (a fake: never the real one).
+#[test]
+fn ui_settings_and_the_system_keyboard() {
+    use launcher_core::config::{HomeWidgets, OnScreenKeyboard, WidgetPlacement};
+    use launcherd::platform::fake::keyboard::FakeSystemKeyboard;
+
+    let mut r = Rig::new("uisettings", &[], &[]);
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    let m = r.drain();
+    let default =
+        DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Tenfoot, home_widgets: HomeWidgets::new() };
+    assert!(m.contains(&default), "ready carries the settings: {m:?}");
+
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: Some(OnScreenKeyboard::Off), home_widgets: None });
+    let place = |w: &str, s: &str, on| WidgetPlacement { widget: w.into(), slot: s.into(), on };
+    let lr = vec![place("clock", "card", true), place("weather", "main", false)];
+    let widgets = HomeWidgets::from([("living-room".to_string(), lr.clone())]);
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()) });
+    let m = r.drain();
+    let want = DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Off, home_widgets: widgets };
+    assert!(m.contains(&want), "{m:?}");
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert_eq!(config.on_screen_keyboard, OnScreenKeyboard::Off);
+    assert_eq!(config.home_widgets["living-room"], lr);
+    // Another shell's widgets leave this one's alone.
+    let bc = HomeWidgets::from([("big-clear".to_string(), vec![place("date", "side", true)])]);
+    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(bc) });
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert_eq!(config.home_widgets.len(), 2);
+    r.drain();
+
+    // No system keyboard plugged in: a plain sentence, nothing else.
+    r.ui(UiMessage::SystemKeyboard { show: true });
+    assert!(matches!(r.drain().as_slice(), [DaemonMessage::Notice { .. }]));
+    let fake = Arc::new(FakeSystemKeyboard::default());
+    r.d.set_services(Services { keyboard: fake.clone(), ..Services::default() });
+    r.ui(UiMessage::SystemKeyboard { show: true });
+    r.ui(UiMessage::SystemKeyboard { show: false });
+    assert_eq!(fake.calls(), vec![true, false]);
+    assert!(r.drain().is_empty(), "nothing to say when it opened");
+}
+
 #[test]
 fn setup_requests_run_scripts_through_the_runner() {
     let mut r = Rig::new("setup", &[], &[]);

@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use launcher_core::config::{ConfigPaths, snap_text_scale};
+use launcher_core::config::{ConfigPaths, HomeWidgets, OnScreenKeyboard, clean_home_widgets, snap_text_scale};
 use launcher_core::icons::requests::{self as icon_requests, Context as IconContext, IconsRequest};
 use launcher_core::icons::{BundledSet, Fetched, Fetcher, HttpFetcher, IconSources};
 use launcher_core::protocol::{
@@ -157,6 +157,29 @@ impl<D: Desktop> Daemon<D> {
         self.save_config_and_tell();
         let display = self.display_message();
         self.send(display);
+    }
+
+    /// The UI's own settings (added on slint-rebuild): only the fields given
+    /// change; a shell in `home_widgets` replaces that shell's widgets.
+    pub(super) fn ui_settings(&mut self, keyboard: Option<OnScreenKeyboard>, widgets: Option<HomeWidgets>) {
+        if let Some(keyboard) = keyboard {
+            self.config.on_screen_keyboard = keyboard;
+        }
+        if let Some(widgets) = widgets {
+            let mut all = std::mem::take(&mut self.config.home_widgets);
+            all.extend(widgets);
+            self.config.home_widgets = clean_home_widgets(all);
+        }
+        self.save_config_and_tell();
+        let settings = self.ui_settings_message();
+        self.send(settings);
+    }
+
+    pub(super) fn ui_settings_message(&self) -> DaemonMessage {
+        DaemonMessage::UiSettings {
+            on_screen_keyboard: self.config.on_screen_keyboard,
+            home_widgets: self.config.home_widgets.clone(),
+        }
     }
 
     fn save_config_and_tell(&mut self) {

@@ -11,6 +11,8 @@
 //! last key used when the keyboard opens again. A real keyboard types into it
 //! too. Pure logic: the tests below and tests/keyboard.rs drive it.
 
+use launcher_core::config::OnScreenKeyboard;
+
 /// What kind of text a screen asks for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TextMode {
@@ -39,19 +41,103 @@ pub struct TextRequest {
 pub enum KeyboardChoice {
     /// Tenfoot's own keyboard (this file).
     Tenfoot,
-    /// The system's on-screen keyboard (Windows' now; later whatever a Linux
-    /// install provides). Not built yet.
+    /// The system's on-screen keyboard: the daemon opens it (`systemKeyboard`;
+    /// Windows' now, later whatever a Linux install provides) and it types
+    /// into the field like a real keyboard ([`Typing`]).
     System,
-    /// No on-screen keyboard: a real keyboard types into the focused TextField.
+    /// No on-screen keyboard: a real keyboard types into the field ([`Typing`]).
     Off,
 }
 
-/// Which keyboard opens when a screen asks for text.
-// TODO: read `onScreenKeyboard: tenfoot | system | off` from config.json
-// once the setting exists (setup and Settings; the daemon shows the system
-// keyboard). Until then Tenfoot's keyboard always opens.
-pub fn choice() -> KeyboardChoice {
-    KeyboardChoice::Tenfoot
+/// Which keyboard opens when a screen asks for text: config.json's
+/// `onScreenKeyboard` (setup's Look step and Settings set it).
+pub fn choice(setting: OnScreenKeyboard) -> KeyboardChoice {
+    match setting {
+        OnScreenKeyboard::Tenfoot => KeyboardChoice::Tenfoot,
+        OnScreenKeyboard::System => KeyboardChoice::System,
+        OnScreenKeyboard::Off => KeyboardChoice::Off,
+    }
+}
+
+/// The words for each choice, as setup and Settings show them.
+pub const CHOICES: [(OnScreenKeyboard, &str, &str); 3] = [
+    (OnScreenKeyboard::Tenfoot, "tenfoot", "Tenfoot keyboard"),
+    (OnScreenKeyboard::System, "system", "Windows keyboard"),
+    (OnScreenKeyboard::Off, "off", "None, I use a real keyboard"),
+];
+
+/// The value name of a choice ("tenfoot", "system", "off").
+pub fn value_of(setting: OnScreenKeyboard) -> &'static str {
+    CHOICES.iter().find(|(s, _, _)| *s == setting).map_or("tenfoot", |(_, v, _)| v)
+}
+
+/// The choice with this value name.
+pub fn from_value(value: &str) -> Option<OnScreenKeyboard> {
+    CHOICES.iter().find(|(_, v, _)| *v == value).map(|(s, _, _)| *s)
+}
+
+/// The one-line hint while text is typed in place with no on-screen keyboard,
+/// after the remote's OK: how to turn a keyboard back on with the remote.
+pub const OFF_HINT: &str =
+    "No on-screen keyboard is on. Type on a keyboard and press Enter, or turn one on in Settings, On-screen keyboard.";
+/// While the system's keyboard types.
+pub const SYSTEM_HINT: &str = "Type with the Windows keyboard, then press Enter. Back stops typing.";
+/// When typing on a real keyboard started it.
+pub const TYPING_HINT: &str = "Type on the keyboard, then press Enter. Back stops typing.";
+
+/// Text typed in place, without Tenfoot's keyboard: with `off` or `system`,
+/// or when a real keyboard types into a focused field. The keys go to the
+/// field that asked; the screen hears every change (`text_entered`, not
+/// done) and Enter or OK ends it (done).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Typing {
+    pub request: TextRequest,
+    pub text: String,
+    /// The item that asked (the focus stays on it while typing).
+    pub field: Option<String>,
+    /// The daemon opened the system keyboard for it (closed again at the end).
+    pub system: bool,
+    pub hint: &'static str,
+}
+
+impl Typing {
+    pub fn new(request: TextRequest, field: Option<String>, system: bool, hint: &'static str) -> Typing {
+        let text = request.initial.chars().take(MAX_LEN).collect();
+        Typing { request, text, field, system, hint }
+    }
+
+    /// A character (control characters are ignored).
+    pub fn type_char(&mut self, c: char) {
+        if !c.is_control() && self.text.chars().count() < MAX_LEN {
+            self.text.push(c);
+        }
+    }
+
+    pub fn backspace(&mut self) {
+        self.text.pop();
+    }
+
+    /// Dots for a password (no Show toggle without the keyboard).
+    pub fn shown(&self) -> String {
+        if self.request.mode == TextMode::Password {
+            "•".repeat(self.text.chars().count())
+        } else {
+            self.text.clone()
+        }
+    }
+
+    pub fn spoken(&self) -> String {
+        let count = self.text.chars().count();
+        let title = &self.request.title;
+        if count == 0 {
+            format!("{title}: empty")
+        } else if self.request.mode == TextMode::Password {
+            let s = if count == 1 { "" } else { "s" };
+            format!("{title}: {count} character{s}, hidden")
+        } else {
+            format!("{title}: {}", self.text)
+        }
+    }
 }
 
 /// The voice-to-text key's slot (bottom row). Hidden until voice input is built.
@@ -471,6 +557,32 @@ mod tests {
         for c in ' '..='~' {
             assert!(seen.contains(&c), "{c:?} cannot be typed");
         }
+    }
+
+    #[test]
+    fn the_setting_decides_the_keyboard_and_round_trips() {
+        assert_eq!(choice(OnScreenKeyboard::Tenfoot), KeyboardChoice::Tenfoot);
+        assert_eq!(choice(OnScreenKeyboard::System), KeyboardChoice::System);
+        assert_eq!(choice(OnScreenKeyboard::Off), KeyboardChoice::Off);
+        for (setting, value, _) in CHOICES {
+            assert_eq!(from_value(value), Some(setting));
+            assert_eq!(value_of(setting), value);
+        }
+        assert_eq!(from_value("nope"), None);
+    }
+
+    #[test]
+    fn typing_in_place_keeps_passwords_hidden() {
+        let request =
+            TextRequest { key: "p".into(), mode: TextMode::Password, title: "Password".into(), initial: "ab".into() };
+        let mut t = Typing::new(request, Some("field".into()), false, OFF_HINT);
+        t.type_char('c');
+        t.type_char('\u{7}');
+        assert_eq!(t.text, "abc");
+        assert_eq!(t.shown(), "•••");
+        assert_eq!(t.spoken(), "Password: 3 characters, hidden");
+        t.backspace();
+        assert_eq!(t.text, "ab");
     }
 
     #[test]

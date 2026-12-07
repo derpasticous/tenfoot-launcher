@@ -80,6 +80,10 @@ pub struct Shared {
     pub safe_theme: bool,
     /// The daemon's last `network` message (`None` until the first).
     pub network: Option<launcher_core::protocol::NetworkStatus>,
+    /// config.json's `onScreenKeyboard` (the daemon's `uiSettings`).
+    pub keyboard: launcher_core::config::OnScreenKeyboard,
+    /// config.json's `homeWidgets`: each shell's widgets (`core::widgets`).
+    pub home_widgets: launcher_core::config::HomeWidgets,
 }
 
 impl Shared {
@@ -178,10 +182,11 @@ impl Ctx<'_> {
     }
 
     /// Asks for text (a password, a town, an address). The core decides how
-    /// it is typed (today Tenfoot's on-screen keyboard; see
-    /// `core::keyboard::choice`) and gives it back through
-    /// `Screen::text_entered` with the request's `key`. A screen never shows
-    /// a keyboard itself.
+    /// it is typed (`core::keyboard::choice`: Tenfoot's on-screen keyboard,
+    /// the system's, or none, when a real keyboard types in place) and gives
+    /// it back through `Screen::text_entered` with the request's `key`. A
+    /// screen never shows a keyboard itself. Typed in place, every change
+    /// arrives as `text_entered` with `done` false, and Enter as done.
     pub fn request_text(&mut self, request: TextRequest) {
         self.commands.push(Command::RequestText(request));
     }
@@ -246,8 +251,9 @@ pub trait Screen {
     /// as " " and Backspace as [`BACKSPACE`] (not as OK and Back).
     fn text(&mut self, _ctx: &mut Ctx, _text: &str) {}
 
-    /// The answer to `Ctx::request_text` with this `key`: `done` after Done,
-    /// false after Back (or Home), which keeps what was typed so far.
+    /// The answer to `Ctx::request_text` with this `key`: `done` after Done
+    /// (or Enter when typed in place), false after Back (or Home), which keeps
+    /// what was typed so far, and after each change while typed in place.
     fn text_entered(&mut self, _ctx: &mut Ctx, _key: &str, _text: &str, _done: bool) {}
 
     /// Every message from the daemon, whether or not the screen is on top.

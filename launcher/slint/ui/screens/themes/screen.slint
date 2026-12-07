@@ -11,8 +11,9 @@
 // "themes-import".
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable, TextField } from "../../core/focus.slint";
+import { Focusable } from "../../core/focus.slint";
 import { ScreenFrame, Label } from "../../core/widgets.slint";
+import { ChoiceData, ChoiceRow, SectionHeader, StepperRow, TextBox } from "../../core/controls.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
 import { RowData, TileData } from "../../core/data.slint";
@@ -48,8 +49,13 @@ export global ThemesState {
     in property <string> role-name;
     // The swatch that is the role's colour now (0-based), or -1.
     in property <int> swatch-chosen: -1;
-    // The draft's text size.
-    in property <float> text-scale: 1;
+    // The draft's text size ("1", "1.25", "1.5").
+    in property <string> text-size: "1";
+    out property <[ChoiceData]> text-sizes: [
+        { value: "1", label: "Normal" },
+        { value: "1.25", label: "Large" },
+        { value: "1.5", label: "Larger" },
+    ];
     // The draft differs from the saved look.
     in property <bool> changed;
     // The line under Save (Saved, Not saved yet, an error).
@@ -303,15 +309,6 @@ component Swatch inherits Focusable {
     }
 }
 
-// A section heading (themes.css .themes-heading).
-component SectionHeading inherits Text {
-    font-family: Tokens.font-display;
-    font-size: Tokens.font-size-title;
-    font-weight: Tokens.font-weight-strong;
-    color: Tokens.color-text;
-    wrap: word-wrap;
-}
-
 // A message line that screen readers can read.
 component Status inherits Text {
     in property <bool> warning;
@@ -418,7 +415,7 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             // ----- Look -----
-            SectionHeading {
+            SectionHeader {
                 text: "Look";
             }
 
@@ -436,7 +433,7 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - ThemesTokens.row-gap;
             }
 
-            SectionHeading {
+            SectionHeader {
                 text: "Colours";
             }
 
@@ -513,18 +510,13 @@ export component ThemesScreen inherits ScreenFrame {
                 }
             }
 
-            HorizontalLayout {
-                spacing: ThemesTokens.row-gap;
-                alignment: start;
-                ThemeButton {
-                    fid: "themes-lighter";
-                    text: "Lighter";
-                }
-
-                ThemeButton {
-                    fid: "themes-darker";
-                    text: "Darker";
-                }
+            StepperRow {
+                text: "Lightness";
+                value: ThemesState.role-name;
+                less-fid: "themes-darker";
+                less-text: "Darker";
+                more-fid: "themes-lighter";
+                more-text: "Lighter";
             }
 
             if ThemesState.warnings.length > 0: WarningPanel {
@@ -551,32 +543,16 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - ThemesTokens.row-gap;
             }
 
-            SectionHeading {
+            SectionHeader {
                 text: "Text size";
             }
 
             // In a row; one under the other with large text, so they fit the column.
-            if !Tokens.large-text: HorizontalLayout {
-                spacing: ThemesTokens.row-gap;
-                alignment: start;
-                for size in [{ name: "Normal", scale: 1.0, id: "1" }, { name: "Large", scale: 1.25, id: "1.25" }, { name: "Larger", scale: 1.5, id: "1.5" }]: ThemeButton {
-                    fid: "themes-text-" + size.id;
-                    text: size.name;
-                    checkable: true;
-                    checked: ThemesState.text-scale == size.scale;
-                }
-            }
-            if Tokens.large-text: VerticalLayout {
-                spacing: ThemesTokens.row-gap;
-                for size in [{ name: "Normal", scale: 1.0, id: "1" }, { name: "Large", scale: 1.25, id: "1.25" }, { name: "Larger", scale: 1.5, id: "1.5" }]: HorizontalLayout {
-                    alignment: start;
-                    ThemeButton {
-                        fid: "themes-text-" + size.id;
-                        text: size.name;
-                        checkable: true;
-                        checked: ThemesState.text-scale == size.scale;
-                    }
-                }
+            ChoiceRow {
+                fid-prefix: "themes-text";
+                choices: ThemesState.text-sizes;
+                value: ThemesState.text-size;
+                stack: Tokens.large-text;
             }
 
             // ----- Save, undo, reset -----
@@ -618,7 +594,7 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
             }
 
-            SectionHeading {
+            SectionHeader {
                 text: "Share a theme";
             }
 
@@ -673,41 +649,21 @@ export component ThemesScreen inherits ScreenFrame {
                 color: Tokens.color-text-muted;
             }
 
-            // Typed with a real keyboard while it has the focus; OK pastes.
-            TextField {
+            // OK asks the core for the text (an on-screen keyboard, or a real
+            // keyboard typing in place); Paste fills it from the clipboard.
+            TextBox {
                 fid: "themes-code-input";
-                label: ThemesState.pasted == "" ? "Theme code from someone else. Empty: press OK to paste a code." : "Theme code from someone else: " + ThemesState.pasted;
-                radius: Tokens.radius-card;
-                Rectangle {
-                    height: ThemesTokens.code-height;
-                    border-radius: Tokens.radius-card;
-                    border-width: ThemesTokens.border;
-                    border-color: Tokens.color-text-muted;
-                    background: Tokens.color-surface-strong;
-                    clip: true;
-                    if ThemesState.pasted == "": Text {
-                        x: Tokens.space-m;
-                        y: Tokens.space-m;
-                        text: "TVL1-...";
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-body;
-                        color: Tokens.color-text-muted;
-                        accessible-role: none;
-                    }
-                    code-input := TextInput {
-                        x: Tokens.space-m;
-                        y: Tokens.space-m;
-                        width: parent.width - 2 * Tokens.space-m;
-                        height: parent.height - 2 * Tokens.space-m;
-                        text <=> ThemesState.pasted;
-                        wrap: char-wrap;
-                        single-line: false;
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-body;
-                        color: Tokens.color-text;
-                        accessible-role: none;
-                    }
-                }
+                name: "Theme code from someone else";
+                value: ThemesState.pasted;
+                placeholder: "TVL1-...";
+                max-lines: ThemesTokens.code-lines;
+            }
+
+            // Never drawn: Paste reads the clipboard through it.
+            code-input := TextInput {
+                visible: false;
+                height: 0;
+                text <=> ThemesState.pasted;
             }
 
             HorizontalLayout {
