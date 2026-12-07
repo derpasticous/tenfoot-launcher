@@ -194,6 +194,8 @@ fn no_clipped_text(app: &AppRc, screen: &str, view: &str, failures: &mut Vec<Str
         // Label that is cut off reports it (a change, not the first value).
         diagnostics.set_check_text(true);
         common::settle();
+        // A rendered frame, so every Label has its final size and is evaluated.
+        let _ = ui.window().take_snapshot();
         diagnostics.set_check_text(false);
         common::settle();
         let mut texts = std::mem::take(&mut *clipped.borrow_mut());

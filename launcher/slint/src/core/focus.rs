@@ -23,6 +23,8 @@ use super::navigation::{Direction, Rect, next_index};
 pub struct Item {
     pub id: String,
     pub rect: Rect,
+    /// A text field (`TextField` in ui/core/focus.slint): a real keyboard types into it.
+    pub text_field: bool,
 }
 
 /// A sub-screen that takes Back while it is open (React's `useBackHandler`).
@@ -201,7 +203,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, x: f32, y: f32) -> Item {
-        Item { id: id.into(), rect: Rect::new(x, y, 100.0, 80.0) }
+        Item { id: id.into(), rect: Rect::new(x, y, 100.0, 80.0), text_field: false }
     }
 
     /// Two rows of two.

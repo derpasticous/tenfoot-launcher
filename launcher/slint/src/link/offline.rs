@@ -5,14 +5,17 @@
 //! It plays the daemon's session (docs/contracts.md §7) in the small: `launch`
 //! is answered with `state launching`, `home` while an app starts or runs with
 //! `state returning` then `state home`, and a config write with
-//! `configChanged`. A test can script other answers with [`Replies`]: the next
+//! `configChanged`, a theme change with `skin` (an export with `themeCode`,
+//! a bad import with `themeError`). A test can script other answers with [`Replies`]: the next
 //! message of a given type is answered with exactly those messages instead.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, UiMessage};
+use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, ThemeRequest, UiMessage};
+use launcher_core::skin::SkinV1;
+use launcher_core::theme;
 
 use super::{DaemonLink, Inbox};
 
@@ -53,6 +56,9 @@ pub struct OfflineLink {
     /// The app starting or in front, as the daemon would know it.
     away: Option<String>,
     replies: Replies,
+    /// The look, as the daemon would keep it: the shell and a saved skin.
+    shell: String,
+    skin: Option<SkinV1>,
 }
 
 impl OfflineLink {
@@ -69,6 +75,8 @@ impl OfflineLink {
             display: (text_scale, reduce_motion, lite),
             away: None,
             replies,
+            shell: theme::DEFAULT_SHELL.to_string(),
+            skin: None,
         }
     }
 
@@ -96,6 +104,54 @@ impl OfflineLink {
     fn config_changed(&self, what: ConfigFile) {
         self.answer(DaemonMessage::ConfigChanged { what });
     }
+
+    fn skin_now(&self) {
+        let skin = self.skin.clone().map(Box::new);
+        self.answer(DaemonMessage::Skin { shell: self.shell.clone(), skin, safe: false });
+    }
+
+    /// `theme {...}` as the daemon answers it (supervisor/requests.rs).
+    fn theme(&mut self, request: &ThemeRequest) {
+        match request {
+            ThemeRequest::Save { skin } => {
+                if let Err(problems) = theme::validate_skin(skin) {
+                    let message = format!("This theme cannot be used: {}.", problems.join("; "));
+                    return self.answer(DaemonMessage::ThemeError { message });
+                }
+                self.skin = Some((**skin).clone());
+            }
+            // Offline there are no saved skins to choose from: the shell's own.
+            ThemeRequest::Set { .. } | ThemeRequest::Reset => self.skin = None,
+            ThemeRequest::Shell { shell } => {
+                self.shell = shell.clone();
+                self.skin = None;
+                self.config_changed(ConfigFile::Config);
+            }
+            ThemeRequest::Export => {
+                let skin = self.skin.clone().or_else(|| theme::default_skin(&self.shell));
+                let message = match skin.map(|s| theme::code::encode(&s, None)) {
+                    Some(Ok(code)) => DaemonMessage::ThemeCode { code },
+                    Some(Err(e)) => DaemonMessage::ThemeError { message: e.message() },
+                    None => DaemonMessage::ThemeError { message: "There is no theme to share yet.".into() },
+                };
+                return self.answer(message);
+            }
+            ThemeRequest::Import { code } => match theme::code::decode(code) {
+                Ok(payload) => {
+                    self.shell = payload.skin.shell.clone();
+                    self.skin = Some(payload.skin);
+                }
+                Err(e) => return self.answer(DaemonMessage::ThemeError { message: e.message() }),
+            },
+            ThemeRequest::Lite { on } => {
+                self.display.2 = *on;
+                let (text_scale, reduce_motion, lite) = self.display;
+                return self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
+            }
+        }
+        self.config_changed(ConfigFile::Skin);
+        self.skin_now();
+    }
 }
 
 impl DaemonLink for OfflineLink {
@@ -112,7 +168,8 @@ impl DaemonLink for OfflineLink {
             return;
         }
         match message {
-            UiMessage::Ready { .. } => {
+            UiMessage::Ready { shell, .. } => {
+                self.shell = shell.clone();
                 self.state(SessionState::Home);
                 let (text_scale, reduce_motion, lite) = self.display;
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
@@ -140,6 +197,7 @@ impl DaemonLink for OfflineLink {
             UiMessage::Setup { id, .. } => self.answer(DaemonMessage::setup_ok(*id, &serde_json::Value::Null)),
             UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } => self.config_changed(ConfigFile::Apps),
             UiMessage::SaveRows { .. } => self.config_changed(ConfigFile::Rows),
+            UiMessage::Theme(request) => self.theme(request),
             _ => {}
         }
     }
@@ -189,6 +247,29 @@ mod tests {
             states(&inbox),
             [SessionState::Launching { app_id: "stremio".into() }, SessionState::Returning, SessionState::Home]
         );
+    }
+
+    #[test]
+    fn theme_requests_are_answered_like_the_daemon() {
+        let (mut l, inbox, _) = link();
+        l.send(&UiMessage::Theme(ThemeRequest::Export));
+        let code = match inbox.borrow_mut().drain(..).next_back() {
+            Some(DaemonMessage::ThemeCode { code }) => code,
+            other => panic!("{other:?}"),
+        };
+        l.send(&UiMessage::Theme(ThemeRequest::Import { code }));
+        assert!(
+            inbox.borrow().iter().any(|m| matches!(m, DaemonMessage::Skin { skin: Some(_), safe: false, .. })),
+            "an imported code becomes the skin"
+        );
+        inbox.borrow_mut().clear();
+        l.send(&UiMessage::Theme(ThemeRequest::Import { code: "nonsense".into() }));
+        assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::ThemeError { .. })));
+        l.send(&UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
+        assert!(matches!(
+            inbox.borrow().back(),
+            Some(DaemonMessage::Skin { shell, skin: None, .. }) if shell == "big-clear"
+        ));
     }
 
     #[test]

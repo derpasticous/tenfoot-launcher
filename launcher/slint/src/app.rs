@@ -88,6 +88,8 @@ pub struct App {
     launched: Option<Launched>,
     /// A screen listens for raw presses (`Ctx::capture_input`): only Home acts.
     captured: Option<&'static str>,
+    /// A screen's `focus_item` took effect (so `open` keeps it).
+    focus_asked: bool,
 }
 
 pub type AppRc = Rc<RefCell<App>>;
@@ -165,6 +167,7 @@ impl App {
             visible: true,
             launched: None,
             captured: None,
+            focus_asked: false,
             ui,
         };
         let app = Rc::new(RefCell::new(app));
@@ -382,9 +385,10 @@ impl App {
 
     /// A key press; true when the core used it (Slint's capture handler).
     pub fn key(&mut self, press: &KeyPress) -> bool {
-        let Some(action) = self.keys.action(press, false) else {
-            self.typed(press);
-            return false;
+        // A focused text field: Space and Backspace type instead of OK and Back.
+        let typing = self.focused_text_field();
+        let Some(action) = self.keys.action(press, typing) else {
+            return self.typed(press, typing);
         };
         self.set_pointer(false);
         self.action(action);
@@ -437,22 +441,31 @@ impl App {
         self.pump();
     }
 
-    /// A printable character no action uses: to the screen on top as text.
-    fn typed(&mut self, press: &KeyPress) {
+    fn focused_text_field(&self) -> bool {
+        let focused = self.core.focused();
+        self.core.items().iter().any(|i| i.text_field && Some(i.id.as_str()) == focused)
+    }
+
+    /// A printable character no action uses goes to the screen on top as
+    /// text; in a text field Backspace too (as `BACKSPACE`). True when a text
+    /// field took it.
+    fn typed(&mut self, press: &KeyPress, typing: bool) -> bool {
         if press.alt || press.control || press.meta || self.opening() || self.captured.is_some() {
-            return;
+            return false;
         }
         let mut chars = press.text.chars();
-        let (Some(c), None) = (chars.next(), chars.next()) else { return };
+        let (Some(c), None) = (chars.next(), chars.next()) else { return false };
+        let backspace = c == char::from(slint::platform::Key::Backspace);
         // Slint's special keys (arrows, F-keys ...) sit in the private-use area.
-        if c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c) {
-            return;
+        if !(backspace && typing) && (c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c)) {
+            return false;
         }
         let top = self.top();
-        let text = c.to_string();
+        let text = if backspace { screens::BACKSPACE.to_string() } else { c.to_string() };
         self.run_screen(top, |s, ctx| s.text(ctx, &text));
         self.refresh_focus(false);
         self.pump();
+        typing
     }
 
     pub fn hover(&mut self, id: &str) {
@@ -627,6 +640,9 @@ impl App {
             if self.core.focus(&id) {
                 self.focus_moved();
             }
+            if self.core.focused() == Some(id.as_str()) {
+                self.focus_asked = true;
+            }
         }
     }
 
@@ -646,8 +662,11 @@ impl App {
         self.reset_scroll();
         self.show_screen(def.id);
         let view = view.to_string();
+        // A view opened directly keeps the first choice its `enter` focused.
+        self.focus_asked = false;
         self.run_screen(def.id, |s, ctx| s.enter(ctx, &view));
-        self.refresh_focus(true);
+        let asked = std::mem::take(&mut self.focus_asked);
+        self.refresh_focus(!asked);
     }
 
     /// Closes the screen on top (Back with no sub-view left).

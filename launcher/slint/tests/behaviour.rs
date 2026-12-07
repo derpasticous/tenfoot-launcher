@@ -53,6 +53,7 @@ fn behaviour() {
     home_works_from_anywhere();
     a_running_app_is_marked();
     input_capture_leaves_only_home();
+    items_below_the_fold_are_reachable();
     letters_are_text_not_actions();
     the_pointer_home_button_is_not_yellow();
     a_screens_own_notice_holds_only_while_it_is_on_top();
@@ -393,6 +394,43 @@ fn letters_are_text_not_actions() {
     assert!(!used);
     assert_eq!(focused(&app), "tile-0-1");
     assert!(sent(&app).iter().all(|m| !matches!(m, UiMessage::Launch { .. })));
+}
+
+/// A screen taller than the window (Settings, General, at 1.5× text): the
+/// items below the fold are listed, Down reaches the last one, and every
+/// focused item is scrolled onto the screen.
+fn items_below_the_fold_are_reachable() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    app.borrow_mut().set_display(common::display(false, 1.5));
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    app.borrow_mut().refresh_focus(false);
+    let height = common::SIZE.1 as f32;
+    let items = app.borrow().items();
+    assert!(
+        items.iter().any(|i| i.rect.y > height),
+        "the test needs a screen taller than the window: {:?}",
+        items.iter().map(|i| i.rect.y).collect::<Vec<_>>()
+    );
+    // The lowest item on the page.
+    let last = items.iter().max_by(|a, b| a.rect.y.total_cmp(&b.rect.y)).map(|i| i.id.clone()).unwrap_or_default();
+    for step in 0..items.len() * 2 {
+        let a = app.borrow();
+        let id = a.focused().unwrap_or_default();
+        let item = a.items().into_iter().find(|i| i.id == id).expect("the focused item is listed");
+        let (_, cy) = item.rect.center();
+        assert!((0.0..=height).contains(&cy), "{id} is off screen after {step} presses of Down");
+        drop(a);
+        if id == last {
+            break;
+        }
+        press(&app, Key::DownArrow);
+        app.borrow_mut().refresh_focus(false);
+    }
+    assert_eq!(focused(&app), last, "Down reaches the last item");
+    one_focus(&app, "at the bottom of a tall screen");
+    app.borrow_mut().set_display(common::display(false, 1.0));
 }
 
 /// `running {appIds}` marks the tile ("still open"), and the mark goes again.

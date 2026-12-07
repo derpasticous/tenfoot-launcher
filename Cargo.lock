@@ -7043,6 +7043,7 @@ dependencies = [
  "chrono",
  "cssparser",
  "i-slint-backend-testing",
+ "i-slint-core",
  "launcher-core",
  "launcherd",
  "png",

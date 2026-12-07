@@ -80,7 +80,8 @@ export component ScreenFrame inherits Rectangle {
         padding-right: self.padding-left;
         spacing: Tokens.space-l;
         alignment: start;
-        Text {
+        // No title: the screen draws its own header (Back plus a title).
+        if root.title != "": Text {
             text: root.title;
             font-family: Tokens.font-display;
             font-size: Tokens.font-size-display;

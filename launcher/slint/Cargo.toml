@@ -41,6 +41,9 @@ slint = { version = "=1.19.1", default-features = false, features = [
 # The focus core reads item rectangles and ids from the live element tree
 # (src/core/walk.rs). No features: no test renderer ships in tenfoot.exe.
 i-slint-backend-testing = { version = "=1.19.1", default-features = false }
+# The same walk reads the item tree itself (items scrolled out of view
+# included; the testing crate skips them). Already in the build through slint.
+i-slint-core = { version = "=1.19.1", default-features = false }
 launcher-core = { path = "../../crates/core" }
 serde = { workspace = true }
 serde_json = { workspace = true }

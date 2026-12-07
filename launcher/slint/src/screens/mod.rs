@@ -37,10 +37,13 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "living-room", home: true, views: &[""], make: living_room::make },
     ScreenDef { id: "big-clear", home: true, views: &[""], make: big_clear::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
-    ScreenDef { id: "icons", home: false, views: &[""], make: icons::make },
-    ScreenDef { id: "themes", home: false, views: &[""], make: themes::make },
+    ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
+    ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
 ];
+
+/// What `Screen::text` receives for Backspace in a text field.
+pub const BACKSPACE: &str = "\u{8}";
 
 /// The shell used when the configured one is unknown.
 pub const DEFAULT_HOME: &str = "living-room";
@@ -216,6 +219,8 @@ pub trait Screen {
 
     /// A printable character typed on a real keyboard (letters, punctuation;
     /// digits arrive as `action`), for an on-screen keyboard's text field.
+    /// While a `TextField` (ui/core/focus.slint) is focused, Space arrives here
+    /// as " " and Backspace as [`BACKSPACE`] (not as OK and Back).
     fn text(&mut self, _ctx: &mut Ctx, _text: &str) {}
 
     /// Every message from the daemon, whether or not the screen is on top.

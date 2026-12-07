@@ -133,3 +133,10 @@ export component Focusable {
         ring: max(Tokens.focus-ring-width, root.ring-width);
     }
 }
+
+// A text field the screen draws itself (no Slint TextInput: it would take the
+// keyboard from the core). While it is focused, a real keyboard types into it:
+// letters, Space and Backspace go to the screen's `text` (not OK and Back).
+export component TextField inherits Focusable {
+    accessible-role: text-input;
+}
