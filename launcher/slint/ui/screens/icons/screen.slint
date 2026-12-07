@@ -1,41 +1,614 @@
-// Icons (launcher/ui/src/settings/icons/): choose, preview and reset tile
-// icons. PLACEHOLDER from Wave 1. Reached from the settings list.
+// Icons (launcher/ui/src/settings/icons/): choose, preview and reset a tile's
+// picture, and its colour. Remote first: every choice is a big button reached
+// with the arrows. Rust (src/screens/icons) asks the daemon (`icons
+// {request}`) and fills IconsState from the replies; this file only draws it.
 //
-// Focus ids: "icons-tile-<index>", "icons-back".
+// Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour".
+// Focus ids (as in React): "settings-back" (the page's Back), "icons-tile-<app id>",
+// "icons-bundled", "icons-file", "icons-program", "icons-colour", "icons-reset",
+// "icons-back", "icons-bundled-<name>", "icons-up", "icons-entry-<index>",
+// "icons-fit", "icons-fill", "icons-bigger", "icons-smaller", "icons-left",
+// "icons-right", "icons-up-part", "icons-down-part", "icons-use",
+// "icons-colour-auto", "icons-colour-<swatch token>".
 
 import { Tokens } from "../../tokens.slint";
-import { ScreenFrame, ListButton, Button, Paragraph } from "../../core/widgets.slint";
-import { HomeData } from "../../core/data.slint";
+import { Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { TileData } from "../../core/data.slint";
+import { SettingsFrame, SettingsButton, PanelTitle, Note } from "../settings/controls.slint";
+import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
 
 export { IconsTokens }
 
-export global IconsState {
-    in property <string> chosen;
+export struct TileRow {
+    items: [TileData],
 }
 
-export component IconsScreen inherits ScreenFrame {
-    title: "Icons";
-    VerticalLayout {
-        spacing: Tokens.space-m;
-        alignment: start;
-        Paragraph {
-            text: "Choose a tile to change its picture.";
-            color: Tokens.color-text-muted;
-        }
+export struct PictureData {
+    name: string,
+    label: string,
+    image: image,
+}
 
-        for row in HomeData.rows: VerticalLayout {
-            spacing: Tokens.space-m;
-            for tile[i] in row.tiles: ListButton {
-                fid: "icons-" + row.id + "-" + tile.id;
-                title: tile.name;
+export struct PictureRow {
+    items: [PictureData],
+}
+
+export struct EntryData {
+    // "Drive", "USB stick", "Folder", "Picture", "Program"
+    kind: string,
+    name: string,
+}
+
+export struct SwatchData {
+    // "auto" or the swatch token ("tile-swatch-3")
+    token: string,
+    face: color,
+    fg: color,
+    known: bool,
+    label: string,
+    note: string,
+    chosen: bool,
+}
+
+export struct SwatchRow {
+    items: [SwatchData],
+}
+
+export global IconsState {
+    in property <string> view: "tiles";
+    in property <[TileRow]> tiles;
+    // The tile being changed.
+    in property <TileData> tile;
+    // The last answer ("The new picture is saved."); `problem` shows it as a warning.
+    in property <string> status;
+    in property <bool> problem;
+    // The tile has the owner's own picture: "Go back to the automatic picture".
+    in property <bool> custom;
+
+    in property <[PictureRow]> bundled;
+
+    // The folder browser.
+    in property <bool> folder-loaded;
+    in property <string> where;
+    in property <string> only;
+    in property <bool> has-up;
+    in property <[EntryData]> entries;
+    in property <string> empty;
+    in property <bool> more;
+
+    // The crop preview.
+    in property <bool> has-preview;
+    in property <image> preview;
+    in property <color> preview-face;
+    in property <color> preview-fg;
+    in property <bool> fill;
+    in property <bool> can-move;
+
+    // Tile colours.
+    in property <string> check;
+    in property <bool> check-problem;
+    in property <[SwatchRow]> swatches;
+}
+
+// A tile as the home screen draws it: its picture on its colour.
+component TilePicture inherits Rectangle {
+    in property <TileData> tile;
+    in property <bool> large;
+    width: large ? IconsTokens.tile-large : IconsTokens.tile;
+    height: self.width;
+    border-radius: Tokens.radius-tile;
+    background: tile.face;
+    clip: true;
+    if tile.kind == 2: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.tile.icon;
+        image-fit: contain;
+    }
+    if tile.kind == 1: Image {
+        width: parent.width * IconsTokens.letters-share;
+        height: self.width;
+        source: root.tile.icon;
+        colorize: root.tile.fg;
+    }
+    if tile.kind == 0: Text {
+        text: root.tile.letters;
+        font-family: Tokens.font-display;
+        font-size: min(Tokens.font-size-display, parent.width * IconsTokens.letters-share);
+        font-weight: Tokens.font-weight-strong;
+        color: root.tile.fg;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// A grid choice: a picture over a label (and a note), on a card.
+component GridChoice inherits Focusable {
+    in property <bool> pressed;
+    radius: Tokens.radius-card;
+    min-width: IconsTokens.choice-min;
+    Rectangle {
+        border-radius: Tokens.radius-card;
+        border-width: IconsTokens.choice-border;
+        border-color: root.pressed ? Tokens.color-accent : transparent;
+        background: Tokens.color-surface-strong;
+        VerticalLayout {
+            padding: IconsTokens.choice-pad;
+            spacing: SettingsTokens.gap-s;
+            alignment: start;
+            @children
+        }
+    }
+}
+
+component ChoiceLabel inherits Label {
+    font-size: Tokens.font-size-label;
+    font-weight: Tokens.font-weight-strong;
+    horizontal-alignment: center;
+}
+
+// Centres a picture in a grid choice.
+component Centre inherits HorizontalLayout {
+    alignment: center;
+}
+
+// One action in the menu's list (React .icons-action).
+component Action inherits Focusable {
+    in property <string> text;
+    in property <bool> main;
+    in property <bool> quiet;
+    in property <bool> pressed;
+    label: text;
+    checkable: pressed;
+    checked: pressed;
+    radius: Tokens.radius-card;
+    horizontal-stretch: 1;
+    Rectangle {
+        min-height: IconsTokens.action-min-height;
+        border-radius: Tokens.radius-card;
+        border-width: IconsTokens.choice-border;
+        border-color: root.pressed ? Tokens.color-accent : transparent;
+        background: root.main ? Tokens.color-accent : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding-left: SettingsTokens.pad-x;
+            padding-right: SettingsTokens.pad-x;
+            padding-top: SettingsTokens.option-pad-y;
+            padding-bottom: SettingsTokens.option-pad-y;
+            Label {
+                text: root.text;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.main ? Tokens.color-on-accent : Tokens.color-text;
+                vertical-alignment: center;
             }
         }
-        HorizontalLayout {
+    }
+}
+
+// A list of actions, between the React min and max widths.
+component ActionList inherits VerticalLayout {
+    spacing: SettingsTokens.gap-s;
+    alignment: start;
+    min-width: IconsTokens.list-min;
+    max-width: IconsTokens.list-max;
+}
+
+component Pair inherits HorizontalLayout {
+    spacing: SettingsTokens.gap-s;
+}
+
+component Hint inherits Note {
+    max-width: IconsTokens.hint-max;
+}
+
+// The large tile on the left of the menu and the crop preview.
+component Current inherits VerticalLayout {
+    in property <string> caption;
+    spacing: SettingsTokens.gap-s;
+    alignment: start;
+    max-width: IconsTokens.current-max;
+    @children
+    Text {
+        text: root.caption;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+    }
+}
+
+export component IconsScreen inherits SettingsFrame {
+    title: "Icons";
+    back: true;
+
+    VerticalLayout {
+        padding-top: IconsTokens.section-pad-y;
+        padding-bottom: IconsTokens.section-pad-y;
+        padding-left: IconsTokens.section-pad-x;
+        padding-right: IconsTokens.section-pad-x;
+        spacing: SettingsTokens.gap-m;
+        alignment: start;
+
+        PanelTitle {
+            text: IconsState.view == "tiles" ? "Tile pictures" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        }
+
+        if IconsState.view == "tiles": Hint {
+            text: "Choose a tile to change its picture or its colour.";
+        }
+
+        // The last answer; one line high even when empty, so nothing jumps.
+        Text {
+            text: IconsState.status;
+            min-height: Tokens.font-size-body * Tokens.line-height;
+            wrap: word-wrap;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-body;
+            font-weight: Tokens.font-weight-strong;
+            color: IconsState.problem ? Tokens.color-warning : Tokens.color-text;
+            accessible-role: text;
+            accessible-label: self.text;
+            accessible-live-region: polite;
+        }
+
+        // ----- Every app tile -----
+        if IconsState.view == "tiles": VerticalLayout {
+            padding: SettingsTokens.gap-s;
+            spacing: SettingsTokens.gap-l;
+            for row in IconsState.tiles: HorizontalLayout {
+                spacing: SettingsTokens.gap-l;
+                alignment: start;
+                for t in row.items: GridChoice {
+                    fid: "icons-tile-" + t.id;
+                    label: t.name;
+                    Centre {
+                        TilePicture {
+                            tile: t;
+                        }
+                    }
+
+                    ChoiceLabel {
+                        text: t.name;
+                    }
+                }
+            }
+        }
+
+        // ----- What to change on one tile -----
+        if IconsState.view == "menu": HorizontalLayout {
+            spacing: SettingsTokens.gap-xl;
             alignment: start;
-            Button {
-                fid: "icons-back";
-                text: "Back to settings";
+            Current {
+                caption: IconsState.tile.name;
+                TilePicture {
+                    tile: IconsState.tile;
+                    large: true;
+                }
+            }
+
+            ActionList {
+                Action {
+                    fid: "icons-bundled";
+                    text: "Choose one of our pictures";
+                }
+
+                Action {
+                    fid: "icons-file";
+                    text: "Use a photo from a folder or USB stick";
+                }
+
+                Action {
+                    fid: "icons-program";
+                    text: "Use the picture of a program";
+                }
+
+                Action {
+                    fid: "icons-colour";
+                    text: "Change the tile colour";
+                }
+
+                if IconsState.custom: Action {
+                    fid: "icons-reset";
+                    text: "Go back to the automatic picture";
+                }
+                Action {
+                    fid: "icons-back";
+                    text: "Back to all tiles";
+                    quiet: true;
+                }
+            }
+        }
+
+        // ----- Our pictures -----
+        if IconsState.view == "bundled": VerticalLayout {
+            spacing: SettingsTokens.gap-m;
+            alignment: start;
+            Hint {
+                text: "Pick a picture. It is saved straight away.";
+            }
+
+            VerticalLayout {
+                padding: SettingsTokens.gap-s;
+                spacing: SettingsTokens.gap-l;
+                for row in IconsState.bundled: HorizontalLayout {
+                    spacing: SettingsTokens.gap-l;
+                    alignment: start;
+                    for p in row.items: GridChoice {
+                        fid: "icons-bundled-" + p.name;
+                        label: p.label;
+                        Centre {
+                            Rectangle {
+                                width: IconsTokens.tile;
+                                height: self.width;
+                                border-radius: Tokens.radius-tile;
+                                clip: true;
+                                Image {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    source: p.image;
+                                }
+                            }
+                        }
+
+                        ChoiceLabel {
+                            text: p.label;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ActionList {
+                    Action {
+                        fid: "icons-back";
+                        text: "Back";
+                        quiet: true;
+                    }
+                }
+            }
+        }
+
+        // ----- A folder of pictures or programs -----
+        if IconsState.view == "browse": VerticalLayout {
+            spacing: SettingsTokens.gap-m;
+            alignment: start;
+            if !IconsState.folder-loaded: Hint {
+                text: "Looking…";
+            }
+            if IconsState.folder-loaded: Hint {
+                text: IconsState.where;
+            }
+            if IconsState.folder-loaded: Hint {
+                text: IconsState.only;
+            }
+            HorizontalLayout {
+                alignment: start;
+                ActionList {
+                    if IconsState.folder-loaded && IconsState.has-up: Action {
+                        fid: "icons-up";
+                        text: "Up one folder";
+                    }
+                    for e[i] in IconsState.entries: Focusable {
+                        fid: "icons-entry-" + i;
+                        label: e.kind + ": " + e.name;
+                        radius: Tokens.radius-card;
+                        Rectangle {
+                            min-height: IconsTokens.action-min-height;
+                            border-radius: Tokens.radius-card;
+                            background: Tokens.color-surface-strong;
+                            HorizontalLayout {
+                                padding-left: SettingsTokens.pad-x;
+                                padding-right: SettingsTokens.pad-x;
+                                padding-top: SettingsTokens.option-pad-y;
+                                padding-bottom: SettingsTokens.option-pad-y;
+                                spacing: SettingsTokens.gap-m;
+                                Label {
+                                    min-width: max(IconsTokens.kind-width, self.preferred-width);
+                                    horizontal-stretch: 0;
+                                    wrap: no-wrap;
+                                    text: e.kind;
+                                    font-size: Tokens.font-size-body;
+                                    color: Tokens.color-text-muted;
+                                    vertical-alignment: center;
+                                }
+
+                                Label {
+                                    horizontal-stretch: 1;
+                                    text: e.name;
+                                    font-size: Tokens.font-size-label;
+                                    font-weight: Tokens.font-weight-strong;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if IconsState.folder-loaded && IconsState.empty != "": Hint {
+                        text: IconsState.empty;
+                    }
+                    if IconsState.more: Hint {
+                        text: "This folder is very full; only the first 400 are shown.";
+                    }
+                    Action {
+                        fid: "icons-back";
+                        text: "Back";
+                        quiet: true;
+                    }
+                }
+            }
+        }
+
+        // ----- The crop preview -----
+        if IconsState.view == "crop": HorizontalLayout {
+            spacing: SettingsTokens.gap-xl;
+            alignment: start;
+            Current {
+                caption: IconsState.has-preview ? "This is how the tile will look." : "Getting the picture ready…";
+                Rectangle {
+                    width: IconsTokens.tile-large;
+                    height: self.width;
+                    border-radius: Tokens.radius-tile;
+                    background: IconsState.has-preview ? IconsState.preview-face : Tokens.color-surface-strong;
+                    clip: true;
+                    if IconsState.has-preview: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: IconsState.preview;
+                        image-fit: contain;
+                    }
+                    if !IconsState.has-preview: Text {
+                        text: "…";
+                        font-family: Tokens.font-display;
+                        font-size: Tokens.font-size-display;
+                        color: Tokens.color-text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            ActionList {
+                Pair {
+                    Action {
+                        fid: "icons-fit";
+                        text: !IconsState.fill ? "Showing the whole picture" : "Show the whole picture";
+                        pressed: !IconsState.fill;
+                    }
+
+                    Action {
+                        fid: "icons-fill";
+                        text: IconsState.fill ? "Filling the whole tile" : "Fill the whole tile";
+                        pressed: IconsState.fill;
+                    }
+                }
+
+                Pair {
+                    Action {
+                        fid: "icons-bigger";
+                        text: "Make bigger";
+                    }
+
+                    Action {
+                        fid: "icons-smaller";
+                        text: "Make smaller";
+                    }
+                }
+
+                if IconsState.can-move: Pair {
+                    Action {
+                        fid: "icons-left";
+                        text: "Show more of the left";
+                    }
+
+                    Action {
+                        fid: "icons-right";
+                        text: "Show more of the right";
+                    }
+                }
+                if IconsState.can-move: Pair {
+                    Action {
+                        fid: "icons-up-part";
+                        text: "Show more of the top";
+                    }
+
+                    Action {
+                        fid: "icons-down-part";
+                        text: "Show more of the bottom";
+                    }
+                }
+                Action {
+                    fid: "icons-use";
+                    text: "Use this picture";
+                    main: true;
+                }
+
+                Action {
+                    fid: "icons-back";
+                    text: "Choose a different one";
+                    quiet: true;
+                }
+            }
+        }
+
+        // ----- The tile colour -----
+        if IconsState.view == "colour": VerticalLayout {
+            spacing: SettingsTokens.gap-m;
+            alignment: start;
+            Hint {
+                text: "The words on a tile must be easy to read from the sofa. Each colour says whether they are.";
+            }
+
+            Text {
+                text: IconsState.check;
+                wrap: word-wrap;
+                font-family: Tokens.font-body;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: IconsState.check-problem ? Tokens.color-warning : Tokens.color-text;
+                accessible-role: text;
+                accessible-label: self.text;
+                accessible-live-region: polite;
+            }
+
+            VerticalLayout {
+                padding: SettingsTokens.gap-s;
+                spacing: SettingsTokens.gap-l;
+                for row in IconsState.swatches: HorizontalLayout {
+                    spacing: SettingsTokens.gap-l;
+                    alignment: start;
+                    for s in row.items: GridChoice {
+                        fid: "icons-colour-" + s.token;
+                        label: s.label + ", " + s.note;
+                        pressed: s.chosen;
+                        checkable: true;
+                        checked: s.chosen;
+                        Centre {
+                            Rectangle {
+                                width: IconsTokens.tile;
+                                height: self.width;
+                                border-radius: Tokens.radius-tile;
+                                border-width: IconsTokens.swatch-edge;
+                                border-color: Tokens.color-text-muted;
+                                background: s.known ? s.face : Tokens.color-surface-strong;
+                                Text {
+                                    text: "Aa";
+                                    font-family: Tokens.font-display;
+                                    font-size: min(Tokens.font-size-display, parent.width * IconsTokens.letters-share);
+                                    font-weight: Tokens.font-weight-strong;
+                                    color: s.known ? s.fg : Tokens.color-text;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        ChoiceLabel {
+                            text: s.label;
+                        }
+
+                        Label {
+                            text: s.note;
+                            font-size: Tokens.font-size-body;
+                            color: Tokens.color-text-muted;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ActionList {
+                    Action {
+                        fid: "icons-back";
+                        text: "Back";
+                        quiet: true;
+                    }
+                }
             }
         }
     }
