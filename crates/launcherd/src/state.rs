@@ -26,11 +26,25 @@ pub const BACKOFF_MAX: Millis = 60_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    Booting { since: Millis },
+    /// Waiting for the UI's `ready`. `since` is when the UI is started: after
+    /// a failure that is the end of its backoff, so the boot timeout never
+    /// runs out before the restart it waits for has happened.
+    Booting {
+        since: Millis,
+    },
     Home,
-    Launching { app: String, since: Millis },
-    App { apps: Vec<String> },
-    Returning { apps: Vec<String>, since: Millis, killed: bool },
+    Launching {
+        app: String,
+        since: Millis,
+    },
+    App {
+        apps: Vec<String>,
+    },
+    Returning {
+        apps: Vec<String>,
+        since: Millis,
+        killed: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,10 +179,11 @@ impl Session {
                 if self.ui_failures == SAFE_MODE_AFTER {
                     fx.push(Effect::ThemeReset);
                 }
-                fx.push(Effect::RestartUi { after_ms: Session::backoff(self.ui_failures), safe_theme });
+                let after_ms = Session::backoff(self.ui_failures);
+                fx.push(Effect::RestartUi { after_ms, safe_theme });
                 // An app keeps running while the hidden UI restarts.
                 if matches!(self.state, State::Home | State::Booting { .. }) {
-                    self.go(State::Booting { since: now }, &mut fx);
+                    self.go(State::Booting { since: now + after_ms }, &mut fx);
                 }
             }
             Event::LaunchRequested(app) => {
@@ -298,15 +313,37 @@ mod tests {
         assert!(fx.is_empty());
         let fx = s.handle(Event::Tick, BOOT_TIMEOUT);
         assert!(fx.contains(&Effect::RestartUi { after_ms: 1_000, safe_theme: false }));
-        let fx = s.handle(Event::Tick, 2 * BOOT_TIMEOUT);
+        // Each restart gets its full boot time, counted from the restart.
+        let second = BOOT_TIMEOUT + 1_000 + BOOT_TIMEOUT;
+        assert!(s.handle(Event::Tick, second - 1).is_empty());
+        let fx = s.handle(Event::Tick, second);
         assert!(fx.contains(&Effect::RestartUi { after_ms: 2_000, safe_theme: false }));
-        let fx = s.handle(Event::Tick, 3 * BOOT_TIMEOUT);
+        let third = second + 2_000 + BOOT_TIMEOUT;
+        let fx = s.handle(Event::Tick, third);
         assert!(fx.contains(&Effect::ThemeReset), "{fx:?}");
         assert!(fx.contains(&Effect::RestartUi { after_ms: 4_000, safe_theme: true }));
         // The fourth failure stays in safe mode but does not announce it again.
-        let fx = s.handle(Event::Tick, 4 * BOOT_TIMEOUT);
+        let fx = s.handle(Event::Tick, third + 4_000 + BOOT_TIMEOUT);
         assert!(!fx.contains(&Effect::ThemeReset));
         assert_eq!(s.ui_failures(), 4);
+    }
+
+    /// Found by the stress test (a UI that crashes on every start): once the
+    /// backoff was longer than the boot timeout, the timeout fired before the
+    /// restart, pushed the restart further out, and the UI never started again.
+    #[test]
+    fn the_boot_timeout_never_runs_out_before_the_restart_it_waits_for() {
+        let (mut s, _) = Session::start(0);
+        let mut now = 0;
+        for failure in 1..=10 {
+            let fx = s.handle(Event::UiFailed, now);
+            let after = Session::backoff(failure);
+            assert!(fx.contains(&Effect::RestartUi { after_ms: after, safe_theme: failure >= SAFE_MODE_AFTER }));
+            // No new failure (and so no later restart) before the restart is due.
+            assert!(s.handle(Event::Tick, now + after).is_empty(), "failure {failure}");
+            now += after + BOOT_TIMEOUT;
+            assert!(s.handle(Event::Tick, now - 1).is_empty());
+        }
     }
 
     #[test]
