@@ -1,13 +1,19 @@
-// The Living Room home (launcher/ui/src/shells/living-room/), ported from
-// spike 0.13. Every colour, font, radius and duration comes from Tokens,
-// LivingRoomTokens and the pack style sheet (PackStyle).
+// The Living Room home (launcher/ui/src/shells/living-room/): the time like a
+// clock on the mantelpiece, and the family's apps in floating docks over the
+// wallpaper. One row shows; the next peeks in at the bottom and Down brings it
+// up while the header steps back. Every colour, font, radius and duration
+// comes from Tokens, LivingRoomTokens and the pack style sheet (PackStyle).
+//
+// Deliberate change from React (owner, after the Wyse test): the status chips
+// and the Settings button sit top right, above the weather card, instead of
+// under the clock. The sizes are smaller too (tokens.slint).
 //
 // Focus ids: "living-room-settings" (the header's Settings button) and
 // "tile-<row>-<col>". src/screens/living_room/mod.rs turns the focused id
 // into LivingRoomState.active-row/col, which slide the rows.
 
 import { Tokens } from "../../tokens.slint";
-import { Focus, Focusable, FocusRing } from "../../core/focus.slint";
+import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, TileData, RowData, DayData } from "../../core/data.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
@@ -21,15 +27,76 @@ export global LivingRoomState {
     // -1 = the header (Settings), 0.. = a row.
     in property <int> active-row: 0;
     in property <int> active-col: 0;
+    // The weather card's last line: "Last checked at 7:05 PM. " when stale, then the credit.
+    in property <string> credit;
+    // "Weather in Springfield" (screen readers).
+    in property <string> weather-label: "Weather";
     // The prepared focus shadow (plan §6.4 rule 4); a pack may replace it.
     out property <image> focus-shadow: @image-url("focus-shadow.png");
+}
+
+// One line of text in a CSS line box (line-height times the font size), the
+// glyphs centred in it as a browser does.
+component LineText inherits Text {
+    in property <float> line-height: Tokens.line-height;
+    height: self.font-size * root.line-height;
+    vertical-alignment: center;
+}
+
+// A Label laid out in CSS line boxes: the layout height is lines x
+// line-height x font size (React's 1.25), the Label itself keeps its natural
+// height (centred), so the contract test's clipped-text check still holds.
+component BoxedLabel {
+    in property <string> text;
+    in property <length> font-size: Tokens.font-size-body;
+    in property <string> font-family: Tokens.font-body;
+    in property <int> font-weight: Tokens.font-weight-regular;
+    in property <color> color: Tokens.color-text;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    in property <TextWrap> wrap: word-wrap;
+    in property <int> max-lines: 0;
+    in property <float> line-height: Tokens.line-height;
+    property <length> one-line: max(Tokens.hairline, probe.preferred-height);
+    property <float> lines: max(1, round(label.preferred-height / one-line));
+    min-width: label.min-width;
+    preferred-width: label.preferred-width;
+    min-height: lines * root.line-height * root.font-size;
+    preferred-height: self.min-height;
+
+    label := Label {
+        x: 0;
+        width: parent.width;
+        height: self.preferred-height;
+        y: (parent.height - self.height) / 2;
+        text: root.text;
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        color: root.color;
+        horizontal-alignment: root.horizontal-alignment;
+        wrap: root.wrap;
+        max-lines: root.max-lines;
+    }
+
+    // One line of this font, never drawn.
+    probe := Text {
+        visible: false;
+        text: "X";
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        accessible-role: none;
+    }
 }
 
 // A status chip or the Settings button: a pill with an icon and a label.
 component ChipFace inherits Rectangle {
     in property <image> icon;
     in property <string> text;
+    // Offline: the chip turns the warning colour and the icon is struck through.
+    in property <bool> warning;
     property <PartStyle> css: PackStyle.chip;
+    property <color> ink: warning ? Tokens.color-warning : css.set-color ? css.color : Tokens.color-text;
     height: max(LivingRoomTokens.status-button, row.preferred-height);
     width: row.preferred-width;
     border-radius: css.set-radius ? css.radius * Tokens.rem : self.height / 2;
@@ -37,16 +104,31 @@ component ChipFace inherits Rectangle {
     border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
     background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
     row := HorizontalLayout {
-        padding-left: css.set-padding ? css.padding * Tokens.rem : Tokens.space-m;
+        padding-left: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.chip-pad;
         padding-right: self.padding-left;
         spacing: css.set-gap ? css.gap * Tokens.rem : Tokens.space-s;
         alignment: start;
-        Image {
+        Rectangle {
             width: LivingRoomTokens.status-icon;
             height: LivingRoomTokens.status-icon;
             y: (parent.height - self.height) / 2;
-            source: root.icon;
-            colorize: css.set-color ? css.color : Tokens.color-text;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.icon;
+                colorize: root.ink;
+            }
+
+            if root.warning: Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M4 3.5l16 17";
+                stroke: root.ink;
+                stroke-width: LivingRoomTokens.off-stroke;
+                stroke-line-cap: round;
+            }
         }
 
         if root.text != "": Label {
@@ -56,21 +138,116 @@ component ChipFace inherits Rectangle {
             font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
             font-size: css.font-size > 0 ? css.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-small;
             font-weight: css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
-            color: css.set-color ? css.color : Tokens.color-text;
+            color: root.ink;
         }
+    }
+}
+
+// One day of the forecast. React's grid gives every day the widest day's
+// width (`minmax(max-content, 1fr)`); `natural` is this day's own width.
+component DayCell {
+    in property <DayData> day;
+    in property <color> ink;
+    property <length> fs: Tokens.font-size-small;
+    property <length> line: fs * Tokens.line-height;
+    property <length> icon: LivingRoomTokens.forecast-icon;
+    property <length> name-w: name.preferred-width;
+    property <length> temps-w: high.preferred-width + Tokens.space-xs + low.preferred-width;
+    out property <length> natural: Tokens.large-text ? max(name-w + Tokens.space-xs + icon, temps-w) : max(name-w, icon, temps-w);
+    // Large text: the name and the picture share a line, each centred in a
+    // track that takes half the spare room (CSS grid `auto auto`).
+    property <length> spare: max(0, self.width - name-w - Tokens.space-xs - icon);
+    property <length> top-h: Tokens.large-text ? max(line, icon) : line + Tokens.space-xs + icon;
+    height: top-h + Tokens.space-xs + line;
+
+    name := LineText {
+        x: Tokens.large-text ? spare / 4 : (parent.width - self.width) / 2;
+        y: Tokens.large-text ? (top-h - self.height) / 2 : 0;
+        width: self.preferred-width;
+        text: root.day.name;
+        font-family: Tokens.font-body;
+        font-size: root.fs;
+        font-weight: Tokens.font-weight-strong;
+        color: root.ink;
+    }
+
+    Image {
+        x: Tokens.large-text ? name-w + Tokens.space-xs + spare * 3 / 4 : (parent.width - self.width) / 2;
+        y: Tokens.large-text ? (top-h - self.height) / 2 : line + Tokens.space-xs;
+        width: root.icon;
+        height: root.icon;
+        source: root.day.icon;
+        accessible-role: image;
+        accessible-label: root.day.condition;
+    }
+
+    high := LineText {
+        x: (parent.width - temps-w) / 2;
+        y: top-h + Tokens.space-xs;
+        width: self.preferred-width;
+        text: root.day.high;
+        font-family: Tokens.font-body;
+        font-size: root.fs;
+        font-weight: Tokens.font-weight-strong;
+        color: root.ink;
+    }
+
+    low := LineText {
+        x: high.x + high.width + Tokens.space-xs;
+        y: high.y;
+        width: self.preferred-width;
+        text: root.day.low;
+        font-family: Tokens.font-body;
+        font-size: root.fs;
+        font-weight: Tokens.font-weight-regular;
+        color: Tokens.color-text-muted;
     }
 }
 
 component WeatherCard inherits Rectangle {
     property <PartStyle> css: PackStyle.weather;
-    property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : Tokens.space-l;
+    property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.weather-pad;
     property <color> ink: css.set-color ? css.color : Tokens.color-text;
-    width: max(LivingRoomTokens.weather-width, col.preferred-width);
+    // The forecast: at most five days, each as wide as the widest.
+    property <int> count: min(5, HomeData.days.length);
+    property <length> day-w: max(m0.natural, m1.natural, m2.natural, m3.natural, m4.natural);
+    property <length> days-w: count * day-w + max(0, count - 1) * Tokens.space-s;
+    // No weather yet: the message wraps at the card's width (React's max-width).
+    width: HomeData.has-weather ? max(LivingRoomTokens.weather-width, col.preferred-width) : LivingRoomTokens.weather-width;
     height: col.preferred-height;
     border-radius: css.set-radius ? css.radius * Tokens.rem : Tokens.radius-card;
     border-width: css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
     border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
     background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
+    accessible-role: groupbox;
+    accessible-label: HomeData.has-weather ? LivingRoomState.weather-label : "Weather";
+
+    // Never drawn: each day's own width.
+    m0 := DayCell {
+        visible: false;
+        day: HomeData.days[0];
+    }
+
+    m1 := DayCell {
+        visible: false;
+        day: HomeData.days[1];
+    }
+
+    m2 := DayCell {
+        visible: false;
+        day: HomeData.days[2];
+    }
+
+    m3 := DayCell {
+        visible: false;
+        day: HomeData.days[3];
+    }
+
+    m4 := DayCell {
+        visible: false;
+        day: HomeData.days[4];
+    }
+
     col := VerticalLayout {
         padding-top: Tokens.space-m;
         padding-left: pad-side;
@@ -97,9 +274,8 @@ component WeatherCard inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 spacing: Tokens.space-xs;
-                Text {
-                    height: self.font-size;
-                    vertical-alignment: center;
+                LineText {
+                    line-height: 1;
                     text: HomeData.temperature;
                     font-family: Tokens.font-display;
                     font-size: min(Tokens.font-size-display, LivingRoomTokens.temperature-max);
@@ -107,7 +283,7 @@ component WeatherCard inherits Rectangle {
                     color: root.ink;
                 }
 
-                Text {
+                LineText {
                     text: HomeData.summary;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-body;
@@ -126,79 +302,25 @@ component WeatherCard inherits Rectangle {
         if HomeData.has-weather: Rectangle {
             height: Tokens.space-m;
         }
-        if HomeData.has-weather: HorizontalLayout {
-            spacing: Tokens.space-s;
-            for day in HomeData.days: VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: Tokens.space-xs;
-                alignment: start;
-                if !Tokens.large-text: Text {
-                    text: day.name;
-                    horizontal-alignment: center;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-small;
-                    font-weight: Tokens.font-weight-strong;
-                    color: root.ink;
-                }
-                if !Tokens.large-text: HorizontalLayout {
-                    alignment: center;
-                    Image {
-                        width: LivingRoomTokens.forecast-icon;
-                        height: LivingRoomTokens.forecast-icon;
-                        source: day.icon;
-                        accessible-role: image;
-                        accessible-label: day.condition;
-                    }
-                }
-                // Large text: the day's name and picture share a line.
-                if Tokens.large-text: HorizontalLayout {
-                    alignment: center;
-                    spacing: Tokens.space-xs;
-                    Text {
-                        text: day.name;
-                        vertical-alignment: center;
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-small;
-                        font-weight: Tokens.font-weight-strong;
-                        color: root.ink;
-                    }
-
-                    Image {
-                        width: LivingRoomTokens.forecast-icon;
-                        height: LivingRoomTokens.forecast-icon;
-                        y: (parent.height - self.height) / 2;
-                        source: day.icon;
-                        accessible-role: image;
-                        accessible-label: day.condition;
-                    }
-                }
-                HorizontalLayout {
-                    alignment: center;
-                    spacing: Tokens.space-xs;
-                    Text {
-                        text: day.high;
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-small;
-                        font-weight: Tokens.font-weight-strong;
-                        color: root.ink;
-                    }
-
-                    Text {
-                        text: day.low;
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-small;
-                        font-weight: Tokens.font-weight-regular;
-                        color: Tokens.color-text-muted;
-                    }
-                }
+        if HomeData.has-weather: Rectangle {
+            // The days spread over the card's width, as wide as the widest day.
+            min-width: root.days-w;
+            height: m0.height;
+            property <length> w: max(root.day-w, (self.width - max(0, root.count - 1) * Tokens.space-s) / max(1, root.count));
+            for day[i] in HomeData.days: DayCell {
+                visible: i < root.count;
+                x: i * (parent.w + Tokens.space-s);
+                y: 0;
+                width: parent.w;
+                day: day;
+                ink: root.ink;
             }
         }
-        Rectangle {
+        if HomeData.has-weather: Rectangle {
             height: Tokens.space-m;
         }
-
-        Text {
-            text: HomeData.credit;
+        if HomeData.has-weather: LineText {
+            text: LivingRoomState.credit;
             font-family: Tokens.font-body;
             font-size: Tokens.font-size-small;
             font-weight: Tokens.font-weight-regular;
@@ -207,8 +329,8 @@ component WeatherCard inherits Rectangle {
     }
 }
 
-// One tile: the slot grows on focus and carries the shadow picture; the face
-// is the app's colour on an opaque base with a static light edge.
+// One tile: it carries the shadow picture; the face is the app's colour on an
+// opaque base with a static light edge.
 component Tile inherits Focusable {
     in property <TileData> data;
     property <bool> active: self.has-focus;
@@ -217,16 +339,10 @@ component Tile inherits Focusable {
     property <length> face-radius: active && cssf.set-radius ? cssf.radius * Tokens.rem : css.set-radius ? css.radius * Tokens.rem : Tokens.radius-tile;
     property <length> pad: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.tile-pad;
     property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : data.fg;
+    // The height the tile asks of its row (its unfocused size).
+    out property <length> base-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
     label: data.running ? data.name + ", still open" : data.name;
     radius: face-radius;
-    min-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
-    transform-origin: { x: self.width / 2, y: self.height / 2 };
-    transform-scale-x: active ? Tokens.focus-scale * 100% : 100%;
-    transform-scale-y: active ? Tokens.focus-scale * 100% : 100%;
-    animate transform-scale-x, transform-scale-y {
-        duration: Tokens.motion-focus;
-        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
 
     Rectangle {
         // The focus shadow is a prepared picture, faded in (plan §6.4 rule 4).
@@ -316,7 +432,7 @@ component Tile inherits Focusable {
                     }
                 }
 
-                Label {
+                BoxedLabel {
                     text: data.name;
                     horizontal-alignment: center;
                     max-lines: 2;
@@ -325,9 +441,22 @@ component Tile inherits Focusable {
                     font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
                     color: fg;
                 }
+            }
 
-                if data.running: HorizontalLayout {
-                    alignment: center;
+            // "Still open": a pill in the top-right corner (React .lr-running).
+            // The tile's spoken name already says it, so the pill is silent.
+            if data.running: Rectangle {
+                x: parent.width - self.width - Tokens.space-s;
+                y: Tokens.space-s;
+                width: pill.preferred-width;
+                height: pill.preferred-height;
+                border-radius: Tokens.radius-card;
+                background: Tokens.color-surface-strong;
+                pill := HorizontalLayout {
+                    padding-top: Tokens.space-xs;
+                    padding-bottom: Tokens.space-xs;
+                    padding-left: Tokens.space-s;
+                    padding-right: Tokens.space-s;
                     spacing: Tokens.space-xs;
                     Rectangle {
                         width: LivingRoomTokens.running-dot;
@@ -337,12 +466,14 @@ component Tile inherits Focusable {
                         background: LivingRoomTokens.running;
                     }
 
-                    Label {
+                    LineText {
+                        line-height: 1;
                         text: "Still open";
-                        wrap: no-wrap;
+                        font-family: Tokens.font-body;
                         font-size: Tokens.font-size-small;
                         font-weight: Tokens.font-weight-strong;
-                        color: fg;
+                        color: Tokens.color-text;
+                        accessible-role: none;
                     }
                 }
             }
@@ -350,7 +481,35 @@ component Tile inherits Focusable {
     }
 }
 
-// One floating dock: the row's title over its tiles.
+// The tile's place in the row. The focused tile grows by the skin's focus
+// scale around its centre (React's `.lr-slot` transform). Slint's software
+// renderer, the one the Wyse uses, ignores transform-scale, so the growth is
+// made by moving the tile's corners outwards: only x and y are animated, and
+// the size follows them. The ring grows with the tile, as in React.
+component TileSlot {
+    in property <TileData> data;
+    in property <string> fid;
+    property <length> grow-x: self.width * (Tokens.focus-scale - 1) / 2;
+    property <length> grow-y: self.height * (Tokens.focus-scale - 1) / 2;
+    min-height: tile.base-height;
+    preferred-height: tile.base-height;
+
+    tile := Tile {
+        fid: root.fid;
+        data: root.data;
+        x: self.has-focus ? -root.grow-x : 0;
+        y: self.has-focus ? -root.grow-y : 0;
+        width: root.width - 2 * self.x;
+        height: root.height - 2 * self.y;
+        animate x, y {
+            duration: Tokens.motion-focus;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+    }
+}
+
+// One floating dock:the row's title over its tiles. Wide rows slide sideways
+// only as far as the focused tile needs, and each row keeps its own slide.
 component Dock inherits Rectangle {
     in property <RowData> row-data;
     in property <int> row-index;
@@ -362,14 +521,43 @@ component Dock inherits Rectangle {
     property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
     property <length> title-h: title.preferred-height;
     property <length> tiles-top: Tokens.hairline + LivingRoomTokens.dock-pad-top + title-h + Tokens.space-m;
-    // Wide rows slide sideways only as far as they need to.
     property <length> pitch: tile-w + LivingRoomTokens.tile-gap;
-    property <length> slide: is-active ? max(0, active-col - 3) * pitch : 0;
+    property <length> view-w: self.width - 2 * pad-side - 2 * Tokens.hairline;
+    property <length> strip-w: strip.preferred-width;
+    property <length> slide: 0;
     height: tiles-top + strip.preferred-height + LivingRoomTokens.dock-pad-bottom + Tokens.hairline;
     border-radius: css.set-radius ? css.radius * Tokens.rem : Tokens.radius-dock;
     border-width: css.set-border-width ? css.border-width * Tokens.rem : Tokens.hairline;
     border-color: css.set-border-color ? css.border-color : LivingRoomTokens.hairline;
     background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Tokens.color-surface;
+
+    // RowDock's measure() in Home.tsx.
+    function fit() {
+        let most = max(0, strip-w - view-w);
+        if is-active {
+            let left = active-col * pitch;
+            let right = left + tile-w;
+            if right - slide > view-w {
+                slide = min(right - view-w, most);
+            } else if left < slide {
+                slide = left;
+            }
+        }
+        slide = min(slide, most);
+    }
+    changed active-col => {
+        fit();
+    }
+    changed is-active => {
+        fit();
+    }
+    changed view-w => {
+        fit();
+    }
+    changed strip-w => {
+        fit();
+    }
+
     if css.set-bg-image: Rectangle {
         border-radius: parent.border-radius;
         clip: true;
@@ -380,19 +568,19 @@ component Dock inherits Rectangle {
             image-fit: cover;
         }
     }
-    title := Text {
+    title := LineText {
         x: pad-side;
         y: Tokens.hairline + LivingRoomTokens.dock-pad-top;
         text: row-data.title;
         font-family: tcss.font-family != "" ? tcss.font-family : Tokens.font-display;
-        font-size: tcss.font-size > 0 ? tcss.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-title;
+        font-size: tcss.font-size > 0 ? tcss.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-title * LivingRoomTokens.title-scale;
         font-weight: tcss.font-weight > 0 ? tcss.font-weight : Tokens.font-weight-strong;
         color: tcss.set-color ? tcss.color : Tokens.color-text;
         opacity: tcss.set-opacity ? tcss.opacity : 1;
     }
 
-    // Tiles past the dock's edge are cut at its rim; the ring and the shadow
-    // may spill above and below.
+    // Tiles past the dock's edge are cut at its rim (it says "more this way");
+    // the ring and the shadow may spill above and below.
     Rectangle {
         x: Tokens.hairline;
         y: -LivingRoomTokens.dock-spill;
@@ -411,7 +599,7 @@ component Dock inherits Rectangle {
             strip := HorizontalLayout {
                 spacing: LivingRoomTokens.tile-gap;
                 alignment: start;
-                for t[i] in row-data.tiles: Tile {
+                for t[i] in row-data.tiles: TileSlot {
                     width: tile-w;
                     fid: "tile-" + root.row-index + "-" + i;
                     data: t;
@@ -426,16 +614,23 @@ export component LivingRoomScreen inherits Rectangle {
     property <PartStyle> ccss: PackStyle.clock;
     property <length> inset: LivingRoomTokens.dock-inset;
     property <length> pad-side: PackStyle.dock.set-padding ? PackStyle.dock.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
-    property <length> tile-w: LivingRoomTokens.tile-width-rem > 0 ? LivingRoomTokens.tile-width-fixed : (self.width - 2 * inset - 2 * pad-side - 2 * Tokens.hairline - 3 * LivingRoomTokens.tile-gap) / 4;
+    property <int> across: LivingRoomTokens.tiles-across;
+    property <length> tile-w: LivingRoomTokens.tile-width-rem > 0 ? LivingRoomTokens.tile-width-fixed : (self.width - 2 * inset - 2 * pad-side - 2 * Tokens.hairline - (across - 1) * LivingRoomTokens.tile-gap) / across;
     // The header keeps the dock at dock-top, or pushes it down when large text needs room.
     property <length> header-pad: Tokens.large-text ? Tokens.space-l : LivingRoomTokens.row-gap;
-    property <length> header-h: max(clock-col.preferred-height, weather.height);
+    property <length> header-h: max(clock-col.preferred-height, right-col.preferred-height);
     property <length> column-top: LivingRoomTokens.edge-top + max(LivingRoomTokens.dock-top - LivingRoomTokens.edge-top, header-h + header-pad);
-    // The focused row takes the first row's place (row pitch measured from the layout).
-    property <length> pitch: first-dock-h + LivingRoomTokens.row-gap;
-    property <length> first-dock-h;
-    property <length> shift: max(0, LivingRoomState.active-row) * pitch;
-    property <bool> browsing: LivingRoomState.active-row > 0;
+    // The focused dock takes the first one's place (measured from the layout,
+    // like Home.tsx's offsetTop). If it still does not fit (very large text),
+    // the rows slide on until its bottom is on screen.
+    property <length> active-y;
+    property <length> active-h;
+    property <length> margin: LivingRoomTokens.row-gap / 2;
+    property <length> overflow: LivingRoomState.active-row < 0 ? 0 : max(0, column-top + active-h + margin - self.height);
+    property <length> shift: (LivingRoomState.active-row < 0 ? 0 : active-y) + overflow;
+    // The header steps back while a lower row, or an oversized first row, needs its space.
+    property <bool> fitted: overflow > 0 && column-top - overflow < LivingRoomTokens.edge-top + header-h + margin;
+    property <bool> browsing: LivingRoomState.active-row > 0 || fitted;
     background: Tokens.color-background;
     if Tokens.has-wallpaper: Image {
         width: parent.width;
@@ -478,15 +673,23 @@ export component LivingRoomScreen inherits Rectangle {
                 tile-w: root.tile-w;
                 is-active: r == LivingRoomState.active-row;
                 active-col: LivingRoomState.active-col;
-                init => {
-                    if r == 0 {
-                        root.first-dock-h = self.height;
+                function report() {
+                    if self.is-active {
+                        root.active-y = self.y;
+                        root.active-h = self.height;
                     }
                 }
+                init => {
+                    report();
+                }
+                changed is-active => {
+                    report();
+                }
+                changed y => {
+                    report();
+                }
                 changed height => {
-                    if r == 0 {
-                        root.first-dock-h = self.height;
-                    }
+                    report();
                 }
             }
         }
@@ -540,33 +743,39 @@ export component LivingRoomScreen inherits Rectangle {
                 height: Tokens.space-m;
             }
 
-            Text {
+            LineText {
                 text: HomeData.date;
                 font-family: Tokens.font-body;
                 font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-regular;
                 color: Tokens.color-text;
             }
+        }
 
-            Rectangle {
-                height: Tokens.space-l;
-            }
-
+        // Top right: the status chips and Settings, then the weather card.
+        right-col := VerticalLayout {
+            x: parent.width - self.width;
+            y: 0;
+            width: max(self.preferred-width, weather.width);
+            height: self.preferred-height;
+            spacing: Tokens.space-m;
+            alignment: start;
             HorizontalLayout {
-                spacing: Tokens.space-l;
-                alignment: start;
-                ChipFace {
-                    icon: HomeData.network-icon;
-                    text: HomeData.online ? "" : "No internet";
-                    accessible-role: text;
-                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
-                }
-
+                spacing: Tokens.space-m;
+                alignment: end;
                 if HomeData.usb: ChipFace {
                     icon: HomeData.usb-icon;
                     text: "USB stick plugged in";
                     accessible-role: text;
                     accessible-label: self.text;
+                }
+
+                ChipFace {
+                    icon: HomeData.network-icon;
+                    text: HomeData.online ? "" : "No internet";
+                    warning: !HomeData.online;
+                    accessible-role: text;
+                    accessible-label: HomeData.online ? "Connected to the internet" : "No internet";
                 }
 
                 Focusable {
@@ -579,11 +788,11 @@ export component LivingRoomScreen inherits Rectangle {
                     }
                 }
             }
-        }
 
-        weather := WeatherCard {
-            x: parent.width - self.width;
-            y: 0;
+            HorizontalLayout {
+                alignment: end;
+                weather := WeatherCard { }
+            }
         }
     }
 }

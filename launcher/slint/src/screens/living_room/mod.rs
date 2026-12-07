@@ -1,13 +1,14 @@
-//! The Living Room home (launcher/ui/src/shells/living-room/Home.tsx), ported
-//! from spike 0.13. Owns ui/screens/living-room/ and this folder.
+//! The Living Room home (launcher/ui/src/shells/living-room/Home.tsx). Owns
+//! ui/screens/living-room/ and this folder.
 //!
 //! Focus ids: "living-room-settings" and "tile-<row>-<col>" (rows as shown:
 //! without the Settings tile, empty rows left out).
 
+use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
 
 use super::{Ctx, Screen};
-use crate::data::{Row, TileAction, rows_model};
+use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model};
 use crate::skin::{Look, token_color, token_rem};
 use crate::{LivingRoomState, LivingRoomTokens};
 
@@ -25,8 +26,47 @@ struct LivingRoom {
     own_colors: Option<[Color; 4]>,
 }
 
-fn is_settings_tile(t: &crate::data::Tile) -> bool {
+fn is_settings_tile(t: &Tile) -> bool {
     t.action == TileAction::Screen("settings".into())
+}
+
+/// Shown when there are no rows yet, so one item is always focusable (Home.tsx `FALLBACK_ROWS`).
+fn fallback_rows() -> Vec<Row> {
+    vec![Row {
+        id: "living-room-empty".into(),
+        title: "Your apps".into(),
+        tiles: vec![Tile {
+            id: "living-room-add-app".into(),
+            name: "Add an app".into(),
+            icon: TileIcon::Symbol("add".into()),
+            colors: TileColors::Plain,
+            action: TileAction::Screen("addApp".into()),
+            running: false,
+        }],
+    }]
+}
+
+/// The rows as the Living Room shows them: the header has its own Settings
+/// button, so the Settings tile is left out, and so are rows left empty.
+fn shown_rows(rows: &[Row]) -> Vec<Row> {
+    let shown: Vec<Row> = rows
+        .iter()
+        .map(|r| Row { tiles: r.tiles.iter().filter(|t| !is_settings_tile(t)).cloned().collect(), ..r.clone() })
+        .filter(|r| !r.tiles.is_empty())
+        .collect();
+    if shown.is_empty() { fallback_rows() } else { shown }
+}
+
+/// The weather card's last line: "Last checked at 7:05 PM. " while the
+/// forecast is stale, then the credit (Header.tsx `Forecast`).
+fn credit(weather: &UiWeather) -> String {
+    let checked = chrono::DateTime::parse_from_rfc3339(&weather.fetched_at)
+        .ok()
+        .map(|t| t.with_timezone(&chrono::Local).format("%-I:%M %p").to_string());
+    match checked {
+        Some(at) if weather.stale => format!("Last checked at {at}. {}", weather.attribution),
+        _ => weather.attribution.clone(),
+    }
 }
 
 /// "tile-1-2" -> (1, 2).
@@ -36,29 +76,27 @@ fn tile_position(item: &str) -> Option<(usize, usize)> {
 }
 
 impl LivingRoom {
-    fn show_rows(&mut self, ctx: &mut Ctx) {
-        // The header has its own Settings button, so the Settings tile the rows carry is left out.
-        self.rows = ctx
-            .shared
-            .rows
-            .iter()
-            .map(|r| Row { tiles: r.tiles.iter().filter(|t| !is_settings_tile(t)).cloned().collect(), ..r.clone() })
-            .filter(|r| !r.tiles.is_empty())
-            .collect();
-        ctx.ui.global::<LivingRoomState>().set_rows(rows_model(ctx.ui, &self.rows));
+    fn show(&mut self, ctx: &mut Ctx) {
+        self.rows = shown_rows(&ctx.shared.rows);
+        let state = ctx.ui.global::<LivingRoomState>();
+        state.set_rows(rows_model(ctx.ui, &self.rows));
+        if let Some(w) = &ctx.shared.weather {
+            state.set_credit(credit(w).into());
+            state.set_weather_label(format!("Weather in {}", w.place).into());
+        }
     }
 }
 
 impl Screen for LivingRoom {
     fn enter(&mut self, ctx: &mut Ctx, _view: &str) {
-        self.show_rows(ctx);
+        self.show(ctx);
         let state = ctx.ui.global::<LivingRoomState>();
         state.set_active_row(0);
         state.set_active_col(0);
     }
 
     fn data_changed(&mut self, ctx: &mut Ctx) {
-        self.show_rows(ctx);
+        self.show(ctx);
     }
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
@@ -86,14 +124,15 @@ impl Screen for LivingRoom {
         let t = ctx.ui.global::<LivingRoomTokens>();
         let skin = &look.skin;
         let rem = |name: &str, default: f32| token_rem(skin, name).unwrap_or(default);
-        t.set_dock_top_rem(rem("dockTop", 28.0));
+        // The defaults are tokens.slint's (smaller than React's, at the owner's request).
+        t.set_dock_top_rem(rem("dockTop", 26.0));
         t.set_dock_inset_rem(rem("dockInset", 3.6));
-        t.set_row_gap_rem(rem("rowGap", 2.4));
-        t.set_tile_gap_rem(rem("tileGap", 1.6));
-        t.set_tile_height_rem(rem("tileHeight", 11.0));
-        t.set_icon_size_rem(rem("iconSize", 5.6));
-        t.set_weather_width_rem(rem("weatherWidth", 30.0));
-        t.set_tile_width_rem(rem("tileWidth", 0.0));
+        t.set_row_gap_rem(rem("rowGap", 2.0));
+        t.set_tile_gap_rem(rem("tileGap", 1.3));
+        t.set_tile_height_rem(rem("tileHeight", 9.2));
+        t.set_icon_size_rem(rem("iconSize", 4.6));
+        t.set_weather_width_rem(rem("weatherWidth", 25.0));
+        t.set_tile_width_rem(rem("tileWidth", 17.6));
         let own =
             *self.own_colors.get_or_insert_with(|| [t.get_hairline(), t.get_sun(), t.get_rain(), t.get_running()]);
         t.set_hairline(token_color(skin, "hairline").unwrap_or(own[0]));
@@ -101,9 +140,12 @@ impl Screen for LivingRoom {
         t.set_rain(token_color(skin, "rain").unwrap_or(own[2]));
         t.set_running(token_color(skin, "running").unwrap_or(own[3]));
         // Rows carry tile colours that depend on the skin (plain tiles).
-        self.show_rows(ctx);
+        self.show(ctx);
     }
 }
+
+#[cfg(test)]
+mod states;
 
 #[cfg(test)]
 mod tests {
@@ -114,5 +156,25 @@ mod tests {
         assert_eq!(tile_position("tile-1-2"), Some((1, 2)));
         assert_eq!(tile_position(SETTINGS), None);
         assert_eq!(tile_position("tile-x-2"), None);
+    }
+
+    #[test]
+    fn settings_leaves_the_rows_and_an_empty_home_offers_add_an_app() {
+        let rows = shown_rows(&crate::data::sample_rows());
+        assert_eq!(rows[0].tiles.len(), 3);
+        assert!(rows.iter().flat_map(|r| &r.tiles).all(|t| !is_settings_tile(t)));
+        let empty = shown_rows(&crate::data::build_rows(&[], &[], std::path::Path::new(".")));
+        assert_eq!(empty.len(), 1);
+        assert_eq!(empty[0].tiles[0].id, "living-room-add-app");
+    }
+
+    #[test]
+    fn a_stale_forecast_says_when_it_was_checked() {
+        let mut w = crate::data::sample_weather();
+        assert_eq!(credit(&w), w.attribution);
+        w.stale = true;
+        w.fetched_at = "2026-12-06T19:05:00Z".into();
+        assert!(credit(&w).starts_with("Last checked at "));
+        assert!(credit(&w).ends_with(&w.attribution));
     }
 }
