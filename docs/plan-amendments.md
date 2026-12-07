@@ -558,3 +558,23 @@ Glow and orb effects become static images in Lite mode.
   Big & Clear, Add an app, icons and themes, and the shell contract test (Playwright cannot drive Slint;
   the test moves to Slint's own testing API). Streaming sites still open in real browsers (rule 2).
   Without WebView2, no screen needs it any more.
+
+## Updates from GitHub Releases (owner, 6 December 2026)
+
+The owner wants Tenfoot to update itself from the project's GitHub releases, so a fix made once reaches
+every TV without a USB stick.
+
+- **Where:** in the daemon (`launcherd`). Both the Tauri and the Slint builds share it, so it doesn't wait
+  for the rebuild.
+- **How (first design, to refine):**
+  - check the latest release at most once a day, in a background job, never on the run loop;
+  - download the installer asset to a temporary folder;
+  - check it against a SHA-256 published with the release (and later a signature);
+  - install only at home, when nothing is playing, or at the next start;
+  - keep the previous version so a failed start rolls back.
+- **Rules:**
+  - an update never interrupts an open app;
+  - a settings switch turns it off;
+  - it works offline (a failed check is silent and retried the next day).
+- **Not built yet.** It needs release builds published on GitHub first (`npm run dist`, then a release
+  with the installer and its checksum).
