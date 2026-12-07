@@ -3,6 +3,7 @@
 //! block with a `SAFETY` comment (CLAUDE.md rule 9).
 
 pub mod fullscreen;
+pub mod keyboard;
 pub mod network;
 pub mod process;
 pub mod processes;

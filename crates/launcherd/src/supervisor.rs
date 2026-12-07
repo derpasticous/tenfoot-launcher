@@ -43,7 +43,10 @@ use launcher_core::protocol::{
 use crate::fullscreen::{self, AppKind, Scene, Takeover};
 use crate::input::{Context as InputContext, InputShared};
 use crate::ipc::{Incoming, JobDone, UiOutbox};
-use crate::platform::{AppProcesses, FullscreenControl, NetworkControl, NoNetworkControl, SystemFacts, WindowSystem};
+use crate::platform::{
+    AppProcesses, FullscreenControl, NetworkControl, NoNetworkControl, NoSystemKeyboard, SystemFacts, SystemKeyboard,
+    WindowSystem,
+};
 use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
 use crate::watchdog::{self, Action as WdAction, DEFAULT_EXCEPTIONS, Phase, Snapshot, UiProcess, Watchdog, WindowId};
@@ -170,6 +173,8 @@ pub struct Services {
     pub http_get: fn(&str) -> Result<String, String>,
     /// Network status and Wi-Fi (`network.rs`; added on slint-rebuild).
     pub wifi: Arc<dyn NetworkControl>,
+    /// The system's on-screen keyboard (`systemKeyboard`; added on slint-rebuild).
+    pub keyboard: Arc<dyn SystemKeyboard>,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -186,6 +191,7 @@ impl Default for Services {
             network: Arc::new(crate::jellyfin::NoNetwork),
             http_get: no_http,
             wifi: Arc::new(NoNetworkControl),
+            keyboard: Arc::new(NoSystemKeyboard),
         }
     }
 }
@@ -749,6 +755,8 @@ impl<D: Desktop> Daemon<D> {
                 self.send(skin);
                 let display = self.display_message();
                 self.send(display);
+                let settings = self.ui_settings_message();
+                self.send(settings);
                 self.send_input_map();
                 if let Some(status) = self.network.clone() {
                     self.send(DaemonMessage::Network { status });
@@ -827,6 +835,20 @@ impl<D: Desktop> Daemon<D> {
                 self.job("wifi", move |_| JobDone {
                     messages: crate::network::handle(control.as_ref(), &request),
                     ..JobDone::default()
+                });
+            }
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets } => {
+                self.ui_settings(on_screen_keyboard, home_widgets)
+            }
+            UiMessage::SystemKeyboard { show } => {
+                let keyboard = self.services.keyboard.clone();
+                self.job("keyboard", move |_| {
+                    let result = if show { keyboard.show() } else { keyboard.hide() };
+                    let messages = match result {
+                        Ok(()) => Vec::new(),
+                        Err(message) => vec![DaemonMessage::Notice { message }],
+                    };
+                    JobDone { messages, ..JobDone::default() }
                 });
             }
         }
@@ -1282,6 +1304,8 @@ pub struct Hooks {
     pub scripts: Option<Arc<dyn Scripts>>,
     /// Network status and Wi-Fi; watched every `network::POLL`.
     pub network: Option<Arc<dyn NetworkControl>>,
+    /// The system's on-screen keyboard (added on slint-rebuild).
+    pub keyboard: Option<Arc<dyn SystemKeyboard>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).
@@ -1459,6 +1483,7 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         jobs: Some(incoming_tx.clone()),
         network: Arc::new(crate::jellyfin::RealNetwork),
         http_get: launcher_core::weather::http_get,
+        keyboard: hooks.keyboard.unwrap_or_else(|| Arc::new(NoSystemKeyboard)),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::apps::{AppEntry, RowsFile};
-use crate::config::TemperatureUnit;
+use crate::config::{HomeWidgets, OnScreenKeyboard, TemperatureUnit};
 pub use crate::icons::requests::{IconsReply, IconsRequest};
 use crate::skin::SkinV1;
 
@@ -111,6 +111,22 @@ pub enum UiMessage {
     /// The network screen: scan, join, forget or leave a Wi-Fi network.
     /// Answered with `wifiNetworks` (scan) and `wifiResult` (the others).
     Wifi(WifiRequest),
+    /// The UI's own settings in config.json (`onScreenKeyboard`,
+    /// `homeWidgets`). Only the fields given change; a shell given in
+    /// `homeWidgets` replaces that shell's widgets. Answered by `uiSettings`.
+    #[serde(rename_all = "camelCase")]
+    UiSettings {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on_screen_keyboard: Option<OnScreenKeyboard>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        home_widgets: Option<HomeWidgets>,
+    },
+    /// Show or hide the system's on-screen keyboard (`onScreenKeyboard:
+    /// system`; Windows: the touch keyboard, else On-Screen Keyboard). The
+    /// daemon opens it (rule 1); nothing is answered unless it fails (`notice`).
+    SystemKeyboard {
+        show: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -331,6 +347,13 @@ pub enum DaemonMessage {
     WifiResult {
         ok: bool,
         message: String,
+    },
+    /// The UI's own settings from config.json: after `ready` and after every
+    /// `uiSettings` change.
+    #[serde(rename_all = "camelCase")]
+    UiSettings {
+        on_screen_keyboard: OnScreenKeyboard,
+        home_widgets: HomeWidgets,
     },
 }
 
@@ -1395,6 +1418,30 @@ mod tests {
         .unwrap();
         assert_eq!(e.kind, CatalogKind::WindowsApp);
         assert_eq!(e.github.unwrap().tag_prefix, None);
+    }
+
+    #[test]
+    fn ui_settings_wire_format() {
+        use crate::config::WidgetPlacement;
+        let widgets = HomeWidgets::from([(
+            "living-room".to_string(),
+            vec![WidgetPlacement { widget: "clock".into(), slot: "main".into(), on: false }],
+        )]);
+        ui_cases(vec![
+            (
+                UiMessage::UiSettings { on_screen_keyboard: Some(OnScreenKeyboard::Off), home_widgets: None },
+                r#"{"type":"uiSettings","onScreenKeyboard":"off"}"#,
+            ),
+            (
+                UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()) },
+                r#"{"type":"uiSettings","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
+            ),
+            (UiMessage::SystemKeyboard { show: true }, r#"{"type":"systemKeyboard","show":true}"#),
+        ]);
+        daemon_cases(vec![(
+            DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::System, home_widgets: widgets },
+            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
+        )]);
     }
 
     #[test]
