@@ -624,6 +624,22 @@ system keyboard, autolaunch and the shell are per platform. Not built now (CLAUD
 the licence question: as a normal desktop program on Linux it falls under Slint's Royalty-free 2.0 "desktop"
 case, like the Windows build. Only the appliance raises the "embedded" question.
 
+**What Linux changes for "Home always works" (7 December 2026):**
+- **Launching is easy everywhere.** A new app window normally gets the focus, as with Heroic, Lutris, Steam
+  or Kodi, and xdg-activation lets Tenfoot hand the focus over properly.
+- **Home that closes the app works on any desktop.** The daemon started the app, so it ends the process, and
+  Tenfoot's window is focused again.
+- **The Home key is read from the input devices directly (evdev),** so it works even while a game has the
+  screen. It needs the `input` group, set once by the installer.
+- **Pulling Tenfoot over an app that keeps running is what Wayland blocks.** That would be "pause the show,
+  go home, come back".
+  - In the appliance build it works, because Tenfoot runs its own kiosk compositor (for example cage or
+    labwc), as SteamOS runs gamescope.
+  - On a KDE desktop it works through a KWin script.
+  - On GNOME it needs an extension.
+  - Elsewhere it falls back to closing the app.
+- **Order:** the appliance first, then the ordinary desktop program.
+
 ## Voice to text (owner, 7 December 2026)
 
 The owner wants speech typing wherever text is typed. It plugs into the same text-entry path as the
@@ -641,6 +657,18 @@ on-screen keyboard: a microphone key on Tenfoot's keyboard, and a remote's voice
   while listening; the UI only shows state and receives text.
 - Needs a microphone: a remote with a voice button, a USB microphone or a webcam. It must be tested with the
   real remote.
+- **Generic voice remotes work out of the box (owner, 7 December 2026: no specific remote; "have some stuff
+  baked in for support").** The cheap air-mouse voice remotes (G20S, MX3 and the like) plug in a USB receiver
+  that shows up as a keyboard, a mouse and a USB microphone, all on one USB device. Tenfoot:
+  - recognises the common voice-button codes by default: the HID consumer usages for voice command and
+    search, `KEY_SEARCH`/`KEY_VOICECOMMAND` on Linux, and the keys these remotes are known to send;
+  - picks the microphone that belongs to the same USB receiver as the button that was pressed, then any
+    other USB microphone, then the default input;
+  - has a "Press your voice button" step in setup and on the Buttons screen (custom button mapping) for a
+    remote whose code isn't known, and one test line ("Say something") that shows the words heard;
+  - with no microphone found, says so plainly instead of showing a dead button.
+  Hold to talk, or tap to start and tap to stop: both, because remotes differ in whether they send a
+  release. Needs device test with several cheap remotes; the owner plans to try several.
 - Built after the keyboard lands.
 
 ## Shells that feel different, not recolours (owner, 7 December 2026)
