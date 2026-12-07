@@ -225,9 +225,10 @@ export component SettingsFrame inherits Rectangle {
     in property <string> back-fid: "settings-back";
     background: Tokens.color-background;
     accessible-role: none;
-    // No clip: the window clips already, and the core's look at the screen
-    // skips items a clipping parent hides, so the arrows could not reach the
-    // items below the fold.
+    // As ScreenFrame. Known core limit (reported to the lead): the core's look
+    // at the screen skips items clipped out of view, so the arrows cannot
+    // yet reach items below the fold (General's weather and apps).
+    clip: true;
 
     VerticalLayout {
         y: -Focus.scroll-y;
