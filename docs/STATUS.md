@@ -57,8 +57,26 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     a wrong password, rejoining after a restart, forgetting, a Tiny10 without the WLAN service (one
     MISSING line, no Wi-Fi list), the keyboard with the family's remote, and the chip at 1.5× from
     across the room.
+- **Test hardening (7 December 2026; `docs/testing.md`):** race, stress, random-input (proptest),
+  soak and end-to-end suites. They found 7 bugs, all fixed:
+  - the UI was not restarted after the fifth failure;
+  - a stub that exits while its window lives counted as an exit;
+  - the focus was lost after a text-size, skin or rows change;
+  - "Opening…" stayed up when the pipe dropped;
+  - a notice was drawn under "Opening…" (it came back after the network merge and is fixed again);
+  - fast and held presses ended elsewhere than slow presses, because the focus walk read positions
+    mid-slide. Screens now move containers with the core's `Glide` and fade them with `Fade`, and
+    the walk measures where those are heading.
+  
+  The soak ran 20 000 steps; memory levels off after about 1 000 steps but still creeps by about
+  0.2 MB per 1 000 steps.
 - **Open:**
   - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) ship in the release build (focus walk).
+  - The setup wizard's loading view has no focusable item while the daemon is slow.
+  - A setup Look card is 1193 px tall at 2× text in Lite.
+  - The focus style: the owner's pick is pending (C, the accent ring, is recommended); it is on branch
+    `worktree-agent-a26c268d94527aaf0`.
+  - The shell-pack spike (`spikes/0.14-shell-packs/`) is still running.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
