@@ -14,7 +14,13 @@ What counts as hard-coded:
   colours such as white or rebeccapurple
 - sizes: a number with px, rem, em, vw, vh, vmin, vmax, pt or ch
 - durations: a number with ms or s
-Unitless numbers, percentages, fr and 0 are allowed. Folders that do not exist
+Unitless numbers, percentages, fr and 0 are allowed.
+
+Slint files (.slint, the Rust-only build in launcher/slint): colours (#hex,
+rgb(), rgba(), hsv(), Colors.<name>) and a number with px, phx, rem, ms or s
+are allowed only in files named tokens.slint (the shared tokens and each
+screen's own). Theme packs and skins used as test data (tests/data) are
+content, not source, and are skipped. Folders that do not exist
 are skipped, so the check can name folders that only appear in later phases.
 """
 import re
@@ -22,8 +28,10 @@ import sys
 from pathlib import Path
 
 TOKEN_FILES = ("theme/tokens.css", "theme/generated.css")
-SOURCE_SUFFIXES = (".css", ".ts", ".tsx")
-SKIP_DIRS = {"node_modules", "dist"}
+SOURCE_SUFFIXES = (".css", ".ts", ".tsx", ".slint")
+SLINT_TOKEN_FILE = "tokens.slint"
+SKIP_DIRS = {"node_modules", "dist", "target"}
+SKIP_PATHS = ("tests/data/",)
 
 COLOUR_FUNCTION = re.compile(
     r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\("
@@ -68,8 +76,18 @@ def strip_comments(text, suffix):
     return text
 
 
+SLINT_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_])|(?<![0-9a-zA-Z_])(?:rgba?|hsva?)[(]|(?<![0-9a-zA-Z_])Colors[.][a-z]")
+SLINT_SIZE_OR_DURATION = re.compile(r"(?<![0-9a-zA-Z_#.-])[0-9]*[.]?[0-9]+(?:px|phx|rem|ms|s)(?![0-9a-zA-Z_])")
+
+
 def problems(line, suffix):
     found = []
+    if suffix == ".slint":
+        if SLINT_COLOUR.search(line):
+            found.append("colour")
+        if SLINT_SIZE_OR_DURATION.search(line):
+            found.append("size or duration")
+        return found
     if COLOUR_FUNCTION.search(line):
         found.append("colour")
     if SIZE_OR_DURATION.search(line):
@@ -86,7 +104,9 @@ def check_folder(root):
             continue
         if not path.name.endswith(SOURCE_SUFFIXES) or path.name.endswith(".d.ts"):
             continue
-        if path.as_posix().endswith(TOKEN_FILES):
+        if path.as_posix().endswith(TOKEN_FILES) or path.name == SLINT_TOKEN_FILE:
+            continue
+        if any(skip in path.as_posix() for skip in SKIP_PATHS):
             continue
         suffix = path.suffix
         text = strip_comments(path.read_text(encoding="utf-8"), suffix)

@@ -8,7 +8,7 @@
     "check": "node scripts/check.mjs",
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit -p spikes/0.1-home-screen/ui/tsconfig.json && tsc --noEmit -p launcher/ui/tsconfig.json",
-    "tokens": "python scripts/check_tokens.py spikes/0.1-home-screen/ui/src launcher/ui/src",
+    "tokens": "python scripts/check_tokens.py spikes/0.1-home-screen/ui/src launcher/ui/src launcher/slint",
     "build:spike01-ui": "vite build --config spikes/0.1-home-screen/ui/vite.config.ts",
     "build:ui": "vite build --config launcher/ui/vite.config.ts",
     "dev:ui": "vite --config launcher/ui/vite.config.ts",
