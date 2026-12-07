@@ -636,11 +636,12 @@ Free-form CSS can't drive a Slint UI, so "custom CSS" means the `pack.css` subse
 an allow-list of properties, and a plain refusal message for anything else. The focus indicator can never be
 changed by a pack. Imported packs are checked before they apply: size limits, no `..` paths, valid pictures.
 
-## Home-screen widgets (lead's call, owner agreed, 7 December 2026)
+## Home-screen widgets in slots (owner, 7 December 2026)
 
-Each shell keeps its own fixed layout. Settings gets per-shell switches to show or hide the clock, the
-weather and the status chips. Free arrangement (moving widgets around) is recorded for later; the shells
-differ too much for one drag-around system to be worth its cost now.
+Each shell defines fixed **slots** (for example a corner, a side column, a strip). People add, remove and move
+widgets (clock, weather, status chips, later now playing) between those slots, and turn any of them off. A
+widget resizes to the slot it is in. The shell decides where the slots are; people decide what goes in them.
+Set from Settings or Themes with the remote. This replaces "fixed layout plus switches".
 
 ## Windows updater, signed (owner asked, 7 December 2026; moved into the Slint rebuild, with Wave 4)
 
@@ -657,3 +658,23 @@ differ too much for one drag-around system to be worth its cost now.
 - Tests against a local fake release: bad signature, bad hash, interrupted download, no network, no update
   while an app is open, automatic rollback. Never a real install on a build PC.
 - The Debian appliance keeps its own plan (apt, a snapshot first, "Go back to yesterday").
+
+## The product vision: what makes Tenfoot distinct (owner, 7 December 2026)
+
+The owner's goal: a product that blows other launchers away. It must be clearly distinct from Flex Launcher,
+and better than "just use Waydroid plus an Android TV launcher". What carries that:
+- **Shells you can share like code:** a shell is a folder (`.slint` files, pictures, a `pack.json` manifest)
+  that people copy from someone's repository and switch to: a whole new layout and feel, not a recolour.
+  Built-in shells (Living Room, Big & Clear, Reactor, Meadow, Marquee) are built the same way and double as
+  examples. Packs are markup only (no code runs). The core keeps focus, Home and accessibility, and a
+  self-check runs the contract rules before a pack is enabled, falling back to the safe theme. Spike 0.14
+  tests whether this works and what it costs (exe size, load time on the Wyse) before the shells are built.
+- **Deep per-shell customisation:** each shell declares its settings (default colours, sizes, widget slots).
+  Themes edits them, and theme codes and pack files share them.
+- **Every kind of app as a tile:** websites and installed web apps (PWAs), programs, shortcuts, Store/UWP
+  apps (contracts §1). The "Add an app" screen and the **app library** (the catalog: search common apps and
+  add or install them from the TV) move into the Slint rebuild; both were Wave 2b.
+- **Buttons your way:** a Buttons screen in Settings remaps any remote, gamepad or keyboard button
+  (`input.json`), without redoing setup.
+- **Native and light:** one Rust program, about a tenth of WebView2's memory, no Android layer; real
+  browsers with one profile per app; Home always wins (the daemon owns windows).
