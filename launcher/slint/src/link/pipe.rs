@@ -9,10 +9,14 @@
 //! The heartbeat is sent from this thread every 2 s while the daemon's
 //! session is not `app` (the UI flips `beating`): nothing slow runs here, and
 //! nothing the UI thread does can delay it (the Wyse restart-loop fix).
+//! It still proves the UI thread is alive: each beat posts a tiny ping to the
+//! UI thread, and the beat is sent only while the UI answered within
+//! `UI_SILENT_LIMIT`. A hung UI thread stops the heartbeat, so the daemon's
+//! watchdog restarts it, as it did for the React window.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use launcher_core::protocol::{DaemonMessage, UI_PIPE, UiMessage};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -23,6 +27,40 @@ use super::{DaemonLink, Lines, line};
 const RECONNECT_EVERY: Duration = Duration::from_secs(1);
 /// Plan §3.5 rule 6.
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(2);
+/// No beat once the UI thread has not answered a ping for this long (the
+/// daemon's own limit is 6 s, so a busy moment of a second or two is fine).
+const UI_SILENT_LIMIT: Duration = Duration::from_secs(5);
+
+/// When the UI thread last answered a ping.
+pub(crate) struct Liveness {
+    base: Instant,
+    last_ms: AtomicU64,
+}
+
+impl Liveness {
+    fn new() -> Arc<Liveness> {
+        Arc::new(Liveness { base: Instant::now(), last_ms: AtomicU64::new(0) })
+    }
+
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.base.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    /// Runs on the UI thread.
+    fn answer(&self) {
+        self.last_ms.store(self.now_ms(), Ordering::Relaxed);
+    }
+
+    fn answered_within(&self, limit: Duration) -> bool {
+        let silent = self.now_ms().saturating_sub(self.last_ms.load(Ordering::Relaxed));
+        u128::from(silent) <= limit.as_millis()
+    }
+}
+
+/// Asks the UI thread to answer; it does so the next time its event loop runs.
+fn ping_ui(alive: Arc<Liveness>) {
+    let _ = slint::invoke_from_event_loop(move || alive.answer());
+}
 
 pub struct PipeLink {
     to_daemon: UnboundedSender<String>,
@@ -49,7 +87,7 @@ impl PipeLink {
                     return;
                 }
             };
-            runtime.block_on(run(queue, thread_ready, thread_beating, deliver, connected));
+            runtime.block_on(run(queue, thread_ready, thread_beating, Liveness::new(), deliver, connected));
         })?;
         Ok(PipeLink { to_daemon, ready, beating })
     }
@@ -80,13 +118,15 @@ async fn run(
     mut queue: UnboundedReceiver<String>,
     ready: Arc<Mutex<Option<String>>>,
     beating: Arc<AtomicBool>,
+    alive: Arc<Liveness>,
     deliver: fn(DaemonMessage),
     connected: fn(bool),
 ) {
+    let beat = Beat { every: HEARTBEAT_EVERY, silent_limit: UI_SILENT_LIMIT, ping: ping_ui };
     loop {
         if let Ok(pipe) = open_pipe() {
             let _ = slint::invoke_from_event_loop(move || connected(true));
-            serve(pipe, &ready, &beating, HEARTBEAT_EVERY, &mut queue, deliver).await;
+            serve(pipe, &ready, &beating, &alive, &beat, &mut queue, deliver).await;
             let _ = slint::invoke_from_event_loop(move || connected(false));
         }
         tokio::time::sleep(RECONNECT_EVERY).await;
@@ -105,11 +145,19 @@ fn open_pipe() -> std::io::Result<tokio::io::DuplexStream> {
     Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Windows only"))
 }
 
+/// How the heartbeat runs (tests shorten the times and fake the UI thread).
+struct Beat {
+    every: Duration,
+    silent_limit: Duration,
+    ping: fn(Arc<Liveness>),
+}
+
 async fn serve<S>(
     pipe: S,
     ready: &Mutex<Option<String>>,
     beating: &AtomicBool,
-    heartbeat_every: Duration,
+    alive: &Arc<Liveness>,
+    beat_rule: &Beat,
     queue: &mut UnboundedReceiver<String>,
     deliver: fn(DaemonMessage),
 ) where
@@ -125,7 +173,9 @@ async fn serve<S>(
         return;
     }
     let heartbeat = line(&UiMessage::Heartbeat { frame_ms: 0.0 });
-    let mut beat = tokio::time::interval(heartbeat_every);
+    // A new connection starts with a fresh answer, so the first beat goes out.
+    alive.answer();
+    let mut beat = tokio::time::interval(beat_rule.every);
     beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     beat.tick().await;
     let mut lines = Lines::default();
@@ -133,8 +183,13 @@ async fn serve<S>(
     loop {
         tokio::select! {
             _ = beat.tick() => {
-                if beating.load(Ordering::Relaxed) && writer.write_all(heartbeat.as_bytes()).await.is_err() {
-                    return;
+                if beating.load(Ordering::Relaxed) {
+                    (beat_rule.ping)(alive.clone());
+                    if alive.answered_within(beat_rule.silent_limit)
+                        && writer.write_all(heartbeat.as_bytes()).await.is_err()
+                    {
+                        return;
+                    }
                 }
             },
             read = reader.read(&mut buf) => match read {
@@ -166,16 +221,30 @@ mod tests {
 
     fn no_messages(_: DaemonMessage) {}
 
+    /// A UI thread that answers at once.
+    fn answers(alive: Arc<Liveness>) {
+        alive.answer();
+    }
+
+    /// A hung UI thread: the ping is never answered.
+    fn hung(_: Arc<Liveness>) {}
+
     /// Reads what the UI wrote for `wait`, with the heartbeat on or off.
     fn written(on: bool, wait: Duration) -> String {
+        written_with(on, answers, wait)
+    }
+
+    fn written_with(on: bool, ping: fn(Arc<Liveness>), wait: Duration) -> String {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
         runtime.block_on(async {
             let (ui_end, mut daemon_end) = tokio::io::duplex(4096);
             let (_to_daemon, mut queue) = unbounded_channel::<String>();
             let ready = Mutex::new(None);
             let beating = AtomicBool::new(on);
-            let every = Duration::from_millis(20);
-            let _ = tokio::time::timeout(wait, serve(ui_end, &ready, &beating, every, &mut queue, no_messages)).await;
+            let alive = Liveness::new();
+            let rule = Beat { every: Duration::from_millis(20), silent_limit: Duration::from_millis(50), ping };
+            let _ = tokio::time::timeout(wait, serve(ui_end, &ready, &beating, &alive, &rule, &mut queue, no_messages))
+                .await;
             let mut out = vec![0u8; 4096];
             let n = tokio::time::timeout(Duration::from_millis(50), daemon_end.read(&mut out)).await;
             String::from_utf8_lossy(&out[..n.ok().and_then(Result::ok).unwrap_or(0)]).into_owned()
@@ -188,5 +257,17 @@ mod tests {
         assert!(on.matches("\"heartbeat\"").count() >= 3, "{on}");
         let off = written(false, Duration::from_millis(110));
         assert!(!off.contains("heartbeat"), "{off}");
+    }
+
+    #[test]
+    fn a_hung_ui_thread_stops_the_heartbeat() {
+        // The connection's fresh answer covers the first 50 ms, then nothing
+        // answers: a few beats at most, then silence for the rest of the window.
+        let text = written_with(true, hung, Duration::from_millis(300));
+        let beats = text.matches("\"heartbeat\"").count();
+        assert!(beats <= 3, "{beats} beats from a hung UI: {text}");
+        let alive = written_with(true, answers, Duration::from_millis(300));
+        // Windows timers tick about every 15.6 ms, so 20 ms beats come slower.
+        assert!(alive.matches("\"heartbeat\"").count() >= 5, "{alive}");
     }
 }
