@@ -6,8 +6,9 @@
 //!   blocked: the app in front still gets every key.
 //! - Gamepads through XInput polling, which needs no focused window. XInput is
 //!   loaded at run time, so a Windows without it still starts the daemon.
-//! - The kiosk lock: a low-level keyboard hook, installed only while the lock
-//!   is on.
+//! - A low-level keyboard hook, installed while the kiosk lock is on or the
+//!   Windows key is kept from Explorer at home (`kiosk.rs` decides each key;
+//!   the daemon turns the latter on unless `TV_LAUNCHER_LAPTOP_TEST` is set).
 //!
 //! This is a Windows platform module: unsafe code is allowed here only, each
 //! block with a `SAFETY` comment (CLAUDE.md rule 9).
@@ -31,16 +32,19 @@ use windows_sys::Win32::UI::Input::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, HC_ACTION, HHOOK, HWND_MESSAGE,
     KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, MSG, PostThreadMessageW, RegisterClassW, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP, WM_INPUT, WM_QUIT, WNDCLASSW,
+    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP, WM_INPUT, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN, WNDCLASSW,
 };
 
 use super::gamepad::PadState;
-use super::kiosk::{HookKey, swallow};
+use super::kiosk::{HookKey, HookMode, HookState, Verdict, decide};
 use super::map::{PAGE_CONSUMER, PAGE_MCE, vk};
-use super::{PAD_SLOTS, RawEvent, hid_report_events};
+use super::{Context, InputShared, PAD_SLOTS, RawEvent, hid_report_events};
 
-/// Posted to the reader thread: wParam 1 = lock on, 0 = off.
+/// Posted to the reader thread: wParam bit 0 = the kiosk lock, bit 1 = the
+/// Windows key kept from Explorer at home.
 const WM_KIOSK: u32 = WM_APP + 1;
+const HOOK_KIOSK_LOCK: usize = 1;
+const HOOK_HOME_KEYS: usize = 2;
 const RI_KEY_BREAK: u16 = 1;
 /// Raw Input's placeholder for the extra half of an escaped key sequence.
 const VK_FAKE: u16 = 0xFF;
@@ -53,6 +57,10 @@ thread_local! {
     static SINK: RefCell<Option<Sender<RawEvent>>> = const { RefCell::new(None) };
     static DEVICE_PAGES: RefCell<HashMap<usize, u16>> = RefCell::new(HashMap::new());
     static HOOK: Cell<HHOOK> = const { Cell::new(std::ptr::null_mut()) };
+    /// Who is in front (the run loop keeps it up to date), for the hook.
+    static SHARED: RefCell<Option<InputShared>> = const { RefCell::new(None) };
+    static HOOK_MODE: Cell<HookMode> = const { Cell::new(HookMode { kiosk_lock: false, home_keys: false, at_home: false }) };
+    static HOOK_STATE: Cell<HookState> = Cell::new(HookState::default());
 }
 
 /// The running readers. Dropping it stops them.
@@ -63,12 +71,14 @@ pub struct InputReaders {
 }
 
 impl InputReaders {
-    pub fn start(tx: Sender<RawEvent>) -> Result<InputReaders, String> {
+    /// Starts the readers. No hook is installed until [`InputReaders::set_hook`].
+    pub fn start(tx: Sender<RawEvent>, shared: InputShared) -> Result<InputReaders, String> {
         let (ready_tx, ready_rx) = channel();
         let raw_tx = tx.clone();
         std::thread::Builder::new()
             .name("input-raw".into())
             .spawn(move || {
+                SHARED.with(|s| *s.borrow_mut() = Some(shared));
                 let result = setup_raw_input(raw_tx);
                 let ok = result.is_ok();
                 // SAFETY: no arguments; returns this thread's ID.
@@ -100,10 +110,13 @@ impl InputReaders {
         self.gamepads
     }
 
-    /// `config.kioskLock`; may change at any time.
-    pub fn set_kiosk_lock(&self, on: bool) {
+    /// `config.kioskLock`, and whether the Windows key is kept from Explorer
+    /// while the launcher is in front. The hook is installed while either is
+    /// on. May change at any time.
+    pub fn set_hook(&self, kiosk_lock: bool, home_keys: bool) {
+        let flags = (if kiosk_lock { HOOK_KIOSK_LOCK } else { 0 }) | (if home_keys { HOOK_HOME_KEYS } else { 0 });
         // SAFETY: posts a plain message to our own reader thread, which handles it.
-        unsafe { PostThreadMessageW(self.raw_thread, WM_KIOSK, usize::from(on), 0) };
+        unsafe { PostThreadMessageW(self.raw_thread, WM_KIOSK, flags, 0) };
     }
 }
 
@@ -182,7 +195,13 @@ fn message_loop() {
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
             if msg.hwnd.is_null() && msg.message == WM_KIOSK {
-                set_hook(msg.wParam != 0);
+                let mode = HookMode {
+                    kiosk_lock: msg.wParam & HOOK_KIOSK_LOCK != 0,
+                    home_keys: msg.wParam & HOOK_HOME_KEYS != 0,
+                    at_home: false,
+                };
+                HOOK_MODE.with(|m| m.set(mode));
+                set_hook(mode.needs_hook());
             } else {
                 DispatchMessageW(&msg);
             }
@@ -222,8 +241,24 @@ unsafe extern "system" fn kiosk_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             shift,
             injected: kb.flags & LLKHF_INJECTED != 0,
         };
-        if swallow(key) {
-            return 1;
+        let down = matches!(wparam as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+        let at_home = SHARED.with(|s| s.borrow().as_ref().is_some_and(|s| s.context() == Context::Home));
+        let mode = HookMode { at_home, ..HOOK_MODE.with(Cell::get) };
+        let mut state = HOOK_STATE.with(Cell::get);
+        let verdict = decide(key, down, mode, &mut state);
+        HOOK_STATE.with(|s| s.set(state));
+        match verdict {
+            Verdict::Pass => {}
+            Verdict::Swallow => return 1,
+            Verdict::Forward => {
+                // Raw Input never sees a key the hook swallowed: the router gets it from here.
+                SINK.with(|s| {
+                    if let Some(tx) = s.borrow().as_ref() {
+                        let _ = tx.send(RawEvent::Key { vk: key.vk, down });
+                    }
+                });
+                return 1;
+            }
         }
     }
     // SAFETY: passes on what Windows gave us.
@@ -396,7 +431,7 @@ mod tests {
     #[test]
     fn readers_start_and_stop() {
         let (tx, _rx) = channel();
-        let readers = InputReaders::start(tx).expect("raw input registers");
+        let readers = InputReaders::start(tx, InputShared::default()).expect("raw input registers");
         drop(readers);
     }
 }

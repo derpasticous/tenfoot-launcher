@@ -4,7 +4,8 @@
 //! - `map`: which key or button means what, and the remapping file `input.json`
 //! - `gamepad`: D-pad and stick with repeat, buttons, the Back+Start chord
 //! - `admin`: the hidden admin combination
-//! - `kiosk`: which keys the kiosk lock swallows
+//! - `kiosk`: which keys the low-level hook swallows (the kiosk lock, and the
+//!   Windows key while the launcher is in front)
 //! - `windows`: the thin readers (Raw Input with `RIDEV_INPUTSINK`, XInput
 //!   polling, the low-level hook); everything they see goes through
 //!   [`InputRouter`], which is pure and tested here.
@@ -12,7 +13,9 @@
 //! # In the daemon
 //!
 //! [`daemon_hook`] is `supervisor::Hooks::start_input`: it loads `input.json`,
-//! starts the readers (and the kiosk lock when `config.kioskLock` is on) and a
+//! starts the readers (and the low-level hook: the kiosk lock when
+//! `config.kioskLock` is on, the Windows key at home unless
+//! `TV_LAUNCHER_LAPTOP_TEST` is set) and a
 //! thread that routes every event and hands it to the run loop as
 //! `Incoming::Input` or `Incoming::AdminMenu` ([`deliver`]). The run loop
 //! tells the router who is in front through [`InputShared`] (launcher: every
@@ -170,6 +173,9 @@ pub struct InputRouter {
     pads: [GamepadMapper; PAD_SLOTS],
     /// Buttons held on each pad, for the input test's presses.
     test_prev: [u16; PAD_SLOTS],
+    /// A Windows key is down and nothing else was pressed since: its release
+    /// at home is Home.
+    win_alone: bool,
 }
 
 /// Gamepad bits and their `RawPress::button` names (the D-pad cannot be remapped).
@@ -194,7 +200,7 @@ const TEST_BUTTONS: [(u16, &str, Option<PadButton>); 15] = [
 impl InputRouter {
     pub fn new(map: InputMap) -> InputRouter {
         let admin = AdminSequence::new(map.admin_sequence.clone());
-        InputRouter { map, admin, mods: 0, pads: Default::default(), test_prev: [0; PAD_SLOTS] }
+        InputRouter { map, admin, mods: 0, pads: Default::default(), test_prev: [0; PAD_SLOTS], win_alone: false }
     }
 
     /// After the input test wrote a new `input.json`.
@@ -249,13 +255,22 @@ impl InputRouter {
     }
 
     pub fn handle(&mut self, event: RawEvent, ctx: Context, now: Millis) -> Vec<Routed> {
+        let win_key = matches!(event, RawEvent::Key { vk: vk::LWIN | vk::RWIN, .. });
+        if !win_key && !matches!(event, RawEvent::Key { down: false, .. } | RawEvent::PadGone { .. }) {
+            // Anything else pressed meanwhile makes it a combination (Win+Alt+Enter).
+            self.win_alone = false;
+        }
         let (actions, key) = match event {
             RawEvent::Key { vk, down } => {
                 if let Some(bit) = modifier_bit(vk) {
+                    let was_down = self.mods & bit != 0;
                     if down {
                         self.mods |= bit;
                     } else {
                         self.mods &= !bit;
+                    }
+                    if win_key {
+                        return self.windows_key(down, was_down, ctx);
                     }
                     return Vec::new();
                 }
@@ -293,6 +308,26 @@ impl InputRouter {
             }
         }
         out
+    }
+}
+
+impl InputRouter {
+    /// The Windows key pressed and released alone means Home while the
+    /// launcher is in front (the hook keeps it from Explorer there, see
+    /// `kiosk.rs`). Inside an app it stays Windows' own key.
+    fn windows_key(&mut self, down: bool, was_down: bool, ctx: Context) -> Vec<Routed> {
+        if down {
+            if !was_down {
+                self.win_alone = ctx == Context::Home;
+            }
+            return Vec::new();
+        }
+        let alone = std::mem::take(&mut self.win_alone);
+        if alone && ctx == Context::Home {
+            vec![Routed::Action { action: Action::Home, forward: true }]
+        } else {
+            Vec::new()
+        }
     }
 }
 
@@ -370,7 +405,7 @@ pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>, InputShared)> {
         }
         let kiosk_lock = paths.as_ref().and_then(|p| p.load_config().ok()).is_some_and(|c| c.kiosk_lock);
         let (tx, rx) = std::sync::mpsc::channel();
-        let readers = match windows::InputReaders::start(tx) {
+        let readers = match windows::InputReaders::start(tx, shared.clone()) {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("launcherd: no remote or keyboard input: {e}");
@@ -383,7 +418,10 @@ pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>, InputShared)> {
                 crate::supervisor::missing_line("XInput (gamepads)", "Install the DirectX runtime or use the remote.")
             );
         }
-        readers.set_kiosk_lock(kiosk_lock);
+        // The Windows key never opens the Start menu over the launcher, except
+        // on a working PC running the daemon for a test.
+        let home_keys = std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_none();
+        readers.set_hook(kiosk_lock, home_keys);
         let started = std::time::Instant::now();
         let spawned = std::thread::Builder::new().name("input-router".into()).spawn(move || {
             let _readers = readers; // the readers stop when this thread ends
@@ -535,6 +573,39 @@ mod tests {
         r.handle(RawEvent::Key { vk: vk::LWIN, down: false }, Context::Home, 0);
         r.handle(RawEvent::Key { vk: vk::ALT, down: false }, Context::Home, 0);
         assert_eq!(r.handle(key(vk::ENTER), Context::Home, 0), act(Action::Ok, false));
+    }
+
+    #[test]
+    fn the_windows_key_alone_is_home_at_home() {
+        let mut r = InputRouter::new(InputMap::default());
+        let up = |vk| RawEvent::Key { vk, down: false };
+        // Press, auto-repeat, release: one Home, on the release.
+        assert!(r.handle(key(vk::LWIN), Context::Home, 0).is_empty());
+        assert!(r.handle(key(vk::LWIN), Context::Home, 30).is_empty());
+        assert_eq!(r.handle(up(vk::LWIN), Context::Home, 60), act(Action::Home, true));
+        assert_eq!(r.handle(key(vk::RWIN), Context::Home, 70), vec![]);
+        assert_eq!(r.handle(up(vk::RWIN), Context::Home, 80), act(Action::Home, true));
+
+        // Win+Alt+Enter (the green button) is Home once, not twice.
+        r.handle(key(vk::LWIN), Context::Home, 100);
+        r.handle(key(vk::ALT), Context::Home, 110);
+        assert_eq!(r.handle(key(vk::ENTER), Context::Home, 120), act(Action::Home, true));
+        r.handle(up(vk::ENTER), Context::Home, 130);
+        r.handle(up(vk::ALT), Context::Home, 140);
+        assert!(r.handle(up(vk::LWIN), Context::Home, 150).is_empty());
+
+        // A remote button or a pad while Win is held also makes it a combination.
+        r.handle(key(vk::LWIN), Context::Home, 200);
+        r.handle(RawEvent::Hid { page: map::PAGE_CONSUMER, usage: 0x41 }, Context::Home, 210);
+        assert!(r.handle(up(vk::LWIN), Context::Home, 220).is_empty());
+
+        // Inside an app the Windows key is Windows' own.
+        r.handle(key(vk::LWIN), Context::App, 300);
+        assert!(r.handle(up(vk::LWIN), Context::App, 310).is_empty());
+        // Pressed in an app, released at home (the app closed meanwhile):
+        // Windows saw the press, so this is not Home.
+        r.handle(key(vk::LWIN), Context::App, 400);
+        assert!(r.handle(up(vk::LWIN), Context::Home, 410).is_empty());
     }
 
     #[test]

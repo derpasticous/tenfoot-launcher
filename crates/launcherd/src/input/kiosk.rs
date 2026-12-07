@@ -1,7 +1,20 @@
-//! The kiosk lock (plan §4.6): with `config.kioskLock` on, a low-level
-//! keyboard hook swallows the keys that would leave TV mode. Ctrl+Alt+Del
-//! cannot be blocked and stays the administrator's way out; Ctrl+Shift+Esc
-//! (Task Manager) is left alone for the same reason.
+//! The low-level keyboard hook's decisions (pure; `windows.rs` asks them).
+//!
+//! - The kiosk lock (plan §4.6): with `config.kioskLock` on, the hook
+//!   swallows the keys that would leave TV mode. Ctrl+Alt+Del cannot be
+//!   blocked and stays the administrator's way out; Ctrl+Shift+Esc (Task
+//!   Manager) is left alone for the same reason.
+//! - The Windows key at home (the owner's Wyse test, 6 December 2026: "the
+//!   windows button starts the start menu"): while the launcher is in front
+//!   (home, settings, the setup wizard), Win never reaches Explorer, whether
+//!   or not the kiosk lock is on. It goes to the input router instead, which
+//!   makes Win pressed alone mean Home and keeps Win+Alt+Enter (a Media
+//!   Center remote's green button) working. Inside an app nothing changes:
+//!   Win reaches Windows unless the kiosk lock is on, as before.
+//!
+//! Every Win key the hook swallows is forwarded to the router, also under the
+//! kiosk lock: Raw Input never sees a key a low-level hook swallowed, and the
+//! router needs Win as a modifier for Win+Alt+Enter.
 
 use super::map::vk;
 
@@ -36,9 +49,129 @@ pub fn swallow(key: HookKey) -> bool {
     }
 }
 
+/// When the hook swallows keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HookMode {
+    /// `config.kioskLock`.
+    pub kiosk_lock: bool,
+    /// Keep the Windows key from Explorer while the launcher is in front (off
+    /// with `TV_LAUNCHER_LAPTOP_TEST`, so a working PC keeps its Start menu).
+    pub home_keys: bool,
+    /// The launcher is in front (the input context is `Home`).
+    pub at_home: bool,
+}
+
+impl HookMode {
+    /// Whether the hook needs to be installed at all.
+    pub fn needs_hook(self) -> bool {
+        self.kiosk_lock || self.home_keys
+    }
+}
+
+/// What the hook does with one key event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Windows handles it as usual.
+    Pass,
+    /// Nobody sees it.
+    Swallow,
+    /// Windows does not see it; the input router does (as a `RawEvent::Key`).
+    Forward,
+}
+
+/// The Windows keys whose press the hook swallowed, so their release is
+/// swallowed too (even if the launcher left the front in between).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HookState {
+    win_down: u8,
+}
+
+fn win_bit(vk: u16) -> Option<u8> {
+    match vk {
+        vk::LWIN => Some(1),
+        vk::RWIN => Some(2),
+        _ => None,
+    }
+}
+
+/// One key event through the hook. `down` is a press (or its auto-repeat).
+pub fn decide(key: HookKey, down: bool, mode: HookMode, state: &mut HookState) -> Verdict {
+    if key.injected {
+        return Verdict::Pass;
+    }
+    if let Some(bit) = win_bit(key.vk) {
+        let held = state.win_down & bit != 0;
+        return if down {
+            if held || (mode.home_keys && mode.at_home) || mode.kiosk_lock {
+                state.win_down |= bit;
+                Verdict::Forward
+            } else {
+                Verdict::Pass
+            }
+        } else if held {
+            state.win_down &= !bit;
+            Verdict::Forward
+        } else {
+            Verdict::Pass
+        };
+    }
+    if mode.kiosk_lock && swallow(key) { Verdict::Swallow } else { Verdict::Pass }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const HOME: HookMode = HookMode { kiosk_lock: false, home_keys: true, at_home: true };
+    const IN_APP: HookMode = HookMode { kiosk_lock: false, home_keys: true, at_home: false };
+
+    #[test]
+    fn the_windows_key_never_reaches_explorer_at_home() {
+        let mut s = HookState::default();
+        for vk in [vk::LWIN, vk::RWIN] {
+            assert_eq!(decide(key(vk), true, HOME, &mut s), Verdict::Forward, "press");
+            assert_eq!(decide(key(vk), true, HOME, &mut s), Verdict::Forward, "auto-repeat");
+            assert_eq!(decide(key(vk), false, HOME, &mut s), Verdict::Forward, "release");
+        }
+        assert_eq!(s, HookState::default());
+        // Other keys at home are left alone (Alt+Tab is the kiosk lock's business).
+        assert_eq!(decide(HookKey { alt: true, ..key(vk::TAB) }, true, HOME, &mut s), Verdict::Pass);
+        assert_eq!(decide(key(vk::ENTER), true, HOME, &mut s), Verdict::Pass);
+    }
+
+    #[test]
+    fn inside_an_app_the_windows_key_is_left_to_windows() {
+        let mut s = HookState::default();
+        assert_eq!(decide(key(vk::LWIN), true, IN_APP, &mut s), Verdict::Pass);
+        assert_eq!(decide(key(vk::LWIN), false, IN_APP, &mut s), Verdict::Pass);
+        // Unless the kiosk lock is on: then it is swallowed and still forwarded.
+        let locked = HookMode { kiosk_lock: true, ..IN_APP };
+        assert_eq!(decide(key(vk::LWIN), true, locked, &mut s), Verdict::Forward);
+        assert_eq!(decide(key(vk::LWIN), false, locked, &mut s), Verdict::Forward);
+        assert_eq!(decide(HookKey { alt: true, ..key(vk::F4) }, true, locked, &mut s), Verdict::Swallow);
+    }
+
+    #[test]
+    fn a_release_follows_its_press() {
+        // Pressed at home, released after an app came to the front: swallowed
+        // too, or Explorer would see a lone release.
+        let mut s = HookState::default();
+        assert_eq!(decide(key(vk::LWIN), true, HOME, &mut s), Verdict::Forward);
+        assert_eq!(decide(key(vk::LWIN), false, IN_APP, &mut s), Verdict::Forward);
+        // Pressed in an app, released at home: Windows saw the press, so it gets the release.
+        assert_eq!(decide(key(vk::RWIN), true, IN_APP, &mut s), Verdict::Pass);
+        assert_eq!(decide(key(vk::RWIN), false, HOME, &mut s), Verdict::Pass);
+    }
+
+    #[test]
+    fn the_laptop_test_and_programs_keep_the_windows_key() {
+        let mut s = HookState::default();
+        let laptop = HookMode { home_keys: false, ..HOME };
+        assert!(!laptop.needs_hook());
+        assert_eq!(decide(key(vk::LWIN), true, laptop, &mut s), Verdict::Pass);
+        assert_eq!(decide(HookKey { injected: true, ..key(vk::LWIN) }, true, HOME, &mut s), Verdict::Pass);
+        assert!(HOME.needs_hook());
+    }
 
     fn key(vk: u16) -> HookKey {
         HookKey { vk, ..HookKey::default() }
