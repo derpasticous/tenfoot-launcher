@@ -1,0 +1,638 @@
+//! Behaviour tests (the owner's Wyse test, 6 December 2026: "much more
+//! thorough tests of behaviour, not only screens"). Scenarios, each from the
+//! viewer's side: launching an app, returning home, adding an app, an app
+//! still open. After every step exactly one item is focused.
+//!
+//! - On the offline link (`OfflineLink` with scripted daemon answers): the
+//!   UI's side of every exchange with the daemon, including the pictures drawn
+//!   on Slint's testing backend (the "Opening ..." overlay is opaque in the
+//!   skin's colours from the click on; nothing white or empty in between).
+//! - Joined: the real daemon's handlers (`launcherd::supervisor::Daemon` on
+//!   its fake desktop, a temporary config folder) wired to the real window in
+//!   the same thread: `saveApp` writes the files, `configChanged` comes back,
+//!   the UI reads the rows again and the new tile is on screen; then it is
+//!   launched, ends by itself, and Home inside an app is pressed.
+//!
+//! Input is driven from inside the program; nothing reaches the desktop.
+//!
+//!   cargo test -p tenfoot-ui --test behaviour
+
+mod common;
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, channel};
+
+use i_slint_backend_testing::ElementHandle;
+use launcher_core::apps::{AppEntry, FullscreenMode, Launch, RowsFile};
+use launcher_core::config::{ConfigPaths, read_json, write_json};
+use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, SessionState, UiMessage};
+use launcherd::ipc::Incoming;
+use launcherd::platform::AppProcesses;
+use launcherd::platform::fake::windows::FakeDesktop;
+use launcherd::state::Millis;
+use launcherd::supervisor::{Daemon, FORCE_HOME_AFTER, NoSession, Options as DaemonOptions, UI_KEY, UiCommand};
+use slint::platform::{Key, WindowEvent};
+use slint::{ComponentHandle, LogicalPosition, Model, Rgba8Pixel, SharedPixelBuffer};
+use tenfoot_ui::app::{App, AppRc, Options};
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::link::offline::Replies;
+use tenfoot_ui::link::{DaemonLink, Inbox};
+use tenfoot_ui::{AppWindow, Focus, HomeData, Nav, Tokens};
+
+#[test]
+fn behaviour() {
+    common::init();
+    // Offline link.
+    launch_opens_and_returns_to_the_tile();
+    home_inside_an_app_lands_on_the_first_item();
+    a_failed_launch_shows_a_notice_and_keeps_the_tile();
+    opening_covers_the_screen_from_the_click();
+    home_works_from_anywhere();
+    a_running_app_is_marked();
+    the_pointer_home_button_is_not_yellow();
+    a_screens_own_notice_holds_only_while_it_is_on_top();
+    // The real daemon's handlers next to the window.
+    joined_add_launch_and_return();
+}
+
+// ----- Helpers -----
+
+fn offline(replies: &Replies) -> AppRc {
+    let app = tenfoot_ui::offline_app_with(Options::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
+    app
+}
+
+fn press(app: &AppRc, key: Key) {
+    app.borrow_mut().key(&KeyPress::key(key));
+    common::settle();
+}
+
+fn receive(app: &AppRc, message: DaemonMessage) {
+    app.borrow_mut().receive(message);
+    common::settle();
+}
+
+fn state(app: &AppRc, state: SessionState) {
+    receive(app, DaemonMessage::State { state });
+}
+
+fn focus(app: &AppRc, id: &str) {
+    assert!(app.borrow_mut().focus(id) || app.borrow().focused().as_deref() == Some(id), "{id} can take the focus");
+    common::settle();
+}
+
+fn focused(app: &AppRc) -> String {
+    app.borrow().focused().unwrap_or_default()
+}
+
+fn first_item(app: &AppRc) -> String {
+    app.borrow().items().first().map(|i| i.id.clone()).unwrap_or_default()
+}
+
+fn opening(app: &AppRc) -> String {
+    app.borrow().ui().global::<Nav>().get_opening().to_string()
+}
+
+fn notice(app: &AppRc) -> String {
+    app.borrow().ui().global::<Nav>().get_notice().to_string()
+}
+
+fn sent(app: &AppRc) -> Vec<UiMessage> {
+    app.borrow().sent()
+}
+
+fn count(app: &AppRc, what: impl Fn(&UiMessage) -> bool) -> usize {
+    sent(app).iter().filter(|m| what(m)).count()
+}
+
+/// Exactly one item focused, on screen, the same in Slint and the core, with one ring.
+fn one_focus(app: &AppRc, when: &str) {
+    app.borrow_mut().refresh_focus(false);
+    let a = app.borrow();
+    let focused = a.focused().unwrap_or_else(|| panic!("nothing focused {when}"));
+    assert!(a.items().iter().any(|i| i.id == focused), "the focused item {focused} is not on screen {when}");
+    assert_eq!(a.ui().global::<Focus>().get_focused(), focused.as_str(), "Slint and the core disagree {when}");
+    let rings = ElementHandle::find_by_element_id(a.ui(), "FocusRing::ring").count();
+    assert_eq!(rings, 1, "{rings} focus rings {when}");
+}
+
+fn has_label(app: &AppRc, label: &str) -> bool {
+    ElementHandle::find_by_accessible_label(app.borrow().ui(), label).next().is_some()
+}
+
+/// What a frame is made of: the share of pixels in the colour "Opening ..."
+/// is drawn in (the skin's strong surface) and in white.
+struct Frame {
+    background: f64,
+    white: f64,
+    pixels: SharedPixelBuffer<Rgba8Pixel>,
+}
+
+fn color_of(c: slint::Color) -> Rgba8Pixel {
+    Rgba8Pixel { r: c.red(), g: c.green(), b: c.blue(), a: 255 }
+}
+
+fn frame(app: &AppRc) -> Frame {
+    let a = app.borrow();
+    let pixels = a.ui().window().take_snapshot().expect("a snapshot");
+    let background = color_of(a.ui().global::<Tokens>().get_color_surface_strong());
+    let white = Rgba8Pixel { r: 255, g: 255, b: 255, a: 255 };
+    let all = pixels.as_slice();
+    let share = |want: Rgba8Pixel| all.iter().filter(|p| **p == want).count() as f64 / all.len() as f64;
+    Frame { background: share(background), white: share(white), pixels }
+}
+
+/// While "Opening ..." shows: the whole frame is the skin's strong surface with
+/// the overlay's words on it, nothing of the home screen and nothing white.
+fn assert_opening_frame(app: &AppRc, when: &str) {
+    let f = frame(app);
+    assert!(f.background > 0.9, "only {:.0} % of the frame is the overlay colour {when}", f.background * 100.0);
+    assert!(f.white < 0.05, "{:.0} % of the frame is white {when}", f.white * 100.0);
+}
+
+/// The home screen is drawn (not an empty or white frame).
+fn assert_home_frame(app: &AppRc, when: &str) {
+    let f = frame(app);
+    assert!(f.background < 0.9, "the frame is empty {when}");
+    assert!(f.white < 0.2, "{:.0} % of the frame is white {when}", f.white * 100.0);
+}
+
+// ----- Offline scenarios -----
+
+/// OK on a tile: `launch`, "Opening ...", the heartbeat stops while the app is
+/// in front, and when it ends by itself home comes back with its tile focused.
+fn launch_opens_and_returns_to_the_tile() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    focus(&app, "tile-0-1");
+    press(&app, Key::Return);
+    assert!(sent(&app).contains(&UiMessage::Launch { app_id: "roku".into() }), "OK sends launch");
+    assert_eq!(opening(&app), "The Roku Channel");
+    assert_opening_frame(&app, "while the app starts");
+    assert!(app.borrow().heartbeat(), "the heartbeat runs while the app starts");
+    one_focus(&app, "while the app starts");
+
+    // Arrows and OK do nothing under "Opening ..." (no second launch).
+    press(&app, Key::RightArrow);
+    press(&app, Key::Return);
+    assert_eq!(focused(&app), "tile-0-1");
+    assert_eq!(count(&app, |m| matches!(m, UiMessage::Launch { .. })), 1);
+
+    state(&app, SessionState::App { app_ids: vec!["roku".into()] });
+    assert!(!app.borrow().heartbeat(), "the heartbeat stops while the app is in front");
+    assert!(!app.borrow().visible(), "the window hides while the app is in front");
+    // The last frame drawn is still "Opening ..." in the skin's colours.
+    assert_opening_frame(&app, "while the app is in front (hidden)");
+
+    receive(&app, DaemonMessage::AppExited { app_id: "roku".into(), code: Some(0) });
+    state(&app, SessionState::Returning);
+    assert!(app.borrow().visible(), "the window shows again on the way back");
+    assert!(app.borrow().heartbeat());
+    assert_eq!(opening(&app), "");
+    assert_eq!(app.borrow().current_screen(), "living-room");
+    assert_eq!(focused(&app), "tile-0-1", "the tile that was opened has the focus");
+    assert_home_frame(&app, "on the way back");
+    state(&app, SessionState::Home);
+    assert_eq!(focused(&app), "tile-0-1");
+    one_focus(&app, "back home");
+}
+
+/// Home pressed inside the app (the daemon closes it; the UI only hears the
+/// states): Home's rule, the home screen's first item.
+fn home_inside_an_app_lands_on_the_first_item() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let first = first_item(&app);
+    focus(&app, "tile-0-2");
+    press(&app, Key::Return);
+    state(&app, SessionState::App { app_ids: vec!["youtube".into()] });
+    state(&app, SessionState::Returning);
+    state(&app, SessionState::Home);
+    assert_eq!(focused(&app), first);
+    assert_eq!(opening(&app), "");
+    one_focus(&app, "after Home inside an app");
+}
+
+/// `launchFailed`: a plain notice, no "Opening ...", the same tile focused,
+/// whether the daemon refused at once or after it started.
+fn a_failed_launch_shows_a_notice_and_keeps_the_tile() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let failed = |m: &str| DaemonMessage::LaunchFailed { app_id: "youtube".into(), message: m.into() };
+
+    // Refused at once (no state change).
+    replies.push("launch", vec![failed("YouTube did not open. Try again.")]);
+    focus(&app, "tile-0-2");
+    press(&app, Key::Return);
+    assert_eq!(notice(&app), "YouTube did not open. Try again.");
+    assert_eq!(opening(&app), "");
+    assert_eq!(focused(&app), "tile-0-2");
+    assert!(app.borrow().heartbeat());
+    one_focus(&app, "after a refused launch");
+
+    // Started, then failed (the daemon's timeout): launching, launchFailed, returning, home.
+    replies.push(
+        "launch",
+        vec![
+            DaemonMessage::State { state: SessionState::Launching { app_id: "youtube".into() } },
+            failed("The app did not open. Try again, or ask for help."),
+            DaemonMessage::State { state: SessionState::Returning },
+            DaemonMessage::State { state: SessionState::Home },
+        ],
+    );
+    focus(&app, "tile-0-0");
+    focus(&app, "tile-0-2");
+    press(&app, Key::Return);
+    assert_eq!(notice(&app), "The app did not open. Try again, or ask for help.");
+    assert_eq!(opening(&app), "");
+    assert_eq!(focused(&app), "tile-0-2");
+    one_focus(&app, "after a launch that timed out");
+
+    // A launch works again afterwards.
+    press(&app, Key::Return);
+    assert_eq!(opening(&app), "YouTube");
+}
+
+/// "Opening ..." shows from the click, before the daemon has answered, and in
+/// Lite mode too; the window's own background is the skin's, never white.
+fn opening_covers_the_screen_from_the_click() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let background = app.borrow().ui().global::<Tokens>().get_color_background();
+    assert_ne!(color_of(background), Rgba8Pixel { r: 255, g: 255, b: 255, a: 255 }, "the window is never white");
+    assert_home_frame(&app, "at the start");
+    for lite in [false, true] {
+        app.borrow_mut().set_display(common::display(lite, 1.0));
+        common::settle();
+        replies.push("launch", vec![]); // the daemon has not answered yet
+        focus(&app, "tile-1-0");
+        focus(&app, "tile-0-0");
+        press(&app, Key::Return);
+        assert_eq!(opening(&app), "Stremio", "lite {lite}");
+        assert_opening_frame(&app, &format!("before the daemon answered (lite {lite})"));
+        // The mouse: a click anywhere under "Opening ..." starts nothing.
+        let ui = app.borrow().ui().clone_strong();
+        let at = LogicalPosition::new(200.0, 900.0);
+        ui.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+        ui.window().dispatch_event(WindowEvent::PointerPressed {
+            position: at,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        ui.window().dispatch_event(WindowEvent::PointerReleased {
+            position: at,
+            button: slint::platform::PointerEventButton::Left,
+        });
+        common::settle();
+        assert_eq!(count(&app, |m| matches!(m, UiMessage::Launch { .. })), if lite { 2 } else { 1 });
+        press(&app, Key::Home);
+        assert_eq!(opening(&app), "");
+        assert_home_frame(&app, &format!("after Home (lite {lite})"));
+    }
+}
+
+/// Home from the home screen, deep in Settings, every setup step, the Opening
+/// overlay and the daemon's `input {home}`: home's first item, `home` sent.
+fn home_works_from_anywhere() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let first = first_item(&app);
+    let homes = |app: &AppRc| count(app, |m| matches!(m, UiMessage::Home));
+    let mut places: Vec<(String, Box<dyn Fn(&AppRc)>)> = vec![(
+        "the home screen".into(),
+        Box::new(|app: &AppRc| {
+            focus(app, "tile-1-2");
+        }),
+    )];
+    let settings_last = tenfoot_ui::screens::settings::VIEWS.last().copied().unwrap_or("");
+    places.push((
+        format!("settings ({settings_last})"),
+        Box::new(move |app: &AppRc| {
+            app.borrow_mut().show_view("settings", settings_last);
+            common::settle();
+        }),
+    ));
+    for step in tenfoot_ui::screens::setup::VIEWS {
+        places.push((
+            format!("setup ({step})"),
+            Box::new(move |app: &AppRc| {
+                app.borrow_mut().show_view("setup", step);
+                common::settle();
+            }),
+        ));
+    }
+    places.push((
+        "the Opening overlay".into(),
+        Box::new(|app: &AppRc| {
+            focus(app, "tile-0-1");
+            press(app, Key::Return);
+            assert_ne!(opening(app), "");
+        }),
+    ));
+    for (name, go) in &places {
+        for by_daemon in [false, true] {
+            go(&app);
+            let before = homes(&app);
+            if by_daemon {
+                receive(&app, DaemonMessage::Input { action: Action::Home });
+            } else {
+                press(&app, Key::Home);
+            }
+            let a = app.borrow();
+            assert_eq!(a.current_screen(), a.home_screen(), "Home from {name}");
+            drop(a);
+            assert_eq!(focused(&app), first, "Home from {name} lands on the first item");
+            assert_eq!(homes(&app), before + 1, "Home from {name} tells the daemon");
+            assert_eq!(opening(&app), "", "Home from {name}");
+            one_focus(&app, &format!("after Home from {name}"));
+        }
+    }
+}
+
+/// `running {appIds}` marks the tile ("still open"), and the mark goes again.
+fn a_running_app_is_marked() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    focus(&app, "tile-0-1");
+    receive(&app, DaemonMessage::Running { app_ids: vec!["roku".into()], background: vec![] });
+    assert!(has_label(&app, "The Roku Channel, still open"));
+    assert!(has_label(&app, "Stremio"), "other tiles are not marked");
+    let rows = app.borrow().ui().global::<HomeData>().get_rows();
+    let marked = rows
+        .iter()
+        .flat_map(|r| r.tiles.iter().collect::<Vec<_>>())
+        .filter(|t| t.running)
+        .map(|t| t.id.to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(marked, ["roku"]);
+    assert_eq!(focused(&app), "tile-0-1", "the focus stays");
+    one_focus(&app, "with a running app");
+    receive(&app, DaemonMessage::Running { app_ids: vec![], background: vec![] });
+    assert!(has_label(&app, "The Roku Channel"));
+    assert!(!has_label(&app, "The Roku Channel, still open"));
+}
+
+/// The on-screen Home button carries no focus colour (only the focused item may).
+fn the_pointer_home_button_is_not_yellow() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    app.borrow_mut().show_view("settings", "code");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(4.0, 4.0) });
+    common::settle();
+    let button = ElementHandle::find_by_accessible_label(&ui, "Home").next().expect("the Home button shows");
+    let (p, s) = (button.absolute_position(), button.size());
+    let focus_colour = color_of(ui.global::<Tokens>().get_color_focus());
+    let f = frame(&app);
+    let width = f.pixels.width() as usize;
+    let mut yellow = 0;
+    for y in p.y as usize..(p.y + s.height) as usize {
+        for x in p.x as usize..(p.x + s.width) as usize {
+            if f.pixels.as_slice().get(y * width + x) == Some(&focus_colour) {
+                yellow += 1;
+            }
+        }
+    }
+    assert_eq!(yellow, 0, "the on-screen Home button has {yellow} pixels in the focus colour");
+}
+
+/// `Nav.notice-in-screen` (a screen drawing notices itself) stays while that
+/// screen is on top, even through Home, and is cleared when another screen
+/// comes up (whose `init` sets it again if it wants to).
+fn a_screens_own_notice_holds_only_while_it_is_on_top() {
+    let replies = Replies::default();
+    let app = offline(&replies);
+    let ui = app.borrow().ui().clone_strong();
+    ui.global::<Nav>().set_notice_in_screen(true);
+    press(&app, Key::Home);
+    assert!(ui.global::<Nav>().get_notice_in_screen(), "Home on the home screen keeps it");
+    app.borrow_mut().show_view("settings", "code");
+    common::settle();
+    assert!(!ui.global::<Nav>().get_notice_in_screen(), "another screen starts without it");
+}
+
+// ----- The real daemon next to the window -----
+
+/// The daemon's half: its handlers, its fake desktop, its clock and what it sent.
+struct Joined {
+    daemon: RefCell<Daemon<FakeDesktop>>,
+    out: Receiver<DaemonMessage>,
+    heard: RefCell<Vec<DaemonMessage>>,
+    inbox: Inbox,
+    now: Cell<Millis>,
+    root: PathBuf,
+}
+
+impl Joined {
+    /// Moves every message the daemon sent to the window's inbox.
+    fn deliver(&self) {
+        for message in self.out.try_iter() {
+            self.heard.borrow_mut().push(message.clone());
+            self.inbox.borrow_mut().push_back(message);
+        }
+    }
+}
+
+impl Drop for Joined {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// The window's link: every message goes straight into the daemon's handler.
+struct Bridge {
+    joined: Rc<Joined>,
+    sent: Vec<UiMessage>,
+    heartbeat: bool,
+}
+
+impl DaemonLink for Bridge {
+    fn send(&mut self, message: &UiMessage) {
+        self.sent.push(message.clone());
+        let now = self.joined.now.get();
+        self.joined.daemon.borrow_mut().handle(Incoming::Ui(message.clone()), now);
+        self.joined.deliver();
+    }
+
+    fn set_heartbeat(&mut self, on: bool) {
+        self.heartbeat = on;
+    }
+
+    fn heartbeat(&self) -> bool {
+        self.heartbeat
+    }
+
+    fn sent(&self) -> Vec<UiMessage> {
+        self.sent.clone()
+    }
+}
+
+fn program(id: &str, name: &str) -> AppEntry {
+    AppEntry {
+        schema: 1,
+        id: id.into(),
+        name: name.into(),
+        launch: Launch::Program { command: format!("{id}.exe"), args: vec![], working_dir: None },
+        icon: Default::default(),
+        tile: Default::default(),
+        fullscreen: FullscreenMode::Auto,
+        keep_open: false,
+        start_hidden: false,
+    }
+}
+
+const UI_WIN: u64 = 1;
+
+fn joined_app() -> (AppRc, Rc<Joined>) {
+    let root = std::env::temp_dir().join(format!("tenfoot-behaviour-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let paths = ConfigPaths::new(&root);
+    paths.save_app(&program("stremio", "Stremio")).expect("an app file");
+    write_json(&paths.rows_file(), &RowsFile::single_row(vec!["stremio".into()])).expect("rows.json");
+
+    let opts = DaemonOptions {
+        paths,
+        profiles_root: root.join("profiles"),
+        ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
+        browsers: Default::default(),
+        echo_log: false,
+    };
+    let (tx, out) = channel();
+    let mut daemon = Daemon::new(FakeDesktop::new(), opts, tx, Box::new(NoSession), 0);
+    // The UI process (started by the daemon on its fake desktop) draws its window.
+    let pid = *daemon.desktop().pids(UI_KEY).iter().next().expect("the daemon started the UI");
+    let monitor = daemon.desktop().monitor;
+    daemon.desktop_mut().open(UI_WIN, pid, "tenfoot.exe").rect = monitor;
+    daemon.tick(0);
+
+    let inbox: Inbox = Rc::new(RefCell::new(VecDeque::new()));
+    let joined = Rc::new(Joined {
+        daemon: RefCell::new(daemon),
+        out,
+        heard: RefCell::default(),
+        inbox: inbox.clone(),
+        now: Cell::new(0),
+        root: root.clone(),
+    });
+    // What the daemon said before the window was there is not for it.
+    joined.out.try_iter().for_each(drop);
+    let link = Box::new(Bridge { joined: joined.clone(), sent: Vec::new(), heartbeat: true });
+    let ui = AppWindow::new().expect("the window");
+    ui.window().set_size(slint::PhysicalSize::new(common::SIZE.0, common::SIZE.1));
+    ui.show().expect("shown");
+    let options = Options { config_dir: Some(root), ..Options::default() };
+    let app = App::new(ui, options, link, inbox);
+    app.borrow_mut().start();
+    common::settle();
+    (app, joined)
+}
+
+/// Lets `ms` pass on the daemon's clock (a tick every 500 ms, the heartbeat
+/// every 2 s while the UI sends it), delivering what it says to the window.
+fn wait(app: &AppRc, joined: &Joined, ms: Millis) {
+    let end = joined.now.get() + ms;
+    while joined.now.get() < end {
+        let now = joined.now.get() + 500;
+        joined.now.set(now);
+        if now.is_multiple_of(2_000) && app.borrow().heartbeat() {
+            joined.daemon.borrow_mut().handle(Incoming::Ui(UiMessage::Heartbeat { frame_ms: 16.0 }), now);
+        }
+        joined.daemon.borrow_mut().tick(now);
+        joined.deliver();
+        app.borrow_mut().pump();
+        common::settle();
+    }
+}
+
+fn heard_state(joined: &Joined, want: &SessionState) -> bool {
+    joined.heard.borrow().iter().any(|m| matches!(m, DaemonMessage::State { state } if state == want))
+}
+
+fn app_pid(joined: &Joined, app: &str) -> u32 {
+    joined.daemon.borrow().desktop().spawned.iter().rev().find(|s| s.app == app).map(|s| s.pid).expect("spawned")
+}
+
+fn joined_add_launch_and_return() {
+    let (app, joined) = joined_app();
+    let paths = ConfigPaths::new(&joined.root);
+    assert!(heard_state(&joined, &SessionState::Home), "the daemon went home when the UI said ready");
+    assert!(has_label(&app, "Stremio"), "the tile from rows.json is on screen");
+    assert!(!has_label(&app, "News"));
+    one_focus(&app, "at the start (joined)");
+
+    // Add an app: the UI sends saveApp ...
+    app.borrow_mut().send(UiMessage::SaveApp { app: Box::new(program("news", "News")) });
+    common::settle();
+    // ... the daemon writes the app file and its place in rows.json ...
+    assert!(paths.app_file("news").is_file(), "apps/news.json is written");
+    let rows: RowsFile = read_json(&paths.rows_file()).expect("rows.json reads").expect("rows.json");
+    assert_eq!(rows.rows[0].apps, ["stremio", "news"]);
+    // ... says configChanged ...
+    assert!(joined.heard.borrow().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    // ... and the UI reads the rows again: the tile is in its rows and on screen.
+    let in_rows = app
+        .borrow()
+        .ui()
+        .global::<HomeData>()
+        .get_rows()
+        .iter()
+        .any(|r| r.tiles.iter().any(|t| t.id == "news" && t.name == "News"));
+    assert!(in_rows, "the new tile is in the UI's rows");
+    assert!(has_label(&app, "News"), "the new tile is on screen");
+    assert!(app.borrow().items().iter().any(|i| i.id == "tile-0-1"), "the new tile can take the focus");
+    one_focus(&app, "after adding an app (joined)");
+
+    // Launch it: Opening ..., the app's window appears, the UI hides.
+    focus(&app, "tile-0-1");
+    press(&app, Key::Return);
+    assert!(sent(&app).contains(&UiMessage::Launch { app_id: "news".into() }));
+    assert!(heard_state(&joined, &SessionState::Launching { app_id: "news".into() }));
+    assert_eq!(opening(&app), "News");
+    assert_opening_frame(&app, "while News starts (joined)");
+    let pid = app_pid(&joined, "news");
+    joined.daemon.borrow_mut().desktop_mut().open_sized(50, pid, "news.exe", 1920, 1080);
+    wait(&app, &joined, 1_000);
+    assert!(heard_state(&joined, &SessionState::App { app_ids: vec!["news".into()] }));
+    assert!(!app.borrow().visible() && !app.borrow().heartbeat(), "hidden and quiet while News is in front");
+
+    // It ends by itself: home comes back with its tile focused.
+    joined.daemon.borrow_mut().desktop_mut().end_tree("news", 0);
+    wait(&app, &joined, 1_500);
+    assert!(
+        joined.heard.borrow().iter().any(|m| matches!(m, DaemonMessage::AppExited { app_id, .. } if app_id == "news"))
+    );
+    assert!(app.borrow().visible() && app.borrow().heartbeat());
+    assert_eq!(opening(&app), "");
+    assert_eq!(focused(&app), "tile-0-1", "the tile that was opened has the focus");
+    assert_home_frame(&app, "back from News (joined)");
+    one_focus(&app, "back from News (joined)");
+
+    // Launch Stremio and press Home inside it (the remote's Home goes to the daemon).
+    let first = first_item(&app);
+    focus(&app, "tile-0-0");
+    press(&app, Key::Return);
+    let pid = app_pid(&joined, "stremio");
+    joined.daemon.borrow_mut().desktop_mut().open_sized(51, pid, "stremio.exe", 1920, 1080);
+    wait(&app, &joined, 1_000);
+    assert!(!app.borrow().visible());
+    let now = joined.now.get();
+    joined.daemon.borrow_mut().handle(Incoming::Input(Action::Home), now);
+    joined.deliver();
+    app.borrow_mut().pump();
+    common::settle();
+    assert!(heard_state(&joined, &SessionState::Returning));
+    assert!(app.borrow().visible(), "home shows as soon as the daemon is on its way back");
+    // The fake app does not close by itself: the daemon ends it and goes home.
+    wait(&app, &joined, FORCE_HOME_AFTER + 1_000);
+    let last_state = joined.heard.borrow().iter().rev().find_map(|m| match m {
+        DaemonMessage::State { state } => Some(state.clone()),
+        _ => None,
+    });
+    assert_eq!(last_state, Some(SessionState::Home));
+    assert_eq!(focused(&app), first, "Home inside an app lands on the first item");
+    one_focus(&app, "after Home inside Stremio (joined)");
+}

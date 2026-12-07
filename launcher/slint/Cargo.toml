@@ -66,6 +66,9 @@ windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_
 # the contract test and the screenshots.
 i-slint-backend-testing = { version = "=1.19.1", default-features = false, features = ["renderer-software"] }
 png = "0.18"
+# The behaviour tests run the real daemon's handlers (on its fake desktop) next
+# to the window: saveApp -> files -> configChanged -> the new tile on screen.
+launcherd = { path = "../../crates/launcherd" }
 
 [build-dependencies]
 slint-build = "=1.19.1"

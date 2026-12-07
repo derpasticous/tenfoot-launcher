@@ -7044,6 +7044,7 @@ dependencies = [
  "cssparser",
  "i-slint-backend-testing",
  "launcher-core",
+ "launcherd",
  "png",
  "serde",
  "serde_json",

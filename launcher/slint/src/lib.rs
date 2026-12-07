@@ -27,13 +27,23 @@ use std::rc::Rc;
 /// Builds a window in offline mode (sample data, no daemon) and shows its
 /// first screen: what `--sample`, the contract test and the screenshots use.
 pub fn offline_app(options: app::Options, size: (u32, u32)) -> Result<app::AppRc, slint::PlatformError> {
+    offline_app_with(options, size, link::offline::Replies::default())
+}
+
+/// As `offline_app`, with daemon answers a test scripts.
+pub fn offline_app_with(
+    options: app::Options,
+    size: (u32, u32),
+    replies: link::offline::Replies,
+) -> Result<app::AppRc, slint::PlatformError> {
     use slint::ComponentHandle;
     let ui = AppWindow::new()?;
     ui.window().set_size(slint::PhysicalSize::new(size.0, size.1));
     ui.show()?;
     let inbox: link::Inbox = Rc::new(RefCell::new(VecDeque::new()));
     let d = options.display;
-    let link = Box::new(link::offline::OfflineLink::new(inbox.clone(), d.text_scale, d.reduce_motion, d.lite));
+    let link =
+        Box::new(link::offline::OfflineLink::scripted(inbox.clone(), d.text_scale, d.reduce_motion, d.lite, replies));
     let app = app::App::new(ui, app::Options { offline: true, ..options }, link, inbox);
     app.borrow_mut().start();
     Ok(app)

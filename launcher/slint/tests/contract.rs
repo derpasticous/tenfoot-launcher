@@ -209,6 +209,14 @@ fn lite_animates_only_position_scale_and_opacity(failures: &mut Vec<String>) {
             for target in targets.split(',').map(str::trim).filter(|t| !t.is_empty()) {
                 if !MAY_ANIMATE.contains(&target) {
                     failures.push(format!("{}:{}: animates {target}", file.display(), n + 1));
+                } else if target.starts_with("transform-scale") {
+                    // Allowed by plan §6.4, but Slint's software renderer (the
+                    // Wyse build) ignores transforms: grow with x/y/width/height.
+                    println!(
+                        "WARNING {}:{}: animates {target}, which shows no movement on the software renderer",
+                        file.display(),
+                        n + 1
+                    );
                 }
             }
         }

@@ -8,6 +8,8 @@ import { Focus } from "focus.slint";
 import { Nav, HomeData } from "data.slint";
 
 // Not a focusable item: the remote never needs it, a mouse user always sees it.
+// Its edge is neutral: only the focused item may carry the focus colour, or
+// the button would always look focused (the owner's Wyse test).
 export component PointerHome inherits Rectangle {
     in property <length> area-height;
     visible: Focus.pointer;
@@ -16,8 +18,8 @@ export component PointerHome inherits Rectangle {
     width: max(Tokens.pointer-home-width, label.preferred-width + 2 * Tokens.space-l);
     height: label.preferred-height + 2 * Tokens.space-s;
     border-radius: Tokens.radius-card;
-    border-width: Tokens.focus-inner-width;
-    border-color: Tokens.color-focus;
+    border-width: Tokens.hairline;
+    border-color: Tokens.color-text-muted;
     background: Tokens.color-surface-strong;
     accessible-role: button;
     accessible-label: "Home";
@@ -46,7 +48,7 @@ export component PointerHome inherits Rectangle {
 export component Notice inherits Rectangle {
     in property <length> area-width;
     in property <length> area-height;
-    visible: Nav.notice != "";
+    visible: Nav.notice != "" && !Nav.notice-in-screen;
     x: (root.area-width - self.width) / 2;
     y: root.area-height - self.height - Tokens.space-xl;
     width: min(root.area-width - 2 * Tokens.space-xxl, row.preferred-width);
@@ -83,10 +85,13 @@ export component Notice inherits Rectangle {
     }
 }
 
-// While an app is starting: its name, and how to come back.
+// While an app is starting: its name, and how to come back. From the moment
+// the tile is chosen until the app is in front, and opaque in the skin's
+// strong surface colour (as React), so nothing of the screen shows through and
+// it never flashes dark or white in between.
 export component Opening inherits Rectangle {
     visible: Nav.opening != "";
-    background: Tokens.color-background.with-alpha(0.92);
+    background: Tokens.color-surface-strong;
     accessible-role: text;
     accessible-label: "Opening " + Nav.opening + ". This can take a few seconds. Press Home on the remote to come back here.";
     accessible-live-region: polite;

@@ -45,6 +45,23 @@ pub struct Options {
     pub display: Display,
     /// The real window: hide it while an app runs, start the timers.
     pub manage_window: bool,
+    /// Read the rows from this config folder instead of `TV_LAUNCHER_CONFIG`
+    /// (tests that run the real daemon next to the window).
+    pub config_dir: Option<PathBuf>,
+}
+
+/// An app the viewer chose, until the launcher is back in front.
+#[derive(Clone, Debug)]
+struct Launched {
+    /// The screen it was chosen on and the item chosen (focus ids).
+    screen: &'static str,
+    item: Option<String>,
+    /// It ended by itself or did not open (`appExited`, `launchFailed`): the
+    /// focus goes back to its tile. Otherwise (Home inside the app) Home's
+    /// rule holds: the home screen's first item.
+    back_to_item: bool,
+    /// The daemon reported it starting or in front (`launching`, `app`).
+    away: bool,
 }
 
 pub struct App {
@@ -68,6 +85,7 @@ pub struct App {
     timers: Vec<Timer>,
     notice_timer: Timer,
     visible: bool,
+    launched: Option<Launched>,
 }
 
 pub type AppRc = Rc<RefCell<App>>;
@@ -99,7 +117,11 @@ pub fn link_changed(connected: bool) {
 impl App {
     /// Creates the app around a window and wires every callback.
     pub fn new(ui: AppWindow, options: Options, link: Box<dyn DaemonLink>, inbox: Inbox) -> AppRc {
-        let paths = if options.offline { None } else { ConfigPaths::from_env() };
+        let paths = match &options.config_dir {
+            Some(dir) => Some(ConfigPaths::new(dir)),
+            None if options.offline => None,
+            None => ConfigPaths::from_env(),
+        };
         let config = paths.as_ref().and_then(|p| p.load_config().ok());
         let configured = config.as_ref().map(|c| c.active_shell.clone());
         let home = options
@@ -139,6 +161,7 @@ impl App {
             timers: Vec::new(),
             notice_timer: Timer::default(),
             visible: true,
+            launched: None,
             ui,
         };
         let app = Rc::new(RefCell::new(app));
@@ -218,7 +241,7 @@ impl App {
         let home = self.home_id();
         self.ui.global::<Nav>().set_home(home.into());
         self.stack = vec![home];
-        self.ui.global::<Nav>().set_screen(home.into());
+        self.show_screen(home);
         self.run_screen(home, |s, ctx| s.enter(ctx, ""));
         if self.options.setup {
             self.open("setup", "");
@@ -228,6 +251,17 @@ impl App {
         self.pump();
         if self.options.manage_window {
             self.start_timers();
+        }
+    }
+
+    /// Puts a screen on top in Slint. A new screen starts without its own
+    /// notice: its `init` (which runs each time it is created) sets
+    /// `Nav.notice-in-screen` again if it draws notices itself.
+    fn show_screen(&self, id: &str) {
+        let nav = self.ui.global::<Nav>();
+        if nav.get_screen() != id {
+            nav.set_notice_in_screen(false);
+            nav.set_screen(id.into());
         }
     }
 
@@ -353,6 +387,10 @@ impl App {
 
     /// One action from a key, the daemon or the mouse.
     pub fn action(&mut self, action: Action) {
+        // "Opening ..." covers the screen: only Home acts (it cancels the start).
+        if self.opening() && action != Action::Home {
+            return;
+        }
         self.refresh_focus(false);
         match self.core.handle(action) {
             Outcome::None => {}
@@ -532,7 +570,12 @@ impl App {
         let mut focus = None;
         for command in commands {
             match command {
-                Command::Send(message) => self.link.send(&message),
+                Command::Send(message) => {
+                    if let UiMessage::Launch { app_id } = &message {
+                        self.launch_started(from, app_id);
+                    }
+                    self.link.send(&message);
+                }
                 Command::Open { screen, view } => self.open(&screen, &view),
                 Command::Close => self.close(),
                 Command::Home => self.go_home(true),
@@ -564,7 +607,7 @@ impl App {
             self.stack.push(def.id);
         }
         self.reset_scroll();
-        self.ui.global::<Nav>().set_screen(def.id.into());
+        self.show_screen(def.id);
         let view = view.to_string();
         self.run_screen(def.id, |s, ctx| s.enter(ctx, &view));
         self.refresh_focus(true);
@@ -580,7 +623,7 @@ impl App {
         self.core.clear_back(leaving);
         let top = self.top();
         self.reset_scroll();
-        self.ui.global::<Nav>().set_screen(top.into());
+        self.show_screen(top);
         self.refresh_focus(true);
     }
 
@@ -600,10 +643,70 @@ impl App {
         }
         self.reset_scroll();
         self.ui.global::<Nav>().set_home(home.into());
-        self.ui.global::<Nav>().set_screen(home.into());
+        self.show_screen(home);
+        if tell {
+            // Home while an app starts: the daemon closes it; home shows now.
+            self.launched = None;
+            self.set_opening(None);
+        }
         self.refresh_focus(true);
         if tell {
             self.link.send(&UiMessage::Home);
+        }
+    }
+
+    // ----- Launching an app -----
+
+    /// "Opening ..." from the moment the tile is chosen, in the skin's colours,
+    /// until the daemon reports the app in front (and the window is hidden).
+    fn launch_started(&mut self, from: &'static str, app_id: &str) {
+        let item = self.core.focused().map(str::to_owned);
+        self.launched = Some(Launched { screen: from, item, back_to_item: false, away: false });
+        self.set_opening(Some(app_id));
+    }
+
+    /// Shows "Opening <name>" for this app, or takes it away.
+    fn set_opening(&mut self, app_id: Option<&str>) {
+        let name =
+            app_id.map(|id| self.shared.find_tile(id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into()));
+        self.shared.launching = app_id.map(str::to_owned);
+        self.ui.global::<Nav>().set_opening(name.unwrap_or_default().into());
+    }
+
+    fn opening(&self) -> bool {
+        self.shared.launching.is_some()
+    }
+
+    /// The app did not open, or it ended by itself: the focus goes back to its tile.
+    fn launch_ended(&mut self) {
+        if let Some(l) = &mut self.launched {
+            l.back_to_item = true;
+        }
+        if !self.launched.as_ref().is_some_and(|l| l.away) {
+            // The daemon never left home (it refused the start): back right now.
+            self.set_opening(None);
+            self.came_back();
+        }
+    }
+
+    /// The launcher is in front again after an app: the focus goes back to
+    /// the chosen tile when the app ended by itself or failed, otherwise to
+    /// the home screen's first item (Home's rule). An app opened from another
+    /// screen (the setup wizard's sign-in step) returns to the item that opened it.
+    fn came_back(&mut self) {
+        let Some(launched) = self.launched.take() else { return };
+        self.refresh_focus(false);
+        if launched.screen != self.top() {
+            return;
+        }
+        let home = screens::find(launched.screen).is_some_and(|d| d.home);
+        let target = if launched.back_to_item || !home { launched.item } else { None };
+        let moved = match target {
+            Some(id) => self.core.focus(&id),
+            None => self.core.focus_first(),
+        };
+        if moved {
+            self.focus_moved();
         }
     }
 
@@ -639,7 +742,11 @@ impl App {
                 self.set_pointer(false);
                 self.action(*action);
             }
-            DaemonMessage::LaunchFailed { message, .. } => self.show_notice(message),
+            DaemonMessage::LaunchFailed { message, .. } => {
+                self.show_notice(message);
+                self.launch_ended();
+            }
+            DaemonMessage::AppExited { .. } => self.launch_ended(),
             DaemonMessage::Notice { message } => self.show_notice(message),
             DaemonMessage::Display { text_scale, reduce_motion, lite } => {
                 self.shared.display = Display { text_scale: *text_scale, reduce_motion: *reduce_motion, lite: *lite };
@@ -701,38 +808,58 @@ impl App {
     }
 
     fn session(&mut self, state: &SessionState) {
-        let opening = match state {
-            SessionState::Launching { app_id } => {
-                self.shared.launching = Some(app_id.clone());
-                self.shared.find_tile(app_id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into())
-            }
-            _ => {
-                self.shared.launching = None;
-                String::new()
-            }
-        };
-        self.ui.global::<Nav>().set_opening(opening.into());
         // The heartbeat follows the session, not the window (the Wyse restart-loop fix).
         let app_in_front = matches!(state, SessionState::App { .. });
         self.link.set_heartbeat(!app_in_front);
         match state {
-            // Plan §3.3: hidden while an app runs, which frees memory.
+            SessionState::Launching { app_id } => {
+                if let Some(l) = &mut self.launched {
+                    l.away = true;
+                } else {
+                    // Started from elsewhere (launcherctl, autolaunch): still "Opening ...".
+                    self.launched = Some(Launched { screen: self.top(), item: None, back_to_item: false, away: true });
+                }
+                self.set_opening(Some(app_id));
+            }
+            // Plan §3.3: hidden while an app runs, which frees memory. "Opening ..."
+            // stays drawn underneath, so the last frame is never an empty one.
             SessionState::App { .. } => {
-                self.visible = false;
-                if self.options.manage_window {
-                    let _ = self.ui.hide();
-                    crate::platform::trim_memory();
+                if let Some(l) = &mut self.launched {
+                    l.away = true;
+                }
+                if self.visible {
+                    self.visible = false;
+                    if self.options.manage_window {
+                        let _ = self.ui.hide();
+                        crate::platform::trim_memory();
+                    }
                 }
             }
-            SessionState::Home if !self.visible => {
-                self.visible = true;
-                if self.options.manage_window {
-                    let _ = self.ui.show();
+            // On the way back (`returning`) the home screen is drawn and shown
+            // straight away, before the daemon shows the window at `home`: a
+            // window shown by the daemon before Slint has drawn into it again
+            // could flash an empty frame.
+            SessionState::Returning | SessionState::Home | SessionState::Booting => {
+                if self.launched.as_ref().is_some_and(|l| l.away) {
+                    self.set_opening(None);
+                    self.came_back();
+                } else if !matches!(state, SessionState::Booting) && self.launched.is_none() {
+                    self.set_opening(None);
                 }
-                self.refresh_weather();
+                if !self.visible && !matches!(state, SessionState::Booting) {
+                    self.visible = true;
+                    if self.options.manage_window {
+                        let _ = self.ui.show();
+                    }
+                    self.refresh_weather();
+                }
             }
-            _ => {}
         }
+    }
+
+    /// Whether the window is shown (false while an app is in front).
+    pub fn visible(&self) -> bool {
+        self.visible
     }
 
     // ----- For tests, screenshots and the shell -----
@@ -759,6 +886,15 @@ impl App {
 
     pub fn sent(&self) -> Vec<UiMessage> {
         self.link.sent()
+    }
+
+    /// A message to the daemon, as a screen's `Ctx::send` does (a launch also
+    /// shows "Opening ...").
+    pub fn send(&mut self, message: UiMessage) {
+        let top = self.top();
+        self.run_commands(top, vec![Command::Send(message)], 0);
+        self.refresh_focus(false);
+        self.pump();
     }
 
     pub fn pointer(&self) -> bool {

@@ -44,6 +44,11 @@ export global Nav {
     in property <string> opening;
     // A short message from the launcher ("YouTube did not open."), or "".
     in property <string> notice;
+    // The screen on top draws the notice itself (a home screen that places it
+    // in its own layout): the core's overlay stays hidden. A screen sets it to
+    // true in its `init`; the core sets it back to false whenever the screen
+    // changes, so it holds only while that screen is on top.
+    in-out property <bool> notice-in-screen;
     // Safe theme mode: the shell's own look after three failed starts.
     in property <bool> safe-theme;
 }
