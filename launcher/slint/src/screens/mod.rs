@@ -7,6 +7,7 @@
 //! (CLAUDE.md rule 1): it asks the core through `Ctx` (send a message to the
 //! daemon, open or close a screen, focus an item, take Back for a sub-view).
 
+pub mod add_app;
 pub mod big_clear;
 pub mod icons;
 pub mod living_room;
@@ -46,6 +47,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
+    ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
     // through the pack self-check (src/packs/check.rs, tests/packs.rs).
     #[cfg(feature = "shell-packs")]
@@ -204,6 +206,7 @@ impl Ctx<'_> {
                 "settings" => self.open("settings", ""),
                 "themes" | "wallpaper" => self.open("settings", "code-then-themes"),
                 "setup" => self.open("setup", ""),
+                "addApp" => self.open("add-app", ""),
                 _ => self.notice("This is not built yet."),
             },
         }

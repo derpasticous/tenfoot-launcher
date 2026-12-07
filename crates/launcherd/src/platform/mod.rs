@@ -11,7 +11,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use launcher_core::protocol::{AutolaunchMethod, AutolaunchStatus, NetworkStatus, ShellMethod, WifiNetwork};
+use launcher_core::protocol::{
+    AutolaunchMethod, AutolaunchStatus, InstalledApp, NetworkStatus, ShellMethod, WifiNetwork,
+};
 
 use crate::watchdog::{Window, WindowId};
 
@@ -168,6 +170,37 @@ impl SystemKeyboard for NoSystemKeyboard {
     }
     fn hide(&self) -> Result<(), String> {
         Ok(())
+    }
+}
+
+/// The apps already on this PC, read only (the app library, added on
+/// slint-rebuild): nothing is written, installed or started. Windows: the
+/// Start menu's and the desktop's shortcuts and the Store apps; later on
+/// Linux, the `.desktop` files.
+pub trait AppScan: Send + Sync {
+    /// Every shortcut and Store app, unsorted; the sentence says what could
+    /// not be read. May take a few seconds: called only off the run loop.
+    fn installed(&self) -> (Vec<InstalledApp>, Option<String>);
+    /// The first of these paths (with `%VARIABLES%`) that is a file here.
+    /// Quick (a few file checks): may run on the loop.
+    fn find_program(&self, paths: &[String]) -> Option<String>;
+    /// Whether this Store app was there at the last `installed` (`None`
+    /// before the first). Quick.
+    fn known_store_app(&self, app_user_model_id: &str) -> Option<bool>;
+}
+
+/// Stands in where there is no scanner (other platforms, tests).
+pub struct NoAppScan;
+
+impl AppScan for NoAppScan {
+    fn installed(&self) -> (Vec<InstalledApp>, Option<String>) {
+        (Vec::new(), Some("Tenfoot cannot list the apps on this computer yet.".into()))
+    }
+    fn find_program(&self, _: &[String]) -> Option<String> {
+        None
+    }
+    fn known_store_app(&self, _: &str) -> Option<bool> {
+        Some(false)
     }
 }
 

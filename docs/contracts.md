@@ -106,7 +106,9 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | *Wave 2b:* `closeApp {appId}` | close for real, also an app kept in the background |
 | *Wave 2b:* `media {action: playPause / play / pause / next / previous / seek{ms} / stop}`, `audioLevels {on}` | |
 | *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
-| *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder |
+| *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder. *Built on slint-rebuild (the app library):* the list is `resources/catalog.json` (`launcher_core::catalog`: `{schema: 1, categories: [name], entries: [CatalogEntry]}`, an entry's `category` is one of the names); `search` runs as a job (it may list Store apps once), `add` writes the tile at once, `install` always fails ("Tenfoot does not install apps yet") |
+| `installedApps` | *added on slint-rebuild (the app library).* Lists the shortcuts and Store apps already on this PC, read only, as a job; answered by `installedApps` |
+| `addApp {app, rowId?}` | *added on slint-rebuild (the app library).* A new tile: the daemon picks a free ID from `app.id` (an existing app is never overwritten; `news-2`) and puts it at the end of `rowId` (the first row when absent or unknown); answered by `appAdded` and `configChanged {what: apps}` |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
 | `uiSettings {onScreenKeyboard?, homeWidgets?}` | *added on slint-rebuild, owner's request (7 December 2026).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
 | `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
@@ -124,7 +126,9 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `weatherPlaces {places: [{name, region?, country, latitude, longitude}]}` | |
 | `setupReply {id, ok, result?, message?}`, `setupEvent {event}` | `result` is present (maybe `null`) when `ok`; `message` otherwise |
 | *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | |
-| *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | |
+| *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | *Added on slint-rebuild:* `results` also carries `installed` (the Windows-app entries found on this PC; absent = none). `CatalogEntry` gained optional `paths` (usual install paths with `%VARIABLES%`, first existing one used), `args`, `storeApp` (an application user model ID), `fullscreen` and `keywords` |
+| `installedApps {apps: [{name, kind: shortcut / storeApp, target}], message?}` | *added on slint-rebuild.* Sorted by name, one per name, uninstallers and help links left out; `target` is the `.lnk`/`.url` path or the AUMID; `message` when part of the list could not be read |
+| `appAdded {ok, appId?, message}` | *added on slint-rebuild.* The answer to `addApp`; `message` is a plain sentence ("News is on the home screen now.") |
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
 | `uiSettings {onScreenKeyboard, homeWidgets}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always both fields |
@@ -249,6 +253,13 @@ connect, forget, disconnect, missing; `Send + Sync`, `&self`, called only off th
 Network List Manager and the WLAN API (`wlanapi.dll` loaded at run time). Plugged in through
 `Hooks::network` and `Services::wifi`; `launcherctl network status` and `wifi scan` (read only) are in
 `cli/network.rs`.
+
+*Added on slint-rebuild (the app library, 7 December 2026):* `AppScan` (`installed` (slow, off the run loop
+only), `find_program(paths)` and `known_store_app(aumid)` (quick); `Send + Sync`). Read only: nothing is
+written, installed or started. `NoAppScan` stands in by default, `fake/apps.rs` (`FakeAppScan`) is
+scripted, and `windows/apps.rs` (`WinAppScan`) walks the Start menu and desktop folders for `.lnk`/`.url`
+and lists Store apps with `Get-StartApps` (or `shell:AppsFolder`) in a hidden Windows PowerShell. Plugged in
+through `Hooks::apps` and `Services::apps`.
 
 *Added on slint-rebuild, owner's request (7 December 2026):* `SystemKeyboard` (show, hide; `Send + Sync`,
 called only off the run loop, errors are plain sentences). `NoSystemKeyboard` stands in by default (show

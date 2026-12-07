@@ -109,6 +109,30 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - Needs device test: the Windows touch keyboard (`TabTip.exe`, `osk.exe` when it is missing) opening
     and typing into Tenfoot on Tiny10; whether TabTip exists on Tiny10 at all; a real USB keyboard on
     a field with each choice; the widgets view and moved widgets with the family's remote.
+- **App library and "Add an app" (7 December 2026; screen `add-app`, `launcher/slint/README.md`):**
+  - `resources/catalog.json`: Tenfoot's own list of 41 common TV apps in 7 categories. It is data, read
+    by `launcher_core::catalog` (a copy is built in; a newer file in the resources folder replaces it).
+    Streaming sites are website tiles, each with its own browser profile. Game launchers (Steam Big
+    Picture, Playnite full screen, Heroic, RetroArch, Moonlight, the Xbox Store app) and media players
+    (Kodi, Jellyfin Media Player, Plex HTPC, VLC, VacuumTube, BackWhenTV) are found by their usual
+    install paths. Names are text only; no logos ship.
+  - The screen: search with the keyboard choice, categories, and one press to add (`catalog add`). A
+    Windows app that is not installed says "Install first"; Tenfoot installs nothing. "Apps on this PC"
+    lists Start-menu and desktop shortcuts and Store apps; "A website" adds a full-screen site or a web
+    app (PWA) window; "A program or shortcut" adds an `.exe` with options (split like Windows does) or
+    a `.lnk`/`.url`. New apps go in a chosen row.
+  - Daemon: `launcherd/src/library.rs`, and the `AppScan` platform trait with a fake and a Windows
+    version (`platform/windows/apps.rs`: a folder walk plus `Get-StartApps`, read only). New messages
+    `installedApps` and `addApp`/`appAdded`, plus fields added to `catalog`; see `docs/contracts.md`. A
+    new tile never overwrites an app: it gets a free ID (`news-2`).
+  - Tests: `tests/add_app.rs` (the whole flow on the offline link), `library.rs` (the daemon side with
+    a temporary config folder), proptest suites in `catalog.rs` (search, IDs, program options round
+    trip). The screen is in the contract, stress and race tests.
+  - On this PC the Windows scan found the shortcuts and Store apps in about 2 s (read only).
+  - **Needs device test:** the scan on Tiny10 (no Store, maybe no `Get-StartApps`), whether each
+    catalog path matches a real install (Steam, Playnite, Kodi, Jellyfin Media Player `--tv
+    --fullscreen`, RetroArch), the Xbox app's ID, starting a Store app and a `.url` from a tile, and the
+    library with the family's remote at 1.5× text.
 - **Needs device test:** all of it.
 
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)

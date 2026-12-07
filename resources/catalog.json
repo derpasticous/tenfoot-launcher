@@ -1,0 +1,649 @@
+{
+  "schema": 1,
+  "categories": [
+    "Films and TV",
+    "Live TV",
+    "Music and radio",
+    "Games",
+    "Media players",
+    "News",
+    "Family"
+  ],
+  "entries": [
+    {
+      "id": "tubi",
+      "name": "Tubi",
+      "kind": "website",
+      "url": "https://tubitv.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Free films and series with adverts.",
+      "category": "Films and TV",
+      "keywords": [
+        "free",
+        "movies"
+      ]
+    },
+    {
+      "id": "pluto-tv",
+      "name": "Pluto TV",
+      "kind": "website",
+      "url": "https://pluto.tv",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Free live channels and films with adverts.",
+      "category": "Live TV",
+      "keywords": [
+        "free",
+        "channels"
+      ]
+    },
+    {
+      "id": "roku-channel",
+      "name": "The Roku Channel",
+      "kind": "website",
+      "url": "https://therokuchannel.roku.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Free films and live channels.",
+      "category": "Films and TV",
+      "region": "US",
+      "keywords": [
+        "free"
+      ]
+    },
+    {
+      "id": "stremio",
+      "name": "Stremio",
+      "kind": "website",
+      "url": "https://web.stremio.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Films and series from add-ons you choose.",
+      "category": "Films and TV",
+      "keywords": [
+        "movies"
+      ]
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube in the browser",
+      "kind": "website",
+      "url": "https://www.youtube.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "The YouTube website. YouTube for TV works better with the remote.",
+      "category": "Films and TV",
+      "keywords": [
+        "video"
+      ]
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "kind": "website",
+      "url": "https://www.netflix.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Films and series. Needs a subscription.",
+      "category": "Films and TV",
+      "keywords": [
+        "movies"
+      ]
+    },
+    {
+      "id": "disney-plus",
+      "name": "Disney+",
+      "kind": "website",
+      "url": "https://www.disneyplus.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Films and series. Needs a subscription.",
+      "category": "Films and TV",
+      "keywords": [
+        "disney",
+        "movies"
+      ]
+    },
+    {
+      "id": "prime-video",
+      "name": "Prime Video",
+      "kind": "website",
+      "url": "https://www.primevideo.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Films and series. Needs a subscription.",
+      "category": "Films and TV",
+      "keywords": [
+        "amazon",
+        "movies"
+      ]
+    },
+    {
+      "id": "max",
+      "name": "Max",
+      "kind": "website",
+      "url": "https://play.max.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Films and series. Needs a subscription.",
+      "category": "Films and TV",
+      "keywords": [
+        "hbo",
+        "movies"
+      ]
+    },
+    {
+      "id": "crunchyroll",
+      "name": "Crunchyroll",
+      "kind": "website",
+      "url": "https://www.crunchyroll.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Anime series and films.",
+      "category": "Films and TV",
+      "keywords": [
+        "anime"
+      ]
+    },
+    {
+      "id": "plex-web",
+      "name": "Plex in the browser",
+      "kind": "website",
+      "url": "https://app.plex.tv",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Your own films on a Plex server, and free films.",
+      "category": "Films and TV",
+      "keywords": [
+        "server"
+      ]
+    },
+    {
+      "id": "archive-films",
+      "name": "Internet Archive films",
+      "kind": "website",
+      "url": "https://archive.org/details/movies",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Old films and TV that are free to watch.",
+      "category": "Films and TV",
+      "keywords": [
+        "free",
+        "classic",
+        "movies"
+      ]
+    },
+    {
+      "id": "bbc-iplayer",
+      "name": "BBC iPlayer",
+      "kind": "website",
+      "url": "https://www.bbc.co.uk/iplayer",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "BBC programmes, live and on demand.",
+      "category": "Films and TV",
+      "region": "GB",
+      "keywords": [
+        "bbc",
+        "live"
+      ]
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "kind": "website",
+      "url": "https://www.twitch.tv",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Live streams, mostly of games.",
+      "category": "Live TV",
+      "keywords": [
+        "streams",
+        "gaming"
+      ]
+    },
+    {
+      "id": "backwhen-tv-web",
+      "name": "BackWhenTV in the browser",
+      "kind": "website",
+      "url": "https://www.backwhentv.com/tv/",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Free classic TV channels. The arrows change channel.",
+      "category": "Live TV",
+      "keywords": [
+        "classic",
+        "retro",
+        "channels"
+      ]
+    },
+    {
+      "id": "local-now",
+      "name": "Local Now",
+      "kind": "website",
+      "url": "https://localnow.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Free news, weather and classic TV channels.",
+      "category": "Live TV",
+      "region": "US",
+      "keywords": [
+        "free",
+        "classic",
+        "channels"
+      ]
+    },
+    {
+      "id": "plex-live",
+      "name": "Plex live TV",
+      "kind": "website",
+      "url": "https://watch.plex.tv/live-tv",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Free live channels with adverts.",
+      "category": "Live TV",
+      "keywords": [
+        "free",
+        "channels"
+      ]
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "kind": "website",
+      "url": "https://open.spotify.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Music and podcasts.",
+      "category": "Music and radio",
+      "keywords": [
+        "songs",
+        "podcasts"
+      ]
+    },
+    {
+      "id": "youtube-music",
+      "name": "YouTube Music",
+      "kind": "website",
+      "url": "https://music.youtube.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Songs, albums and music videos.",
+      "category": "Music and radio",
+      "keywords": [
+        "songs"
+      ]
+    },
+    {
+      "id": "radio-garden",
+      "name": "Radio Garden",
+      "kind": "website",
+      "url": "https://radio.garden",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Live radio stations from around the world.",
+      "category": "Music and radio",
+      "keywords": [
+        "stations",
+        "world"
+      ]
+    },
+    {
+      "id": "tunein",
+      "name": "TuneIn",
+      "kind": "website",
+      "url": "https://tunein.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Radio stations, sport and podcasts.",
+      "category": "Music and radio",
+      "keywords": [
+        "stations",
+        "podcasts"
+      ]
+    },
+    {
+      "id": "steam-big-picture",
+      "name": "Steam Big Picture",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Steam's games, made for the TV and a controller.",
+      "category": "Games",
+      "paths": [
+        "%ProgramFiles(x86)%\\Steam\\steam.exe",
+        "%ProgramFiles%\\Steam\\steam.exe"
+      ],
+      "args": [
+        "-bigpicture"
+      ],
+      "fullscreen": "off",
+      "keywords": [
+        "steam",
+        "controller"
+      ]
+    },
+    {
+      "id": "playnite",
+      "name": "Playnite (full screen)",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "All your game libraries in one place, made for the TV.",
+      "category": "Games",
+      "paths": [
+        "%LOCALAPPDATA%\\Playnite\\Playnite.FullscreenApp.exe",
+        "%ProgramFiles%\\Playnite\\Playnite.FullscreenApp.exe"
+      ],
+      "fullscreen": "off",
+      "keywords": [
+        "library",
+        "launcher",
+        "controller"
+      ]
+    },
+    {
+      "id": "heroic",
+      "name": "Heroic Games Launcher",
+      "kind": "windowsApp",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Games from the Epic, GOG and Amazon stores.",
+      "category": "Games",
+      "paths": [
+        "%LOCALAPPDATA%\\Programs\\heroic\\Heroic.exe",
+        "%ProgramFiles%\\Heroic\\Heroic.exe"
+      ],
+      "keywords": [
+        "epic",
+        "gog",
+        "launcher"
+      ]
+    },
+    {
+      "id": "xbox-app",
+      "name": "Xbox",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": true,
+      "about": "Xbox games for Windows and Game Pass.",
+      "category": "Games",
+      "storeApp": "Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App",
+      "keywords": [
+        "game pass",
+        "controller"
+      ]
+    },
+    {
+      "id": "retroarch",
+      "name": "RetroArch",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Classic console games, played with a controller.",
+      "category": "Games",
+      "paths": [
+        "%SystemDrive%\\RetroArch-Win64\\retroarch.exe",
+        "%APPDATA%\\RetroArch\\retroarch.exe",
+        "%ProgramFiles%\\RetroArch\\retroarch.exe"
+      ],
+      "args": [
+        "--fullscreen"
+      ],
+      "fullscreen": "off",
+      "keywords": [
+        "emulator",
+        "retro",
+        "classic"
+      ]
+    },
+    {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Play games from a gaming PC in another room.",
+      "category": "Games",
+      "paths": [
+        "%ProgramFiles%\\Moonlight Game Streaming\\Moonlight.exe"
+      ],
+      "keywords": [
+        "streaming",
+        "controller"
+      ]
+    },
+    {
+      "id": "xbox-cloud",
+      "name": "Xbox Cloud Gaming",
+      "kind": "website",
+      "url": "https://www.xbox.com/play",
+      "remoteFriendly": true,
+      "signIn": true,
+      "about": "Game Pass games streamed over the internet. Use a controller.",
+      "category": "Games",
+      "keywords": [
+        "game pass",
+        "cloud"
+      ]
+    },
+    {
+      "id": "geforce-now",
+      "name": "GeForce Now",
+      "kind": "website",
+      "url": "https://play.geforcenow.com",
+      "remoteFriendly": false,
+      "signIn": true,
+      "about": "Your PC games streamed over the internet.",
+      "category": "Games",
+      "keywords": [
+        "cloud",
+        "nvidia"
+      ]
+    },
+    {
+      "id": "kodi",
+      "name": "Kodi",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Films, music and photos from this PC or your network, made for the remote.",
+      "category": "Media players",
+      "paths": [
+        "%ProgramFiles%\\Kodi\\kodi.exe",
+        "%ProgramFiles(x86)%\\Kodi\\kodi.exe"
+      ],
+      "keywords": [
+        "media centre",
+        "media center"
+      ]
+    },
+    {
+      "id": "jellyfin-player",
+      "name": "Jellyfin Media Player",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": true,
+      "about": "Your own films and series from a Jellyfin server, made for the TV.",
+      "category": "Media players",
+      "paths": [
+        "%ProgramFiles%\\Jellyfin\\Jellyfin Media Player\\JellyfinMediaPlayer.exe",
+        "%LOCALAPPDATA%\\Programs\\Jellyfin Media Player\\JellyfinMediaPlayer.exe"
+      ],
+      "args": [
+        "--tv",
+        "--fullscreen"
+      ],
+      "keywords": [
+        "server"
+      ]
+    },
+    {
+      "id": "plex-htpc",
+      "name": "Plex HTPC",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": true,
+      "about": "Plex made for the TV and the remote.",
+      "category": "Media players",
+      "paths": [
+        "%ProgramFiles%\\Plex\\Plex HTPC\\Plex HTPC.exe"
+      ],
+      "keywords": [
+        "server"
+      ]
+    },
+    {
+      "id": "vlc",
+      "name": "VLC media player",
+      "kind": "windowsApp",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Plays nearly any video or music file.",
+      "category": "Media players",
+      "paths": [
+        "%ProgramFiles%\\VideoLAN\\VLC\\vlc.exe",
+        "%ProgramFiles(x86)%\\VideoLAN\\VLC\\vlc.exe"
+      ],
+      "keywords": [
+        "video",
+        "files"
+      ]
+    },
+    {
+      "id": "youtube-tv-app",
+      "name": "YouTube for TV",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "YouTube made for the remote, without adverts (the VacuumTube app).",
+      "category": "Media players",
+      "github": {
+        "repo": "shy1132/VacuumTube",
+        "assetPattern": "*-Setup.exe"
+      },
+      "checks": [
+        "sha256"
+      ],
+      "paths": [
+        "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe"
+      ],
+      "args": [
+        "--fullscreen"
+      ],
+      "keywords": [
+        "vacuumtube",
+        "video"
+      ]
+    },
+    {
+      "id": "backwhen-tv",
+      "name": "BackWhenTV",
+      "kind": "windowsApp",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Free classic TV channels, like cable in the nineties.",
+      "category": "Live TV",
+      "github": {
+        "repo": "michaelrobgrove/backwhentv",
+        "assetPattern": "BackWhenTV-Setup-*.exe"
+      },
+      "checks": [
+        "sha256"
+      ],
+      "paths": [
+        "%LOCALAPPDATA%\\Programs\\backwhentv-windows\\BackWhenTV.exe"
+      ],
+      "keywords": [
+        "classic",
+        "retro",
+        "channels"
+      ]
+    },
+    {
+      "id": "bbc-news",
+      "name": "BBC News",
+      "kind": "website",
+      "url": "https://www.bbc.com/news",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "News from around the world.",
+      "category": "News",
+      "keywords": [
+        "headlines"
+      ]
+    },
+    {
+      "id": "ap-news",
+      "name": "AP News",
+      "kind": "website",
+      "url": "https://apnews.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "News from the Associated Press.",
+      "category": "News",
+      "keywords": [
+        "headlines"
+      ]
+    },
+    {
+      "id": "al-jazeera-live",
+      "name": "Al Jazeera English live",
+      "kind": "website",
+      "url": "https://www.aljazeera.com/live",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "A live news channel.",
+      "category": "News",
+      "keywords": [
+        "live",
+        "headlines"
+      ]
+    },
+    {
+      "id": "pbs-kids",
+      "name": "PBS KIDS",
+      "kind": "website",
+      "url": "https://pbskids.org/video",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Free shows for young children.",
+      "category": "Family",
+      "region": "US",
+      "keywords": [
+        "children",
+        "kids",
+        "cartoons"
+      ]
+    },
+    {
+      "id": "youtube-kids",
+      "name": "YouTube Kids",
+      "kind": "website",
+      "url": "https://www.youtubekids.com",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Videos picked for children.",
+      "category": "Family",
+      "keywords": [
+        "children",
+        "cartoons"
+      ]
+    },
+    {
+      "id": "archive-cartoons",
+      "name": "Classic cartoons",
+      "kind": "website",
+      "url": "https://archive.org/details/animationandcartoons",
+      "remoteFriendly": false,
+      "signIn": false,
+      "about": "Old cartoons that are free to watch, from the Internet Archive.",
+      "category": "Family",
+      "keywords": [
+        "children",
+        "free"
+      ]
+    }
+  ]
+}
