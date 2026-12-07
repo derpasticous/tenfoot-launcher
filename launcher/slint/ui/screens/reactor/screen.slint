@@ -227,7 +227,8 @@ export component ReactorScreen inherits Rectangle {
 
     // The glow behind the orb, and the orb. It leans towards the apps while
     // one has the focus, and settles back with the menu (still in Lite mode).
-    Image {
+    // The glow can be turned off (Themes: "Glow behind the orb").
+    if MenuShellState.reactor-glow: Image {
         x: ReactorTokens.orb-left + (root.orb-size - self.width) / 2;
         y: root.line-y - self.height / 2;
         width: ReactorTokens.halo-size;

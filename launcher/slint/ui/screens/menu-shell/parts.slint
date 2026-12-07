@@ -41,6 +41,10 @@ export global MenuShellState {
     in property <string> slot-under: "date";
     in property <string> slot-chips: "network";
     in property <string> slot-side: "weather";
+    // Each shell's own settings (shell.json `options`, chosen in Themes).
+    in property <bool> reactor-glow: true;
+    in property <bool> meadow-hills: true;
+    in property <bool> marquee-app-light: true;
 }
 
 // One line of text in a line box, the glyphs centred in it.

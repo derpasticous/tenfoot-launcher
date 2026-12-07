@@ -45,6 +45,8 @@ export global LivingRoomState {
     in property <string> slot-under: "date";
     in property <string> slot-chips: "network";
     in property <string> slot-side: "weather";
+    // The shell's own setting "Row names" (shell.json `options`, chosen in Themes).
+    in property <bool> row-names: true;
 }
 
 // One line of text in a CSS line box (line-height times the font size), the
@@ -603,8 +605,9 @@ component Dock inherits Rectangle {
     property <PartStyle> css: PackStyle.dock;
     property <PartStyle> tcss: PackStyle.dock-title;
     property <length> pad-side: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
-    property <length> title-h: title.preferred-height;
-    property <length> tiles-top: Tokens.hairline + LivingRoomTokens.dock-pad-top + title-h + Tokens.space-m;
+    // Row names hidden (the shell's setting): the tiles move up into their place.
+    property <length> title-h: LivingRoomState.row-names ? title.preferred-height + Tokens.space-m : 0;
+    property <length> tiles-top: Tokens.hairline + LivingRoomTokens.dock-pad-top + title-h;
     property <length> pitch: tile-w + LivingRoomTokens.tile-gap;
     property <length> view-w: self.width - 2 * pad-side - 2 * Tokens.hairline;
     property <length> strip-w: strip.preferred-width;
@@ -655,6 +658,7 @@ component Dock inherits Rectangle {
     title := LineText {
         x: pad-side;
         y: Tokens.hairline + LivingRoomTokens.dock-pad-top;
+        visible: LivingRoomState.row-names;
         text: row-data.title;
         font-family: tcss.font-family != "" ? tcss.font-family : Tokens.font-display;
         font-size: tcss.font-size > 0 ? tcss.font-size * Tokens.rem * Tokens.text-scale : Tokens.font-size-title * LivingRoomTokens.title-scale;

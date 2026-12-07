@@ -52,6 +52,8 @@ struct ShellFile {
     name: String,
     #[serde(default)]
     tokens: Vec<String>,
+    #[serde(default)]
+    options: Vec<ShellOption>,
 }
 
 /// A built-in shell, as `shell.json` describes it.
@@ -60,11 +62,83 @@ pub struct ShellInfo {
     pub id: String,
     pub name: String,
     pub tokens: Vec<String>,
+    /// What people may change about this shell besides its colours (Themes),
+    /// stored per shell in config.json `shellOptions`.
+    pub options: Vec<ShellOption>,
+}
+
+/// One setting a shell offers (`shell.json` `options`): one of a few values.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ShellOption {
+    pub id: String,
+    /// The setting in plain words ("Glow behind the orb").
+    pub name: String,
+    /// One line on what it does.
+    #[serde(default)]
+    pub hint: String,
+    /// `[value, label]`; the first is the default.
+    pub choices: Vec<(String, String)>,
+}
+
+impl ShellOption {
+    pub fn default_value(&self) -> &str {
+        self.choices.first().map_or("", |(v, _)| v.as_str())
+    }
+
+    pub fn allows(&self, value: &str) -> bool {
+        self.choices.iter().any(|(v, _)| v == value)
+    }
+}
+
+impl ShellInfo {
+    pub fn option(&self, id: &str) -> Option<&ShellOption> {
+        self.options.iter().find(|o| o.id == id)
+    }
+
+    /// The value of every option: what is stored where it is allowed, else the default.
+    pub fn resolve_options(&self, stored: Option<&BTreeMap<String, String>>) -> BTreeMap<String, String> {
+        self.options
+            .iter()
+            .map(|o| {
+                let value = stored.and_then(|s| s.get(&o.id)).filter(|v| o.allows(v));
+                (o.id.clone(), value.map_or_else(|| o.default_value().to_string(), Clone::clone))
+            })
+            .collect()
+    }
+
+    /// Checks options from outside (a theme code): every id and value must be
+    /// the shell's. Values equal to the default are dropped.
+    pub fn check_options(&self, options: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, Vec<String>> {
+        let mut problems = Vec::new();
+        let mut kept = BTreeMap::new();
+        for (id, value) in options {
+            match self.option(id) {
+                None => problems.push(format!("{} has no setting called \"{}\"", self.name, short(id))),
+                Some(o) if !o.allows(value) => {
+                    problems.push(format!("\"{}\" is not a choice for {}", short(value), o.name.to_lowercase()));
+                }
+                Some(o) if value == o.default_value() => {}
+                Some(_) => {
+                    kept.insert(id.clone(), value.clone());
+                }
+            }
+        }
+        if problems.is_empty() { Ok(kept) } else { Err(problems) }
+    }
+}
+
+/// A value from outside, cut short for a message.
+fn short(text: &str) -> String {
+    let mut s: String = text.chars().filter(|c| !c.is_control()).take(24).collect();
+    if text.chars().count() > 24 {
+        s.push('…');
+    }
+    s
 }
 
 fn parse(b: &Builtin) -> Option<ShellInfo> {
     let f: ShellFile = serde_json::from_str(b.shell_json).ok()?;
-    Some(ShellInfo { id: f.id, name: f.name, tokens: f.tokens })
+    Some(ShellInfo { id: f.id, name: f.name, tokens: f.tokens, options: f.options })
 }
 
 /// Every built-in shell, in the order of the UI registry.
@@ -176,6 +250,36 @@ mod tests {
             let skin = default_skin(&shell.id).expect("a valid skin");
             assert_eq!(skin.contrast_warnings(), Vec::<String>::new(), "{}", shell.id);
         }
+    }
+
+    #[test]
+    fn shell_options_are_well_formed() {
+        for shell in shells() {
+            let mut seen = std::collections::HashSet::new();
+            for o in &shell.options {
+                assert!(crate::config::shell_option_id_ok(&o.id), "{}: {}", shell.id, o.id);
+                assert!(seen.insert(o.id.clone()), "{}: {} twice", shell.id, o.id);
+                assert!(o.choices.len() >= 2, "{}: {} needs two choices", shell.id, o.id);
+                for (v, label) in &o.choices {
+                    assert!(crate::config::shell_option_id_ok(v) && !label.is_empty(), "{}: {v}", shell.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn options_resolve_to_defaults_and_refuse_strangers() {
+        let reactor = find_shell("reactor").unwrap();
+        let glow = reactor.option("glow").expect("Reactor offers the glow");
+        assert_eq!(reactor.resolve_options(None)["glow"], glow.default_value());
+        let stored = BTreeMap::from([("glow".to_string(), "off".to_string()), ("x".into(), "y".into())]);
+        assert_eq!(reactor.resolve_options(Some(&stored))["glow"], "off");
+        let bad = BTreeMap::from([("glow".to_string(), "purple".to_string())]);
+        assert_eq!(reactor.resolve_options(Some(&bad))["glow"], glow.default_value());
+        assert!(reactor.check_options(&bad).is_err());
+        assert!(reactor.check_options(&stored).is_err());
+        let default = BTreeMap::from([("glow".to_string(), glow.default_value().to_string())]);
+        assert_eq!(reactor.check_options(&default), Ok(BTreeMap::new()));
     }
 
     #[test]

@@ -4,8 +4,10 @@
 //! `jellyfin.rs` and `input/`; this file decides what runs on a background
 //! thread and what the UI is told afterwards.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use launcher_core::config::clean_shell_options;
 use launcher_core::config::{ConfigPaths, HomeWidgets, OnScreenKeyboard, clean_home_widgets, snap_text_scale};
 use launcher_core::icons::requests::{self as icon_requests, Context as IconContext, IconsRequest};
 use launcher_core::icons::{BundledSet, Fetched, Fetcher, HttpFetcher, IconSources};
@@ -106,8 +108,28 @@ impl<D: Desktop> Daemon<D> {
     pub(super) fn theme(&mut self, request: ThemeRequest) {
         let paths = self.opts.paths.clone();
         // A new shell is `activeShell` in config.json: tell the UI that too.
-        let shell_changed = matches!(request, ThemeRequest::Shell { .. });
+        let shell_changed = matches!(request, ThemeRequest::Shell { .. } | ThemeRequest::ResetShell { .. });
+        let reset_shell = matches!(request, ThemeRequest::ResetShell { .. });
         let result = match request {
+            ThemeRequest::ResetShell { shell } => theme::reset_shell(&paths, &shell).map(|_| None),
+            ThemeRequest::ImportFile { file } => {
+                theme::import_code_file(&paths, &file).map(|(_, message)| Some(message))
+            }
+            ThemeRequest::ExportFile => {
+                match theme::export_code_file(&paths) {
+                    Ok((code, file)) => {
+                        self.send(DaemonMessage::ThemeCode { code });
+                        let files = self.code_files_message(Some(file));
+                        self.send(files);
+                    }
+                    Err(message) => self.send(DaemonMessage::ThemeError { message }),
+                }
+                return;
+            }
+            ThemeRequest::CodeFiles => {
+                let files = self.code_files_message(None);
+                return self.send(files);
+            }
             ThemeRequest::Set { skin } => theme::set_active_skin(&paths, &skin).map(|_| None),
             ThemeRequest::Reset => theme::reset_skin(&paths).map(|_| None),
             ThemeRequest::Save { skin } => {
@@ -132,6 +154,13 @@ impl<D: Desktop> Daemon<D> {
                 self.config_changed(ConfigFile::Skin);
                 let skin = self.skin_message();
                 self.send(skin);
+                // Saving, importing and resetting change what each shell comes back with.
+                let shells = self.shell_settings_message();
+                self.send(shells);
+                if reset_shell {
+                    let settings = self.ui_settings_message();
+                    self.send(settings);
+                }
                 if let Some(message) = note {
                     self.send(DaemonMessage::Notice { message });
                 }
@@ -179,6 +208,47 @@ impl<D: Desktop> Daemon<D> {
         DaemonMessage::UiSettings {
             on_screen_keyboard: self.config.on_screen_keyboard,
             home_widgets: self.config.home_widgets.clone(),
+        }
+    }
+
+    /// One shell's own settings (added on slint-rebuild): only the options its
+    /// `shell.json` offers, with allowed values, are kept; defaults are not stored.
+    pub(super) fn shell_settings(&mut self, shell: &str, options: &BTreeMap<String, String>) {
+        match theme::find_shell(shell) {
+            Some(info) => {
+                let all = info.resolve_options(Some(options));
+                let kept = info.check_options(&all).unwrap_or_default();
+                let mut stored = std::mem::take(&mut self.config.shell_options);
+                stored.insert(info.id, kept);
+                self.config.shell_options = clean_shell_options(stored);
+                self.save_config_and_tell();
+            }
+            None => self.log(format!("shellSettings: there is no shell called {shell:?}")),
+        }
+        let message = self.shell_settings_message();
+        self.send(message);
+    }
+
+    /// Every shell's settings, and the saved skin each one comes back with.
+    pub(super) fn shell_settings_message(&self) -> DaemonMessage {
+        let skins = self
+            .config
+            .shell_skins
+            .iter()
+            .filter_map(|(shell, name)| {
+                let skin = theme::load_saved_skin(&self.opts.paths, name).ok()?;
+                (skin.shell == *shell).then(|| (shell.clone(), skin))
+            })
+            .collect();
+        DaemonMessage::ShellSettings { options: self.config.shell_options.clone(), skins }
+    }
+
+    fn code_files_message(&self, saved: Option<String>) -> DaemonMessage {
+        let paths = &self.opts.paths;
+        DaemonMessage::ThemeCodeFiles {
+            folder: theme::codes_dir(paths).display().to_string(),
+            files: theme::code_files(paths),
+            saved,
         }
     }
 

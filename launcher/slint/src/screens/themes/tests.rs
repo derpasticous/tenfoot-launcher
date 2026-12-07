@@ -112,7 +112,7 @@ fn themes_screen() {
         // Theme codes: show mine, then use one, then a damaged one.
         choose(&app, "themes-export");
         let code = app.borrow().ui().global::<ThemesState>().get_code().to_string();
-        assert!(code.starts_with("TVL1-"), "{code}");
+        assert!(code.starts_with("TVL2-"), "{code}");
         app.borrow().ui().global::<ThemesState>().set_pasted(code.as_str().into());
         choose(&app, "themes-import");
         let said = app.borrow().ui().global::<ThemesState>().get_share_status().to_string();

@@ -42,6 +42,15 @@ export struct RoleRow {
     items: [RoleItem],
 }
 
+// One of the look's own settings (its shell.json `options`).
+export struct ShellOptionRow {
+    id: string,
+    name: string,
+    hint: string,
+    value: string,
+    choices: [ChoiceData],
+}
+
 export global ThemesState {
     in property <[ShellCard]> shells;
     in property <[RoleRow]> role-rows;
@@ -81,6 +90,18 @@ export global ThemesState {
     // Settings tile) and Big and Clear's line.
     in property <[RowData]> pv-rows;
     in property <[TileData]> pv-line;
+    // The look in use, by name, and its own settings (they apply at once).
+    in property <string> shell-name;
+    in property <[ShellOptionRow]> options;
+    in property <string> options-status;
+    // Theme code files: the folder (as people see it) and its files, newest first.
+    in property <string> codes-folder;
+    in property <[string]> code-files;
+    in property <string> files-status;
+    in property <bool> files-warning;
+    // The line under the export buttons (the code shown, saved, or why not).
+    in property <string> export-status;
+    in property <bool> export-warning;
 }
 
 // The tick on a chosen button: a white border and a tick, so a choice never
@@ -344,6 +365,8 @@ export component ThemesScreen inherits ScreenFrame {
     title: "";
     // The controls column's width (from the frame, not the layout: no loop).
     property <length> controls-w: root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
+    // Look cards a row.
+    property <int> card-columns: max(1, floor((root.controls-w + ThemesTokens.row-gap) / (ThemesTokens.card-width + ThemesTokens.row-gap)));
 
     // Paste and Copy use the text boxes' own clipboard functions; Rust asks
     // for them by bumping a number.
@@ -419,13 +442,47 @@ export component ThemesScreen inherits ScreenFrame {
                 text: "Look";
             }
 
+            // As many cards a row as the column holds, so they never run
+            // under the preview.
             HorizontalLayout {
-                spacing: ThemesTokens.row-gap;
                 alignment: start;
-                for s in ThemesState.shells: LookCard {
-                    fid: "themes-shell-" + s.id;
-                    card: s;
+                GridLayout {
+                    spacing: ThemesTokens.row-gap;
+                    for s[i] in ThemesState.shells: LookCard {
+                        row: floor(i / root.card-columns);
+                        col: mod(i, root.card-columns);
+                        fid: "themes-shell-" + s.id;
+                        card: s;
+                    }
                 }
+            }
+
+            Label {
+                text: "Each look keeps its own colours, settings and widgets. Switch back, and they come back.";
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+
+            // ----- The look's own settings -----
+            if ThemesState.options.length > 0: Rectangle {
+                height: ThemesTokens.heading-top - ThemesTokens.row-gap;
+            }
+
+            if ThemesState.options.length > 0: SectionHeader {
+                text: ThemesState.shell-name + " settings";
+            }
+
+            for o in ThemesState.options: ChoiceRow {
+                text: o.name;
+                hint: o.hint;
+                fid-prefix: "themes-opt-" + o.id;
+                choices: o.choices;
+                value: o.value;
+                stack: Tokens.large-text;
+            }
+
+            if ThemesState.options.length > 0: Status {
+                text: ThemesState.options-status;
             }
 
             // ----- Colours -----
@@ -577,9 +634,11 @@ export component ThemesScreen inherits ScreenFrame {
 
             HorizontalLayout {
                 alignment: start;
+                // The look in use goes back to how it comes: colours,
+                // settings and widgets (the daemon's `theme resetShell`).
                 ThemeButton {
                     fid: "themes-reset";
-                    text: "Reset to the look's own colours";
+                    text: "Reset " + ThemesState.shell-name + " to how it comes";
                     fixed-width: Tokens.large-text ? root.controls-w : 0;
                 }
             }
@@ -595,15 +654,52 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             SectionHeader {
-                text: "Share a theme";
+                text: "Share this look";
+            }
+
+            Label {
+                text: "A theme code carries this look's colours and settings, never pictures. Type it on another TV, or save it to a file.";
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
             }
 
             HorizontalLayout {
-                spacing: ThemesTokens.row-gap;
                 alignment: start;
                 ThemeButton {
                     fid: "themes-export";
                     text: "Show my theme code";
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-export-file";
+                    text: "Save my theme code to a file";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            Status {
+                text: ThemesState.export-status;
+                warning: ThemesState.export-warning;
+            }
+
+            // The code, then Copy under it: OK on Show moves the focus to
+            // Copy, which brings the code into view.
+            if ThemesState.code != "": Rectangle {
+                border-radius: Tokens.radius-card;
+                background: Tokens.color-surface-strong;
+                VerticalLayout {
+                    padding: Tokens.space-m;
+                    // All of it, so it can be typed on another TV.
+                    Text {
+                        text: ThemesState.code;
+                        wrap: char-wrap;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text;
+                    }
                 }
             }
 
@@ -612,24 +708,6 @@ export component ThemesScreen inherits ScreenFrame {
                 ThemeButton {
                     fid: "themes-copy";
                     text: "Copy the code";
-                }
-            }
-
-            if ThemesState.code != "": Rectangle {
-                border-radius: Tokens.radius-card;
-                background: Tokens.color-surface-strong;
-                VerticalLayout {
-                    padding: Tokens.space-m;
-                    // The whole code is copied; the box shows its start.
-                    Text {
-                        text: ThemesState.code;
-                        wrap: char-wrap;
-                        max-lines: ThemesTokens.code-lines;
-                        overflow: elide;
-                        font-family: Tokens.font-body;
-                        font-size: Tokens.font-size-body;
-                        color: Tokens.color-text;
-                    }
                 }
             }
 
@@ -655,7 +733,7 @@ export component ThemesScreen inherits ScreenFrame {
                 fid: "themes-code-input";
                 name: "Theme code from someone else";
                 value: ThemesState.pasted;
-                placeholder: "TVL1-...";
+                placeholder: "TVL2-...";
                 max-lines: ThemesTokens.code-lines;
             }
 
@@ -664,6 +742,12 @@ export component ThemesScreen inherits ScreenFrame {
                 visible: false;
                 height: 0;
                 text <=> ThemesState.pasted;
+            }
+
+            // Above the buttons, so it shows while one of them has the focus.
+            Status {
+                text: ThemesState.share-status;
+                warning: ThemesState.share-warning;
             }
 
             HorizontalLayout {
@@ -680,9 +764,55 @@ export component ThemesScreen inherits ScreenFrame {
                 }
             }
 
+            // ----- Code files: long codes without typing -----
+            Rectangle {
+                height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
+            }
+
+            SectionHeader {
+                text: "Theme code files";
+            }
+
+            Label {
+                text: "Put a theme code file (.txt) in this folder, or save one there from another TV:";
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+
+            Label {
+                text: ThemesState.codes-folder;
+                wrap: char-wrap;
+                font-size: Tokens.font-size-body;
+                font-weight: Tokens.font-weight-strong;
+            }
+
+            // Above the files, so it shows while one of them has the focus.
             Status {
-                text: ThemesState.share-status;
-                warning: ThemesState.share-warning;
+                text: ThemesState.files-status;
+                warning: ThemesState.files-warning;
+            }
+
+            if ThemesState.code-files.length == 0: Label {
+                text: "There are no theme code files there yet.";
+                font-size: Tokens.font-size-body;
+            }
+
+            for f[i] in ThemesState.code-files: HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-file-" + i;
+                    text: "Use " + f;
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-files-again";
+                    text: "Look in the folder again";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
             }
         }
 

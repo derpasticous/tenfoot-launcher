@@ -145,14 +145,15 @@ export component MarqueeScreen inherits Rectangle {
         background: MarqueeTokens.stage.with-alpha(MarqueeTokens.wallpaper-dim);
     }
 
-    // The stage lit in the focused app's colour, its picture large and faint.
+    // The stage lit in the focused app's colour (or the accent: Themes,
+    // "Stage light"), its picture large and faint.
     Image {
         x: parent.width - self.width / 2 - MarqueeTokens.edge;
         y: root.line-y - self.height / 2;
         width: MarqueeTokens.spot-size;
         height: self.width;
         source: @image-url("spot.png");
-        colorize: root.feature.face.brighter(MarqueeTokens.spot-lift);
+        colorize: (MenuShellState.marquee-app-light ? root.feature.face : Tokens.color-accent).brighter(MarqueeTokens.spot-lift);
         opacity: MarqueeTokens.spot-opacity;
     }
 

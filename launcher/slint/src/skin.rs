@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use launcher_core::skin::{HexColor, SkinV1, WallpaperRef};
-use launcher_core::theme::{code, safe_skin, validate_skin};
+use launcher_core::theme::{safe_skin, share, validate_skin};
 use slint::{Color, ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::{AppWindow, FocusStyle, PackStyle, Tokens, style};
@@ -33,11 +33,11 @@ impl Look {
     }
 }
 
-/// Reads a `skin.json` or a `TVL1-` theme code file.
+/// Reads a `skin.json` or a theme code file (`TVL1-`, `TVL2-`).
 pub fn load(path: &Path) -> Result<Look, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let skin: SkinV1 = if text.trim_start().starts_with("TVL1-") {
-        code::decode(text.trim()).map_err(|e| e.message())?.skin
+    let skin: SkinV1 = if text.trim_start().get(..3).is_some_and(|p| p.eq_ignore_ascii_case("TVL")) {
+        share::read_code(text.trim()).map_err(|e| e.message())?.look.skin
     } else {
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
     };

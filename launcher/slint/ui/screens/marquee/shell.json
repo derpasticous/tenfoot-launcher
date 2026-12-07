@@ -1,5 +1,13 @@
 {
   "id": "marquee",
   "name": "Marquee",
-  "tokens": []
+  "tokens": [],
+  "options": [
+    {
+      "id": "light",
+      "name": "Stage light",
+      "hint": "The colour that lights the stage behind your apps.",
+      "choices": [["app", "The app's colour"], ["accent", "Your accent colour"]]
+    }
+  ]
 }

@@ -95,7 +95,7 @@ struct Place {
     text_scale: f64,
 }
 
-const PLACES: [Place; 10] = [
+const PLACES: [Place; 11] = [
     Place { name: "living room, sample rows", rows: 0, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, forty apps", rows: 2, shell: "living-room", screen: None, text_scale: 1.0 },
     Place { name: "living room, long names", rows: 3, shell: "living-room", screen: None, text_scale: 1.5 },
@@ -112,6 +112,13 @@ const PLACES: [Place; 10] = [
     },
     Place { name: "app library, 1.5x", rows: 0, shell: "living-room", screen: Some(("add-app", "")), text_scale: 1.5 },
     Place { name: "buttons, 1.5x", rows: 0, shell: "living-room", screen: Some(("buttons", "")), text_scale: 1.5 },
+    Place {
+        name: "themes share, 2x",
+        rows: 0,
+        shell: "living-room",
+        screen: Some(("themes", "share")),
+        text_scale: 2.0,
+    },
 ];
 
 const ARROWS: [Key; 6] = [Key::UpArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow, Key::PageUp, Key::PageDown];
@@ -261,7 +268,7 @@ const KNOWN_HELD_DIFFERENCES: [(&str, Key); 0] = [];
 fn a_held_key_repeats_like_single_presses() {
     let mut failures = Vec::new();
     // The home shells (the last place is Settings).
-    for place in PLACES.iter().take(PLACES.len() - 1) {
+    for place in PLACES.iter().take(PLACES.len() - 2) {
         for (key, repeats) in [(Key::RightArrow, 30), (Key::DownArrow, 8)] {
             let slow = rig_at(place);
             for _ in 0..repeats {

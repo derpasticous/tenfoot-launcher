@@ -125,6 +125,11 @@ impl MenuShell {
         state.set_slot_under(layout.in_slot("under").into());
         state.set_slot_chips(layout.in_slot("chips").into());
         state.set_slot_side(layout.in_slot("side").into());
+        // Each shell's own settings (shell.json `options`, chosen in Themes).
+        let shared = &ctx.shared;
+        state.set_reactor_glow(shared.shell_option("reactor", "glow") != "off");
+        state.set_meadow_hills(shared.shell_option("meadow", "hills") != "off");
+        state.set_marquee_app_light(shared.shell_option("marquee", "light") != "accent");
         // The rows may have shrunk: keep the row on show among them.
         let last = self.rows.len().saturating_sub(1) as i32;
         if state.get_active_row() > last {

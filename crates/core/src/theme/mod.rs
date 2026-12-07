@@ -1,7 +1,10 @@
 //! Theme codes, theme packs, the automatic accent and safe theme mode
 //! (plan §4.8, brief §4; docs/contracts.md §2).
 //!
-//! - [`code`]: `TVL1-…` theme codes ([`code::encode`], [`code::decode`]).
+//! - [`share`]: `TVL2-…` codes for one shell's look ([`share::encode_look`],
+//!   [`share::read_code`], which also reads `TVL1-`), checked and made readable.
+//! - [`code`]: the older `TVL1-…` theme codes ([`code::encode`], [`code::decode`]).
+//! - [`contrast`]: raising colours to the contrast floor.
 //! - [`pack`]: theme pack zip files, checked before anything is written.
 //! - [`css`]: the safety rules for a pack's style sheet.
 //! - [`accent`]: the accent colour picked from a wallpaper.
@@ -13,8 +16,10 @@
 
 pub mod accent;
 pub mod code;
+pub mod contrast;
 pub mod css;
 pub mod pack;
+pub mod share;
 pub mod shells;
 
 use std::path::{Path, PathBuf};
@@ -22,7 +27,9 @@ use std::path::{Path, PathBuf};
 use crate::config::{ConfigPaths, read_json, write_json};
 use crate::skin::{SkinV1, WallpaperRef};
 
-pub use shells::{DEFAULT_SHELL, default_skin, find_shell, is_shell, safe_skin, shells, validate_skin};
+pub use shells::{
+    DEFAULT_SHELL, ShellInfo, ShellOption, default_skin, find_shell, is_shell, safe_skin, shells, validate_skin,
+};
 
 /// `config.json`'s `activeSkin` value that means "the shell's own skin".
 pub const DEFAULT_SKIN: &str = "default";
@@ -118,18 +125,30 @@ pub fn save_skin(paths: &ConfigPaths, skin: &SkinV1) -> Result<String, String> {
     Err("There are too many saved themes with this name.".into())
 }
 
+fn load_config(paths: &ConfigPaths) -> Result<crate::config::Config, String> {
+    paths.load_config().map_err(|e| format!("The settings file cannot be read ({e})."))
+}
+
+fn save_config(paths: &ConfigPaths, config: &crate::config::Config) -> Result<(), String> {
+    paths.save_config(config).map_err(|e| format!("The settings could not be saved ({e})."))
+}
+
 /// Makes a saved skin (or `default`) the active one; its shell becomes the
-/// active shell. Returns a plain sentence for the person.
+/// active shell, and remembers it as that shell's look (`shellSkins`).
+/// Returns a plain sentence for the person.
 pub fn set_active_skin(paths: &ConfigPaths, name: &str) -> Result<String, String> {
-    let mut config = paths.load_config().map_err(|e| format!("The settings file cannot be read ({e})."))?;
+    let mut config = load_config(paths)?;
     if name == DEFAULT_SKIN {
         config.active_skin = DEFAULT_SKIN.into();
+        let shell = config.active_shell.clone();
+        config.shell_skins.remove(&shell);
     } else {
         let skin = load_saved_skin(paths, name).map_err(|e| capitalise(&e))?;
+        config.shell_skins.insert(skin.shell.clone(), name.into());
         config.active_shell = skin.shell;
         config.active_skin = name.into();
     }
-    paths.save_config(&config).map_err(|e| format!("The settings could not be saved ({e})."))?;
+    save_config(paths, &config)?;
     Ok(format!("The theme is now \"{name}\"."))
 }
 
@@ -139,34 +158,72 @@ pub fn reset_skin(paths: &ConfigPaths) -> Result<String, String> {
     Ok("The theme is back to the look's own colours.".into())
 }
 
-/// Switches the shell; the skin goes back to that shell's own (skins belong to one shell).
-pub fn set_shell(paths: &ConfigPaths, shell: &str) -> Result<String, String> {
-    let Some(info) = find_shell(shell) else {
+fn shell_info(shell: &str) -> Result<ShellInfo, String> {
+    find_shell(shell).ok_or_else(|| {
         let names: Vec<String> = shells().into_iter().map(|s| s.id).collect();
-        return Err(format!("There is no look called \"{shell}\". Choose one of: {}.", names.join(", ")));
+        format!("There is no look called \"{shell}\". Choose one of: {}.", names.join(", "))
+    })
+}
+
+/// Switches the shell. The shell's own last look comes back: the skin it
+/// used last (`shellSkins`), or its own skin. Its settings and widgets are
+/// kept by shell anyway (`shellOptions`, `homeWidgets`).
+pub fn set_shell(paths: &ConfigPaths, shell: &str) -> Result<String, String> {
+    let info = shell_info(shell)?;
+    let mut config = load_config(paths)?;
+    config.active_skin = match config.shell_skins.get(&info.id) {
+        Some(name) if load_saved_skin(paths, name).is_ok_and(|s| s.shell == info.id) => name.clone(),
+        _ => DEFAULT_SKIN.into(),
     };
-    let mut config = paths.load_config().map_err(|e| format!("The settings file cannot be read ({e})."))?;
     config.active_shell = info.id;
-    config.active_skin = DEFAULT_SKIN.into();
-    paths.save_config(&config).map_err(|e| format!("The settings could not be saved ({e})."))?;
+    save_config(paths, &config)?;
     Ok(format!("The look is now \"{}\".", info.name))
 }
 
-/// Imports a theme code: saves its skin and makes it active. Returns the
-/// saved name and a sentence for the person.
+/// "Reset to the shell's own look": its colours, settings and widgets go back
+/// to how the shell comes. Saved skin files are kept.
+pub fn reset_shell(paths: &ConfigPaths, shell: &str) -> Result<String, String> {
+    let info = shell_info(shell)?;
+    let mut config = load_config(paths)?;
+    config.shell_skins.remove(&info.id);
+    config.shell_options.remove(&info.id);
+    config.home_widgets.remove(&info.id);
+    if config.active_shell == info.id {
+        config.active_skin = DEFAULT_SKIN.into();
+    }
+    save_config(paths, &config)?;
+    Ok(format!("{} is back to how it comes.", info.name))
+}
+
+/// Imports a theme code (`TVL1-` or `TVL2-`): saves its skin, makes it
+/// active and stores the shell's settings it carries. Returns the saved name
+/// and a sentence for the person, which says what Tenfoot corrected.
 pub fn import_code(paths: &ConfigPaths, text: &str) -> Result<(String, String), String> {
-    let payload = code::decode(text).map_err(|e| e.message())?;
-    let name = save_skin(paths, &payload.skin)?;
+    let read = share::read_code(text).map_err(|e| e.message())?;
+    let look = read.look;
+    let name = save_skin(paths, &look.skin)?;
     set_active_skin(paths, &name)?;
-    let mut message = format!("The theme \"{}\" is now in use.", payload.skin.name);
-    if let Some(WallpaperRef::Pack(_)) = payload.skin.wallpaper.parse_ref() {
-        let installed = payload
+    let mut config = load_config(paths)?;
+    if look.options.is_empty() {
+        config.shell_options.remove(&look.skin.shell);
+    } else {
+        config.shell_options.insert(look.skin.shell.clone(), look.options.clone());
+    }
+    save_config(paths, &config)?;
+
+    let mut message = format!("The theme \"{}\" is now in use.", look.skin.name);
+    for note in &read.notes {
+        message.push(' ');
+        message.push_str(note);
+    }
+    if let Some(WallpaperRef::Pack(_)) = look.skin.wallpaper.parse_ref() {
+        let installed = look
             .pack_hint
             .as_deref()
             .is_some_and(|hint| paths.themes_dir().join(pack::pack_folder_name(hint)).is_dir());
         if !installed {
             message.push_str(" Its picture comes with a theme pack");
-            if let Some(hint) = &payload.pack_hint {
+            if let Some(hint) = &look.pack_hint {
                 message.push_str(&format!(" ({hint})"));
             }
             message.push_str(", so a built-in picture is shown until the pack is added.");
@@ -175,10 +232,81 @@ pub fn import_code(paths: &ConfigPaths, text: &str) -> Result<(String, String), 
     Ok((name, message))
 }
 
-/// The active skin as a theme code.
+/// The active look (skin and the shell's settings) as a `TVL2-` code.
 pub fn export_code(paths: &ConfigPaths) -> Result<String, String> {
     let active = load_active_skin(paths, false);
-    code::encode(&active.skin, None).map_err(|e| e.message())
+    let config = paths.load_config().unwrap_or_default();
+    let options = match find_shell(&active.skin.shell) {
+        Some(info) => {
+            let all = info.resolve_options(config.shell_options.get(&info.id));
+            info.check_options(&all).unwrap_or_default()
+        }
+        None => Default::default(),
+    };
+    share::encode_look(&share::SharedLook { skin: active.skin, options, pack_hint: None }).map_err(|e| e.message())
+}
+
+/// The folder for theme code files: `theme-codes` in the config folder.
+/// Export writes there; Import lists the `.txt` files in it.
+pub fn codes_dir(paths: &ConfigPaths) -> PathBuf {
+    paths.root.join(CODES_FOLDER)
+}
+
+pub const CODES_FOLDER: &str = "theme-codes";
+/// Most code files listed.
+pub const MAX_CODE_FILES: usize = 20;
+
+/// Writes the active look's code to `theme-codes/<name>.txt`. Returns the code
+/// and the file name.
+pub fn export_code_file(paths: &ConfigPaths) -> Result<(String, String), String> {
+    let code = export_code(paths)?;
+    let name = load_active_skin(paths, false).skin.name;
+    let file = format!("{}.txt", slug(&name));
+    let dir = codes_dir(paths);
+    std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join(&file), format!("{code}\r\n")))
+        .map_err(|e| format!("The code could not be saved to a file ({e})."))?;
+    Ok((code, file))
+}
+
+/// The `.txt` files in `theme-codes`, newest first, at most [`MAX_CODE_FILES`].
+pub fn code_files(paths: &ConfigPaths) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(codes_dir(paths)) else { return Vec::new() };
+    let mut files: Vec<(std::time::SystemTime, String)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let meta = e.metadata().ok()?;
+            (meta.is_file() && code_file_name_ok(&name))
+                .then(|| (meta.modified().unwrap_or(std::time::UNIX_EPOCH), name))
+        })
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    files.into_iter().take(MAX_CODE_FILES).map(|(_, name)| name).collect()
+}
+
+/// A file name in `theme-codes`: a plain name ending in `.txt`, never a path.
+pub fn code_file_name_ok(name: &str) -> bool {
+    (5..=80).contains(&name.len())
+        && name.to_ascii_lowercase().ends_with(".txt")
+        && !name.starts_with('.')
+        && !name.contains("..")
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ' | '(' | ')'))
+}
+
+/// Imports the code in `theme-codes/<file>`.
+pub fn import_code_file(paths: &ConfigPaths, file: &str) -> Result<(String, String), String> {
+    if !code_file_name_ok(file) {
+        return Err("That is not a theme code file.".into());
+    }
+    let path = codes_dir(paths).join(file);
+    let size = std::fs::metadata(&path).map_err(|_| format!("The file \"{file}\" is not there any more."))?.len();
+    if size > (code::MAX_CODE_CHARS * 2) as u64 {
+        return Err("This file is too big to be a theme code.".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|e| format!("The file \"{file}\" cannot be read ({e})."))?;
+    let text = String::from_utf8(bytes).map_err(|_| "This file is not a theme code.".to_string())?;
+    import_code(paths, text.trim_start_matches('\u{feff}'))
 }
 
 /// The wallpaper file a skin names, if it is on this computer. `bundled_dir`
@@ -331,13 +459,102 @@ mod tests {
     }
 
     #[test]
+    fn each_shell_keeps_its_own_look() {
+        let paths = temp("per-shell");
+        let name = save_skin(&paths, &blue()).unwrap();
+        set_active_skin(&paths, &name).unwrap();
+        let mut config = paths.load_config().unwrap();
+        config.shell_options.insert("reactor".into(), [("glow".to_string(), "off".to_string())].into());
+        paths.save_config(&config).unwrap();
+
+        // Away and back: the Living Room's colours come back.
+        set_shell(&paths, "reactor").unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin, safe_skin("reactor"));
+        set_shell(&paths, "living-room").unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin, blue());
+
+        // A remembered skin that is gone or broken: the shell's own.
+        fs::remove_file(skin_file(&paths, &name)).unwrap();
+        set_shell(&paths, "reactor").unwrap();
+        set_shell(&paths, "living-room").unwrap();
+        assert_eq!(load_active_skin(&paths, false).source, SkinSource::ShellDefault);
+
+        // Reset one shell: its colours, settings and widgets; the others stay.
+        let name = save_skin(&paths, &blue()).unwrap();
+        set_active_skin(&paths, &name).unwrap();
+        let mut config = paths.load_config().unwrap();
+        config.home_widgets.insert("reactor".into(), vec![]);
+        paths.save_config(&config).unwrap();
+        assert!(reset_shell(&paths, "reactor").unwrap().starts_with("Reactor"));
+        let config = paths.load_config().unwrap();
+        assert!(!config.shell_options.contains_key("reactor") && !config.home_widgets.contains_key("reactor"));
+        assert_eq!(config.shell_skins.get("living-room"), Some(&name));
+        reset_shell(&paths, "living-room").unwrap();
+        assert_eq!(load_active_skin(&paths, false).source, SkinSource::ShellDefault);
+        assert!(paths.load_config().unwrap().shell_skins.is_empty());
+        assert!(reset_shell(&paths, "nowhere").is_err());
+        fs::remove_dir_all(&paths.root).unwrap();
+    }
+
+    #[test]
+    fn codes_carry_settings_and_go_through_files() {
+        let paths = temp("code-files");
+        set_shell(&paths, "reactor").unwrap();
+        let mut config = paths.load_config().unwrap();
+        config.shell_options.insert("reactor".into(), [("glow".to_string(), "off".to_string())].into());
+        paths.save_config(&config).unwrap();
+        let (code, file) = export_code_file(&paths).unwrap();
+        assert!(code.starts_with("TVL2-"));
+        assert_eq!(file, "reactor.txt");
+        assert_eq!(code_files(&paths), vec![file.clone()]);
+
+        // Somewhere else: the file brings the look and its setting.
+        let other = temp("code-files-2");
+        fs::create_dir_all(codes_dir(&other)).unwrap();
+        fs::copy(codes_dir(&paths).join(&file), codes_dir(&other).join("from grandma.txt")).unwrap();
+        fs::write(codes_dir(&other).join("notes.md"), "not listed").unwrap();
+        assert_eq!(code_files(&other), vec!["from grandma.txt".to_string()]);
+        let (_, message) = import_code_file(&other, "from grandma.txt").unwrap();
+        assert!(message.contains("is now in use"), "{message}");
+        let config = other.load_config().unwrap();
+        assert_eq!(config.active_shell, "reactor");
+        assert_eq!(config.shell_options["reactor"]["glow"], "off");
+
+        // Never a path, never a big file.
+        for bad in ["../config.json", "..\\x.txt", "C:\\x.txt", "a/b.txt", ".txt", "x.json"] {
+            assert!(import_code_file(&other, bad).is_err(), "{bad}");
+        }
+        fs::write(codes_dir(&other).join("big.txt"), "A".repeat(code::MAX_CODE_CHARS * 3)).unwrap();
+        assert!(import_code_file(&other, "big.txt").unwrap_err().contains("too big"));
+        assert!(import_code_file(&other, "gone.txt").unwrap_err().contains("not there"));
+        fs::remove_dir_all(&paths.root).unwrap();
+        fs::remove_dir_all(&other.root).unwrap();
+    }
+
+    #[test]
+    fn import_says_what_it_corrected() {
+        let paths = temp("corrected");
+        let mut grey = safe_skin("living-room");
+        grey.name = "Grey".into();
+        grey.colors.text = HexColor::parse("#30384a").unwrap();
+        let code = code::encode(&grey, None).unwrap();
+        let (_, message) = import_code(&paths, &code).unwrap();
+        assert!(message.contains(share::CONTRAST_NOTE), "{message}");
+        let active = load_active_skin(&paths, false).skin;
+        assert!(contrast::meets_floor(&active.colors));
+        fs::remove_dir_all(&paths.root).unwrap();
+    }
+
+    #[test]
     fn import_and_export() {
         let paths = temp("codes");
         let code = code::encode(&blue(), None).unwrap();
         let (name, message) = import_code(&paths, &code).unwrap();
         assert_eq!(name, "grandma-s-blue");
         assert!(message.contains("Grandma's Blue!"));
-        assert_eq!(export_code(&paths).unwrap(), code);
+        let again = export_code(&paths).unwrap();
+        assert!(again.starts_with("TVL2-") && again.len() < code.len(), "{again}");
+        assert_eq!(share::read_code(&again).unwrap().look.skin, blue());
         assert!(import_code(&paths, "TVL9-x").unwrap_err().contains("newer launcher"));
         assert!(import_code(&paths, "hello").unwrap_err().contains("not a theme code"));
 
