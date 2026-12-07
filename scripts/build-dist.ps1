@@ -1,5 +1,6 @@
 # Builds every Phase 0 spike on this Windows laptop and collects them in dist\,
-# ready to copy to the Wyse by USB stick or over the network.
+# ready to copy to the Wyse by USB stick or over the network, and stages
+# Tenfoot itself in dist	enfoot\ for the installer (installeruild.ps1).
 #
 #   npm run dist                      build and collect
 #   npm run dist -- -TestMedia        also make 1080p test videos for spike 0.11 (needs ffmpeg)
@@ -15,6 +16,7 @@
 #   results\                 everything the spikes record (created on the Wyse)
 #   RESULTS-TEMPLATE.md      the sheet to fill in
 #   RUNBOOK.md               how to run Phase 0 on the Wyse
+#   tenfoot\                 the installer's stage folder (installer\README.md)
 param([switch]$TestMedia, [switch]$Zip, [switch]$SkipBuild)
 
 $ErrorActionPreference = 'Stop'
@@ -47,6 +49,10 @@ if (-not $SkipBuild) {
     Invoke-Step 'Building the spike 0.1 page' { npm run --silent build:spike01-ui }
     Invoke-Step 'Building the spike programs (release)' {
         cargo build --release -p spike-home-screen -p spike-launch-return -p spike-background-input -p spike-usb
+    }
+    Invoke-Step 'Building the Tenfoot page' { npm run --silent build:ui }
+    Invoke-Step 'Building Tenfoot, launcherd and launcherctl (release)' {
+        cargo build --release -p tv-launcher -p launcherd
     }
 }
 
@@ -100,6 +106,18 @@ Set-Content -Path (Join-Path $dist 'run-spike.cmd') -Value $dispatcher -Encoding
 Copy-Item (Join-Path $root 'docs\phase0-results.md') (Join-Path $dist 'RESULTS-TEMPLATE.md')
 Copy-Item (Join-Path $root 'docs\phase0-runbook.md') (Join-Path $dist 'RUNBOOK.md')
 New-Item -ItemType Directory -Path (Join-Path $dist 'results') | Out-Null
+
+# Tenfoot's stage folder for the installer.
+$stage = Join-Path $dist 'tenfoot'
+New-Item -ItemType Directory -Path (Join-Path $stage 'setup') | Out-Null
+foreach ($exe in @('tenfoot.exe', 'launcherd.exe', 'launcherctl.exe')) {
+    $built = Join-Path $root "target\release\$exe"
+    if (-not (Test-Path $built)) { throw "$exe is not built; run without -SkipBuild" }
+    Copy-Item $built $stage
+}
+Copy-Item (Join-Path $root 'scripts\setup\*') (Join-Path $stage 'setup')
+New-Item -ItemType Directory -Path (Join-Path $stage 'resources') | Out-Null
+Copy-Item -Recurse (Join-Path $root 'resources\icons') (Join-Path $stage 'resources\icons')
 
 if ($TestMedia) {
     $ffmpeg = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue

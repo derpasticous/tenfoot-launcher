@@ -523,3 +523,11 @@ Glow and orb effects become static images in Lite mode.
 | 2 | Colour editor; theme codes; theme packs with the CSS safety rules; Reactor and Meadow shells; start-up animation; optional UI sounds |
 | 3 | Now playing (media sessions; Stremio and Spotify only if needed); Aero Glass and Cinema shells |
 
+## Trial build tooling (6 December 2026)
+
+- `TV_LAUNCHER_LAPTOP_TEST=1` (launcherd): a test mode for working PCs. The watchdog only minimizes or
+  closes windows of programs the daemon started, and never hides the taskbar. Its log says what it did
+  not do. Never set on the Wyse.
+- `npm run dist` stages the installer's folder `dist\tenfoot\` (the three programs, `setup\` and the
+  bundled icons in `resources\icons\`). The installer now ships the bundled icons too: before this, a
+  fresh install had none.
