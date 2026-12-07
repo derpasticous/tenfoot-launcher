@@ -1,7 +1,9 @@
 {
     "good": "PASSED",
-    "covers-ring": "hidden or covered",
-    "faded": "hidden or covered",
+    "covers-ring": "PASSED",
+    "faded": "PASSED",
+    "hides-ring-sometimes": "PASSED",
+    "slow-pictures": "speed:",
     "transparent": "no focusable items",
     "no-settings": "open-settings",
     "escapes-folder": "inside the pack",

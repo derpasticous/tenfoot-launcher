@@ -16,7 +16,8 @@ use i_slint_core::properties::ChangeTracker;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use slint_interpreter::{ComponentInstance, Struct, Value};
 
-use crate::{AppWindow, DayData, Diagnostics, Focus, HomeData, Nav, RowData, TileData, Tokens};
+use super::runtime;
+use crate::{AppWindow, DayData, Diagnostics, Focus, FocusStyle, HomeData, Nav, RowData, TileData, Tokens};
 
 type Eval = Box<dyn Fn(&AppWindow) -> Value>;
 /// A pack callback answered by the core's `Focus` global.
@@ -40,16 +41,30 @@ impl Link {
     }
 
     fn write(&self, value: &Value) {
-        if let Some(pack) = self.pack.upgrade()
-            && let Err(e) = pack.set_global_property(self.global, self.property, value.clone())
-        {
+        let Some(pack) = self.pack.upgrade() else { return };
+        let set = runtime::guarded("passing values to the look", || {
+            pack.set_global_property(self.global, self.property, value.clone())
+        });
+        if let Some(Err(e)) = set {
             println!("shell pack: {}.{} could not be set ({e})", self.global, self.property);
         }
+        // The pack may have moved or changed its items: the ring looks again.
+        runtime::value_changed();
     }
 }
 
 fn duration(ms: i64) -> Value {
     Value::Number(ms as f64)
+}
+
+fn focus_style(style: FocusStyle) -> Value {
+    let name = match style {
+        FocusStyle::Accent => "accent",
+        FocusStyle::Bold => "bold",
+        FocusStyle::Soft => "soft",
+        FocusStyle::Lift => "lift",
+    };
+    Value::EnumerationValue("FocusStyle".into(), name.into())
 }
 
 fn tile(t: &TileData) -> Value {
@@ -156,6 +171,10 @@ fn mirrored() -> Vec<(&'static str, &'static str, Eval)> {
         HomeData."gear-icon" => |h| h.get_gear_icon();
         HomeData."usb-icon" => |h| h.get_usb_icon();
         HomeData."warning-icon" => |h| h.get_warning_icon();
+        HomeData."network-text" => |h| h.get_network_text();
+        HomeData."network-label" => |h| h.get_network_label();
+        HomeData."network-warning" => |h| h.get_network_warning();
+        Tokens."color-focus-soft" => |t| t.get_color_focus_soft();
         Focus."focused" => |f| f.get_focused();
         Focus."pointer" => |f| f.get_pointer();
         Focus."generation" => |f| f.get_generation();
@@ -168,6 +187,9 @@ fn mirrored() -> Vec<(&'static str, &'static str, Eval)> {
         "skin-motion-screen",
         Box::new(|ui| duration(ui.global::<Tokens>().get_skin_motion_screen())),
     ));
+    // The focus style shapes a pack's items (the lift style brightens the
+    // focused one); the ring itself is the core's (ui/pack-host/on).
+    list.push(("Tokens", "focus-style", Box::new(|ui| focus_style(ui.global::<Tokens>().get_focus_style()))));
     list.push(("HomeData", "rows", Box::new(|ui| rows(&ui.global::<HomeData>().get_rows()))));
     list.push(("HomeData", "days", Box::new(|ui| days(&ui.global::<HomeData>().get_days()))));
     list.push(("ShellApi", "notice", Box::new(|ui| ui.global::<Nav>().get_notice().into())));
@@ -261,5 +283,43 @@ impl Bridge {
 
     pub fn is_empty(&self) -> bool {
         self.trackers.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mirrored;
+
+    /// The `in` properties a global declares in a .slint source.
+    fn inputs(source: &str, global: &str) -> Vec<String> {
+        let start = source.find(&format!("export global {global} {{")).expect("the global");
+        let body = &source[start..];
+        let body = &body[..body.find("\n}").expect("its end")];
+        body.lines()
+            .filter_map(|l| {
+                let l = l.trim();
+                let rest = l.strip_prefix("in property <").or_else(|| l.strip_prefix("in-out property <"))?;
+                let name = rest.split_once('>')?.1.trim();
+                Some(name.split([':', ';']).next()?.trim().to_string())
+            })
+            .collect()
+    }
+
+    /// A value the core adds to Tokens or HomeData reaches packs too (or the
+    /// pack would show the default of a value the viewer changed).
+    #[test]
+    fn every_core_value_a_pack_reads_is_mirrored() {
+        let list: Vec<(&str, &str)> = mirrored().into_iter().map(|(g, p, _)| (g, p)).collect();
+        let tokens = include_str!("../../ui/tokens.slint");
+        let data = include_str!("../../ui/core/data.slint");
+        let mut missing = Vec::new();
+        for (global, source) in [("Tokens", tokens), ("HomeData", data)] {
+            for name in inputs(source, global) {
+                if !list.contains(&(global, name.as_str())) {
+                    missing.push(format!("{global}.{name}"));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "not mirrored into packs (src/packs/bridge.rs): {missing:?}");
     }
 }

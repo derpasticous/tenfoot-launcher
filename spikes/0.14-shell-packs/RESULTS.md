@@ -21,6 +21,10 @@ completely change the vibe".
   - Living Room focus moves cost the same as built in (laptop, software renderer).
 - **The core must keep two things:** the focus ring and the speed check. A pack can be slow (Tall List
   was until its backdrops were fixed), and some time-dependent tricks get past a static check.
+- **Hardened since (second round, same day; see "Hardening"):** the core now draws the focus ring over
+  every pack, the self-check refuses a pack slower than 2x the built-in Living Room, the check has a
+  timeout and a memory cap, and a pack that stops working at run time gives way to Living Room with a
+  notice. The re-ported Living Room pack (network chip, Glide, Fade) still differs by 0 pixels.
 
 Measured on the build laptop on 7 December 2026, on the software renderer. **Nothing here has been run
 on the Dell Wyse 5020** (CLAUDE.md rule 6). The "2 cores, below normal" rows are a rough stand-in, not
@@ -32,7 +36,8 @@ All of it sits behind the cargo feature `shell-packs` in `launcher/slint`. Witho
 default build is unchanged:
 - the same code, plus an empty `PackHost` component;
 - `--shell-pack` prints a `MISSING:` line;
-- the exe is the same size, 14,662,144 bytes.
+- the exe is the same size as without the spike: 14,662,144 bytes when measured, 15,157,760 bytes after
+  the focus-styles merge (070dd3e), with or without the hardening below.
 
 - **Host:** `ui/pack-host/on/pack-host.slint` places a `ComponentContainer` (experimental in Slint 1.19,
   enabled by `ui/pack-host/on/slint-project.json`) on the screen `"pack"`. `ui/pack-host/off/` is the
@@ -59,7 +64,8 @@ default build is unchanged:
     the picture; the top-right corner is a slot (clock or weather). The backdrops are original, drawn
     by `make_backdrops.py`.
 - **Bad packs:** `bad-packs/` holds 13 cases made by `make_bad_packs.py`, with the expected refusal of
-  each in `expected.json`.
+  each in `expected.json`. (After the hardening: 15 cases, a good control included; 11 are refused, and
+  the three ring tricks pass because the core draws the ring.)
 - **Tests:**
   - `tests/packs.rs` checks both packs and every bad pack.
   - Three ignored tests: `tests/pack_shots.rs` (pictures), `tests/pack_bench.rs` (timings) and
@@ -76,6 +82,8 @@ Raw results: `results/sizes.txt`, `results/selfcheck.txt`, `results/bench.txt` (
 | --- | --- | --- |
 | default features | 14,662,144 | |
 | `--features shell-packs` | 19,128,832 | **+4.47 MB (+30 %)** |
+| default features, after the hardening (base 070dd3e: the same) | 15,157,760 | |
+| `--features shell-packs`, after the hardening | 19,654,144 | +4.50 MB (+29.7 %) |
 
 The extra is `slint-interpreter`: the Slint compiler and the interpreter. It also includes the testing
 backend's software renderer, which the self-check uses.
@@ -161,13 +169,14 @@ What a pack can and cannot reach. ✔ = the core enforces it; ◐ = caught by th
 | Write the core's globals (`Tokens.color-focus = ...`) | ✔ | refused by the scan; `Focus` is not exported to packs |
 | Cover Home, the notice or "Opening ..." | ✔ | the core draws them above the pack |
 | Animate layout, size or colour (Lite mode rule) | ✔ | only `x`, `y`, `opacity` and `transform-scale-*` may be animated; `animation-tick()` is refused |
-| Hide or cover the focus ring, fade it, recolour it | ◐ | the self-check renders frames and needs one ring at least 4 px, on screen, at least 60 % in the focus colour, in full, Lite and 1.5x |
-| Go transparent, or show no items | ◐ | the self-check refuses "no focusable items" |
+| Hide or cover the focus ring, fade it, recolour it | ✔ | the core draws the ring above the whole pack (`PackHost::core-ring`); the pack's own `FocusRing` is transparent. `tests/packs_runtime.rs` shows the core ring over `covers-ring`, `faded` and `hides-ring-sometimes` in every mode and focus style |
+| Go transparent, or show no items | ✔ | the self-check refuses it, and at run time 3 s with no focusable item switches back to Living Room |
 | Unreachable items, broken Home, hover not focusing, clipped labels at 1.5x | ◐ | the self-check |
+| A panic in the core's pack code (a bad value, an interpreter error) | ✔ | caught, remembered, and the core switches back to Living Room (in release, `panic = "abort"`: the failure is remembered and the next start uses Living Room) |
 | Endless motion when nothing changes | ◐ | the self-check requires no active animation when idle |
-| Very slow drawing (huge pictures, full-screen SVG) | ✘ | not measured; see "What the core needs" |
-| Time-dependent tricks (hide the ring when the clock shows a given minute) | ✘ | a check at one moment cannot prove a property for all states |
-| Huge `for` loops or big pictures to stall or fill memory | ◐ | the file limits (64 files, 8 MB per picture, 32 MB in all) bound the inputs, but a `for` over a large number is not bounded |
+| Very slow drawing (huge pictures, full-screen SVG) | ✔ | the self-check refuses a pack whose focus-move frames take more than 2x the built-in Living Room's; at run time, slow frames for 3 s switch back. The limits need a Wyse test |
+| Time-dependent tricks (hide the ring when the clock shows a given minute) | ✔ for the ring, ✘ otherwise | the ring is the core's, so no state of the pack can hide it; other tricks (a layout that changes at night) still get past a check at one moment |
+| Huge `for` loops or big pictures to stall or fill memory | ◐ | the file limits (64 files, 8 MB per picture, 32 MB in all) bound the inputs; `--check-pack` stops after 120 s and at 512 MB (a job object caps it at 640 MB); at run time a stall shows as slow frames. A `for` over a large number is still not refused by the scan |
 | Misleading text (a fake "Update now" label) | ✘ | the labels are the pack's own; the core's notice is above it, but nothing checks the words |
 
 **Verdict:** a pack is about as dangerous as a theme. It cannot reach files, the network, programs or
@@ -175,6 +184,8 @@ input. The serious remaining risks are that it hides the focus ring in some stat
 visit, and that it runs too slowly for the Wyse. The core should own both, rather than trust the check.
 
 ## What the core needs before packs ship
+
+Items 1-4 are done (see "Hardening"), apart from a bound on `for` counts in the scan.
 
 1. **A core-drawn focus ring for packs.** Draw the ring as a core overlay at the focused item's place,
    so a pack cannot hide it in any state. `Focusable` would then only report its geometry.
@@ -194,6 +205,71 @@ visit, and that it runs too slowly for the Wyse. The core should own both, rathe
    no UI.
 8. **The 1.19 edition:** the feature build uses edition 1.18 in `slint-project.json`. The build prints a
    warning to review the 1.19 changes.
+
+## Hardening (second round, 7 December 2026)
+
+Raw results: `results/selfcheck-hardened.txt`. Tests: `tests/packs.rs` (self-check, every bad pack) and
+`tests/packs_runtime.rs` (run time), both passing on the laptop.
+
+- **The core draws the focus ring.** `ui/pack-host/on/pack-host.slint` draws the core's `FocusRing`
+  (`PackHost::core-ring`) above the whole pack. Packs get a copy of `core/focus.slint` whose ring is fully
+  transparent (`load.rs`); it stays in the pack's tree, so the core reads the item's corner radius and the
+  ring width from it. `ring.rs` finds the focused item by its accessible id (the first one not hidden),
+  takes its place in the window, and puts the ring there. `runtime.rs` repeats that after every focus move
+  and on every frame while something moves (a 16 ms timer that stops when nothing animates).
+  - The bad packs `covers-ring` (draws over its ring), `faded` (fades its ring) and the new
+    `hides-ring-sometimes` (covers the whole screen from the second column on: a trick a check at one moment
+    misses) now **pass**: their tricks no longer hide anything. `tests/packs_runtime.rs` checks the core ring
+    around the focused item (within 1 px) and at least 95 % of its outline in the focus colour, on all three
+    and on the Living Room pack, in full, Lite and 1.5x, after 4 moves, and in every focus style.
+- **Glide and Fade in `@tenfoot`.** Packs can use the core's slide and fade. The focus walk measures a
+  sliding item where the slide ends inside a ComponentContainer too (the test reads the walk 30 ms into a
+  Down: the same items with the same centres as after it; the faded header leaves the walk). Fast presses (6 fixed
+  sequences of 40 arrows, 0-20 ms apart) end on the same item as the same presses done slowly, with the
+  core ring around it.
+- **Speed check** in the self-check (`check.rs`): the median frame of 6 focus moves (8 frames each, after a
+  warm-up move; software renderer, 1920x1080, full redraws), against the built-in Living Room timed the
+  same way in the same process. **Limit: 2x.** Release, laptop:
+
+  | Pack | Median frame | Built-in, same run | Factor | Answer |
+  | --- | --- | --- | --- | --- |
+  | Living Room pack | 21.1 ms | 24.0 ms | 0.88x | passed |
+  | Tall List | 14.7 ms | 19.9 ms | 0.74x | passed |
+  | `slow-pictures` (new bad pack: three full-screen SVGs at 40 % opacity) | 140.5 ms | 24.2 ms | 5.8x | refused, with a hint (PNG at screen size, `visible: self.opacity > 0`) |
+
+  Why 2x: the round-one numbers put the Living Room pack at 1.0-1.1x, Tall List with PNGs at 1.6-1.7x and
+  Tall List with SVGs at 4.5-5x; 2x lets the first two through and stops the third with room on both
+  sides. The factor is relative, so the check means the same on a fast and a slow PC, but the real limit
+  must come from the Wyse (**needs device test**).
+- **Check limits:** `--check-pack` stops after 120 s (exit 3) and at 512 MB of committed memory, watched
+  every 100 ms (exit 4); a Windows job object caps the process at 640 MB for a sudden allocation. Each
+  prints one plain line. Tried with nested repeaters: 1000 x 1000 hit the memory cap, 1000 x 250 the
+  timeout. (A single `for` over more than 2^20 is cut by Slint to 0 rows.) Normal checks: 4-7 s, 38-53 MB;
+  `slow-pictures` 26 s.
+- **Run-time fallback** (`runtime.rs`, `failures.rs`): a pack started with `--shell-pack` gives way to
+  the built-in Living Room, with the focus on its first item and the notice "This look stopped working,
+  so Tenfoot went back to Living Room.", when
+  - it does not load or its component cannot be built (at once);
+  - the pack host panics (at once where panics unwind; release builds abort, so the panic hook
+    remembers the pack first and the next start skips it; launcherd restarting Tenfoot **needs device
+    test**);
+  - frames while something moves stay slow: frames over 100 ms adding up to 3 s within 20 s, each counting
+    at most 500 ms;
+  - no item can take the focus on the pack's screen for 3 s.
+
+  The failure is stored in `shell-pack-failures.json` in the config folder (`%APPDATA%	v-launcher` or
+  `TV_LAUNCHER_CONFIG`) with a fingerprint of the pack's files (names, sizes, times changed). The next
+  start skips the pack, with the same notice, until one of its files changes. One test per trigger in
+  `tests/packs_runtime.rs` (the slow-frames test really sleeps 120 ms a frame). The limits are first
+  guesses (**needs device test**).
+- **Living Room re-ported** by `port_living_room.py` from today's built-in screen (network chip as
+  `open-network`, Glide and Fade from `@tenfoot`). **0 pixels differ** from the built-in in full, Lite and
+  1.5x and after each of 6 moves (Right, Right, Down, Left, Up, Up), with both rings drawn by the core.
+  The pack compiles with two warnings ("`spacing` is set to its default value"): they come from the
+  built-in screen's own source, copied as is.
+
+Core hooks: none in `ui/core` or `src/core`. The pack screen (`src/screens/pack/mod.rs`) calls the
+run-time guard; the Windows platform module gained `private_memory` and `cap_memory` (feature only).
 
 ## Licence notes
 

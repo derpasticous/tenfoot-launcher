@@ -24,3 +24,42 @@ pub fn trim_working_set() {
         eprintln!("The memory of the hidden window was not trimmed.");
     }
 }
+
+/// The memory this process has committed (private bytes).
+#[cfg(feature = "shell-packs")]
+pub fn private_memory() -> Option<usize> {
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    let mut counters =
+        PROCESS_MEMORY_COUNTERS { cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32, ..Default::default() };
+    // SAFETY: the pseudo-handle needs no closing; `counters` is a live, writable
+    // struct whose size is passed in `cb`, as the call requires.
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
+    (ok != 0).then_some(counters.PagefileUsage)
+}
+
+/// Caps the memory this process may commit (a Job object that holds only this
+/// process; Windows closes it when the process ends). Changes nothing else on
+/// the system. False if Windows refused.
+#[cfg(feature = "shell-packs")]
+pub fn cap_memory(bytes: usize) -> bool {
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    };
+    // SAFETY: no security attributes and no name (both may be null): a new,
+    // unnamed job. The handle is kept open on purpose until the process ends.
+    let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+    if job.is_null() {
+        return false;
+    }
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    limits.ProcessMemoryLimit = bytes;
+    let size = std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32;
+    // SAFETY: `job` is the valid handle created above; `limits` is a live
+    // struct of the type the information class names, with its size.
+    let set =
+        unsafe { SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const limits).cast(), size) };
+    // SAFETY: both handles are valid (ours, and the current-process pseudo-handle).
+    set != 0 && unsafe { AssignProcessToJobObject(job, GetCurrentProcess()) } != 0
+}

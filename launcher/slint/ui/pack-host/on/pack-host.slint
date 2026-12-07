@@ -1,12 +1,32 @@
-// The `shell-packs` build (spike 0.14): a shell pack's component, compiled at
-// run time by slint-interpreter, shown in place of a built-in home screen.
-// The core's FocusScope, notice, "Opening ..." and on-screen Home button stay
-// around it in app.slint, so a pack can neither take a key nor cover them.
+// The `shell-packs` build: a shell pack's component, compiled at run time by
+// slint-interpreter, shown in place of a built-in home screen. The core's
+// FocusScope, notice, "Opening ..." and on-screen Home button stay around it
+// in app.slint, so a pack can neither take a key nor cover them.
+//
+// The focus mark is the core's too. A pack's own Focusable draws no visible
+// ring (src/packs/load.rs serves packs a copy of core/focus.slint whose ring
+// is transparent); the ring below is drawn over the whole pack at the focused
+// item's place, which src/packs/ring.rs reads from the live item tree after
+// every focus move and on every frame while something moves. Nothing in a
+// pack can hide, cover, fade or recolour it.
+
+import { Tokens, FocusStyle } from "../../tokens.slint";
+import { FocusRing } from "../../core/focus.slint";
 
 export global PackHostData {
     in property <bool> available: true;
     // Set by src/packs/: builds the pack's component inside this window.
     in property <component-factory> factory;
+    // The focused item, in window coordinates (src/packs/ring.rs).
+    in property <bool> ring-shown;
+    in property <length> ring-x;
+    in property <length> ring-y;
+    in property <length> ring-width;
+    in property <length> ring-height;
+    // The item's corner radius, and the ring width it asked for (the bold
+    // style only: thicker, never thinner, as Focusable allows).
+    in property <length> ring-radius;
+    in property <length> ring-asked;
 }
 
 export component PackHost {
@@ -14,5 +34,15 @@ export component PackHost {
         width: parent.width;
         height: parent.height;
         component-factory: PackHostData.factory;
+    }
+
+    // Drawn last, over everything the pack draws.
+    if PackHostData.ring-shown: core-ring := FocusRing {
+        x: PackHostData.ring-x;
+        y: PackHostData.ring-y;
+        width: PackHostData.ring-width;
+        height: PackHostData.ring-height;
+        radius: PackHostData.ring-radius;
+        ring: Tokens.focus-style == FocusStyle.bold ? max(Tokens.focus-ring-width, PackHostData.ring-asked) : Tokens.focus-width;
     }
 }

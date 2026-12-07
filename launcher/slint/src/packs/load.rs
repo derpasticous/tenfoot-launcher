@@ -14,10 +14,18 @@
 //! the pack itself can only import "@tenfoot". The API's .slint files are
 //! built into tenfoot.exe and served from a folder that does not exist on
 //! disk; every other file the compiler asks for must be inside the pack.
+//!
+//! Packs get one file changed: their copy of `core/focus.slint` draws its
+//! ring fully transparent (`pack_focus_source`). The core draws the visible
+//! ring itself, over the whole pack (ui/pack-host/on, src/packs/ring.rs), so
+//! nothing in a pack can hide, cover, fade or recolour it. The transparent
+//! ring stays in the pack's tree: its corner radius and width tell the core
+//! how to draw the real one.
 
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
 use std::pin::pin;
+use std::sync::LazyLock;
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
@@ -30,14 +38,33 @@ use super::scan;
 pub const ROOT: &str = "PackRoot";
 
 /// The API's own files, built in: (path under the virtual `ui` folder, source).
+/// `core/focus.slint` is served as `pack_focus_source()` instead.
 const API_FILES: &[(&str, &str)] = &[
     ("pack-api/tenfoot.slint", include_str!("../../ui/pack-api/tenfoot.slint")),
     ("pack-api/core.slint", include_str!("../../ui/pack-api/core.slint")),
     ("tokens.slint", include_str!("../../ui/tokens.slint")),
-    ("core/focus.slint", include_str!("../../ui/core/focus.slint")),
     ("core/widgets.slint", include_str!("../../ui/core/widgets.slint")),
     ("core/data.slint", include_str!("../../ui/core/data.slint")),
 ];
+
+const FOCUS_FILE: &str = "core/focus.slint";
+const FOCUS_SOURCE: &str = include_str!("../../ui/core/focus.slint");
+/// Fully transparent, written as an expression: the compiler warns about a
+/// plain `transparent` (the default) on every pack load.
+const TRANSPARENT: &str = "border-color: Tokens.focus-color.transparentize(100%);";
+/// The lines of `FocusRing` (ui/core/focus.slint) that give the ring its
+/// colours. Each must be there exactly once (a test checks it).
+const RING_COLOURS: [&str; 2] = ["border-color: Tokens.focus-inner-color;", "border-color: Tokens.focus-color;"];
+
+/// The core's focus.slint as packs get it: the same file with the ring's
+/// colours made fully transparent, so a pack's Focusable keeps its shape
+/// (the core reads the ring's radius and width) but never shows a ring.
+pub fn pack_focus_source() -> &'static str {
+    static SOURCE: LazyLock<String> = LazyLock::new(|| {
+        RING_COLOURS.iter().fold(FOCUS_SOURCE.to_string(), |s, line| s.replacen(line, TRANSPARENT, 1))
+    });
+    &SOURCE
+}
 
 /// A pack that passed the rules and compiled.
 pub struct LoadedPack {
@@ -77,6 +104,9 @@ fn api_ui_folder() -> PathBuf {
 
 fn api_file(relative: &Path) -> Option<&'static str> {
     let rel = relative.to_string_lossy().replace('\\', "/");
+    if rel == FOCUS_FILE {
+        return Some(pack_focus_source());
+    }
     API_FILES.iter().find(|(p, _)| *p == rel).map(|(_, s)| *s)
 }
 
@@ -216,5 +246,17 @@ mod tests {
         assert!(answer(&api, &pack, Path::new("C:/packs/mine/parts/tile.slint")).is_none());
         assert!(matches!(answer(&api, &pack, Path::new("C:/packs/mine/../other/x.slint")), Some(Err(_))));
         assert!(matches!(answer(&api, &pack, Path::new("C:/Windows/x.slint")), Some(Err(_))));
+    }
+
+    #[test]
+    fn packs_get_a_focus_file_whose_ring_is_transparent() {
+        for line in RING_COLOURS {
+            assert_eq!(FOCUS_SOURCE.matches(line).count(), 1, "ui/core/focus.slint changed: {line} is not there once");
+        }
+        let served = api_file(Path::new(FOCUS_FILE)).expect("focus.slint is served");
+        assert!(RING_COLOURS.iter().all(|line| !served.contains(line)));
+        // Everything else is the core's file, unchanged.
+        let back = RING_COLOURS.iter().fold(served.to_string(), |s, line| s.replacen(TRANSPARENT, line, 1));
+        assert_eq!(back, FOCUS_SOURCE);
     }
 }

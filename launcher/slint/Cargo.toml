@@ -75,7 +75,15 @@ tokio = { version = "1.54", default-features = false, features = [
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading"] }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+    # The pack self-check's memory cap (src/platform, feature shell-packs only).
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+] }
 
 [dev-dependencies]
 # Headless windows with the real software rasterizer and the real fonts, for
