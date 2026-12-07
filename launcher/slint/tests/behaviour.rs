@@ -294,6 +294,9 @@ fn opening_covers_the_screen_from_the_click() {
     }
 }
 
+/// How to get somewhere before pressing Home.
+type Place = Box<dyn Fn(&AppRc)>;
+
 /// Home from the home screen, deep in Settings, every setup step, the Opening
 /// overlay and the daemon's `input {home}`: home's first item, `home` sent.
 fn home_works_from_anywhere() {
@@ -301,7 +304,7 @@ fn home_works_from_anywhere() {
     let app = offline(&replies);
     let first = first_item(&app);
     let homes = |app: &AppRc| count(app, |m| matches!(m, UiMessage::Home));
-    let mut places: Vec<(String, Box<dyn Fn(&AppRc)>)> = vec![(
+    let mut places: Vec<(String, Place)> = vec![(
         "the home screen".into(),
         Box::new(|app: &AppRc| {
             focus(app, "tile-1-2");
