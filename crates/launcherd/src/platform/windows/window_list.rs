@@ -17,6 +17,9 @@ use windows_sys::Win32::System::Threading::{
     QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, BringWindowToTop, EnumWindows, GWL_EXSTYLE, GetClassNameW, GetForegroundWindow,
     GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow,
@@ -26,6 +29,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::platform::WindowSystem;
 use crate::watchdog::{Window, WindowId};
+
+/// An unassigned virtual key (0x97). Tapping it makes this process the one
+/// that "received the last input event", which lets it take the foreground
+/// when no window holds it; no program or remote mapping reacts to it.
+const UNASSIGNED_VK: u16 = 0x97;
 
 /// The desktop and the taskbar: never listed, so never closed or minimized.
 const SHELL_CLASSES: [&str; 5] =
@@ -216,6 +224,18 @@ impl WindowSystem for WinWindows {
             if attached {
                 AttachThreadInput(me, front_thread, 0);
             }
+            if GetForegroundWindow() == h {
+                return true;
+            }
+            // Only when no window holds the front (an app just closed): a key
+            // press of our own earns the right to set it. Never while another
+            // window is in front, which would receive the key (a Windows
+            // Terminal crashed on it in the laptop test).
+            if !front.is_null() || !GetForegroundWindow().is_null() {
+                return false;
+            }
+            tap_unassigned_key();
+            SetForegroundWindow(h);
             GetForegroundWindow() == h
         }
     }
@@ -234,4 +254,15 @@ impl WindowSystem for WinWindows {
         // SAFETY: asynchronous; harmless on a handle that is gone.
         unsafe { ShowWindowAsync(hwnd(id), if visible { SW_SHOW } else { SW_HIDE }) };
     }
+}
+
+/// Sends one press and release of [`UNASSIGNED_VK`].
+fn tap_unassigned_key() {
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: UNASSIGNED_VK, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let inputs = [key(0), key(KEYEVENTF_KEYUP)];
+    // SAFETY: a live array of two INPUT structs with their size passed.
+    unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
 }

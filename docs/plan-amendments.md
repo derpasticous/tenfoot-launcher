@@ -523,3 +523,38 @@ Glow and orb effects become static images in Lite mode.
 | 2 | Colour editor; theme codes; theme packs with the CSS safety rules; Reactor and Meadow shells; start-up animation; optional UI sounds |
 | 3 | Now playing (media sessions; Stremio and Spotify only if needed); Aero Glass and Cinema shells |
 
+## Trial build tooling (6 December 2026)
+
+- `TV_LAUNCHER_LAPTOP_TEST=1` (launcherd): a test mode for working PCs. The watchdog only minimizes or
+  closes windows of programs the daemon started, and never hides the taskbar. Its log says what it did
+  not do. Never set on the Wyse.
+- `npm run dist` stages the installer's folder `dist\tenfoot\` (the three programs, `setup\` and the
+  bundled icons in `resources\icons\`). The installer now ships the bundled icons too: before this, a
+  fresh install had none.
+
+## Audience and licence (owner, 6 December 2026)
+
+- **Audience:** Tenfoot is an easy-to-use, good-looking TV launcher for anyone. The "elderly users and
+  their carer" framing is dropped from the product, the design direction and the screens' wording. The
+  setup wizard speaks to whoever is setting up the TV. Accessibility rules stay blocking (rule 8) as
+  good design for a screen read across a room, not as a special audience.
+- **Licence:** permissive open source. Anyone may do anything with it, and it is never to become closed
+  source. Any UI technology must fit that (see spike 0.13 on Slint's licences).
+
+## Rust-only if Slint passes on the Wyse (owner, 6 December 2026)
+
+- Spike 0.13 (branch `spike-0.13-slint`, `spikes/0.13-slint-home/RESULTS.md`) showed the Living Room
+  home in Slint with no visible downgrade. With the software renderer it uses about a tenth of the
+  memory: one process and 42 MB, against 7 processes and 430 MB.
+- **Owner's decision:** if the Slint build works on the Wyse, it becomes the replacement. From then on
+  Tenfoot is Rust only (Slint UI and the Rust daemon), for both the Windows and the Debian builds.
+  Tauri, React and WebView2 are retired.
+- **Gate, in order:**
+  1. The Wyse test kit (`spikes/0.13-slint-home/wyse/`): focus movement smooth on the software or
+     OpenGL renderer.
+  2. Slint's answer on whether a boot-to-Tenfoot appliance counts as "embedded" under Royalty-free 2.0.
+  3. Screen-reader support for the tiles (`accessible-delegate-focus`).
+- **What a rebuild covers:** every screen, not only home. That means settings, the 9-step setup wizard,
+  Big & Clear, Add an app, icons and themes, and the shell contract test (Playwright cannot drive Slint;
+  the test moves to Slint's own testing API). Streaming sites still open in real browsers (rule 2).
+  Without WebView2, no screen needs it any more.

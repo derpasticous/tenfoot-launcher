@@ -11,13 +11,12 @@ mouse or touch. It is not a website: there is no browser chrome and no pointer b
 
 ## Users
 
-- **Primary:** older people, and anyone who wants a TV that cannot get lost, using it daily from the
-  sofa, about three metres from the TV, with a remote (sometimes a gamepad or an air mouse). They want to
-  start a programme or a streaming service and get back home without help. Assume general age-related
-  vision.
-- **Helper:** a carer, relative or friend who sometimes adds apps or helps with a sign-in on the TV itself.
-- **Maintainer:** the person who installs and maintains it (often a relative), mostly remotely through
-  `launcherctl` and the config files.
+- **Primary:** anyone who wants an easy, good-looking TV home screen, used daily from the sofa, about
+  three metres from the TV, with a remote (sometimes a gamepad or an air mouse). They want to start a
+  programme or a streaming service and get back home in one press. Large text and strong contrast are
+  part of good design for a screen read across a room, not a special mode.
+- **Whoever sets it up:** installs Tenfoot, adds apps and signs in once, on the TV itself or remotely
+  through `launcherctl` and the config files.
 
 ## Product Purpose
 
@@ -56,7 +55,7 @@ in real browsers with one profile each, so logins stay put.
 
 - **Name:** "Tenfoot" (on the installer, the setup wizard and settings). The home screen itself shows no
   product name.
-- **Voice:** short, plain, kind sentences for elderly people; no jargon, no technical terms on the TV.
+- **Voice:** short, plain, friendly sentences; no jargon, no technical terms on the TV.
 - **Focus:** the thick yellow focus outline stays in the default shell (the original brief).
 - **Originality:** all shells are original designs; no logos, wallpapers, sounds or fonts copied from
   Microsoft or anyone else. Fonts are open-licensed and bundled.

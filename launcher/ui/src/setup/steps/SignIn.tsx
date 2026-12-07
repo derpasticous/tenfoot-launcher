@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button, Status, StepFrame, useWizard } from "../frame";
 import type { SignInOutcome } from "../progress";
 import { Keyboard } from "../keyboard";
-import type { JellyfinServer } from "../protocol";
+import type { JellyfinServer } from "../../core/protocol";
 import { findStarter, normaliseJellyfinAddress, starterApp, starterName } from "../starters";
 
 type Phase = "idle" | "open" | "signedIn" | "checking" | "ask";
@@ -212,7 +212,7 @@ export function SignIn() {
       step="signIn"
       intro={
         <p>
-          Some apps need you to sign in once. A carer can do this. Each app opens; sign in, then press Home to come
+          Some apps need you to sign in once. Each app opens; sign in, then press Home to come
           back here.
         </p>
       }

@@ -49,8 +49,9 @@ export function ShareCode({ skin, onImported }: { skin: SkinV1; onImported: (ski
       setMessage({ text: result.message, tone: "warning" });
       return;
     }
-    const saved = await onImported(result.skin);
-    setMessage({ text: `${result.message} ${saved}`, tone: "info" });
+    // The daemon saves an imported theme itself; the preview's mock does not.
+    const saved = result.applied ? "" : ` ${await onImported(result.skin)}`;
+    setMessage({ text: `${result.message}${saved}`, tone: "info" });
   };
 
   return (

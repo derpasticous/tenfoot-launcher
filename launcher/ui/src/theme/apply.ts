@@ -9,6 +9,7 @@
 // 4. the shell's own skin, which App passes to applySkin().
 
 import type { DisplaySettings } from "../core/data/types";
+import { setActiveShell } from "../core/activeShell";
 import { createStore, stores } from "../core/data/store";
 import { link } from "../core/link";
 import { skinToCssVariables, type SkinV1 } from "../core/skin";
@@ -88,6 +89,11 @@ function start(): void {
   link().onMessage((m) => {
     // The daemon reset the skin (three failed starts, test T8): shell default now.
     if (m.type === "themeReset") update({ userSkin: null, safe: true });
+    // The active shell and the owner's skin (null: the shell's own), on ready and after every change.
+    if (m.type === "skin") {
+      update({ userSkin: m.skin, safe: m.safe });
+      setActiveShell(m.shell);
+    }
   });
   if (!themeState.get().safe) {
     themeAdapter()

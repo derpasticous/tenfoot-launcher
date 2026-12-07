@@ -4,9 +4,8 @@
 // deliberately not offered here: settings offers it after a week of use.
 
 import { useEffect, useState } from "react";
-import type { AutolaunchStatus } from "../../core/protocol";
+import type { AutolaunchStatus, TvAccountStatus } from "../../core/protocol";
 import { Button, Status, StepFrame, useWizard } from "../frame";
-import type { TvAccountStatus } from "../protocol";
 
 export function Startup() {
   const w = useWizard();
@@ -58,8 +57,8 @@ export function Startup() {
           <div className="setup-row__text">
             <h2 className="setup-row__name">Sign in to Windows by itself</h2>
             <p className="setup-row__about">
-              So nobody has to type a password when the TV starts. Tenfoot opens the right Windows screen; a carer
-              with a keyboard finishes it there. Tenfoot never keeps the password.
+              So nobody has to type a password when the TV starts. Tenfoot opens the right Windows screen; finish it
+              there with a keyboard. Tenfoot never keeps the password.
             </p>
             {status?.autoSignIn === true && <p className="setup-row__state">Already on.</p>}
           </div>
@@ -79,7 +78,7 @@ export function Startup() {
           <div className="setup-row__text">
             <h2 className="setup-row__name">A separate account for the TV (optional)</h2>
             <p className="setup-row__about">
-              Keeps the TV apart from your own files and settings. A carer sets it up in Windows.
+              Keeps the TV apart from your own files and settings. You set it up in Windows.
             </p>
             {account?.exists && <p className="setup-row__state">{`There is already a TV account${account.name ? `: ${account.name}` : ""}.`}</p>}
           </div>

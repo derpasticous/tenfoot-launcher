@@ -1,7 +1,7 @@
 # TV launcher: agent instructions
 
-A 10-foot launcher for a Dell Wyse 5020 (AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash drive) used by
-elderly people. The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
+A 10-foot launcher for a Dell Wyse 5020 (AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash drive) that is easy to use
+and good to look at, for anyone. The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
 where the kickoff prompt and the owner's answers changed it, and `docs/plan-amendments.md` records
 requests for later phases. Read both before changing anything.
 
@@ -45,6 +45,24 @@ requests for later phases. Read both before changing anything.
 9. Unsafe Rust only in Windows platform modules, each block with a `SAFETY` comment.
 10. Input works the same on every screen and shell (remote, gamepad, mouse, touch; one item always
    focused): it lives in `launcher/ui/src/core/`, and `npm run shots` runs the shell contract test.
+
+## Safety on the build laptop (owner, after two crashes on 6 December 2026)
+
+The laptop is the owner's work PC. Nothing an agent runs may freeze it, crash it or disturb its windows.
+
+- **No GPU stress tests or renderer comparisons here.** Don't run OpenGL, Skia/GPU or Vulkan render
+  benchmarks. Slint and other native UIs run on the software renderer only. GPU measurements belong on the
+  Wyse or another test machine. (A hard freeze followed an OpenGL benchmark while a build ran.)
+- **One heavy job at a time.** Never run builds, `npm run check`, benchmarks or several app instances in
+  parallel, across agents too. Wait for one to finish before starting the next.
+- **No synthetic input to the desktop:** no SendInput, keybd_event, SendKeys or similar. The key goes to
+  whatever window is in front (a Windows Terminal crashed on one). Drive programs from inside themselves
+  or in headless browsers.
+- **The daemon runs here only with `TV_LAUNCHER_LAPTOP_TEST=1` and `TV_LAUNCHER_WINDOWED=1`**, and with a
+  temporary `TV_LAUNCHER_CONFIG`.
+- **Never install, change, roll back or switch drivers, display settings, power plans, the shell,
+  autolaunch or registry settings.** Read-only queries are fine.
+- **Save results to a file after every measurement,** and commit often, so a crash loses little.
 
 ## Checks
 

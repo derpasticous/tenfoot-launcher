@@ -7,6 +7,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { stores } from "./data/store";
+import { setRemappedKeys } from "./input";
 import type { Row, Weather } from "./data/types";
 import type { DaemonLink } from "./link";
 import type { AppEntry, DaemonMessage } from "./protocol";
@@ -16,7 +17,12 @@ export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in
 export function createTauriLink(): DaemonLink {
   const listeners = new Set<(m: DaemonMessage) => void>();
   void listen<DaemonMessage>("daemon-message", (event) => {
-    for (const l of listeners) l(event.payload);
+    const m = event.payload;
+    // Keys input.json remaps arrive as `input` actions; the UI must not act on them twice.
+    if (m.type === "inputMap") setRemappedKeys(m.remappedKeys);
+    // A plain sentence for the TV (something that did not work); shells show it.
+    if (m.type === "notice") stores.notice.set(m.message);
+    for (const l of listeners) l(m);
   });
   return {
     send(message) {
@@ -37,6 +43,8 @@ export interface HomeData {
   reduceMotion: boolean;
   /** Started with --safe-theme: use the default shell and skin. */
   safeTheme: boolean;
+  /** Started with --setup (the installer's last page): open the setup wizard. */
+  setup: boolean;
   broken: string[];
 }
 
@@ -46,7 +54,7 @@ export async function loadHomeIntoStores(): Promise<HomeData | null> {
     const home = await invoke<HomeData>("load_home");
     stores.rows.set(home.rows);
     const display = stores.display.get();
-    stores.display.set({ ...display, lite: home.lite, reduceMotion: display.reduceMotion || home.reduceMotion });
+    stores.display.set({ ...display, lite: home.lite, reduceMotion: home.reduceMotion });
     return home;
   } catch (e) {
     console.warn("load_home", e);

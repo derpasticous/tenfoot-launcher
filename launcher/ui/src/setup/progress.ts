@@ -2,7 +2,10 @@
 // the config folder) after every step and after every answer inside a step,
 // so a restart halfway resumes where it stopped (acceptance test T21).
 
-import type { InputMap, JellyfinServer, Place, SelfTestResult, TestAction } from "./protocol";
+import type { JellyfinServer, Place, SelfTestResult, TestAction } from "../core/protocol";
+
+/** Button -> action overrides for one device (the `saveInputMap` map; config.json `inputMap`). */
+export type InputMap = Partial<Record<TestAction, string>>;
 
 export const STEPS = [
   "welcome",

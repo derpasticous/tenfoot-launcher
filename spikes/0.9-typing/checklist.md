@@ -7,7 +7,7 @@ Goal (plan §8.1, §4.6): at least one working way to type on the services' sign
 |---|---|---|---|---|---|
 | On-Screen Keyboard (osk.exe) | | | | | |
 | Touch keyboard (TabTip.exe) | | | | | |
-| Browser's own password manager after one sign-in by the carer | | | | | |
+| Browser's own password manager after one sign-in | | | | | |
 | Phone-typing page served by the launcher (Phase 3 fallback, not built yet) | n/a | n/a | n/a | n/a | |
 
 **Working method(s):**

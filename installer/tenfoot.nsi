@@ -122,6 +122,8 @@ Section "Tenfoot" SecMain
   SetOutPath "$INSTDIR\setup"
   File "${STAGE}\setup\*.ps1"
   File "${STAGE}\setup\*.psm1"
+  SetOutPath "$INSTDIR\resources\icons"
+  File "${STAGE}\resources\icons\*.svg"
   SetOutPath "$INSTDIR"
 
   WriteUninstaller "$INSTDIR\${UNINSTALLER}"

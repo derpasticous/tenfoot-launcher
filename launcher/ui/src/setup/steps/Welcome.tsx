@@ -76,7 +76,7 @@ export function Welcome() {
     >
       <h2 className="setup-heading">Choose a 4-digit code</h2>
       <p className="setup-text">
-        The code keeps the settings safe. Write it down and keep it with the TV for your carer.
+        The code keeps the settings safe. Write it down and keep it somewhere safe.
       </p>
       <div className="setup-columns">
         <div className="setup-columns__side">

@@ -6,8 +6,7 @@
 
 import { ACTION_EVENT } from "../core/focus";
 import { actionForKey } from "../core/input";
-import type { Action } from "../core/protocol";
-import type { RawPress } from "./protocol";
+import type { Action, RawPress } from "../core/protocol";
 
 type Catcher = (press: RawPress) => void;
 let catcher: Catcher | null = null;
@@ -46,7 +45,8 @@ export function installInputGate(): () => void {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    catcher({ deviceId: "keyboard", button: e.code || e.key, action: actionForKey(e) });
+    // The daemon's opaque button format for keys ("key:<vk>"), so saveInputMap can use it as it is.
+    catcher({ deviceId: "keyboard", button: `key:${e.keyCode}`, action: actionForKey(e) });
   };
   const onAction = (e: Event) => {
     if (!catcher) return;

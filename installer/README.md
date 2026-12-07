@@ -37,6 +37,9 @@ prints **Signing: OFF … UNSIGNED** and Windows SmartScreen warns when the inst
 | `tenfoot.exe` | the Tauri launcher window (`launcher/src-tauri`, release build) |
 | `launcherd.exe`, `launcherctl.exe` | `cargo build --release -p launcherd` |
 | `setup\*.ps1`, `setup\SetupCommon.psm1` | `scripts\setup\` (the component installers the daemon runs) |
+| `resources\icons\*.svg` | `resources\icons\` (the bundled tile icons, found next to `launcherd.exe`) |
+
+`npm run dist` builds and fills it.
 
 ## What it does
 

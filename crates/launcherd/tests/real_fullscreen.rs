@@ -201,8 +201,12 @@ fn splash_target() -> Option<Target> {
 #[ignore = "takes over this computer's screen; run by hand (see the file's comment)"]
 fn real_windows_fullscreen() {
     let _taskbar = TaskbarGuard;
-    let mut desk =
-        WinDesktop { windows: WinWindows::new(), fullscreen: WinFullscreen::new(), processes: WinProcesses::new() };
+    let mut desk = WinDesktop {
+        windows: WinWindows::new(),
+        fullscreen: WinFullscreen::new(),
+        processes: WinProcesses::new(),
+        laptop_test: false,
+    };
     let profiles = std::env::temp_dir().join(format!("tvl-real-fullscreen-{}", std::process::id()));
     let mut targets = Vec::new();
 

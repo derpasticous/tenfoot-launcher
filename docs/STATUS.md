@@ -25,7 +25,36 @@
   `input.json` skipped by the UI (WebView2's `keyCode` as the VK code; nothing sends the list yet), one
   shared font set (Atkinson Hyperlegible Next and Lexend, 127 KB). Laptop baseline: `npm run shots`
   checks settings and every setup step with the shell contract rules.
-- **Owner:** make the GitHub repository private (this session was not allowed to change visibility).
+- **Trial build (6 December 2026), laptop baseline:** `npm run dist` now stages Tenfoot in
+  `dist\tenfoot\` (13.7 MB), and `installer\build.ps1` builds `dist\Tenfoot-Setup-0.1.0.exe` (3.8 MB,
+  unsigned). On this laptop, with `TV_LAUNCHER_LAPTOP_TEST=1` (the watchdog only minimizes or closes the
+  windows of programs it started, and never hides the taskbar), `TV_LAUNCHER_WINDOWED=1` and a temporary
+  config:
+  - the daemon and the screens start together and reach home;
+  - VacuumTube opens fullscreen, and Home closes it and brings the home screen back to the front;
+  - a killed home screen is restarted;
+  - killing the daemon also ends the screens;
+  - silent install and uninstall leave nothing behind (program folder, uninstall entry, Start menu
+    shortcut, `HKCU\Software\Tenfoot`); the installed copy starts and finds its bundled icons.
+
+  Two fixes came out of this run:
+  - When no window holds the front (an app just closed), the daemon taps an unassigned key so Windows
+    lets it raise the home screen. Only then: tapped while another window was in front, the key went to
+    a Windows Terminal that crashed.
+  - Windows 11's `notepad.exe` is only a stub for the Store app, so the daemon correctly reports "closed
+    before it opened". Tiny10 has the classic Notepad.
+
+  Wording to fix: `launch` while the daemon is still booting says "Another app is still open or
+  starting". Not tried here: the setup wizard from the installer's last page, shell mode, autolaunch, and
+  the WebView2 install. All of it needs a device test on the Wyse.
+- **First Wyse report (6 December 2026, trial 0.1.0):** in the setup wizard, "Skip this step" made the
+  launcher window close and reopen several times, then stay closed. The cause is unknown: 0.1.0 wrote
+  no logs, and the same skip works on the laptop. Trial 0.1.1 adds logs:
+  - the daemon writes `%APPDATA%\tv-launcher\logs\launcherd.log` when started without a console;
+  - the launcher window writes its crashes to `tenfoot.log`.
+
+  `scripts/wyse/Collect-Tenfoot-Logs.cmd` gathers these logs, the setup progress and Windows' crash
+  records. It reads only.
 
 ## Done
 
