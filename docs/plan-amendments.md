@@ -588,3 +588,22 @@ seams general enough for both: the daemon must not assume it owns the session, a
 system keyboard, autolaunch and the shell are per platform. Not built now (CLAUDE.md: Windows first). Note for
 the licence question: as a normal desktop program on Linux it falls under Slint's Royalty-free 2.0 "desktop"
 case, like the Windows build. Only the appliance raises the "embedded" question.
+
+## Voice to text (owner, 7 December 2026)
+
+The owner wants speech typing wherever text is typed. It plugs into the same text-entry path as the
+on-screen keyboard: a microphone key on Tenfoot's keyboard, and a remote's voice button if it has one.
+- **Choice, like the keyboard:** Tenfoot's own (offline, on the device), the system's (Windows voice
+  typing; on Linux whatever the person installs), or off.
+- **Light first:** nothing listens or stays loaded while no one is speaking. The recogniser and its model
+  load only while the microphone key is held or on, and unload afterwards. The model is an optional
+  download in setup, because the Wyse's flash drive is small.
+- **Candidates for "Tenfoot's own":** Vosk (Apache-2.0; small models of about 40–50 MB, fast enough for
+  weak CPUs) as the default, and whisper.cpp (MIT; more accurate, heavier) for stronger machines. Both are
+  permissive, which fits Tenfoot's licence. To be measured on the Wyse before choosing.
+- **Privacy:** offline by default; no audio leaves the device. Listening is always visible on screen.
+- **Owner (rule 1):** the daemon owns the microphone and the recogniser, possibly as a helper started only
+  while listening; the UI only shows state and receives text.
+- Needs a microphone: a remote with a voice button, a USB microphone or a webcam. It must be tested with the
+  real remote.
+- Built after the keyboard lands.
