@@ -1,0 +1,36 @@
+
+## 2026-12-07 01:48 - tenfoot-packs.exe - all cores, normal priority
+built-in living-room, run 1: window after 46 ms, working set 39.9 MB, private 15.8 MB 
+built-in living-room, run 2: window after 24 ms, working set 40 MB, private 15.9 MB 
+built-in living-room, run 3: window after 28 ms, working set 39.9 MB, private 15.9 MB 
+pack living-room, run 1: window after 60 ms, working set 56.3 MB, private 30.2 MB TIMING pack checked in 0 ms, compiled in 21 ms (load 22 ms)
+pack living-room, run 2: window after 62 ms, working set 56.3 MB, private 30 MB TIMING pack checked in 0 ms, compiled in 21 ms (load 22 ms)
+pack living-room, run 3: window after 69 ms, working set 56.2 MB, private 29.9 MB TIMING pack checked in 0 ms, compiled in 23 ms (load 24 ms)
+pack tall-list, run 1: window after 33 ms, working set 50.1 MB, private 23.4 MB TIMING pack checked in 0 ms, compiled in 12 ms (load 13 ms)
+pack tall-list, run 2: window after 30 ms, working set 50.1 MB, private 23.4 MB TIMING pack checked in 0 ms, compiled in 12 ms (load 13 ms)
+pack tall-list, run 3: window after 27 ms, working set 50.1 MB, private 23.4 MB TIMING pack checked in 0 ms, compiled in 12 ms (load 13 ms)
+
+## 2026-12-07 01:50 - tenfoot-packs.exe - 2 cores (affinity 0x3), below-normal priority: NOT the Wyse
+built-in living-room, run 1: window after 47 ms, working set 39.9 MB, private 15.8 MB 
+built-in living-room, run 2: window after 31 ms, working set 39.9 MB, private 15.9 MB 
+pack living-room, run 1: window after 60 ms, working set 56.5 MB, private 30.3 MB TIMING pack checked in 0 ms, compiled in 21 ms (load 22 ms)
+pack living-room, run 2: window after 56 ms, working set 56.4 MB, private 30.1 MB TIMING pack checked in 0 ms, compiled in 21 ms (load 22 ms)
+pack tall-list, run 1: window after 43 ms, working set 49.9 MB, private 23.1 MB TIMING pack checked in 0 ms, compiled in 13 ms (load 14 ms)
+pack tall-list, run 2: window after 41 ms, working set 49.9 MB, private 23.2 MB TIMING pack checked in 0 ms, compiled in 12 ms (load 13 ms)
+
+## 2026-12-07 01:51 - tenfoot-default.exe - all cores, normal priority
+built-in living-room, run 1: window after 220 ms, working set 50.5 MB, private 15.9 MB 
+built-in living-room, run 2: window after 35 ms, working set 39.7 MB, private 15.9 MB 
+pack living-room, run 1: window after 30 ms, working set 39.6 MB, private 15.8 MB 
+pack living-room, run 2: window after 27 ms, working set 39.6 MB, private 15.8 MB 
+pack tall-list, run 1: window after 39 ms, working set 39.6 MB, private 15.8 MB 
+pack tall-list, run 2: window after 25 ms, working set 39.6 MB, private 15.8 MB 
+
+## 2026-12-07 02:22 - tenfoot-packs.exe - all cores, normal priority
+built-in living-room, run 1: window after 259 ms, working set 35.2 MB, private 15.5 MB 
+built-in living-room, run 2: window after 26 ms, working set 35.3 MB, private 15.7 MB 
+pack living-room, run 1: window after 73 ms, working set 51.1 MB, private 29 MB TIMING pack checked in 0 ms, compiled in 23 ms (load 25 ms)
+pack living-room, run 2: window after 66 ms, working set 51.5 MB, private 29.3 MB TIMING pack checked in 0 ms, compiled in 21 ms (load 22 ms)
+pack tall-list, run 1: window after 39 ms, working set 51.9 MB, private 29.8 MB TIMING pack checked in 0 ms, compiled in 12 ms (load 13 ms)
+pack tall-list, run 2: window after 39 ms, working set 51.8 MB, private 29.8 MB TIMING pack checked in 0 ms, compiled in 13 ms (load 14 ms)
+(note) The run above is the committed packs: tall-list with its 1920x1080 PNG backdrops (the earlier runs used SVG).

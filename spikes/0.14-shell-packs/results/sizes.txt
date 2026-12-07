@@ -1,0 +1,2 @@
+release tenfoot.exe, default features (software renderer): 14662144 bytes
+release tenfoot.exe, --features shell-packs (slint-interpreter + headless self-check renderer): 19128832 bytes

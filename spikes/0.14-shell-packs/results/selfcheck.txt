@@ -1,0 +1,12 @@
+## Self-check, release tenfoot.exe --check-pack, this laptop, all cores (not the Wyse)
+Pack self-check: spikes/0.14-shell-packs/packs/living-room
+  compiled in 23 ms, checked in 2971 ms, 8 items
+  PASSED: the pack may be enabled.
+Pack self-check: spikes/0.14-shell-packs/packs/tall-list
+  compiled in 12 ms, checked in 7613 ms, 6 items
+  PASSED: the pack may be enabled.
+
+## Self-check again with the committed tall-list (PNG backdrops), release, all cores
+Pack self-check: spikes/0.14-shell-packs/packs/tall-list
+  compiled in 12 ms, checked in 2446 ms, 6 items
+  PASSED: the pack may be enabled.
