@@ -1,10 +1,15 @@
-# TV launcher
+# Tenfoot
 
-A 10-foot launcher for a Dell Wyse 5020: large tiles, a clock and weather, websites in real browser
-windows, programs, local video, and a guaranteed way back to the home screen with a remote or gamepad.
+A 10-foot launcher for any Windows PC under a TV (Linux later): large tiles, a clock and weather,
+websites in real browser windows, programs, local video, and a guaranteed way back to the home screen
+with a remote, gamepad, keyboard or mouse. Open source, for anyone.
 
-**Status: Phase 0.** Only the eleven spikes that test the risky assumptions on the real device exist.
-No launcher feature is built until their results are in. What's left: `docs/STATUS.md`.
+**Built to run on very little.** The test target is a Dell Wyse 5020 thin client (a 4-core AMD
+GX-415GA, Radeon HD 8330E, 6 GB, a small flash drive): if a feature is smooth there, it is smooth on
+almost anything. Nothing is called working until it has run on that device.
+
+**Status:** Phase 1, the Rust/Slint rebuild on branch `slint-rebuild`, alongside the low-spec trials.
+What's done and what's left: `docs/STATUS.md`.
 
 | Folder | What is in it |
 |---|---|

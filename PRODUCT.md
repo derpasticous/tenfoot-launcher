@@ -20,7 +20,8 @@ mouse or touch. It is not a website: there is no browser chrome and no pointer b
 
 ## Product Purpose
 
-Tenfoot turns a small, old Windows PC (the reference device is a Dell Wyse 5020) under the TV into a simple television home screen:
+Tenfoot turns any Windows PC under the TV, down to a small, old one, into a simple television home screen
+(the low-spec test target is a Dell Wyse 5020: what runs well there runs well almost anywhere):
 big tiles for each service or program, the time and the weather, and a Home button that always works.
 Success is plan test T16: someone who has never seen it finds and starts a programme and returns home
 without help for an hour. Tenfoot is open source and meant for anyone to install, not one household.

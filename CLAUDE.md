@@ -1,7 +1,9 @@
 # TV launcher: agent instructions
 
-A 10-foot launcher for a Dell Wyse 5020 (AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash drive) that is easy to use
-and good to look at, for anyone. The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
+A 10-foot launcher for any Windows PC under a TV (Linux later) that is easy to use and good to look at,
+for anyone. The test target is a low-spec Dell Wyse 5020 (AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash
+drive): every feature must run well there, but nothing may assume it is the only device (no
+Wyse-only paths, sizes or names in the product). The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
 where the kickoff prompt and the owner's answers changed it, and `docs/plan-amendments.md` records
 requests for later phases. Read both before changing anything.
 
