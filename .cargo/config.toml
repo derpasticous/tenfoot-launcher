@@ -1,0 +1,4 @@
+# Build every Windows program with the C runtime built in, so nothing needs the
+# Visual C++ redistributable (VCRUNTIME140.dll), which Tiny10 may lack.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
