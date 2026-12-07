@@ -180,7 +180,8 @@ pub struct Radii {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Wallpaper {
-    /// `bundled:<id>`, `pack:<file>` or `user:<file in the wallpaper cache>`.
+    /// `bundled:<id>`, `pack:<file>`, `user:<file in the wallpaper cache>`,
+    /// or `none` (no picture: the background colour only).
     #[serde(rename = "ref")]
     pub reference: String,
     pub accent: AccentMode,
@@ -196,6 +197,8 @@ pub enum AccentMode {
 /// Where a wallpaper comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WallpaperRef<'a> {
+    /// `none`: no picture; shells show `--color-background`.
+    None,
     Bundled(&'a str),
     Pack(&'a str),
     User(&'a str),
@@ -203,6 +206,9 @@ pub enum WallpaperRef<'a> {
 
 impl Wallpaper {
     pub fn parse_ref(&self) -> Option<WallpaperRef<'_>> {
+        if self.reference == "none" {
+            return Some(WallpaperRef::None);
+        }
         let (kind, rest) = self.reference.split_once(':')?;
         let safe = !rest.is_empty()
             && rest.len() <= 120
@@ -305,7 +311,7 @@ impl SkinV1 {
         }
         if self.wallpaper.parse_ref().is_none() {
             p.push(format!(
-                "wallpaper \"{}\" must be bundled:<id>, pack:<file> or user:<file>",
+                "wallpaper \"{}\" must be none, bundled:<id>, pack:<file> or user:<file>",
                 self.wallpaper.reference
             ));
         }
@@ -530,7 +536,8 @@ pub(crate) mod tests {
         assert_eq!(w("bundled:dusk").parse_ref(), Some(WallpaperRef::Bundled("dusk")));
         assert_eq!(w("pack:hills.jpg").parse_ref(), Some(WallpaperRef::Pack("hills.jpg")));
         assert_eq!(w("user:a/b.jpg").parse_ref(), Some(WallpaperRef::User("a/b.jpg")));
-        for bad in ["dusk", "http://x/y.jpg", "user:C:\\x.jpg", "pack:../x", "user:/etc/x"] {
+        assert_eq!(w("none").parse_ref(), Some(WallpaperRef::None));
+        for bad in ["dusk", "none:", "None", "http://x/y.jpg", "user:C:\\x.jpg", "pack:../x", "user:/etc/x"] {
             assert_eq!(w(bad).parse_ref(), None, "{bad}");
         }
     }

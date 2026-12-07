@@ -13,6 +13,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{ConfigPaths, TemperatureUnit, WeatherPlace, read_json, write_json};
+use crate::protocol::{Country, Place};
 
 /// Licence credit the card must show (CC BY 4.0, plan §4.12).
 pub const ATTRIBUTION: &str = "Weather data by Open-Meteo.com";
@@ -140,11 +141,152 @@ pub struct PlaceChoice {
     pub country_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub population: Option<u64>,
+    /// State or region (`admin1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    /// Country name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
 }
 
 impl PlaceChoice {
     pub fn to_place(&self) -> WeatherPlace {
         WeatherPlace { name: self.label.clone(), latitude: self.latitude, longitude: self.longitude }
+    }
+
+    /// The protocol's `Place` (setup wizard, settings).
+    pub fn to_wire(&self) -> Place {
+        Place {
+            name: self.name.clone(),
+            region: self.region.clone().unwrap_or_default(),
+            country: self.country.clone().unwrap_or_default(),
+            latitude: self.latitude,
+            longitude: self.longitude,
+        }
+    }
+}
+
+/// The place config.json keeps for a protocol `Place`: "Name, Region, Country".
+pub fn place_from_wire(place: &Place) -> WeatherPlace {
+    let mut name = place.name.clone();
+    for part in [&place.region, &place.country] {
+        if !part.is_empty() && *part != place.name {
+            name.push_str(", ");
+            name.push_str(part);
+        }
+    }
+    WeatherPlace { name, latitude: place.latitude, longitude: place.longitude }
+}
+
+// ---- Countries and towns for "pick from a list, no typing" ----
+
+/// Countries the setup wizard lists, and their larger towns (looked up by name
+/// with the geocoding service, so the list holds no coordinates). Anywhere
+/// else: search by name (`weather {action: search}`).
+pub const COUNTRIES: &[(&str, &str, &[&str])] = &[
+    ("AR", "Argentina", &["Buenos Aires", "Córdoba", "Rosario", "Mendoza", "La Plata", "Mar del Plata"]),
+    ("AU", "Australia", &["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Canberra", "Hobart", "Darwin"]),
+    ("AT", "Austria", &["Vienna", "Graz", "Linz", "Salzburg", "Innsbruck"]),
+    ("BE", "Belgium", &["Brussels", "Antwerp", "Ghent", "Charleroi", "Liège", "Bruges"]),
+    ("BR", "Brazil", &["São Paulo", "Rio de Janeiro", "Brasília", "Salvador", "Fortaleza", "Belo Horizonte"]),
+    (
+        "CA",
+        "Canada",
+        &["Toronto", "Montreal", "Vancouver", "Calgary", "Edmonton", "Ottawa", "Winnipeg", "Quebec City", "Halifax"],
+    ),
+    ("DK", "Denmark", &["Copenhagen", "Aarhus", "Odense", "Aalborg"]),
+    ("FI", "Finland", &["Helsinki", "Espoo", "Tampere", "Turku", "Oulu"]),
+    ("FR", "France", &["Paris", "Marseille", "Lyon", "Toulouse", "Nice", "Nantes", "Strasbourg", "Bordeaux", "Lille"]),
+    ("DE", "Germany", &["Berlin", "Hamburg", "Munich", "Cologne", "Frankfurt", "Stuttgart", "Düsseldorf", "Leipzig"]),
+    ("GR", "Greece", &["Athens", "Thessaloniki", "Patras", "Heraklion"]),
+    ("IN", "India", &["Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Chennai", "Kolkata", "Pune", "Ahmedabad"]),
+    ("IE", "Ireland", &["Dublin", "Cork", "Limerick", "Galway", "Waterford"]),
+    ("IT", "Italy", &["Rome", "Milan", "Naples", "Turin", "Palermo", "Genoa", "Bologna", "Florence"]),
+    ("JP", "Japan", &["Tokyo", "Yokohama", "Osaka", "Nagoya", "Sapporo", "Fukuoka", "Kobe", "Kyoto"]),
+    ("MX", "Mexico", &["Mexico City", "Guadalajara", "Monterrey", "Puebla", "Tijuana", "Mérida"]),
+    ("NL", "Netherlands", &["Amsterdam", "Rotterdam", "The Hague", "Utrecht", "Eindhoven", "Groningen"]),
+    ("NZ", "New Zealand", &["Auckland", "Wellington", "Christchurch", "Hamilton", "Dunedin"]),
+    ("NO", "Norway", &["Oslo", "Bergen", "Trondheim", "Stavanger", "Tromsø"]),
+    ("PL", "Poland", &["Warsaw", "Kraków", "Łódź", "Wrocław", "Poznań", "Gdańsk"]),
+    ("PT", "Portugal", &["Lisbon", "Porto", "Braga", "Coimbra", "Faro"]),
+    ("ZA", "South Africa", &["Johannesburg", "Cape Town", "Durban", "Pretoria", "Port Elizabeth"]),
+    ("ES", "Spain", &["Madrid", "Barcelona", "Valencia", "Seville", "Zaragoza", "Málaga", "Bilbao"]),
+    ("SE", "Sweden", &["Stockholm", "Gothenburg", "Malmö", "Uppsala", "Umeå"]),
+    ("CH", "Switzerland", &["Zurich", "Geneva", "Basel", "Bern", "Lausanne", "Lugano"]),
+    (
+        "GB",
+        "United Kingdom",
+        &[
+            "London",
+            "Birmingham",
+            "Manchester",
+            "Glasgow",
+            "Leeds",
+            "Liverpool",
+            "Edinburgh",
+            "Bristol",
+            "Cardiff",
+            "Belfast",
+        ],
+    ),
+    (
+        "US",
+        "United States",
+        &[
+            "New York",
+            "Los Angeles",
+            "Chicago",
+            "Houston",
+            "Phoenix",
+            "Philadelphia",
+            "San Antonio",
+            "San Diego",
+            "Dallas",
+            "Jacksonville",
+            "Seattle",
+            "Denver",
+            "Boston",
+            "Atlanta",
+            "Miami",
+            "Minneapolis",
+        ],
+    ),
+];
+
+/// The country list for the wizard.
+pub fn countries() -> Vec<Country> {
+    COUNTRIES.iter().map(|(code, name, _)| Country { code: (*code).into(), name: (*name).into() }).collect()
+}
+
+/// The larger towns of a country (one geocoding request per town; run it off
+/// the daemon's run loop), or the places matching `name` in that country.
+pub fn places_in_country(
+    country: &str,
+    name: Option<&str>,
+    fetch: impl Fn(&str) -> Result<String, String>,
+) -> Result<Vec<Place>, String> {
+    let code = country.to_ascii_uppercase();
+    if let Some(name) = name.filter(|n| !n.trim().is_empty()) {
+        return Ok(search_places(name, Some(&code), fetch)?.iter().map(PlaceChoice::to_wire).collect());
+    }
+    let Some((_, _, towns)) = COUNTRIES.iter().find(|(c, _, _)| *c == code) else {
+        return Err(format!("there is no list of towns for {country}; search for the town by name"));
+    };
+    let mut out = Vec::new();
+    let mut last_error = None;
+    for town in *towns {
+        match search_places(town, Some(&code), &fetch) {
+            Ok(found) => {
+                if let Some(best) = found.into_iter().find(|p| p.country_code.as_deref() == Some(code.as_str())) {
+                    out.push(best.to_wire());
+                }
+            }
+            Err(e) => last_error = Some(e),
+        }
+    }
+    match (out.is_empty(), last_error) {
+        (true, Some(e)) => Err(e),
+        _ => Ok(out),
     }
 }
 
@@ -273,6 +415,8 @@ pub fn parse_places(json: &str) -> Result<Vec<PlaceChoice>, String> {
                 longitude: p.longitude,
                 country_code: p.country_code,
                 population: p.population,
+                region: p.admin1,
+                country: p.country,
             }
         })
         .collect();
@@ -412,18 +556,24 @@ pub fn search_places(
 
 /// One HTTPS GET with a short timeout, using the system's certificate store.
 pub fn http_get(url: &str) -> Result<String, String> {
+    http_get_within(url, 15).map_err(|e| format!("could not reach the weather service: {e}"))
+}
+
+/// One GET with a timeout in seconds (also the Jellyfin address check). The
+/// error is the bare reason; callers put it in plain words.
+pub fn http_get_within(url: &str, seconds: u64) -> Result<String, String> {
     use std::time::Duration;
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(15)))
+        .timeout_global(Some(Duration::from_secs(seconds)))
         .tls_config(
             TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build(),
         )
         .user_agent("tenfoot-launcher")
         .build()
         .into();
-    let mut response = agent.get(url).call().map_err(|e| format!("could not reach the weather service: {e}"))?;
-    response.body_mut().read_to_string().map_err(|e| format!("could not read the weather answer: {e}"))
+    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
+    response.body_mut().read_to_string().map_err(|e| format!("the answer could not be read: {e}"))
 }
 
 #[cfg(test)]
@@ -544,6 +694,30 @@ mod tests {
         );
         assert_eq!(list[0].to_place().latitude, 37.2);
         assert!(parse_places(r#"{"generationtime_ms":0.1}"#).unwrap().is_empty());
+        let wire = list[0].to_wire();
+        assert_eq!((wire.region.as_str(), wire.country.as_str()), ("Missouri", "United States"));
+        assert_eq!(place_from_wire(&wire).name, "Springfield, Missouri, United States");
+    }
+
+    #[test]
+    fn towns_of_a_country_without_typing() {
+        assert!(countries().iter().any(|c| c.code == "US" && c.name == "United States"));
+        let asked = std::cell::RefCell::new(Vec::new());
+        let fake = |url: &str| {
+            asked.borrow_mut().push(url.to_string());
+            Ok(PLACES.to_string())
+        };
+        let towns = places_in_country("us", None, fake).unwrap();
+        let us_towns = COUNTRIES.iter().find(|c| c.0 == "US").unwrap().2.len();
+        assert_eq!(asked.borrow().len(), us_towns);
+        assert!(asked.borrow().iter().all(|u| u.contains("countryCode=US")));
+        // The fixture answers Springfield for every town: the biggest US one each time.
+        assert_eq!(towns.len(), us_towns);
+        assert_eq!(towns[0].region, "Missouri");
+        assert!(places_in_country("XX", None, |_: &str| Ok(PLACES.to_string())).is_err());
+        let named = places_in_country("DE", Some("Berlin"), |_: &str| Ok(PLACES.to_string())).unwrap();
+        assert_eq!(named.len(), 4);
+        assert!(places_in_country("US", None, |_: &str| Err("offline".to_string())).is_err());
     }
 
     #[test]

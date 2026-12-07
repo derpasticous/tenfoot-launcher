@@ -9,6 +9,9 @@ pub const HELP: &str = "  launcherctl theme set <skin> | reset | shell <id> | ex
 pub fn run(args: &[String]) -> Result<(), String> {
     let paths = ConfigPaths::from_env().ok_or("the settings folder cannot be found (APPDATA is not set)")?;
     println!("{}", run_in(&paths, args)?);
+    if args.first().is_some_and(|w| w != "export") {
+        super::daemon::tell_daemon(launcher_core::protocol::ConfigFile::Skin);
+    }
     Ok(())
 }
 

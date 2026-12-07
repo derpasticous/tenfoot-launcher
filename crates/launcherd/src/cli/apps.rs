@@ -16,6 +16,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let paths = ConfigPaths::from_env().ok_or("the config folder is unknown: set TV_LAUNCHER_CONFIG or APPDATA")?;
     let text = run_with(&paths, args)?;
     print!("{text}");
+    if args.first().is_some_and(|w| w != "list") {
+        // `remove` also edits rows.json; the UI reloads rows with apps.
+        super::daemon::tell_daemon(launcher_core::protocol::ConfigFile::Apps);
+    }
     Ok(())
 }
 
@@ -113,6 +117,8 @@ fn add(paths: &ConfigPaths, rest: &[&str]) -> Result<String, String> {
     debug_assert!(is_valid_id(&id));
     let app = AppEntry {
         schema: APP_SCHEMA_VERSION,
+        keep_open: false,
+        start_hidden: false,
         id: id.clone(),
         name,
         launch: Launch::Website {

@@ -8,19 +8,27 @@
 //! [`Daemon::tick`] takes a snapshot, feeds the state machine and the watchdog,
 //! runs the fullscreen rules and carries out what they decide.
 //!
-//! ## Seams for the other Wave 2 agents
-//! - **Pipe servers** (app-shell agent): [`Hooks::start_pipes`] receives the
+//! ## Seams
+//! - **Pipe servers** (`ipc/pipe.rs`): [`Hooks::start_pipes`] receives the
 //!   sender for [`Incoming`] and the receiver of the UI outbox.
-//! - **Input** (autolaunch-and-shell agent, `input/`): [`Hooks::start_input`]
-//!   receives a sender; send each action with [`send_action`]. Inside the loop
-//!   that is [`Daemon::input`].
-//! - **Session modes** (autolaunch-and-shell agent, `session.rs`): implement
-//!   [`SessionHandler`] and pass it in [`Hooks::session`]; autolaunch and
-//!   shell-mode requests from the UI and `launcherctl` go to it, and its
-//!   `tick` runs every 500 ms (the 30-second revert).
+//! - **Input** (`input/`): [`Hooks::start_input`] receives a sender and the
+//!   [`InputShared`] the loop keeps up to date (who is in front, the input
+//!   test); each action arrives as `Incoming::Input` ([`send_action`]) and
+//!   goes to [`Daemon::input`].
+//! - **Session modes** (`session.rs`): implement [`SessionHandler`] and pass
+//!   it in [`Hooks::session`]; autolaunch and shell-mode requests from the UI
+//!   and `launcherctl` go to it, and its `tick` runs every 500 ms (the
+//!   30-second revert).
+//! - **Setup scripts** (`setup.rs`): [`Hooks::scripts`] runs PowerShell hidden.
+//! - The other UI requests (icons, theme, display, weather, setup, and the
+//!   Wave 2b stubs) are routed in `supervisor/requests.rs`. Slow work runs on
+//!   a background thread and comes back as `Incoming::JobDone`.
+
+mod requests;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -28,13 +36,15 @@ use launcher_core::apps::{AppEntry, BrowserChoice, Launch, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend};
 use launcher_core::config::{Config, ConfigPaths, write_json};
 use launcher_core::protocol::{
-    Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, ConfigFile, CtlRequest, CtlResponse, DaemonMessage,
-    DaemonStatus, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus, ThemeRequest, UiMessage,
+    Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
+    DaemonMessage, DaemonStatus, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus, UiMessage,
 };
 
 use crate::fullscreen::{self, AppKind, Scene, Takeover};
-use crate::ipc::{Incoming, UiOutbox};
-use crate::platform::{AppProcesses, FullscreenControl, WindowSystem};
+use crate::input::{Context as InputContext, InputShared};
+use crate::ipc::{Incoming, JobDone, UiOutbox};
+use crate::platform::{AppProcesses, FullscreenControl, SystemFacts, WindowSystem};
+use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
 use crate::watchdog::{self, Action as WdAction, DEFAULT_EXCEPTIONS, Phase, Snapshot, UiProcess, Watchdog, WindowId};
 
@@ -42,8 +52,12 @@ use crate::watchdog::{self, Action as WdAction, DEFAULT_EXCEPTIONS, Phase, Snaps
 pub const UI_KEY: &str = "@ui";
 /// Passed to the UI when it must start with the safe theme (T8).
 pub const SAFE_THEME_FLAG: &str = "--safe-theme";
-/// The UI's executable, next to `launcherd.exe` unless `TV_LAUNCHER_UI` says otherwise.
-pub const UI_EXE: &str = "tv-launcher.exe";
+/// The UI's executable (Tenfoot), next to `launcherd.exe` unless
+/// `TV_LAUNCHER_UI` says otherwise.
+pub const UI_EXE: &str = "tenfoot.exe";
+/// Passed to the UI by `launcherd --setup` (the installer's last page): open
+/// the setup wizard.
+pub const SETUP_FLAG: &str = "--setup";
 /// Store apps are spawned as this prefix plus their app user model ID; the
 /// Windows `AppProcesses` activates them instead of running a program.
 pub const STORE_APP_PREFIX: &str = "shell:AppsFolder\\";
@@ -78,30 +92,52 @@ pub struct Options {
     pub echo_log: bool,
 }
 
-/// Feature B and D requests, answered by the autolaunch-and-shell agent's code.
-pub trait SessionHandler {
-    /// Answers one autolaunch request with the messages for the UI.
-    fn autolaunch(&mut self, request: AutolaunchRequest, now: Millis) -> Result<Vec<DaemonMessage>, String>;
-    /// Answers one shell-mode request with the messages for the UI.
-    fn shell_mode(&mut self, request: ShellModeRequest, now: Millis) -> Result<Vec<DaemonMessage>, String>;
-    /// Every 500 ms (for example the 30-second "keep these changes?" countdown).
-    fn tick(&mut self, now: Millis) -> Vec<DaemonMessage>;
-    fn autolaunch_status(&self) -> AutolaunchStatus;
-    fn shell_mode_status(&self) -> ShellModeStatus;
+/// A session handler's answer: messages for the UI and, when something went
+/// wrong, the reason in plain words. Both are delivered (a refused shell mode
+/// still sends its self-check items and status).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SessionReply {
+    pub messages: Vec<DaemonMessage>,
+    pub error: Option<String>,
 }
 
-/// Stands in until `session.rs` is built.
+impl SessionReply {
+    pub fn failed(error: impl Into<String>) -> SessionReply {
+        SessionReply { messages: Vec::new(), error: Some(error.into()) }
+    }
+}
+
+/// Feature B and D requests (`session.rs`).
+pub trait SessionHandler {
+    fn autolaunch(&mut self, request: AutolaunchRequest, now: Millis) -> SessionReply;
+    fn shell_mode(&mut self, request: ShellModeRequest, now: Millis) -> SessionReply;
+    /// Every 500 ms (for example the 30-second "keep these changes?" countdown).
+    fn tick(&mut self, now: Millis) -> SessionReply;
+    fn autolaunch_status(&self) -> AutolaunchStatus;
+    fn shell_mode_status(&self) -> ShellModeStatus;
+    /// Writes the real autolaunch and shell-mode state into `config`; true
+    /// when it changed (the run loop then saves config.json).
+    fn sync_config(&self, _config: &mut Config) -> bool {
+        false
+    }
+    /// For the setup wizard's TV-account step.
+    fn facts(&self) -> SystemFacts {
+        SystemFacts::default()
+    }
+}
+
+/// Stands in where there is no session code (other platforms, tests).
 pub struct NoSession;
 
 impl SessionHandler for NoSession {
-    fn autolaunch(&mut self, _: AutolaunchRequest, _: Millis) -> Result<Vec<DaemonMessage>, String> {
-        Err("autolaunch is not built into this daemon yet".into())
+    fn autolaunch(&mut self, _: AutolaunchRequest, _: Millis) -> SessionReply {
+        SessionReply::failed("Starting with Windows is not built into this launcher.")
     }
-    fn shell_mode(&mut self, _: ShellModeRequest, _: Millis) -> Result<Vec<DaemonMessage>, String> {
-        Err("shell mode is not built into this daemon yet".into())
+    fn shell_mode(&mut self, _: ShellModeRequest, _: Millis) -> SessionReply {
+        SessionReply::failed("Shell mode is not built into this launcher.")
     }
-    fn tick(&mut self, _: Millis) -> Vec<DaemonMessage> {
-        Vec::new()
+    fn tick(&mut self, _: Millis) -> SessionReply {
+        SessionReply::default()
     }
     fn autolaunch_status(&self) -> AutolaunchStatus {
         AutolaunchStatus { enabled: false, method: AutolaunchMethod::None, auto_sign_in: None }
@@ -112,11 +148,57 @@ impl SessionHandler for NoSession {
 }
 
 /// Sends a remote, keyboard or gamepad action into the run loop (the input
-/// layer's seam). It travels as a control-pipe `inject`, whose answer is dropped.
+/// layer's seam). False when the run loop is gone.
 pub fn send_action(incoming: &Sender<Incoming>, action: Action) -> bool {
-    let (reply, _) = channel();
-    incoming.send(Incoming::Ctl { request: CtlRequest::Inject { action }, reply }).is_ok()
+    incoming.send(Incoming::Input(action)).is_ok()
 }
+
+/// What the run loop uses besides the desktop: the setup scripts, the input
+/// thread's shared state, and the channel background jobs answer on. The
+/// default has no scripts and runs jobs on the loop itself (tests).
+#[derive(Clone)]
+pub struct Services {
+    pub scripts: Arc<dyn Scripts>,
+    /// `scripts/setup` (development) or `setup\` next to the daemon.
+    pub scripts_dir: Option<PathBuf>,
+    pub input: InputShared,
+    /// `None`: jobs run at once, on the loop.
+    pub jobs: Option<Sender<Incoming>>,
+    /// Jellyfin discovery and address checks.
+    pub network: Arc<dyn crate::jellyfin::Network>,
+    /// Weather lookups (`weather::http_get` in the daemon).
+    pub http_get: fn(&str) -> Result<String, String>,
+}
+
+fn no_http(_: &str) -> Result<String, String> {
+    Err("no network in this build".into())
+}
+
+impl Default for Services {
+    fn default() -> Services {
+        Services {
+            scripts: Arc::new(NoScripts),
+            scripts_dir: None,
+            input: InputShared::default(),
+            jobs: None,
+            network: Arc::new(crate::jellyfin::NoNetwork),
+            http_get: no_http,
+        }
+    }
+}
+
+/// A setup self-test in progress: open the app, go home, check.
+#[derive(Clone, Debug)]
+struct SelfTest {
+    id: u64,
+    app: String,
+    since: Millis,
+    /// Home was pressed after the app's window appeared.
+    returning: bool,
+}
+
+/// How long a self-test may take before it counts as failed.
+const SELF_TEST_LIMIT: Millis = 60_000;
 
 /// The launcher UI process the daemon started.
 #[derive(Clone, Copy, Debug)]
@@ -150,6 +232,10 @@ pub struct Daemon<D: Desktop> {
     quiet_failure: Option<String>,
     exit_requested: bool,
     log: VecDeque<String>,
+    services: Services,
+    self_test: Option<SelfTest>,
+    /// The last launch failure (app, message), for a running self-test.
+    last_failure: Option<(String, String)>,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -193,10 +279,26 @@ impl<D: Desktop> Daemon<D> {
             quiet_failure: None,
             exit_requested: false,
             log: VecDeque::new(),
+            services: Services::default(),
+            self_test: None,
+            last_failure: None,
         };
         d.reload();
         d.apply(effects, now);
         d
+    }
+
+    /// Plugs in the setup scripts, the input thread's shared state and the
+    /// job channel (`run_with_desktop` does this; tests may use fakes).
+    pub fn set_services(&mut self, services: Services) {
+        self.services = services;
+        self.sync_input_context();
+    }
+
+    /// Tells the input thread who is in front: the launcher at home, an app otherwise.
+    fn sync_input_context(&self) {
+        let ctx = if *self.session.state() == State::Home { InputContext::Home } else { InputContext::App };
+        self.services.input.set_context(ctx);
     }
 
     pub fn desktop(&self) -> &D {
@@ -298,7 +400,16 @@ impl<D: Desktop> Daemon<D> {
                         self.desk.kill_tree(app);
                     }
                 }
+                Effect::HideApps(apps) => {
+                    // Wave 2b fills this in (the background set); for now: out of the way.
+                    for app in &apps {
+                        for id in self.app_windows(app) {
+                            self.desk.minimize(id);
+                        }
+                    }
+                }
                 Effect::Notify(state) => {
+                    self.sync_input_context();
                     if state == SessionState::Home {
                         self.takeover.home(&mut self.desk);
                         self.exit_reported.clear();
@@ -315,6 +426,7 @@ impl<D: Desktop> Daemon<D> {
                         self.quiet_failure = None;
                     } else {
                         self.log(format!("{app}: {message}"));
+                        self.last_failure = Some((app.clone(), message.clone()));
                         self.send(DaemonMessage::LaunchFailed { app_id: app, message });
                     }
                 }
@@ -322,6 +434,7 @@ impl<D: Desktop> Daemon<D> {
         }
         for (app, message) in spawn_failures {
             self.log(format!("{app}: could not start: {message}"));
+            self.last_failure = Some((app.clone(), message.clone()));
             self.send(DaemonMessage::LaunchFailed { app_id: app.clone(), message });
             self.quiet_failure = Some(app);
             self.feed(Event::AppsGone, now);
@@ -532,7 +645,9 @@ impl<D: Desktop> Daemon<D> {
     }
 
     /// One action from the remote, the keyboard or the gamepad (the input seam).
-    /// Home always goes to the state machine; at home the UI gets every action.
+    /// At home the UI gets every action. In an app only Home is acted on (the
+    /// rest went to the app itself); Wave 2b turns Home on a `keepOpen` app
+    /// into `HidePressed`.
     pub fn input(&mut self, action: Action, now: Millis) {
         let at_home = *self.session.state() == State::Home;
         if at_home {
@@ -541,6 +656,14 @@ impl<D: Desktop> Daemon<D> {
         if action == Action::Home {
             self.feed(Event::HomePressed, now);
         }
+    }
+
+    /// The hidden admin combination: bring the launcher to the front and ask
+    /// for the admin code.
+    pub fn admin_menu(&mut self) {
+        self.log("the admin combination was pressed");
+        self.raise_ui();
+        self.send(DaemonMessage::AdminMenu);
     }
 
     pub fn status(&self) -> DaemonStatus {
@@ -554,6 +677,7 @@ impl<D: Desktop> Daemon<D> {
             state: self.session.public_state(),
             foreground,
             running: self.desk.running().into_iter().filter(|a| a != UI_KEY).collect(),
+            background: Vec::new(),
             ui_failures: self.session.ui_failures(),
             safe_theme: self.safe_theme,
             autolaunch: self.handler.autolaunch_status(),
@@ -561,7 +685,11 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// One message from the pipe servers.
+    fn running_message(&self) -> DaemonMessage {
+        DaemonMessage::Running { app_ids: self.status().running, background: Vec::new() }
+    }
+
+    /// One message from the pipe servers, the input thread or a job.
     pub fn handle(&mut self, incoming: Incoming, now: Millis) {
         match incoming {
             Incoming::UiConnected => {
@@ -574,6 +702,16 @@ impl<D: Desktop> Daemon<D> {
                 let response = self.handle_ctl(request, now);
                 let _ = reply.send(response);
             }
+            Incoming::Input(action) => self.input(action, now),
+            Incoming::AdminMenu => self.admin_menu(),
+            Incoming::RawPress(press) => {
+                if self.services.input.testing() {
+                    self.send(DaemonMessage::SetupEvent {
+                        event: launcher_core::protocol::SetupEvent::RawPress { press },
+                    });
+                }
+            }
+            Incoming::JobDone(done) => self.job_done(done),
         }
     }
 
@@ -589,8 +727,13 @@ impl<D: Desktop> Daemon<D> {
                 self.log(format!("the launcher screen is ready ({shell})"));
                 self.last_heartbeat = Some(now);
                 self.feed(Event::UiReady, now);
-                let running = self.status().running;
-                self.send(DaemonMessage::Running { app_ids: running });
+                let running = self.running_message();
+                self.send(running);
+                let skin = self.skin_message();
+                self.send(skin);
+                let display = self.display_message();
+                self.send(display);
+                self.send_input_map();
             }
             UiMessage::Heartbeat { .. } => self.last_heartbeat = Some(now),
             UiMessage::Launch { app_id } => {
@@ -600,29 +743,28 @@ impl<D: Desktop> Daemon<D> {
             }
             UiMessage::Home => self.feed(Event::HomePressed, now),
             UiMessage::Running => {
-                let running = self.status().running;
-                self.send(DaemonMessage::Running { app_ids: running });
+                let running = self.running_message();
+                self.send(running);
             }
-            UiMessage::Theme(request) => self.theme(request),
             UiMessage::SaveApp { app } => match self.opts.paths.save_app(&app) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
-                Err(e) => self.log(format!("app {} not saved: {e}", app.id)),
+                Err(e) => self.notice(format!("The app {} was not saved: {e}", app.name)),
             },
             UiMessage::DeleteApp { app_id } => match remove_app_files(&self.opts.paths, &app_id) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
-                Err(e) => self.log(format!("app {app_id} not removed: {e}")),
+                Err(e) => self.notice(format!("The app was not removed: {e}")),
             },
             UiMessage::SaveRows { rows } => match save_rows(&self.opts.paths, &rows) {
                 Ok(()) => self.config_changed(ConfigFile::Rows),
-                Err(e) => self.log(format!("rows not saved: {e}")),
+                Err(e) => self.notice(format!("The rows were not saved: {e}")),
             },
             UiMessage::Autolaunch(request) => {
-                let result = self.handler.autolaunch(request, now);
-                self.forward(result);
+                let reply = self.handler.autolaunch(request, now);
+                self.forward(reply);
             }
             UiMessage::ShellMode(request) => {
-                let result = self.handler.shell_mode(request, now);
-                self.forward(result);
+                let reply = self.handler.shell_mode(request, now);
+                self.forward(reply);
             }
             UiMessage::Eject { drive } => self.log(format!("eject {drive}: USB drives are not built yet")),
             UiMessage::Update => self.log("updates are not built yet (Phase 2)"),
@@ -630,26 +772,84 @@ impl<D: Desktop> Daemon<D> {
                 self.log("leaving TV mode for this session");
                 self.exit_requested = true;
             }
+            UiMessage::Theme(request) => self.theme(request),
+            UiMessage::Icons { request } => self.icons(request),
+            UiMessage::Setup { id, request } => self.setup(id, request, now),
+            UiMessage::Display { text_scale, reduce_motion, lite } => self.display(text_scale, reduce_motion, lite),
+            UiMessage::Weather(request) => self.weather(request),
+            UiMessage::CloseApp { app_id } => self.close_app(&app_id, now),
+            UiMessage::Media(_) => self.notice("Playback controls are not built yet."),
+            UiMessage::AudioLevels { on } => {
+                if on {
+                    self.notice("The music picture is not built yet.");
+                }
+            }
+            UiMessage::Radio(_) => self.send(DaemonMessage::Radio {
+                reply: launcher_core::protocol::RadioReply::Failed { message: "Radio is not built yet.".into() },
+            }),
+            UiMessage::Catalog(request) => {
+                let entry_id = match request {
+                    launcher_core::protocol::CatalogRequest::Add { entry_id, .. }
+                    | launcher_core::protocol::CatalogRequest::Install { entry_id } => Some(entry_id),
+                    _ => None,
+                };
+                self.send(DaemonMessage::Catalog {
+                    reply: launcher_core::protocol::CatalogReply::Failed {
+                        entry_id,
+                        message: "Finding new apps is not built yet.".into(),
+                    },
+                });
+            }
+            UiMessage::CallForHelp { .. } => {
+                self.send(DaemonMessage::HelpFailed { message: "Call for help is not built yet.".into() })
+            }
         }
     }
 
-    fn forward(&mut self, result: Result<Vec<DaemonMessage>, String>) {
-        match result {
-            Ok(messages) => messages.into_iter().for_each(|m| self.send(m)),
-            Err(e) => self.log(e),
+    /// `closeApp`: the app in front closes (like Home today). Closing an app
+    /// kept in the background is Wave 2b.
+    fn close_app(&mut self, app_id: &str, now: Millis) {
+        let in_front = match self.session.state() {
+            State::Launching { app, .. } => app == app_id,
+            State::App { apps } => apps.iter().any(|a| a == app_id),
+            _ => false,
+        };
+        if in_front {
+            self.feed(Event::ClosePressed, now);
+        } else {
+            self.notice("Closing an app kept in the background is not built yet.");
         }
     }
 
-    fn theme(&mut self, request: ThemeRequest) {
-        match request {
-            ThemeRequest::Set { skin } => self.config.active_skin = skin,
-            ThemeRequest::Lite { on } => self.config.lite = on,
-            ThemeRequest::Reset => self.config.active_skin = "default".into(),
+    /// A plain sentence on the TV (and in the log).
+    fn notice(&mut self, message: impl Into<String>) {
+        let message = message.into();
+        self.log(&message);
+        self.send(DaemonMessage::Notice { message });
+    }
+
+    /// Sends a session handler's messages, and its error as a notice; keeps
+    /// config.json's autolaunch and shellMode in line with the real state.
+    fn forward(&mut self, reply: SessionReply) {
+        reply.messages.into_iter().for_each(|m| self.send(m));
+        if let Some(e) = reply.error {
+            self.notice(e);
         }
-        match self.opts.paths.save_config(&self.config) {
-            Ok(()) => self.config_changed(ConfigFile::Config),
-            Err(e) => self.log(format!("config.json not saved: {e}")),
+        self.sync_session_config();
+    }
+
+    fn sync_session_config(&mut self) {
+        if self.handler.sync_config(&mut self.config)
+            && let Err(e) = self.opts.paths.save_config(&self.config)
+        {
+            self.log(format!("config.json not saved: {e}"));
         }
+    }
+
+    /// `inputMap`: the keys `input.json` remaps, so the UI leaves them alone.
+    fn send_input_map(&mut self) {
+        let remapped_keys = crate::input::map::remapped_keys(&self.opts.paths);
+        self.send(DaemonMessage::InputMap { remapped_keys });
     }
 
     fn config_changed(&mut self, what: ConfigFile) {
@@ -672,24 +872,104 @@ impl<D: Desktop> Daemon<D> {
             },
             CtlRequest::Reload { what } => {
                 self.config_changed(what);
+                match what {
+                    ConfigFile::Skin => {
+                        let skin = self.skin_message();
+                        self.send(skin);
+                    }
+                    ConfigFile::Config => {
+                        let display = self.display_message();
+                        self.send(display);
+                    }
+                    ConfigFile::Apps | ConfigFile::Rows => {}
+                }
                 ok(None)
             }
-            CtlRequest::Autolaunch(request) => self.ctl_session(|h| h.autolaunch(request, now)),
-            CtlRequest::ShellMode(request) => self.ctl_session(|h| h.shell_mode(request, now)),
+            CtlRequest::Autolaunch(request) => {
+                let reply = self.handler.autolaunch(request, now);
+                self.ctl_session(reply)
+            }
+            CtlRequest::ShellMode(request) => {
+                let reply = self.handler.shell_mode(request, now);
+                self.ctl_session(reply)
+            }
+            CtlRequest::Cec(CecRequest::Status | CecRequest::On | CecRequest::Standby) => {
+                fail("HDMI-CEC is not built yet.".into())
+            }
         }
     }
 
-    fn ctl_session(
-        &mut self,
-        call: impl FnOnce(&mut dyn SessionHandler) -> Result<Vec<DaemonMessage>, String>,
-    ) -> CtlResponse {
-        match call(self.handler.as_mut()) {
-            Ok(messages) => {
-                let text = messages.iter().map(|m| serde_json::to_string(m).unwrap_or_default()).collect::<Vec<_>>();
-                messages.into_iter().for_each(|m| self.send(m));
-                CtlResponse { ok: true, message: Some(text.join("\n")), status: None }
+    fn ctl_session(&mut self, reply: SessionReply) -> CtlResponse {
+        let text = reply.messages.iter().map(|m| serde_json::to_string(m).unwrap_or_default()).collect::<Vec<_>>();
+        reply.messages.into_iter().for_each(|m| self.send(m));
+        self.sync_session_config();
+        match reply.error {
+            None => CtlResponse { ok: true, message: Some(text.join("\n")), status: None },
+            Some(e) => CtlResponse { ok: false, message: Some(e), status: None },
+        }
+    }
+
+    // ----- background jobs -------------------------------------------------------
+
+    /// Runs slow work (downloads, installers) off the loop. `work` may send
+    /// progress to the UI through the outbox it is given; what it returns
+    /// comes back as `Incoming::JobDone`. Without a job channel it runs now.
+    fn job(&mut self, name: &str, work: impl FnOnce(&UiOutbox) -> JobDone + Send + 'static) {
+        match self.services.jobs.clone() {
+            Some(tx) => {
+                let outbox = self.outbox.clone();
+                let spawned = std::thread::Builder::new().name(format!("job-{name}")).spawn(move || {
+                    let done = work(&outbox);
+                    let _ = tx.send(Incoming::JobDone(done));
+                });
+                if let Err(e) = spawned {
+                    self.notice(format!("Tenfoot could not start this ({e})."));
+                }
             }
-            Err(e) => CtlResponse { ok: false, message: Some(e), status: None },
+            None => {
+                let done = work(&self.outbox);
+                self.job_done(done);
+            }
+        }
+    }
+
+    fn job_done(&mut self, done: JobDone) {
+        if done.rescan_browsers {
+            self.opts.browsers = find_browsers();
+        }
+        done.messages.into_iter().for_each(|m| self.send(m));
+        if let Some(what) = done.changed {
+            self.config_changed(what);
+        }
+    }
+
+    /// Moves a running setup self-test along (each tick).
+    fn self_test_step(&mut self, now: Millis) {
+        let Some(test) = self.self_test.clone() else { return };
+        let finish = |d: &mut Daemon<D>, ok: bool, message: String| {
+            d.self_test = None;
+            let result = launcher_core::protocol::SelfTestResult { app_id: test.app.clone(), ok, message };
+            d.send(DaemonMessage::setup_ok(test.id, &result));
+        };
+        if let Some((app, message)) = self.last_failure.take()
+            && app == test.app
+        {
+            return finish(self, false, message);
+        }
+        match self.session.state().clone() {
+            State::App { apps } if !test.returning && apps.contains(&test.app) => {
+                if let Some(t) = &mut self.self_test {
+                    t.returning = true;
+                }
+                self.feed(Event::HomePressed, now);
+            }
+            State::Home if test.returning => finish(self, true, "Opened and came back.".into()),
+            State::Home => finish(self, false, "The app closed before it opened.".into()),
+            _ if now.saturating_sub(test.since) >= SELF_TEST_LIMIT => {
+                self.feed(Event::HomePressed, now);
+                finish(self, false, "The app did not open and come back in time.".into());
+            }
+            _ => {}
         }
     }
 
@@ -698,9 +978,11 @@ impl<D: Desktop> Daemon<D> {
     /// One pass of the loop: snapshot, exits, timeouts, watchdog, fullscreen.
     pub fn tick(&mut self, now: Millis) {
         self.start_ui_if_due(now);
-        for message in self.handler.tick(now) {
-            self.send(message);
+        let reply = self.handler.tick(now);
+        if !reply.messages.is_empty() || reply.error.is_some() {
+            self.forward(reply);
         }
+        self.self_test_step(now);
         let windows = self.desk.windows();
         let foreground = self.desk.foreground();
 
@@ -901,18 +1183,21 @@ pub fn run_loop<D: Desktop>(daemon: &mut Daemon<D>, incoming: &Receiver<Incoming
     daemon.shutdown();
 }
 
-/// What the other Wave 2 parts plug into [`run_daemon_with`].
+/// What the platform parts plug into [`run_daemon_with`].
 #[derive(Default)]
 pub struct Hooks {
-    /// App-shell agent: start the UI and control pipe servers. They send
-    /// [`Incoming`] on the sender and write the receiver's messages to the UI.
+    /// Start the UI and control pipe servers. They send [`Incoming`] on the
+    /// sender and write the receiver's messages to the UI.
     #[allow(clippy::type_complexity)]
     pub start_pipes: Option<Box<dyn FnOnce(Sender<Incoming>, Receiver<DaemonMessage>)>>,
-    /// Autolaunch-and-shell agent: start the input readers; use [`send_action`].
+    /// Start the input readers; send with [`send_action`]. The run loop keeps
+    /// the [`InputShared`] up to date.
     #[allow(clippy::type_complexity)]
-    pub start_input: Option<Box<dyn FnOnce(Sender<Incoming>)>>,
-    /// Autolaunch-and-shell agent: features B and D.
+    pub start_input: Option<Box<dyn FnOnce(Sender<Incoming>, InputShared)>>,
+    /// Features B and D.
     pub session: Option<Box<dyn SessionHandler>>,
+    /// Runs the setup scripts (Windows PowerShell, hidden).
+    pub scripts: Option<Arc<dyn Scripts>>,
 }
 
 /// `MISSING: <what>  How to fix: <how>` (CLAUDE.md).
@@ -979,7 +1264,7 @@ pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
     Ok((opts, missing))
 }
 
-pub const USAGE: &str = "Usage: launcherd [--check]\n\n  (no options)  run the TV launcher session\n  --check       print what is missing and exit";
+pub const USAGE: &str = "Usage: launcherd [--check | --setup]\n\n  (no options)  run the TV launcher session\n  --setup       run it and open the setup wizard (the installer's last page)\n  --check       print what is missing and exit";
 
 /// Runs the daemon until the session ends. Returns the process exit code.
 pub fn run_daemon(args: Vec<String>) -> i32 {
@@ -988,9 +1273,14 @@ pub fn run_daemon(args: Vec<String>) -> i32 {
 
 /// [`run_daemon`] with the other parts plugged in (see [`Hooks`]).
 pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
+    let mut setup = false;
     let check_only = match args.first().map(String::as_str) {
         None => false,
         Some("--check") => true,
+        Some(SETUP_FLAG) => {
+            setup = true;
+            false
+        }
         Some("--help" | "-h") => {
             println!("{USAGE}");
             return 0;
@@ -1000,7 +1290,7 @@ pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
             return 2;
         }
     };
-    let (opts, missing) = match options_from_env() {
+    let (mut opts, missing) = match options_from_env() {
         Ok(x) => x,
         Err(line) => {
             println!("{line}");
@@ -1010,8 +1300,18 @@ pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
     for line in &missing {
         println!("{line}");
     }
+    if crate::setup::find_scripts_dir().is_none() {
+        let line = missing_line("the setup scripts (setup\\ next to launcherd.exe)", "reinstall Tenfoot");
+        println!("{line}");
+        if check_only {
+            return 1;
+        }
+    }
     if check_only {
         return i32::from(!missing.is_empty());
+    }
+    if setup {
+        opts.ui.args.push(SETUP_FLAG.into());
     }
     platform_main(opts, hooks)
 }
@@ -1039,12 +1339,21 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
     } else {
         eprintln!("launcherd: no pipe servers in this build; the launcher screen cannot talk to the daemon yet");
     }
+    let input = InputShared::default();
     if let Some(start) = hooks.start_input {
-        start(incoming_tx.clone());
+        start(incoming_tx.clone(), input.clone());
     }
     let handler = hooks.session.unwrap_or_else(|| Box::new(NoSession));
     let clock = RealClock::new();
     let mut daemon = Daemon::new(desk, opts, outbox, handler, clock.now());
+    daemon.set_services(Services {
+        scripts: hooks.scripts.unwrap_or_else(|| Arc::new(NoScripts)),
+        scripts_dir: crate::setup::find_scripts_dir(),
+        input,
+        jobs: Some(incoming_tx.clone()),
+        network: Arc::new(crate::jellyfin::RealNetwork),
+        http_get: launcher_core::weather::http_get,
+    });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);
     drop(incoming_tx);
@@ -1137,13 +1446,10 @@ mod tests {
     }
 
     #[test]
-    fn send_action_wraps_an_inject() {
+    fn send_action_is_an_input() {
         let (tx, rx) = channel();
         assert!(send_action(&tx, Action::Down));
-        match rx.recv().unwrap() {
-            Incoming::Ctl { request: CtlRequest::Inject { action: Action::Down }, .. } => {}
-            other => panic!("{other:?}"),
-        }
+        assert!(matches!(rx.recv().unwrap(), Incoming::Input(Action::Down)));
     }
 
     #[test]

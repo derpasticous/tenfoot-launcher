@@ -1,12 +1,21 @@
 //! Messages between the UI and the daemon (plan §3.7, extended for features
-//! A–D of the Phase 1 handoff). One JSON object per line; `type` names it.
+//! A–D of the Phase 1 handoff, the setup wizard, and the Wave 2b features).
+//! One JSON object per line; `type` names it.
 //!
 //! Frozen contract: `docs/contracts.md` §4. The TypeScript mirror is
 //! `launcher/ui/src/core/protocol.ts`; the tests below pin the wire format.
+//!
+//! The icon messages' bodies live with their handler in
+//! `crate::icons::requests` and are re-exported here.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::apps::{AppEntry, RowsFile};
+use crate::config::TemperatureUnit;
+pub use crate::icons::requests::{IconsReply, IconsRequest};
+use crate::skin::SkinV1;
 
 /// Sent in `ready`; the daemon refuses a UI with a different number.
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -57,6 +66,47 @@ pub enum UiMessage {
     Update,
     /// Leave TV mode for this session (admin menu only).
     ExitToDesktop,
+    /// Feature A: the "Change icon" screen. Answered with `icons {reply}`.
+    Icons {
+        request: IconsRequest,
+    },
+    /// The setup wizard. Answered with `setupReply` carrying the same `id`.
+    Setup {
+        id: u64,
+        request: SetupRequest,
+    },
+    /// Device display settings (config.json). Only the fields given change.
+    #[serde(rename_all = "camelCase")]
+    Display {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text_scale: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reduce_motion: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lite: Option<bool>,
+    },
+    /// The weather place and unit (settings).
+    Weather(WeatherRequest),
+    // ----- Wave 2b (frozen interfaces; the daemon answers "not built yet") -----
+    /// Close an app for real, also one kept in the background.
+    #[serde(rename_all = "camelCase")]
+    CloseApp {
+        app_id: String,
+    },
+    /// Playback controls for the playing media session.
+    Media(MediaRequest),
+    /// Start or stop `audioLevels` (only while a visualiser is on screen).
+    AudioLevels {
+        on: bool,
+    },
+    Radio(RadioRequest),
+    /// The app finder.
+    Catalog(CatalogRequest),
+    /// "Call for help": opens an issue in the maintainer's repository.
+    CallForHelp {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -71,6 +121,20 @@ pub enum ThemeRequest {
     },
     /// Back to the shell's default skin.
     Reset,
+    /// Save an edited skin (colour editor) and make it the active one.
+    Save {
+        skin: Box<SkinV1>,
+    },
+    /// Switch the shell; the skin goes back to that shell's own.
+    Shell {
+        shell: String,
+    },
+    /// The active skin as a theme code: answered with `themeCode`.
+    Export,
+    /// Import a pasted theme code and make it active.
+    Import {
+        code: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +160,25 @@ pub enum ShellModeRequest {
     Disable,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum WeatherRequest {
+    /// Look a place up by name: answered with `weatherPlaces`.
+    Search {
+        name: String,
+        /// ISO 3166-1 alpha-2 code to narrow the list.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        country: Option<String>,
+    },
+    /// Use this place (from `weatherPlaces`).
+    Set {
+        place: Place,
+    },
+    Unit {
+        unit: TemperatureUnit,
+    },
+}
+
 /// Daemon to UI.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -110,9 +193,12 @@ pub enum DaemonMessage {
     Usb {
         drives: Vec<UsbDrive>,
     },
+    /// `background`: apps kept open behind the launcher (Wave 2b; empty until then).
     #[serde(rename_all = "camelCase")]
     Running {
         app_ids: Vec<String>,
+        #[serde(default)]
+        background: Vec<String>,
     },
     #[serde(rename_all = "camelCase")]
     AppExited {
@@ -144,6 +230,107 @@ pub enum DaemonMessage {
     },
     /// The hidden admin combination was pressed: ask for the 4-digit code.
     AdminMenu,
+    /// Something the person asked for did not work, in plain words for the TV.
+    Notice {
+        message: String,
+    },
+    /// The keyboard keys `input.json` remaps (Windows virtual-key codes), on
+    /// `ready` and after every change: the UI leaves these to the daemon.
+    #[serde(rename_all = "camelCase")]
+    InputMap {
+        remapped_keys: Vec<u16>,
+    },
+    /// Feature A answers.
+    Icons {
+        reply: IconsReply,
+    },
+    /// The skin to show, on `ready` and after every theme change. `skin: null`
+    /// means the shell's own default skin; `safe` is safe theme mode (T8).
+    Skin {
+        shell: String,
+        skin: Option<Box<SkinV1>>,
+        safe: bool,
+    },
+    /// Answer to `theme {action: export}`.
+    ThemeCode {
+        code: String,
+    },
+    /// A theme change was refused (bad code, invalid skin), in plain words.
+    ThemeError {
+        message: String,
+    },
+    /// The device display settings, on `ready` and after every change.
+    #[serde(rename_all = "camelCase")]
+    Display {
+        text_scale: f64,
+        reduce_motion: bool,
+        lite: bool,
+    },
+    /// Answer to `weather {action: search}`.
+    WeatherPlaces {
+        places: Vec<Place>,
+    },
+    /// Answer to `setup {id}`: `result` when `ok`, `message` otherwise.
+    SetupReply {
+        id: u64,
+        ok: bool,
+        /// Present (possibly `null`) when `ok`.
+        #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_value")]
+        result: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
+    SetupEvent {
+        event: SetupEvent,
+    },
+    // ----- Wave 2b (frozen interfaces) -----
+    /// The media session that is playing (or paused), `null` when none.
+    NowPlaying {
+        session: Option<NowPlaying>,
+    },
+    /// After a volume key, for the on-screen bar.
+    Volume {
+        /// 0–100.
+        level: u8,
+        muted: bool,
+    },
+    /// Sixteen bands, 0–255, at most 30 a second, only while the UI asked
+    /// (`audioLevels {on: true}`).
+    AudioLevels {
+        bands: [u8; 16],
+    },
+    Radio {
+        reply: RadioReply,
+    },
+    Catalog {
+        reply: CatalogReply,
+    },
+    HelpSent {
+        url: String,
+    },
+    HelpFailed {
+        message: String,
+    },
+}
+
+/// A field that is there, even as `null`, is `Some` (a missing one is `None`).
+fn present_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<serde_json::Value>, D::Error> {
+    serde_json::Value::deserialize(d).map(Some)
+}
+
+impl DaemonMessage {
+    /// The answer to a setup request that failed.
+    pub fn setup_failed(id: u64, message: impl Into<String>) -> DaemonMessage {
+        DaemonMessage::SetupReply { id, ok: false, result: None, message: Some(message.into()) }
+    }
+
+    /// The answer to a setup request that worked.
+    pub fn setup_ok<T: Serialize>(id: u64, result: &T) -> DaemonMessage {
+        match serde_json::to_value(result) {
+            Ok(v) => DaemonMessage::SetupReply { id, ok: true, result: Some(v), message: None },
+            Err(e) => DaemonMessage::setup_failed(id, format!("the answer could not be written ({e})")),
+        }
+    }
 }
 
 /// Plan §3.4. `Settings` and the file browser are screens inside `Home`.
@@ -164,7 +351,7 @@ pub enum SessionState {
 }
 
 /// Plan §4.6: every input device is mapped to these.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
     Up,
@@ -272,6 +459,456 @@ pub struct CheckItem {
     pub how_to_fix: Option<String>,
 }
 
+// ----- weather places (settings and the setup wizard) ---------------------------
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Country {
+    /// ISO 3166-1 alpha-2.
+    pub code: String,
+    pub name: String,
+}
+
+/// One town to pick, no typing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub name: String,
+    /// Region or state, to tell places with the same name apart ("" if none).
+    pub region: String,
+    pub country: String,
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
+// ----- the setup wizard ---------------------------------------------------------
+
+/// What the system check looks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ComponentId {
+    Webview2,
+    Browser,
+    StremioService,
+    Mpv,
+    VacuumTube,
+    BackWhenTv,
+    GraphicsDriver,
+}
+
+/// Which installer the daemon runs (`scripts/setup/Install-*.ps1`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallChoice {
+    Webview2,
+    Brave,
+    Chrome,
+    StremioService,
+    Mpv,
+    VacuumTube,
+    BackWhenTv,
+}
+
+/// A Jellyfin server: found on the network or typed in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JellyfinServer {
+    pub name: String,
+    /// Base address, e.g. `http://192.168.1.20:8096` (no trailing slash).
+    pub address: String,
+}
+
+/// Answer to `jellyfinCheck`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum JellyfinCheck {
+    Found { ok: bool, server: JellyfinServer },
+    Failed { ok: bool, message: String },
+}
+
+impl JellyfinCheck {
+    pub fn found(server: JellyfinServer) -> JellyfinCheck {
+        JellyfinCheck::Found { ok: true, server }
+    }
+    pub fn failed(message: impl Into<String>) -> JellyfinCheck {
+        JellyfinCheck::Failed { ok: false, message: message.into() }
+    }
+}
+
+/// One line of `Test-Components.ps1`'s answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComponentStatus {
+    pub id: ComponentId,
+    pub present: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_mb: Option<u32>,
+    #[serde(default)]
+    pub installers: Vec<InstallChoice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallResult {
+    pub ok: bool,
+    pub message: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InputDeviceKind {
+    Remote,
+    Gamepad,
+    Mouse,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InputDevice {
+    /// `keyboard` (every keyboard-like remote), `xinput-0`..`xinput-3`, `mouse`.
+    pub id: String,
+    pub kind: InputDeviceKind,
+    pub name: String,
+}
+
+/// A button press seen while the input test is on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawPress {
+    pub device_id: String,
+    /// Opaque to the UI, sent back in `saveInputMap`: `key:<virtual-key code>`,
+    /// `hid:<page>:<usage>`, or a gamepad button (`a`, `b`, `x`, `y`, `lb`,
+    /// `rb`, `ls`, `rs`, `guide`, `back`, `start`, `dpadUp` … `dpadRight`).
+    pub button: String,
+    /// What the button does today, or `null`.
+    pub action: Option<Action>,
+}
+
+/// The buttons the input test checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TestAction {
+    Up,
+    Down,
+    Left,
+    Right,
+    Ok,
+    Back,
+    Home,
+}
+
+impl TestAction {
+    pub fn action(self) -> Action {
+        match self {
+            TestAction::Up => Action::Up,
+            TestAction::Down => Action::Down,
+            TestAction::Left => Action::Left,
+            TestAction::Right => Action::Right,
+            TestAction::Ok => Action::Ok,
+            TestAction::Back => Action::Back,
+            TestAction::Home => Action::Home,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TvAccountAction {
+    Status,
+    OpenSettings,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TvAccountStatus {
+    pub exists: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelfTestResult {
+    pub app_id: String,
+    pub ok: bool,
+    /// Plain words: "Opened and came back" or what went wrong.
+    pub message: String,
+}
+
+/// The wizard's requests. The result of each is in the comment.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SetupRequest {
+    /// Result: the saved progress (any JSON) or `null`.
+    LoadProgress,
+    /// Writes `setup.json`. Result: `null`.
+    SaveProgress { progress: serde_json::Value },
+    /// Stores the salted hash in config.json `adminCodeHash`. Result: `null`.
+    SetAdminCode { code: String },
+    /// Result: `ComponentStatus[]`.
+    SystemCheck,
+    /// Runs the installer; `setupEvent installProgress` while it runs. Result: `InstallResult`.
+    Install { installer: InstallChoice },
+    /// Opens the graphics-driver help. Result: `null`.
+    OpenDriverHelp,
+    /// Result: `InputDevice[]`.
+    InputDevices,
+    /// While on, presses arrive as `setupEvent rawPress` (gamepads send nothing else). Result: `null`.
+    InputTest { on: bool },
+    /// Writes the changed buttons into `input.json`. Result: `null`.
+    #[serde(rename_all = "camelCase")]
+    SaveInputMap { device_id: String, map: BTreeMap<TestAction, String> },
+    /// Result: `Country[]`.
+    WeatherCountries,
+    /// The larger towns of a country, or those matching `name`. Result: `Place[]`.
+    WeatherPlaces {
+        country: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    /// Result: `null`.
+    SetWeatherPlace { place: Place },
+    /// Active shell and the owner's text size (1, 1.25 or 1.5). Result: `null`.
+    #[serde(rename_all = "camelCase")]
+    SetLook { shell: String, text_scale: f64 },
+    /// Result: `TvAccountStatus` (`openSettings` also opens the Windows accounts page).
+    TvAccount { action: TvAccountAction },
+    /// Launch, wait for the window, go Home, check the launcher is back. Result: `SelfTestResult`.
+    #[serde(rename_all = "camelCase")]
+    SelfTest { app_id: String },
+    /// Jellyfin servers on the home network (UDP 7359 broadcast, about 2 s).
+    /// Result: `JellyfinServer[]`.
+    JellyfinDiscover,
+    /// Checks a typed address (`<address>/System/Info/Public`). Result: `JellyfinCheck`.
+    JellyfinCheck { address: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallStage {
+    Downloading,
+    Checking,
+    Installing,
+    Done,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SetupEvent {
+    InstallProgress { installer: InstallChoice, stage: InstallStage, message: String },
+    RawPress { press: RawPress },
+    DevicesChanged { devices: Vec<InputDevice> },
+}
+
+// ----- Wave 2b: media, radio, app finder ------------------------------------------
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum MediaRequest {
+    PlayPause,
+    Play,
+    Pause,
+    Next,
+    Previous,
+    Seek { ms: u64 },
+    Stop,
+}
+
+/// One media session (Windows media sessions, spike 0.12).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NowPlaying {
+    /// The tile the session belongs to, when the daemon can tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    pub playing: bool,
+    pub can_seek: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum RadioRequest {
+    Search {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        query: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        country: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Play {
+        station_uuid: String,
+    },
+    Stop,
+    #[serde(rename_all = "camelCase")]
+    Favourite {
+        station_uuid: String,
+        on: bool,
+    },
+}
+
+/// A Radio Browser station (api.radio-browser.info). camelCase on our wire;
+/// the aliases read the API's own field names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Station {
+    #[serde(alias = "stationuuid")]
+    pub station_uuid: String,
+    pub name: String,
+    #[serde(alias = "url_resolved")]
+    pub url_resolved: String,
+    #[serde(default)]
+    pub favicon: String,
+    #[serde(default)]
+    pub country: String,
+    /// Comma-separated, as the API gives them.
+    #[serde(default)]
+    pub tags: String,
+    #[serde(default)]
+    pub favourite: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum RadioReply {
+    Results {
+        stations: Vec<Station>,
+    },
+    /// What is playing now (`station: null` when stopped).
+    State {
+        station: Option<Station>,
+        playing: bool,
+    },
+    Failed {
+        message: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum CatalogRequest {
+    Categories,
+    Search {
+        query: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        category: Option<String>,
+    },
+    /// Add a website entry (or an installed app) as a tile in this row.
+    #[serde(rename_all = "camelCase")]
+    Add {
+        entry_id: String,
+        row_id: String,
+    },
+    /// Download and install a Windows app entry (checked first).
+    #[serde(rename_all = "camelCase")]
+    Install {
+        entry_id: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CatalogKind {
+    Website,
+    WindowsApp,
+}
+
+/// How a download is checked before it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CatalogCheck {
+    /// Authenticode signature.
+    Signed,
+    /// The SHA-256 GitHub publishes, over HTTPS from an allow-listed host.
+    Sha256,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GithubRelease {
+    /// `owner/name`.
+    pub repo: String,
+    /// Glob for the release asset, e.g. `*-Setup.exe`.
+    pub asset_pattern: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag_prefix: Option<String>,
+}
+
+/// One app-finder entry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogEntry {
+    pub id: String,
+    pub name: String,
+    pub kind: CatalogKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// winget package ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub winget: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub github: Option<GithubRelease>,
+    #[serde(default)]
+    pub checks: Vec<CatalogCheck>,
+    /// Works with a remote alone.
+    pub remote_friendly: bool,
+    /// Needs an account.
+    pub sign_in: bool,
+    /// Where it works (ISO country codes), `null` for everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    /// One plain sentence.
+    pub about: String,
+    pub category: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CatalogReply {
+    Categories {
+        categories: Vec<String>,
+    },
+    Results {
+        entries: Vec<CatalogEntry>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Progress {
+        entry_id: String,
+        stage: InstallStage,
+        message: String,
+    },
+    /// `appId`: the tile that was added, if any.
+    #[serde(rename_all = "camelCase")]
+    Done {
+        entry_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app_id: Option<String>,
+        message: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Failed {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        entry_id: Option<String>,
+        message: String,
+    },
+}
+
+// ----- launcherctl ----------------------------------------------------------------
+
 /// `launcherctl` to the running daemon, on its own pipe. Plan §9.6: the
 /// automated acceptance tests need to inject input, read the state and the
 /// foreground window, and start an app.
@@ -292,6 +929,17 @@ pub enum CtlRequest {
     },
     Autolaunch(AutolaunchRequest),
     ShellMode(ShellModeRequest),
+    /// HDMI-CEC through a USB adapter (Wave 2b).
+    Cec(CecRequest),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum CecRequest {
+    Status,
+    /// Turn the TV on and switch it to this input.
+    On,
+    Standby,
 }
 
 /// The daemon's answer to every [`CtlRequest`].
@@ -313,6 +961,9 @@ pub struct DaemonStatus {
     /// Process name and title of the foreground window.
     pub foreground: Option<String>,
     pub running: Vec<String>,
+    /// Apps kept open behind the launcher (Wave 2b; empty until then).
+    #[serde(default)]
+    pub background: Vec<String>,
     pub ui_failures: u32,
     pub safe_theme: bool,
     pub autolaunch: AutolaunchStatus,
@@ -333,16 +984,34 @@ mod tests {
     fn ctl_wire_format() {
         let req = CtlRequest::Inject { action: Action::Home };
         assert_eq!(serde_json::to_string(&req).unwrap(), r#"{"type":"inject","action":"home"}"#);
+        let req = CtlRequest::Cec(CecRequest::Standby);
+        assert_eq!(serde_json::to_string(&req).unwrap(), r#"{"type":"cec","action":"standby"}"#);
+        let req = CtlRequest::Reload { what: ConfigFile::Skin };
+        assert_eq!(serde_json::to_string(&req).unwrap(), r#"{"type":"reload","what":"skin"}"#);
     }
 
     fn wire<T: Serialize>(m: &T) -> String {
         serde_json::to_string(m).unwrap()
     }
 
+    fn ui_cases(cases: Vec<(UiMessage, &str)>) {
+        for (msg, json) in cases {
+            assert_eq!(wire(&msg), json);
+            assert_eq!(serde_json::from_str::<UiMessage>(json).unwrap(), msg, "{json}");
+        }
+    }
+
+    fn daemon_cases(cases: Vec<(DaemonMessage, &str)>) {
+        for (msg, json) in cases {
+            assert_eq!(wire(&msg), json);
+            assert_eq!(serde_json::from_str::<DaemonMessage>(json).unwrap(), msg, "{json}");
+        }
+    }
+
     /// The exact wire format. Changing one of these lines breaks the TypeScript side.
     #[test]
     fn wire_format_is_frozen() {
-        let cases: Vec<(UiMessage, &str)> = vec![
+        ui_cases(vec![
             (
                 UiMessage::Ready { protocol: 1, shell: "living-room".into() },
                 r#"{"type":"ready","protocol":1,"shell":"living-room"}"#,
@@ -356,13 +1025,9 @@ mod tests {
                 r#"{"type":"autolaunch","action":"openSignInSettings"}"#,
             ),
             (UiMessage::ShellMode(ShellModeRequest::Confirm), r#"{"type":"shellMode","action":"confirm"}"#),
-        ];
-        for (msg, json) in cases {
-            assert_eq!(wire(&msg), json);
-            assert_eq!(serde_json::from_str::<UiMessage>(json).unwrap(), msg);
-        }
+        ]);
 
-        let cases: Vec<(DaemonMessage, &str)> = vec![
+        daemon_cases(vec![
             (
                 DaemonMessage::State { state: SessionState::Launching { app_id: "youtube".into() } },
                 r#"{"type":"state","state":{"name":"launching","appId":"youtube"}}"#,
@@ -385,21 +1050,264 @@ mod tests {
                 r#"{"type":"autolaunch","status":{"enabled":true,"method":"scheduledTask","autoSignIn":null}}"#,
             ),
             (DaemonMessage::AdminMenu, r#"{"type":"adminMenu"}"#),
-        ];
-        for (msg, json) in cases {
-            assert_eq!(wire(&msg), json);
-            assert_eq!(serde_json::from_str::<DaemonMessage>(json).unwrap(), msg);
-        }
+            (
+                DaemonMessage::Running { app_ids: vec!["a".into()], background: vec!["b".into()] },
+                r#"{"type":"running","appIds":["a"],"background":["b"]}"#,
+            ),
+            (DaemonMessage::Notice { message: "No.".into() }, r#"{"type":"notice","message":"No."}"#),
+            (
+                DaemonMessage::InputMap { remapped_keys: vec![166, 13] },
+                r#"{"type":"inputMap","remappedKeys":[166,13]}"#,
+            ),
+        ]);
+        // An older daemon's `running` without `background` still reads.
+        let old: DaemonMessage = serde_json::from_str(r#"{"type":"running","appIds":[]}"#).unwrap();
+        assert_eq!(old, DaemonMessage::Running { app_ids: vec![], background: vec![] });
+    }
+
+    #[test]
+    fn icons_wire_format() {
+        ui_cases(vec![
+            (
+                UiMessage::Icons { request: IconsRequest::Reset { app_id: "news".into() } },
+                r#"{"type":"icons","request":{"action":"reset","appId":"news"}}"#,
+            ),
+            (
+                UiMessage::Icons { request: IconsRequest::Refresh { app_id: None } },
+                r#"{"type":"icons","request":{"action":"refresh","appId":null}}"#,
+            ),
+        ]);
+        daemon_cases(vec![(
+            DaemonMessage::Icons { reply: IconsReply::Done { app_id: Some("news".into()), message: "Saved.".into() } },
+            r#"{"type":"icons","reply":{"kind":"done","appId":"news","message":"Saved."}}"#,
+        )]);
+        // The UI may leave optional fields out.
+        let m: UiMessage = serde_json::from_str(r#"{"type":"icons","request":{"action":"refresh"}}"#).unwrap();
+        assert_eq!(m, UiMessage::Icons { request: IconsRequest::Refresh { app_id: None } });
+    }
+
+    #[test]
+    fn theme_and_display_wire_format() {
+        ui_cases(vec![
+            (
+                UiMessage::Theme(ThemeRequest::Shell { shell: "big-and-clear".into() }),
+                r#"{"type":"theme","action":"shell","shell":"big-and-clear"}"#,
+            ),
+            (UiMessage::Theme(ThemeRequest::Export), r#"{"type":"theme","action":"export"}"#),
+            (
+                UiMessage::Theme(ThemeRequest::Import { code: "TVL1-x-0".into() }),
+                r#"{"type":"theme","action":"import","code":"TVL1-x-0"}"#,
+            ),
+            (
+                UiMessage::Display { text_scale: Some(1.25), reduce_motion: None, lite: None },
+                r#"{"type":"display","textScale":1.25}"#,
+            ),
+            (
+                UiMessage::Weather(WeatherRequest::Search { name: "Paris".into(), country: Some("FR".into()) }),
+                r#"{"type":"weather","action":"search","name":"Paris","country":"FR"}"#,
+            ),
+            (
+                UiMessage::Weather(WeatherRequest::Unit { unit: TemperatureUnit::Celsius }),
+                r#"{"type":"weather","action":"unit","unit":"celsius"}"#,
+            ),
+        ]);
+        daemon_cases(vec![
+            (
+                DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: true },
+                r#"{"type":"skin","shell":"living-room","skin":null,"safe":true}"#,
+            ),
+            (DaemonMessage::ThemeCode { code: "TVL1-a-b".into() }, r#"{"type":"themeCode","code":"TVL1-a-b"}"#),
+            (DaemonMessage::ThemeError { message: "No.".into() }, r#"{"type":"themeError","message":"No."}"#),
+            (
+                DaemonMessage::Display { text_scale: 1.5, reduce_motion: false, lite: true },
+                r#"{"type":"display","textScale":1.5,"reduceMotion":false,"lite":true}"#,
+            ),
+            (
+                DaemonMessage::WeatherPlaces {
+                    places: vec![Place {
+                        name: "Lyon".into(),
+                        region: "Auvergne-Rhône-Alpes".into(),
+                        country: "France".into(),
+                        latitude: 45.75,
+                        longitude: 4.85,
+                    }],
+                },
+                r#"{"type":"weatherPlaces","places":[{"name":"Lyon","region":"Auvergne-Rhône-Alpes","country":"France","latitude":45.75,"longitude":4.85}]}"#,
+            ),
+        ]);
+        let save = r##"{"type":"theme","action":"save","skin":{"version":1}}"##;
+        assert!(serde_json::from_str::<UiMessage>(save).is_err(), "a half skin is refused at the door");
+    }
+
+    #[test]
+    fn setup_wire_format() {
+        ui_cases(vec![
+            (
+                UiMessage::Setup { id: 7, request: SetupRequest::Install { installer: InstallChoice::Brave } },
+                r#"{"type":"setup","id":7,"request":{"kind":"install","installer":"brave"}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 1, request: SetupRequest::LoadProgress },
+                r#"{"type":"setup","id":1,"request":{"kind":"loadProgress"}}"#,
+            ),
+            (
+                UiMessage::Setup {
+                    id: 2,
+                    request: SetupRequest::SaveInputMap {
+                        device_id: "xinput-0".into(),
+                        map: [(TestAction::Ok, "a".to_string())].into_iter().collect(),
+                    },
+                },
+                r#"{"type":"setup","id":2,"request":{"kind":"saveInputMap","deviceId":"xinput-0","map":{"ok":"a"}}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 3, request: SetupRequest::SetLook { shell: "x".into(), text_scale: 1.25 } },
+                r#"{"type":"setup","id":3,"request":{"kind":"setLook","shell":"x","textScale":1.25}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 4, request: SetupRequest::TvAccount { action: TvAccountAction::OpenSettings } },
+                r#"{"type":"setup","id":4,"request":{"kind":"tvAccount","action":"openSettings"}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 5, request: SetupRequest::SelfTest { app_id: "news".into() } },
+                r#"{"type":"setup","id":5,"request":{"kind":"selfTest","appId":"news"}}"#,
+            ),
+        ]);
+        daemon_cases(vec![
+            (DaemonMessage::setup_ok(7, &()), r#"{"type":"setupReply","id":7,"ok":true,"result":null}"#),
+            (DaemonMessage::setup_failed(7, "No."), r#"{"type":"setupReply","id":7,"ok":false,"message":"No."}"#),
+            (
+                DaemonMessage::SetupEvent {
+                    event: SetupEvent::InstallProgress {
+                        installer: InstallChoice::StremioService,
+                        stage: InstallStage::Downloading,
+                        message: "".into(),
+                    },
+                },
+                r#"{"type":"setupEvent","event":{"kind":"installProgress","installer":"stremioService","stage":"downloading","message":""}}"#,
+            ),
+            (
+                DaemonMessage::SetupEvent {
+                    event: SetupEvent::RawPress {
+                        press: RawPress {
+                            device_id: "keyboard".into(),
+                            button: "key:38".into(),
+                            action: Some(Action::Up),
+                        },
+                    },
+                },
+                r#"{"type":"setupEvent","event":{"kind":"rawPress","press":{"deviceId":"keyboard","button":"key:38","action":"up"}}}"#,
+            ),
+        ]);
+        ui_cases(vec![
+            (
+                UiMessage::Setup { id: 8, request: SetupRequest::JellyfinDiscover },
+                r#"{"type":"setup","id":8,"request":{"kind":"jellyfinDiscover"}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 9, request: SetupRequest::JellyfinCheck { address: "http://h:8096".into() } },
+                r#"{"type":"setup","id":9,"request":{"kind":"jellyfinCheck","address":"http://h:8096"}}"#,
+            ),
+            (
+                UiMessage::Setup { id: 10, request: SetupRequest::Install { installer: InstallChoice::BackWhenTv } },
+                r#"{"type":"setup","id":10,"request":{"kind":"install","installer":"backWhenTv"}}"#,
+            ),
+        ]);
+        let server = JellyfinServer { name: "Den".into(), address: "http://h:8096".into() };
+        assert_eq!(
+            wire(&JellyfinCheck::found(server.clone())),
+            r#"{"ok":true,"server":{"name":"Den","address":"http://h:8096"}}"#
+        );
+        assert_eq!(wire(&JellyfinCheck::failed("No.")), r#"{"ok":false,"message":"No."}"#);
+        let status: Vec<ComponentStatus> = serde_json::from_str(
+            r#"[{"id":"webview2","present":true,"installers":["webview2"],"detail":"WebView2 131"},
+                {"id":"vacuumTube","present":false,"installers":["vacuumTube"],"downloadMb":241}]"#,
+        )
+        .unwrap();
+        assert_eq!(status[1].download_mb, Some(241));
+    }
+
+    #[test]
+    fn wave_2b_wire_format() {
+        ui_cases(vec![
+            (UiMessage::CloseApp { app_id: "vt".into() }, r#"{"type":"closeApp","appId":"vt"}"#),
+            (UiMessage::Media(MediaRequest::Seek { ms: 5000 }), r#"{"type":"media","action":"seek","ms":5000}"#),
+            (UiMessage::Media(MediaRequest::PlayPause), r#"{"type":"media","action":"playPause"}"#),
+            (UiMessage::AudioLevels { on: true }, r#"{"type":"audioLevels","on":true}"#),
+            (
+                UiMessage::Radio(RadioRequest::Search { query: None, country: Some("GB".into()), tag: None }),
+                r#"{"type":"radio","action":"search","country":"GB"}"#,
+            ),
+            (
+                UiMessage::Radio(RadioRequest::Favourite { station_uuid: "u".into(), on: true }),
+                r#"{"type":"radio","action":"favourite","stationUuid":"u","on":true}"#,
+            ),
+            (
+                UiMessage::Catalog(CatalogRequest::Add { entry_id: "e".into(), row_id: "watch".into() }),
+                r#"{"type":"catalog","action":"add","entryId":"e","rowId":"watch"}"#,
+            ),
+            (UiMessage::CallForHelp { note: None }, r#"{"type":"callForHelp"}"#),
+        ]);
+        daemon_cases(vec![
+            (DaemonMessage::NowPlaying { session: None }, r#"{"type":"nowPlaying","session":null}"#),
+            (
+                DaemonMessage::NowPlaying {
+                    session: Some(NowPlaying {
+                        app: Some("vt".into()),
+                        title: Some("T".into()),
+                        artist: None,
+                        playing: true,
+                        can_seek: true,
+                        position_ms: Some(1),
+                        duration_ms: None,
+                    }),
+                },
+                r#"{"type":"nowPlaying","session":{"app":"vt","title":"T","playing":true,"canSeek":true,"positionMs":1}}"#,
+            ),
+            (DaemonMessage::Volume { level: 40, muted: false }, r#"{"type":"volume","level":40,"muted":false}"#),
+            (
+                DaemonMessage::AudioLevels { bands: [0; 16] },
+                r#"{"type":"audioLevels","bands":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#,
+            ),
+            (
+                DaemonMessage::Radio { reply: RadioReply::State { station: None, playing: false } },
+                r#"{"type":"radio","reply":{"kind":"state","station":null,"playing":false}}"#,
+            ),
+            (
+                DaemonMessage::Catalog { reply: CatalogReply::Failed { entry_id: None, message: "No.".into() } },
+                r#"{"type":"catalog","reply":{"kind":"failed","message":"No."}}"#,
+            ),
+            (DaemonMessage::HelpSent { url: "https://x".into() }, r#"{"type":"helpSent","url":"https://x"}"#),
+            (DaemonMessage::HelpFailed { message: "No.".into() }, r#"{"type":"helpFailed","message":"No."}"#),
+        ]);
+        // A station straight from the Radio Browser API.
+        let s: Station = serde_json::from_str(
+            r#"{"stationuuid":"9617a958","name":"Classic","url_resolved":"https://s/x.mp3","favicon":"","country":"UK","tags":"classical,jazz","votes":3}"#,
+        )
+        .unwrap();
+        assert_eq!(s.station_uuid, "9617a958");
+        assert_eq!(
+            wire(&s),
+            r#"{"stationUuid":"9617a958","name":"Classic","urlResolved":"https://s/x.mp3","favicon":"","country":"UK","tags":"classical,jazz","favourite":false}"#
+        );
+        let e: CatalogEntry = serde_json::from_str(
+            r#"{"id":"vacuumtube","name":"VacuumTube","kind":"windowsApp","github":{"repo":"shy1132/VacuumTube","assetPattern":"*-Setup.exe"},
+                "checks":["sha256"],"remoteFriendly":true,"signIn":false,"about":"YouTube for the remote.","category":"Video"}"#,
+        )
+        .unwrap();
+        assert_eq!(e.kind, CatalogKind::WindowsApp);
+        assert_eq!(e.github.unwrap().tag_prefix, None);
     }
 
     #[test]
     fn save_app_carries_the_registry_schema() {
         let json = r#"{"type":"saveApp","app":{"schema":1,"id":"a","name":"A",
-            "launch":{"kind":"program","command":"a.exe"},"fullscreen":"off"}}"#;
+            "launch":{"kind":"program","command":"a.exe"},"fullscreen":"off","keepOpen":true}}"#;
         let UiMessage::SaveApp { app } = serde_json::from_str(json).unwrap() else {
             panic!("not saveApp");
         };
         assert_eq!(app.fullscreen, crate::apps::FullscreenMode::Off);
+        assert!(app.keep_open && !app.start_hidden);
     }
 
     #[test]

@@ -3,20 +3,23 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 use launcher_core::apps::{AppEntry, BrowserChoice, FullscreenMode, Launch, ProfileMode, UserAgent, WindowMode};
 use launcher_core::browsers::BrowserKind;
-use launcher_core::config::ConfigPaths;
+use launcher_core::config::{ConfigPaths, TemperatureUnit};
 use launcher_core::protocol::{
-    Action, CtlRequest, CtlResponse, DaemonMessage, PROTOCOL_VERSION, SessionState, UiMessage,
+    Action, ConfigFile, CtlRequest, CtlResponse, DaemonMessage, InstallChoice, PROTOCOL_VERSION, SessionState,
+    SetupEvent, SetupRequest, ThemeRequest, UiMessage, WeatherRequest,
 };
 use launcherd::ipc::Incoming;
 use launcherd::platform::fake::windows::{Call, FakeDesktop};
 use launcherd::platform::{AppProcesses, FullscreenControl, WindowSystem};
+use launcherd::setup::FakeScripts;
 use launcherd::state::{CLOSE_GRACE, Millis, State};
 use launcherd::supervisor::{
-    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, UI_KEY, UiCommand, run_loop,
+    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, Services, UI_KEY, UiCommand, run_loop,
 };
 use launcherd::watchdog::WindowId;
 
@@ -44,6 +47,8 @@ fn program(id: &str, mode: FullscreenMode) -> AppEntry {
         icon: Default::default(),
         tile: Default::default(),
         fullscreen: mode,
+        keep_open: false,
+        start_hidden: false,
     }
 }
 
@@ -72,7 +77,7 @@ impl Rig {
         let opts = Options {
             paths,
             profiles_root: root.join("profiles"),
-            ui: UiCommand { program: "tv-launcher.exe".into(), args: vec![] },
+            ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
             browsers: browsers.iter().map(|(k, p)| (*k, PathBuf::from(p))).collect::<HashMap<_, _>>(),
             echo_log: false,
         };
@@ -97,7 +102,7 @@ impl Rig {
         let monitor = self.d.desktop().monitor;
         let desk = self.d.desktop_mut();
         desk.windows.retain(|w| w.window.id != UI_WIN);
-        desk.open(UI_WIN, pid, "tv-launcher.exe").rect = monitor;
+        desk.open(UI_WIN, pid, "tenfoot.exe").rect = monitor;
         self.tick();
     }
 
@@ -164,7 +169,7 @@ fn boots_starts_the_ui_and_goes_home() {
     assert_eq!(status.state, SessionState::Home);
     assert!(status.running.is_empty());
     assert!(!status.safe_theme);
-    assert!(status.foreground.unwrap().contains("tv-launcher.exe"));
+    assert!(status.foreground.unwrap().contains("tenfoot.exe"));
 }
 
 #[test]
@@ -431,7 +436,7 @@ fn run_loop_handles_messages_and_ends_when_the_pipes_close() {
     let opts = Options {
         paths: ConfigPaths::new(&root),
         profiles_root: root.join("profiles"),
-        ui: UiCommand { program: "tv-launcher.exe".into(), args: vec![] },
+        ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
         echo_log: false,
     };
@@ -459,7 +464,7 @@ fn exit_to_desktop_ends_the_loop() {
     let opts = Options {
         paths: ConfigPaths::new(&root),
         profiles_root: root.join("profiles"),
-        ui: UiCommand { program: "tv-launcher.exe".into(), args: vec![] },
+        ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
         echo_log: false,
     };
@@ -471,4 +476,171 @@ fn exit_to_desktop_ends_the_loop() {
     assert!(d.exit_requested());
     assert!(d.desktop().running().is_empty());
     drop(tx);
+}
+
+// ----- the requests wired between waves -----------------------------------------
+
+fn setup_replies(messages: &[DaemonMessage]) -> Vec<(u64, bool, String)> {
+    messages
+        .iter()
+        .filter_map(|m| match m {
+            DaemonMessage::SetupReply { id, ok, result, message } => {
+                Some((*id, *ok, result.as_ref().map(|r| r.to_string()).or_else(|| message.clone()).unwrap_or_default()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ready_sends_the_skin_and_display() {
+    let root = std::env::temp_dir().join(format!("tvl-runloop-ready-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let opts = Options {
+        paths: ConfigPaths::new(&root),
+        profiles_root: root.join("profiles"),
+        ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
+        browsers: HashMap::new(),
+        echo_log: false,
+    };
+    let (tx, out) = channel();
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("input.json"), r#"{"schema":1,"keyboard":[{"vk":166,"action":"back"}]}"#).unwrap();
+    let mut d = Daemon::new(FakeDesktop::new(), opts, tx, Box::new(NoSession), 0);
+    // The wizard asks for its progress straight after connecting, maybe before `ready`.
+    d.handle(Incoming::UiConnected, 5);
+    d.handle(Incoming::Ui(UiMessage::Setup { id: 1, request: SetupRequest::LoadProgress }), 6);
+    let m: Vec<DaemonMessage> = out.try_iter().collect();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::SetupReply { id: 1, ok: true, .. })), "{m:?}");
+    d.handle(Incoming::Ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() }), 10);
+    let m: Vec<DaemonMessage> = out.try_iter().collect();
+    assert!(m.contains(&DaemonMessage::InputMap { remapped_keys: vec![166] }), "{m:?}");
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::Skin { skin: None, safe: false, shell } if shell == "living-room"))
+    );
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Display { text_scale, .. } if *text_scale == 1.0)));
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Running { .. })));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn theme_display_and_weather_requests() {
+    let mut r = Rig::new("theme", &[], &[]);
+    r.ui(UiMessage::Theme(ThemeRequest::Export));
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::ThemeCode { code } if code.starts_with("TVL1-"))), "{m:?}");
+    r.ui(UiMessage::Theme(ThemeRequest::Import { code: "TVL1-nonsense-00000000".into() }));
+    assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })));
+    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { shell, .. } if shell == "big-clear")), "{m:?}");
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Skin }));
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }), "activeShell changed: {m:?}");
+
+    r.ui(UiMessage::Display { text_scale: Some(1.3), reduce_motion: Some(true), lite: None });
+    let m = r.drain();
+    assert!(m.contains(&DaemonMessage::Display { text_scale: 1.25, reduce_motion: true, lite: false }), "{m:?}");
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert_eq!((config.text_scale, config.reduce_motion), (1.25, true));
+
+    r.ui(UiMessage::Weather(WeatherRequest::Unit { unit: TemperatureUnit::Celsius }));
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
+    assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().temperature_unit, TemperatureUnit::Celsius);
+}
+
+#[test]
+fn setup_requests_run_scripts_through_the_runner() {
+    let mut r = Rig::new("setup", &[], &[]);
+    let scripts = Arc::new(
+        FakeScripts::default()
+            .answer("Test-Components.ps1", &[r#"[{"id":"mpv","present":false,"installers":["mpv"]}]"#], 0)
+            .answer(
+                "Install-BackWhenTV.ps1",
+                &["STAGE: downloading", r#"RESULT: {"component":"backWhenTv","ok":true,"message":"Ready."}"#],
+                0,
+            ),
+    );
+    r.d.set_services(Services {
+        scripts: scripts.clone(),
+        scripts_dir: Some(PathBuf::from("C:/setup")),
+        ..Services::default()
+    });
+    let setup = |r: &mut Rig, id: u64, request: SetupRequest| r.ui(UiMessage::Setup { id, request });
+    setup(&mut r, 1, SetupRequest::SystemCheck);
+    setup(&mut r, 2, SetupRequest::Install { installer: InstallChoice::BackWhenTv });
+    setup(&mut r, 3, SetupRequest::SetAdminCode { code: "2468".into() });
+    setup(&mut r, 4, SetupRequest::SetAdminCode { code: "24".into() });
+    setup(&mut r, 5, SetupRequest::LoadProgress);
+    setup(&mut r, 6, SetupRequest::WeatherCountries);
+    setup(&mut r, 7, SetupRequest::JellyfinCheck { address: "".into() });
+    setup(&mut r, 8, SetupRequest::Install { installer: InstallChoice::Mpv });
+    let m = r.drain();
+    let replies = setup_replies(&m);
+    assert_eq!(replies[0], (1, true, r#"[{"id":"mpv","installers":["mpv"],"present":false}]"#.into()));
+    assert_eq!(replies[1], (2, true, r#"{"message":"Ready.","ok":true}"#.into()));
+    assert_eq!(replies[2], (3, true, "null".into()));
+    assert!(!replies[3].1);
+    assert_eq!(replies[4], (5, true, "null".into()));
+    assert!(replies[5].2.contains("United States"));
+    assert!(replies[6].2.contains(r#""ok":false"#));
+    assert!(replies[7].2.contains(r#""ok":false"#), "no Install-Mpv answer set up: {:?}", replies[7]);
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::SetupEvent { event: SetupEvent::InstallProgress { .. } })));
+    assert_eq!(scripts.calls()[..2], ["Test-Components.ps1".to_string(), "Install-BackWhenTV.ps1".to_string()]);
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert!(launcher_core::admin::code_matches(config.admin_code_hash.as_deref().unwrap(), "2468"));
+    assert!(config.first_run_at.is_some());
+}
+
+#[test]
+fn setup_self_test_opens_and_comes_back() {
+    let mut r = Rig::new("selftest", &[program("game", FullscreenMode::Auto)], &[]);
+    r.ui(UiMessage::Setup { id: 9, request: SetupRequest::SelfTest { app_id: "game".into() } });
+    let pid = r.app_pid("game");
+    r.wait(1_000);
+    r.d.desktop_mut().open_sized(50, pid, "game.exe", 1024, 768);
+    r.wait(1_000);
+    r.wait(CLOSE_GRACE + 2_000);
+    assert_eq!(*r.d.state(), State::Home);
+    let replies = setup_replies(&r.drain());
+    assert_eq!(replies.len(), 1, "{replies:?}");
+    assert!(replies[0].1 && replies[0].2.contains(r#""ok":true"#), "{replies:?}");
+
+    r.ui(UiMessage::Setup { id: 10, request: SetupRequest::SelfTest { app_id: "nope".into() } });
+    assert!(!setup_replies(&r.drain())[0].1);
+}
+
+#[test]
+fn input_admin_menu_close_app_and_the_wave_2b_stubs() {
+    let mut r = Rig::new("input", &[program("game", FullscreenMode::Auto)], &[]);
+    r.d.handle(Incoming::Input(Action::Down), r.now);
+    assert!(r.drain().contains(&DaemonMessage::Input { action: Action::Down }));
+    r.d.handle(Incoming::AdminMenu, r.now);
+    assert!(r.drain().contains(&DaemonMessage::AdminMenu));
+
+    r.ui(UiMessage::Launch { app_id: "game".into() });
+    let pid = r.app_pid("game");
+    r.d.desktop_mut().open_sized(50, pid, "game.exe", 1024, 768);
+    r.wait(1_000);
+    assert!(matches!(r.d.state(), State::App { .. }));
+    r.drain();
+    // In an app, only Home is acted on.
+    r.d.handle(Incoming::Input(Action::Down), r.now);
+    assert!(r.drain().is_empty());
+    r.ui(UiMessage::CloseApp { app_id: "game".into() });
+    assert!(matches!(r.d.state(), State::Returning { .. }));
+    r.wait(CLOSE_GRACE + 1_000);
+    assert_eq!(*r.d.state(), State::Home);
+    r.drain();
+
+    r.ui(UiMessage::CloseApp { app_id: "game".into() });
+    r.ui(UiMessage::Radio(launcher_core::protocol::RadioRequest::Stop));
+    r.ui(UiMessage::CallForHelp { note: None });
+    let m = r.drain();
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Notice { message } if message.contains("not built yet"))));
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Radio { .. })));
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::HelpFailed { .. })));
+    let cec = r.ctl(CtlRequest::Cec(launcher_core::protocol::CecRequest::Status));
+    assert!(!cec.ok && cec.message.unwrap().contains("not built yet"));
+    let status = r.ctl(CtlRequest::Status).status.unwrap();
+    assert!(status.background.is_empty());
 }

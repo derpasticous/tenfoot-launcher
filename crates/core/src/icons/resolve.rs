@@ -372,6 +372,8 @@ mod tests {
     fn site(id: &str, url: &str) -> AppEntry {
         AppEntry {
             schema: 1,
+            keep_open: false,
+            start_hidden: false,
             id: id.into(),
             name: "Example TV".into(),
             launch: Launch::Website {

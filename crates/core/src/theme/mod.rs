@@ -192,6 +192,7 @@ pub fn wallpaper_file(
 ) -> Option<PathBuf> {
     let existing = |p: PathBuf| p.is_file().then_some(p);
     match skin.wallpaper.parse_ref()? {
+        WallpaperRef::None => None,
         WallpaperRef::Bundled(id) => {
             ["jpg", "png", "webp"].iter().find_map(|ext| existing(bundled_dir.join(format!("{id}.{ext}"))))
         }

@@ -1,0 +1,366 @@
+//! The UI requests that route to library code: icons (feature A), theme,
+//! display, weather and the setup wizard. The work itself is in
+//! `launcher_core` (`icons::requests`, `theme`, `weather`, `admin`), `setup.rs`,
+//! `jellyfin.rs` and `input/`; this file decides what runs on a background
+//! thread and what the UI is told afterwards.
+
+use std::path::PathBuf;
+
+use launcher_core::config::{ConfigPaths, snap_text_scale};
+use launcher_core::icons::requests::{self as icon_requests, Context as IconContext, IconsRequest};
+use launcher_core::icons::{BundledSet, Fetched, Fetcher, HttpFetcher, IconSources};
+use launcher_core::protocol::{
+    ConfigFile, DaemonMessage, SetupEvent, SetupRequest, ThemeRequest, TvAccountAction, TvAccountStatus, WeatherRequest,
+};
+use launcher_core::theme::{self, SkinSource};
+use launcher_core::{admin, weather};
+
+use super::{Daemon, Desktop, SelfTest, State};
+use crate::ipc::JobDone;
+use crate::state::Millis;
+
+/// Stands in for the network where an icon request never downloads.
+struct Offline;
+
+impl Fetcher for Offline {
+    fn get(&self, url: &str, _max_bytes: usize) -> Result<Fetched, String> {
+        Err(format!("{url}: this request does not download"))
+    }
+}
+
+/// The active theme pack: `themes/<active skin>` when it has an `icons` folder
+/// (the same rule as `launcherctl icons`).
+fn active_pack_dir(paths: &ConfigPaths) -> Option<PathBuf> {
+    let config = paths.load_config().ok()?;
+    if !launcher_core::apps::is_valid_id(&config.active_skin) {
+        return None;
+    }
+    let dir = paths.themes_dir().join(&config.active_skin);
+    dir.join("icons").is_dir().then_some(dir)
+}
+
+/// Runs one icon request with the real sources. Only `refresh` downloads.
+fn run_icons(paths: &ConfigPaths, request: &IconsRequest) -> icon_requests::Handled {
+    let online = match request {
+        IconsRequest::Refresh { .. } => HttpFetcher::new().ok(),
+        _ => None,
+    };
+    let fetcher: &dyn Fetcher = match &online {
+        Some(f) => f,
+        None => &Offline,
+    };
+    let bundled = BundledSet::locate();
+    let pack = active_pack_dir(paths);
+    let sources = IconSources {
+        fetcher,
+        exe: launcher_core::icons::platform_exe_icons(),
+        bundled: bundled.as_ref(),
+        pack_dir: pack.as_deref(),
+    };
+    icon_requests::handle(request, &IconContext { paths, sources })
+}
+
+fn icons_done(handled: icon_requests::Handled) -> JobDone {
+    JobDone {
+        messages: vec![DaemonMessage::Icons { reply: handled.reply }],
+        changed: handled.apps_changed.then_some(ConfigFile::Apps),
+        rescan_browsers: false,
+    }
+}
+
+impl<D: Desktop> Daemon<D> {
+    // ----- feature A ---------------------------------------------------------------
+
+    pub(super) fn icons(&mut self, request: IconsRequest) {
+        let paths = self.opts.paths.clone();
+        // Downloads and picture decoding run off the loop; the rest is quick.
+        if matches!(request, IconsRequest::Refresh { .. } | IconsRequest::Preview { .. }) {
+            self.job("icons", move |_| icons_done(run_icons(&paths, &request)));
+        } else {
+            let done = icons_done(run_icons(&paths, &request));
+            self.job_done(done);
+        }
+    }
+
+    // ----- theme and display -------------------------------------------------------
+
+    /// The skin to show: `null` for the shell's own skin (and in safe theme mode).
+    pub(super) fn skin_message(&self) -> DaemonMessage {
+        let active = theme::load_active_skin(&self.opts.paths, self.safe_theme);
+        let shell = active.skin.shell.clone();
+        let skin = match active.source {
+            SkinSource::Saved(_) => Some(Box::new(active.skin)),
+            SkinSource::ShellDefault | SkinSource::Safe { .. } => None,
+        };
+        DaemonMessage::Skin { shell, skin, safe: self.safe_theme }
+    }
+
+    pub(super) fn display_message(&self) -> DaemonMessage {
+        DaemonMessage::Display {
+            text_scale: self.config.text_scale,
+            reduce_motion: self.config.reduce_motion,
+            lite: self.config.lite,
+        }
+    }
+
+    pub(super) fn theme(&mut self, request: ThemeRequest) {
+        let paths = self.opts.paths.clone();
+        // A new shell is `activeShell` in config.json: tell the UI that too.
+        let shell_changed = matches!(request, ThemeRequest::Shell { .. });
+        let result = match request {
+            ThemeRequest::Set { skin } => theme::set_active_skin(&paths, &skin).map(|_| None),
+            ThemeRequest::Reset => theme::reset_skin(&paths).map(|_| None),
+            ThemeRequest::Save { skin } => {
+                theme::save_skin(&paths, &skin).and_then(|name| theme::set_active_skin(&paths, &name)).map(|_| None)
+            }
+            ThemeRequest::Shell { shell } => theme::set_shell(&paths, &shell).map(|_| None),
+            ThemeRequest::Import { code } => theme::import_code(&paths, &code).map(|(_, message)| Some(message)),
+            ThemeRequest::Export => {
+                let message = match theme::export_code(&paths) {
+                    Ok(code) => DaemonMessage::ThemeCode { code },
+                    Err(message) => DaemonMessage::ThemeError { message },
+                };
+                return self.send(message);
+            }
+            ThemeRequest::Lite { on } => return self.display(None, None, Some(on)),
+        };
+        match result {
+            Ok(note) => {
+                if shell_changed {
+                    self.config_changed(ConfigFile::Config);
+                }
+                self.config_changed(ConfigFile::Skin);
+                let skin = self.skin_message();
+                self.send(skin);
+                if let Some(message) = note {
+                    self.send(DaemonMessage::Notice { message });
+                }
+            }
+            Err(message) => {
+                self.log(format!("theme: {message}"));
+                self.send(DaemonMessage::ThemeError { message });
+            }
+        }
+    }
+
+    /// Device display settings. Text sizes snap to 1, 1.25 or 1.5.
+    pub(super) fn display(&mut self, text_scale: Option<f64>, reduce_motion: Option<bool>, lite: Option<bool>) {
+        if let Some(scale) = text_scale {
+            self.config.text_scale = snap_text_scale(scale);
+        }
+        if let Some(on) = reduce_motion {
+            self.config.reduce_motion = on;
+        }
+        if let Some(on) = lite {
+            self.config.lite = on;
+        }
+        self.save_config_and_tell();
+        let display = self.display_message();
+        self.send(display);
+    }
+
+    fn save_config_and_tell(&mut self) {
+        match self.opts.paths.save_config(&self.config) {
+            Ok(()) => self.config_changed(ConfigFile::Config),
+            Err(e) => self.notice(format!("The settings could not be saved ({e}).")),
+        }
+    }
+
+    // ----- weather -------------------------------------------------------------------
+
+    pub(super) fn weather(&mut self, request: WeatherRequest) {
+        match request {
+            WeatherRequest::Search { name, country } => {
+                let get = self.services.http_get;
+                self.job("weather", move |_| {
+                    let message = match weather::search_places(&name, country.as_deref(), get) {
+                        Ok(found) => DaemonMessage::WeatherPlaces {
+                            places: found.iter().map(weather::PlaceChoice::to_wire).collect(),
+                        },
+                        Err(e) => DaemonMessage::Notice { message: format!("The place could not be found: {e}.") },
+                    };
+                    JobDone { messages: vec![message], ..JobDone::default() }
+                });
+            }
+            WeatherRequest::Set { place } => {
+                self.config.weather = Some(weather::place_from_wire(&place));
+                self.save_config_and_tell();
+            }
+            WeatherRequest::Unit { unit } => {
+                self.config.temperature_unit = unit;
+                self.save_config_and_tell();
+            }
+        }
+    }
+
+    // ----- the setup wizard ---------------------------------------------------------
+
+    pub(super) fn setup(&mut self, id: u64, request: SetupRequest, now: Millis) {
+        let ok_null = |id| DaemonMessage::setup_ok(id, &());
+        let paths = self.opts.paths.clone();
+        match request {
+            SetupRequest::LoadProgress => {
+                if self.config.first_run_at.is_none() {
+                    self.config.first_run_at = Some(weather::now_secs());
+                    if let Err(e) = paths.save_config(&self.config) {
+                        self.log(format!("config.json not saved: {e}"));
+                    }
+                }
+                let reply = match crate::setup::load_progress(&paths) {
+                    Ok(progress) => DaemonMessage::setup_ok(id, &progress),
+                    Err(e) => DaemonMessage::setup_failed(id, e),
+                };
+                self.send(reply);
+            }
+            SetupRequest::SaveProgress { progress } => {
+                let reply = match crate::setup::save_progress(&paths, &progress) {
+                    Ok(()) => ok_null(id),
+                    Err(e) => DaemonMessage::setup_failed(id, e),
+                };
+                self.send(reply);
+            }
+            SetupRequest::SetAdminCode { code } => match admin::hash_code(&code) {
+                Ok(hash) => {
+                    self.config.admin_code_hash = Some(hash);
+                    let reply = match paths.save_config(&self.config) {
+                        Ok(()) => ok_null(id),
+                        Err(e) => DaemonMessage::setup_failed(id, format!("The code could not be saved ({e}).")),
+                    };
+                    self.send(reply);
+                }
+                Err(e) => self.send(DaemonMessage::setup_failed(id, e)),
+            },
+            SetupRequest::SystemCheck => {
+                let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
+                self.job("system-check", move |_| {
+                    let reply = match crate::setup::system_check(scripts.as_ref(), dir.as_deref()) {
+                        Ok(list) => DaemonMessage::setup_ok(id, &list),
+                        Err(e) => DaemonMessage::setup_failed(id, e),
+                    };
+                    JobDone { messages: vec![reply], ..JobDone::default() }
+                });
+            }
+            SetupRequest::Install { installer } => {
+                let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
+                self.log(format!("setup: installing {installer:?}"));
+                self.job("install", move |outbox| {
+                    let mut progress = |event: SetupEvent| {
+                        let _ = outbox.send(DaemonMessage::SetupEvent { event });
+                    };
+                    let result = crate::setup::install(scripts.as_ref(), dir.as_deref(), installer, &mut progress);
+                    let browser = matches!(
+                        installer,
+                        launcher_core::protocol::InstallChoice::Brave | launcher_core::protocol::InstallChoice::Chrome
+                    );
+                    JobDone {
+                        rescan_browsers: browser && result.ok,
+                        messages: vec![DaemonMessage::setup_ok(id, &result)],
+                        changed: None,
+                    }
+                });
+            }
+            SetupRequest::OpenDriverHelp => {
+                let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
+                self.job("driver-help", move |_| {
+                    let reply = match crate::setup::driver_help(scripts.as_ref(), dir.as_deref()) {
+                        Ok(()) => DaemonMessage::setup_ok(id, &()),
+                        Err(e) => DaemonMessage::setup_failed(id, e),
+                    };
+                    JobDone { messages: vec![reply], ..JobDone::default() }
+                });
+            }
+            SetupRequest::InputDevices => {
+                let devices = self.services.input.devices();
+                self.send(DaemonMessage::setup_ok(id, &devices));
+            }
+            SetupRequest::InputTest { on } => {
+                self.services.input.set_testing(on);
+                self.send(ok_null(id));
+            }
+            SetupRequest::SaveInputMap { device_id, map } => {
+                let reply = match crate::input::map::save_test_map(&paths, &device_id, &map) {
+                    Ok(()) => {
+                        self.services.input.request_reload();
+                        self.send_input_map();
+                        ok_null(id)
+                    }
+                    Err(e) => DaemonMessage::setup_failed(id, e),
+                };
+                self.send(reply);
+            }
+            SetupRequest::WeatherCountries => self.send(DaemonMessage::setup_ok(id, &weather::countries())),
+            SetupRequest::WeatherPlaces { country, name } => {
+                let get = self.services.http_get;
+                self.job("weather-places", move |_| {
+                    let reply = match weather::places_in_country(&country, name.as_deref(), get) {
+                        Ok(places) => DaemonMessage::setup_ok(id, &places),
+                        Err(e) => DaemonMessage::setup_failed(id, format!("The towns could not be loaded: {e}.")),
+                    };
+                    JobDone { messages: vec![reply], ..JobDone::default() }
+                });
+            }
+            SetupRequest::SetWeatherPlace { place } => {
+                self.config.weather = Some(weather::place_from_wire(&place));
+                self.save_config_and_tell();
+                self.send(ok_null(id));
+            }
+            SetupRequest::SetLook { shell, text_scale } => match theme::set_shell(&paths, &shell) {
+                Ok(_) => {
+                    self.reload();
+                    self.config.text_scale = snap_text_scale(text_scale);
+                    self.save_config_and_tell();
+                    let skin = self.skin_message();
+                    self.send(skin);
+                    let display = self.display_message();
+                    self.send(display);
+                    self.send(ok_null(id));
+                }
+                Err(e) => self.send(DaemonMessage::setup_failed(id, e)),
+            },
+            SetupRequest::TvAccount { action } => {
+                if action == TvAccountAction::OpenSettings
+                    && let Err(e) = self.services.scripts.open("ms-settings:otherusers")
+                {
+                    return self.send(DaemonMessage::setup_failed(id, e));
+                }
+                let facts = self.handler.facts();
+                let status = TvAccountStatus {
+                    exists: facts.tv_account_is_standard,
+                    name: std::env::var("USERNAME").ok().filter(|_| facts.tv_account_is_standard),
+                };
+                self.send(DaemonMessage::setup_ok(id, &status));
+            }
+            SetupRequest::SelfTest { app_id } => {
+                if self.self_test.is_some() {
+                    return self.send(DaemonMessage::setup_failed(id, "Another test is still running."));
+                }
+                if *self.session.state() != State::Home {
+                    return self.send(DaemonMessage::setup_failed(id, "Another app is still open."));
+                }
+                self.last_failure = None;
+                match self.launch(&app_id, now) {
+                    Ok(()) => self.self_test = Some(SelfTest { id, app: app_id, since: now, returning: false }),
+                    Err(e) => self.send(DaemonMessage::setup_failed(id, e)),
+                }
+                // A start that failed at once is reported on the next tick.
+            }
+            SetupRequest::JellyfinDiscover => {
+                let net = self.services.network.clone();
+                self.job("jellyfin-discover", move |_| {
+                    let reply = match crate::jellyfin::discover(net.as_ref()) {
+                        Ok(servers) => DaemonMessage::setup_ok(id, &servers),
+                        Err(e) => DaemonMessage::setup_failed(id, e),
+                    };
+                    JobDone { messages: vec![reply], ..JobDone::default() }
+                });
+            }
+            SetupRequest::JellyfinCheck { address } => {
+                let net = self.services.network.clone();
+                self.job("jellyfin-check", move |_| {
+                    let result = crate::jellyfin::check(net.as_ref(), &address);
+                    JobDone { messages: vec![DaemonMessage::setup_ok(id, &result)], ..JobDone::default() }
+                });
+            }
+        }
+    }
+}

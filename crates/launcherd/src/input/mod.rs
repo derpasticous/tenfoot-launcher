@@ -13,16 +13,19 @@
 //!
 //! [`daemon_hook`] is `supervisor::Hooks::start_input`: it loads `input.json`,
 //! starts the readers (and the kiosk lock when `config.kioskLock` is on) and a
-//! thread that routes every event and hands it to the run loop with
-//! `supervisor::send_action` ([`deliver`]). The run loop knows who is in front,
-//! so the router runs with [`Context::Home`] and `Daemon::input` applies the
-//! app rule (only Home counts). Until the run loop can tell the router its
-//! context and accept `adminMenu`, the game rule (only the chord) and the
-//! admin combination are tested here but not yet live.
+//! thread that routes every event and hands it to the run loop as
+//! `Incoming::Input` or `Incoming::AdminMenu` ([`deliver`]). The run loop
+//! tells the router who is in front through [`InputShared`] (launcher: every
+//! action counts; an app: only Home), turns the setup wizard's input test on
+//! and off, and asks for `input.json` to be read again after the test saved it.
+//! [`Context::Game`] (only the chord) is kept for a later per-tile choice;
+//! the run loop does not use it.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::Sender;
 
-use launcher_core::protocol::Action;
+use launcher_core::protocol::{Action, InputDevice, InputDeviceKind, RawPress};
 
 use crate::ipc::Incoming;
 use crate::state::Millis;
@@ -37,7 +40,7 @@ pub mod windows;
 
 use admin::AdminSequence;
 use gamepad::{GamepadMapper, PadState};
-use map::{InputMap, vk};
+use map::{InputMap, PadButton, vk};
 
 /// Up to four XInput pads.
 pub const PAD_SLOTS: usize = 4;
@@ -75,22 +78,174 @@ pub enum Routed {
     AdminMenu,
 }
 
+/// What the run loop and the input thread share: who is in front, the setup
+/// wizard's input test, a pending re-read of `input.json`, and which gamepad
+/// slots are connected.
+#[derive(Clone, Debug, Default)]
+pub struct InputShared(Arc<SharedState>);
+
+#[derive(Debug, Default)]
+struct SharedState {
+    /// 0 launcher, 1 app, 2 game.
+    context: AtomicU8,
+    testing: AtomicBool,
+    reload: AtomicBool,
+    /// One bit per XInput slot.
+    pads: AtomicU8,
+}
+
+impl InputShared {
+    pub fn set_context(&self, ctx: Context) {
+        let n = match ctx {
+            Context::Home => 0,
+            Context::App => 1,
+            Context::Game => 2,
+        };
+        self.0.context.store(n, Ordering::Relaxed);
+    }
+
+    pub fn context(&self) -> Context {
+        match self.0.context.load(Ordering::Relaxed) {
+            0 => Context::Home,
+            2 => Context::Game,
+            _ => Context::App,
+        }
+    }
+
+    /// The setup wizard's input test: presses also arrive as `RawPress`, and
+    /// gamepads send nothing else.
+    pub fn set_testing(&self, on: bool) {
+        self.0.testing.store(on, Ordering::Relaxed);
+    }
+
+    pub fn testing(&self) -> bool {
+        self.0.testing.load(Ordering::Relaxed)
+    }
+
+    /// Read `input.json` again before the next event.
+    pub fn request_reload(&self) {
+        self.0.reload.store(true, Ordering::Relaxed);
+    }
+
+    pub fn take_reload(&self) -> bool {
+        self.0.reload.swap(false, Ordering::Relaxed)
+    }
+
+    fn pad_present(&self, slot: u8, present: bool) {
+        let bit = 1u8.checked_shl(u32::from(slot)).unwrap_or(0);
+        if present {
+            self.0.pads.fetch_or(bit, Ordering::Relaxed);
+        } else {
+            self.0.pads.fetch_and(!bit, Ordering::Relaxed);
+        }
+    }
+
+    /// The setup wizard's device list: the keyboard-like remote, each gamepad
+    /// that has sent anything, and the mouse.
+    pub fn devices(&self) -> Vec<InputDevice> {
+        let pads = self.0.pads.load(Ordering::Relaxed);
+        let mut out = vec![InputDevice {
+            id: "keyboard".into(),
+            kind: InputDeviceKind::Remote,
+            name: "Remote or keyboard".into(),
+        }];
+        for slot in 0..PAD_SLOTS {
+            if pads & (1 << slot) != 0 {
+                out.push(InputDevice {
+                    id: format!("xinput-{slot}"),
+                    kind: InputDeviceKind::Gamepad,
+                    name: format!("Controller {}", slot + 1),
+                });
+            }
+        }
+        out.push(InputDevice { id: "mouse".into(), kind: InputDeviceKind::Mouse, name: "Mouse".into() });
+        out
+    }
+}
+
 pub struct InputRouter {
     map: InputMap,
     admin: AdminSequence,
     mods: u8,
     pads: [GamepadMapper; PAD_SLOTS],
+    /// Buttons held on each pad, for the input test's presses.
+    test_prev: [u16; PAD_SLOTS],
 }
+
+/// Gamepad bits and their `RawPress::button` names (the D-pad cannot be remapped).
+const TEST_BUTTONS: [(u16, &str, Option<PadButton>); 15] = [
+    (gamepad::bits::DPAD_UP, "dpadUp", None),
+    (gamepad::bits::DPAD_DOWN, "dpadDown", None),
+    (gamepad::bits::DPAD_LEFT, "dpadLeft", None),
+    (gamepad::bits::DPAD_RIGHT, "dpadRight", None),
+    (gamepad::bits::START, "start", Some(PadButton::Start)),
+    (gamepad::bits::BACK, "back", Some(PadButton::Back)),
+    (gamepad::bits::LS, "ls", Some(PadButton::Ls)),
+    (gamepad::bits::RS, "rs", Some(PadButton::Rs)),
+    (gamepad::bits::LB, "lb", Some(PadButton::Lb)),
+    (gamepad::bits::RB, "rb", Some(PadButton::Rb)),
+    (gamepad::bits::GUIDE, "guide", Some(PadButton::Guide)),
+    (gamepad::bits::A, "a", Some(PadButton::A)),
+    (gamepad::bits::B, "b", Some(PadButton::B)),
+    (gamepad::bits::X, "x", Some(PadButton::X)),
+    (gamepad::bits::Y, "y", Some(PadButton::Y)),
+];
 
 impl InputRouter {
     pub fn new(map: InputMap) -> InputRouter {
         let admin = AdminSequence::new(map.admin_sequence.clone());
-        InputRouter { map, admin, mods: 0, pads: Default::default() }
+        InputRouter { map, admin, mods: 0, pads: Default::default(), test_prev: [0; PAD_SLOTS] }
     }
 
     /// After the input test wrote a new `input.json`.
     pub fn set_map(&mut self, map: InputMap) {
-        *self = InputRouter { pads: std::mem::take(&mut self.pads), mods: self.mods, ..InputRouter::new(map) };
+        *self = InputRouter {
+            pads: std::mem::take(&mut self.pads),
+            mods: self.mods,
+            test_prev: self.test_prev,
+            ..InputRouter::new(map)
+        };
+    }
+
+    /// The input test's view of one event: every newly pressed button, named,
+    /// with what it does today. Call before [`InputRouter::handle`].
+    pub fn raw_presses(&mut self, event: RawEvent) -> Vec<RawPress> {
+        let press =
+            |device: String, button: String, action: Option<Action>| RawPress { device_id: device, button, action };
+        match event {
+            RawEvent::Key { vk, down: true } if modifier_bit(vk).is_none() => {
+                vec![press("keyboard".into(), format!("key:{vk}"), self.map.key(vk, self.mods))]
+            }
+            RawEvent::Key { .. } => Vec::new(),
+            RawEvent::Hid { page, usage } => {
+                vec![press("keyboard".into(), format!("hid:{page}:{usage}"), self.map.hid(page, usage))]
+            }
+            RawEvent::Pad { slot, state } => {
+                let Some(prev) = self.test_prev.get_mut(usize::from(slot)) else { return Vec::new() };
+                let pressed = state.buttons & !*prev;
+                *prev = state.buttons;
+                TEST_BUTTONS
+                    .iter()
+                    .filter(|(bit, _, _)| pressed & bit != 0)
+                    .map(|(bit, name, button)| {
+                        let action = match (button, *bit) {
+                            (Some(b), _) => self.map.pad(*b),
+                            (None, gamepad::bits::DPAD_UP) => Some(Action::Up),
+                            (None, gamepad::bits::DPAD_DOWN) => Some(Action::Down),
+                            (None, gamepad::bits::DPAD_LEFT) => Some(Action::Left),
+                            (None, _) => Some(Action::Right),
+                        };
+                        press(format!("xinput-{slot}"), (*name).into(), action)
+                    })
+                    .collect()
+            }
+            RawEvent::PadGone { slot } => {
+                if let Some(prev) = self.test_prev.get_mut(usize::from(slot)) {
+                    *prev = 0;
+                }
+                Vec::new()
+            }
+        }
     }
 
     pub fn handle(&mut self, event: RawEvent, ctx: Context, now: Millis) -> Vec<Routed> {
@@ -171,15 +326,43 @@ pub fn hid_report_events(page: u16, report: &[u8]) -> Vec<RawEvent> {
 pub fn deliver(routed: Routed, incoming: &Sender<Incoming>) -> bool {
     match routed {
         Routed::Action { action, forward } if forward || action == Action::Home => send_action(incoming, action),
-        // No `Incoming` carries the admin menu yet (see the module docs).
-        Routed::Action { .. } | Routed::AdminMenu => true,
+        Routed::Action { .. } => true,
+        Routed::AdminMenu => incoming.send(Incoming::AdminMenu).is_ok(),
     }
+}
+
+/// One event through the router, as the input thread does it: the input test's
+/// presses first (gamepads send nothing else while it runs), then the routed
+/// actions. False when the run loop is gone.
+pub fn route_event(
+    router: &mut InputRouter,
+    shared: &InputShared,
+    event: RawEvent,
+    now: Millis,
+    incoming: &Sender<Incoming>,
+) -> bool {
+    match event {
+        RawEvent::Pad { slot, .. } => shared.pad_present(slot, true),
+        RawEvent::PadGone { slot } => shared.pad_present(slot, false),
+        RawEvent::Key { .. } | RawEvent::Hid { .. } => {}
+    }
+    if shared.testing() {
+        for press in router.raw_presses(event) {
+            if incoming.send(Incoming::RawPress(press)).is_err() {
+                return false;
+            }
+        }
+        if matches!(event, RawEvent::Pad { .. }) {
+            return true;
+        }
+    }
+    router.handle(event, shared.context(), now).into_iter().all(|r| deliver(r, incoming))
 }
 
 /// `supervisor::Hooks::start_input` on Windows.
 #[cfg(windows)]
-pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>)> {
-    Box::new(|incoming| {
+pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>, InputShared)> {
+    Box::new(|incoming, shared| {
         let paths = launcher_core::config::ConfigPaths::from_env();
         let (map, problems) = paths.as_ref().map(|p| map::load_input_map(&map::input_file_path(p))).unwrap_or_default();
         for problem in problems {
@@ -206,8 +389,17 @@ pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>)> {
             let _readers = readers; // the readers stop when this thread ends
             let mut router = InputRouter::new(map);
             for event in rx {
+                if shared.take_reload()
+                    && let Some(paths) = &paths
+                {
+                    let (map, problems) = map::load_input_map(&map::input_file_path(paths));
+                    for problem in problems {
+                        eprintln!("launcherd: input.json not used: {problem}");
+                    }
+                    router.set_map(map);
+                }
                 let now = Millis::try_from(started.elapsed().as_millis()).unwrap_or(Millis::MAX);
-                if !router.handle(event, Context::Home, now).into_iter().all(|r| deliver(r, &incoming)) {
+                if !route_event(&mut router, &shared, event, now, &incoming) {
                     return;
                 }
             }
@@ -272,22 +464,66 @@ mod tests {
 
     #[test]
     fn delivery_sends_home_and_what_the_ui_cannot_read() {
-        use launcher_core::protocol::CtlRequest;
         let (tx, rx) = std::sync::mpsc::channel();
         assert!(deliver(Routed::Action { action: Action::Home, forward: false }, &tx));
         assert!(deliver(Routed::Action { action: Action::Down, forward: false }, &tx));
         assert!(deliver(Routed::Action { action: Action::RowNext, forward: true }, &tx));
         assert!(deliver(Routed::AdminMenu, &tx));
-        let sent: Vec<Action> = rx
+        let sent: Vec<String> = rx
             .try_iter()
             .map(|m| match m {
-                Incoming::Ctl { request: CtlRequest::Inject { action }, .. } => action,
-                _ => panic!("not an inject"),
+                Incoming::Input(action) => format!("{action:?}"),
+                Incoming::AdminMenu => "admin".into(),
+                other => panic!("{other:?}"),
             })
             .collect();
-        assert_eq!(sent, [Action::Home, Action::RowNext]);
+        assert_eq!(sent, ["Home", "RowNext", "admin"]);
         drop(rx);
         assert!(!deliver(Routed::Action { action: Action::Home, forward: true }, &tx));
+    }
+
+    #[test]
+    fn the_shared_context_decides_and_the_input_test_reports_presses() {
+        let shared = InputShared::default();
+        let mut r = InputRouter::new(InputMap::default());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let a = RawEvent::Pad { slot: 1, state: PadState { buttons: bits::A, ..PadState::default() } };
+        let none = RawEvent::Pad { slot: 1, state: PadState::default() };
+
+        // At home A is OK; in an app nothing.
+        assert!(route_event(&mut r, &shared, a, 0, &tx));
+        assert!(route_event(&mut r, &shared, none, 10, &tx));
+        shared.set_context(Context::App);
+        assert!(route_event(&mut r, &shared, a, 20, &tx));
+        assert!(route_event(&mut r, &shared, none, 30, &tx));
+        let got: Vec<String> = rx.try_iter().map(|m| format!("{m:?}")).collect();
+        assert_eq!(got, ["Input(Ok)"]);
+
+        // The input test: names, today's action, and the pad sends nothing else.
+        shared.set_context(Context::Home);
+        shared.set_testing(true);
+        assert!(route_event(&mut r, &shared, a, 40, &tx));
+        assert!(route_event(&mut r, &shared, key(vk::BROWSER_HOME), 50, &tx));
+        let got: Vec<Incoming> = rx.try_iter().collect();
+        assert_eq!(got.len(), 3, "{got:?}");
+        match &got[0] {
+            Incoming::RawPress(p) => {
+                assert_eq!((p.device_id.as_str(), p.button.as_str(), p.action), ("xinput-1", "a", Some(Action::Ok)))
+            }
+            other => panic!("{other:?}"),
+        }
+        match &got[1] {
+            Incoming::RawPress(p) => assert_eq!(p.button, format!("key:{}", vk::BROWSER_HOME)),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(got[2], Incoming::Input(Action::Home)));
+        assert_eq!(
+            shared.devices().iter().map(|d| d.id.as_str()).collect::<Vec<_>>(),
+            ["keyboard", "xinput-1", "mouse"]
+        );
+
+        shared.request_reload();
+        assert!(shared.take_reload() && !shared.take_reload());
     }
 
     #[test]

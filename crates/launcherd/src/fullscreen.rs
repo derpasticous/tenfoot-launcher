@@ -511,7 +511,7 @@ mod tests {
         /// The launcher at home, then `app` launched at t = 1 s.
         fn launch(mode: FullscreenMode, kind: AppKind) -> World {
             let mut desk = FakeDesktop::new();
-            desk.open(UI_WIN, UI_PID, "tv-launcher.exe").rect = desk.monitor;
+            desk.open(UI_WIN, UI_PID, "tenfoot.exe").rect = desk.monitor;
             let pid = desk.spawn("app", Path::new("app.exe"), &[], None).unwrap();
             let mut fs = Takeover::new();
             let now = 1_000;
@@ -664,7 +664,7 @@ mod tests {
     fn small_ui_and_admin_windows_are_never_the_main_window() {
         let mut w = World::launch(FullscreenMode::Auto, AppKind::OutsideTree);
         w.desk.open(7, 70, "taskmgr.exe");
-        w.desk.open(8, UI_PID, "tv-launcher.exe");
+        w.desk.open(8, UI_PID, "tenfoot.exe");
         w.open(9, w.pid, 60, 40); // a tiny helper window in the tree
         w.run_to(3_000);
         assert_eq!(w.fs.target(), None);

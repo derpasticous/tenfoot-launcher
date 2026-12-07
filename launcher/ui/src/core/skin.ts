@@ -22,6 +22,7 @@ export interface SkinV1 {
   fonts: { body: string; display: string };
   textScale: number;
   radii: { tile: number; card: number; dock: number };
+  /** `ref`: "none" (background colour only), "bundled:<id>", "pack:<file>" or "user:<file>". */
   wallpaper: { ref: string; accent: "auto" | "manual" };
   sounds?: { enabled: boolean; pack?: string };
   motion: { focusMs: number; screenMs: number; focusScale: number; shadows: boolean };
