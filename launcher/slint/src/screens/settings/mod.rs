@@ -13,8 +13,8 @@
 //!
 //! Views: "code", "list", "general", "widgets". The start ("") opens the list
 //! straight away when no code is set yet, as React did; "code-then-themes"
-//! opens the colours screen once the code is right (the home screen's Themes
-//! tile).
+//! and "code-then-add-app" open the colours screen or the app library once the
+//! code is right (the home screen's Themes and Add an app tiles).
 
 use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -56,8 +56,9 @@ pub fn make() -> Box<dyn Screen> {
 #[derive(Default)]
 struct Settings {
     typed: String,
-    /// Open the colours screen once the code is right.
-    then_themes: bool,
+    /// The screen to open once the code is right ("code-then-<screen>":
+    /// the home screen's Themes and Add an app tiles).
+    then_open: Option<&'static str>,
     /// The last word from the Widgets view ("The clock is now ...").
     widgets_status: String,
     // ----- General -----
@@ -139,8 +140,8 @@ impl Settings {
         self.typed.clear();
         state(ctx).set_message("".into());
         self.show(ctx, "list");
-        if self.then_themes {
-            ctx.open("themes", "");
+        if let Some(screen) = self.then_open {
+            ctx.open(screen, "");
         }
     }
 
@@ -515,7 +516,11 @@ impl Screen for Settings {
         self.typed.clear();
         self.countdown = None;
         state(ctx).set_message("".into());
-        self.then_themes = view == "code-then-themes";
+        self.then_open = match view {
+            "code-then-themes" => Some("themes"),
+            "code-then-add-app" => Some("add-app"),
+            _ => None,
+        };
         self.show_keyboard(ctx);
         match view {
             "list" => self.show(ctx, "list"),

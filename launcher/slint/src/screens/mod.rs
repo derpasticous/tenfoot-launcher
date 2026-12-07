@@ -206,7 +206,9 @@ impl Ctx<'_> {
                 "settings" => self.open("settings", ""),
                 "themes" | "wallpaper" => self.open("settings", "code-then-themes"),
                 "setup" => self.open("setup", ""),
-                "addApp" => self.open("add-app", ""),
+                // Adding apps asks for the settings code when one is set (owner,
+                // 7 December 2026: children shouldn't add apps).
+                "addApp" => self.open("settings", "code-then-add-app"),
                 _ => self.notice("This is not built yet."),
             },
         }

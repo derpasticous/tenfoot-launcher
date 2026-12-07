@@ -107,7 +107,13 @@ fn the_home_tile_opens_the_library(app: &AppRc) {
     app.borrow_mut().set_home("living-room");
     common::settle();
     press(app, "tile-1-0");
-    assert_eq!(app.borrow().current_screen(), "add-app", "the home screen's Add an app tile");
+    // A settings code is set (offline mode has 1234): adding apps asks for it
+    // first, so children can't add apps (owner, 7 December 2026).
+    assert_eq!(app.borrow().current_screen(), "settings", "the tile asks for the settings code");
+    for d in ["code-1", "code-2", "code-3", "code-4"] {
+        press(app, d);
+    }
+    assert_eq!(app.borrow().current_screen(), "add-app", "the right code opens the library");
     assert_eq!(focused(app), "add-search", "the search field first");
     let sent = app.borrow().sent();
     assert!(sent.contains(&UiMessage::Catalog(CatalogRequest::Categories)));
