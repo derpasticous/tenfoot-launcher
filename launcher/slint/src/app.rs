@@ -111,11 +111,16 @@ pub fn deliver(message: DaemonMessage) {
 
 /// The pipe connected (true) or was lost (false).
 pub fn link_changed(connected: bool) {
-    if !connected {
-        return;
+    if connected {
+        // A new connection: the pipe link sends `ready` again by itself.
+        println!("connected to launcherd");
     }
-    // A new connection: the pipe link sends `ready` again by itself.
-    println!("connected to launcherd");
+    let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
+    if let Some(app) = app
+        && let Ok(mut app) = app.try_borrow_mut()
+    {
+        app.unanswered_launch_lost();
+    }
 }
 
 impl App {
@@ -746,6 +751,21 @@ impl App {
         }
         if !self.launched.as_ref().is_some_and(|l| l.away) {
             // The daemon never left home (it refused the start): back right now.
+            self.set_opening(None);
+            self.came_back();
+        }
+    }
+
+    /// The pipe dropped or came back: a `launch` the daemon has not answered
+    /// is lost (the pipe link drops what was sent without a daemon), so
+    /// "Opening ..." would wait for ever. It goes, and the focus is back on
+    /// the tile. If the daemon did start the app, its state on the new
+    /// connection (`launching`) brings "Opening ..." back.
+    fn unanswered_launch_lost(&mut self) {
+        if self.launched.as_ref().is_some_and(|l| !l.away) {
+            if let Some(l) = &mut self.launched {
+                l.back_to_item = true;
+            }
             self.set_opening(None);
             self.came_back();
         }
