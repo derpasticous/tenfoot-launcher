@@ -114,14 +114,15 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
 
-        Notice {
-            area-width: parent.width;
-            area-height: parent.height;
-        }
-
         Opening {
             width: parent.width;
             height: parent.height;
+        }
+
+        // Over "Opening ...": a notice that arrives while an app starts is read.
+        Notice {
+            area-width: parent.width;
+            area-height: parent.height;
         }
 
         PointerHome {
