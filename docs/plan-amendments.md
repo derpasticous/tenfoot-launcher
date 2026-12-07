@@ -133,39 +133,6 @@ stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then o
   launcher. If spike 0.1 shows the floor is too high on the Wyse, Lite mode trims further (no wallpaper
   photo, no shadows); a native UI is a later decision, not a Phase 1 change.
 
-## Screen, sound and drivers from the TV (owner's request, 6 December 2026; Wave 2b, approved)
-
-From the owner's Android TV x86 trial on a Dell Latitude 7420: the internal screen had to be unplugged,
-120 Hz and per-app refresh rates could not be set, and HDMI sound took hours to get working. Tenfoot's
-daemon can own these on Windows (and later Linux), set from the TV with the remote:
-- **Which screen:** TV only, laptop only, or both; "TV only" turns the built-in panel off in software
-  (Windows display topology `SetDisplayConfig`; Linux `wlr-randr`/kanshi), restored if no picture is
-  confirmed within 15 s.
-- **Resolution and refresh rate:** chosen from the modes the TV reports, with the same 15 s "Keep this?"
-  countdown. Per-app refresh rate (for example 24 Hz for films, 120 Hz for games), switched when the app
-  comes to the front and back at home.
-- **Sound output:** a list of outputs (HDMI, TV speakers, headphones, Bluetooth) with a test sound; the
-  daemon sets the default device (Windows audio policy; Linux PipeWire/WirePlumber) and remembers it,
-  switching back to HDMI when the TV returns.
-- Setup's system check gains "Picture" and "Sound" steps using the same screens.
-
-- **Driver selector (owner):** a "Drivers" screen in Settings and in setup's system check. For the
-  graphics, sound, network and Bluetooth devices it shows, in plain words, the device, its driver and
-  date, and whether video decoding and HDMI sound work (the self-tests above). Choices offered:
-  Windows Update's optional driver, the maker's official driver (for example AMD's legacy driver for the
-  Wyse's Radeon HD 8330E; official sites only, signature checked), or "Go back to the previous driver"
-  (pnputil / Device Manager rollback). Installing a driver needs administrator rights: the daemon asks
-  once through a helper with a Windows prompt, never stores a password, and makes a restore point first.
-  On the Debian appliance the same screen picks kernel modules, firmware and Mesa (plan above).
-
-### Wave 2b assignment (lead)
-1. **Keeping apps open:** keep-open per app, VacuumTube started hidden at sign-in, the close spot, night idle.
-2. **Media and TV:** media sessions and remote controls, one sound at a time, volume bar, HDMI-CEC.
-3. **Screen, sound and drivers:** screen choice, resolution and refresh rate (per app), sound output
-   with test, driver selector, and the setup "Picture" and "Sound" steps.
-4. **Ambient and radio:** photo slideshow, music visualiser (optional), internet radio.
-5. **Apps and help:** the "Add an app" finder (catalog, winget, web apps) and Call for help.
-
 ## UI technology and the lightness goal (owner's question, 6 December 2026)
 
 The daemon and launcherctl are plain Rust. The screens are Tauri 2 (Rust) showing a React page in the
@@ -260,8 +227,29 @@ as a `.deb` from its own apt repository.
     snapshot, then runs apt (Debian and Tenfoot's own repository), then reports in plain words with "Go
     back to yesterday" if something broke. Every setting the appliance has is reachable from the TV with
     the remote; the desktop is never needed for normal use.
-  - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with a "punktfunk"
-    client (to be identified); strong enough for Waydroid, which brings Android TV apps such as Spotify's
+  - **Screen, sound and drivers from the TV (owner, 6 December 2026; for the Debian appliance, not Phase 1):**
+
+    From the owner's Android TV x86 trial on a Dell Latitude 7420: the internal screen had to be unplugged,
+    120 Hz and per-app refresh rates could not be set, and HDMI sound took hours to get working. Tenfoot's
+    daemon owns these on the Debian appliance (wlr-randr/kanshi, PipeWire/WirePlumber), set from the TV with the remote:
+    - **Which screen:** TV only, laptop only, or both; "TV only" turns the built-in panel off in software
+      (`wlr-randr`/kanshi), restored if no picture is confirmed within 15 s.
+    - **Resolution and refresh rate:** chosen from the modes the TV reports, with the same 15 s "Keep this?"
+      countdown. Per-app refresh rate (for example 24 Hz for films, 120 Hz for games), switched when the app
+      comes to the front and back at home.
+    - **Sound output:** a list of outputs (HDMI, TV speakers, headphones, Bluetooth) with a test sound; the
+      daemon sets the default device (PipeWire/WirePlumber) and remembers it, switching back to HDMI when
+      the TV returns.
+    - Setup's system check gains "Picture" and "Sound" steps using the same screens.
+
+    - **Driver selector (owner):** a "Drivers" screen in Settings and in setup's system check. For the
+      graphics, sound, network and Bluetooth devices it shows, in plain words, the device, its driver and
+      date, and whether video decoding and HDMI sound work (the self-tests above). Choices offered:
+      the kernel driver (for example `amdgpu` or `radeon`), firmware packages, a backports kernel and Mesa,
+      each tried safely and kept only if the self-test passes, with a snapshot first and "Go back to the
+      previous driver".
+  - **Second target device:** the owner's Dell Latitude 7420 2-in-1 (Intel Iris Xe), with the Punktfunk
+    streaming client; strong enough for Waydroid, which brings Android TV apps such as Spotify's
     10-foot interface.
 
 ## Phase 2 maintenance: remote help (kickoff fix 6)
