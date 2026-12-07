@@ -1,0 +1,5 @@
+/* Refused on purpose: shows the plain messages (spike 0.13). */
+.tile:focus { outline: none }
+.tile { display: none; box-shadow: 0 0 20px #000000 }
+.dock-title { font-size: 0.6rem }
+body { background: url(https://example.com/tracker.png) }

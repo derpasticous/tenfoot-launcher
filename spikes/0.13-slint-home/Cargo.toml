@@ -1,0 +1,46 @@
+# Spike 0.13: the Living Room home screen in a native Rust UI (Slint), to
+# compare with the React/WebView2 shell on looks, memory and start-up time.
+# A bounded prototype, not a rebuild: see README.md and RESULTS.md.
+
+[package]
+name = "slint-home-spike"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "tenfoot-slint"
+path = "src/main.rs"
+
+[features]
+# One renderer per build, so each binary's size is measured on its own.
+# Pick at run time with SLINT_BACKEND=winit-femtovg | winit-skia | winit-software
+# when a build has more than one.
+default = ["femtovg"]
+femtovg = ["slint/renderer-femtovg"]
+skia = ["slint/renderer-skia"]
+software = ["slint/renderer-software"]
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "accessibility",
+    "image-default-formats",
+] }
+# Read-only use of the skin types and the theme code decoder (contracts §2).
+launcher-core = { path = "../../crates/core" }
+serde_json = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# The "Tenfoot style sheet" proof (pack.css): tokenizer only.
+cssparser = "0.38"
+# Saving --shot snapshots as PNG.
+png = "0.18"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Plum night",
+  "shell": "living-room",
+  "colors": {
+    "background": "#1c1226",
+    "surface": "#22132ecc",
+    "surfaceStrong": "#1a0f24",
+    "text": "#ffffff",
+    "textMuted": "#e6d8f0",
+    "accent": "#f0a6c8",
+    "onAccent": "#2a0f1e",
+    "focus": "#ffd23f",
+    "focusInner": "#1a0f24",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 2.0, "card": 2.2, "dock": 2.6 },
+  "wallpaper": { "ref": "bundled:plum", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 120, "screenMs": 180, "focusScale": 1.04, "shadows": true },
+  "shellTokens": { "hairline": "#f0a6c855", "sun": "#ffc76b", "tileGap": "2rem" }
+}

@@ -15,6 +15,7 @@ members = [
     "spikes/0.5-launch-return",
     "spikes/0.6-background-input",
     "spikes/0.7-usb",
+    "spikes/0.13-slint-home",
 ]
 
 [workspace.package]

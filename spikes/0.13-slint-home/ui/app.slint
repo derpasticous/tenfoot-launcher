@@ -1,0 +1,1045 @@
+// Spike 0.13: the Living Room home screen (and a minimal Big & Clear line) in
+// Slint. Every colour, font, radius and duration comes from the Theme global,
+// which Rust fills from a SkinV1 file at run time (src/skin.rs) and from the
+// pack style sheet (src/style.rs). Sizes are in rem: 1 rem = 1/96 of the
+// window width, as in launcher/ui/src/theme/tokens.css.
+
+import "../fonts/atkinson-450.ttf";
+import "../fonts/atkinson-650.ttf";
+import "../fonts/lexend-450.ttf";
+import "../fonts/lexend-650.ttf";
+
+export struct TileData {
+    id: string,
+    name: string,
+    // 0 monogram, 1 picture (symbol or pack icon)
+    kind: int,
+    letters: string,
+    icon: image,
+    face: color,
+    fg: color,
+    // Big & Clear: the first tile of a new group gets extra room.
+    group-start: bool,
+}
+
+export struct RowData {
+    title: string,
+    tiles: [TileData],
+}
+
+export struct DayData {
+    name: string,
+    icon: image,
+    high: string,
+    low: string,
+}
+
+// One named part of the pack style sheet (src/style.rs). Every value has a
+// "set" flag; an unset value keeps the skin's look. Lengths are in rem.
+export struct PartStyle {
+    set-bg: bool,
+    bg: color,
+    // A linear-gradient background: up to three stops (positions 0 to 1).
+    set-gradient: bool,
+    g-angle: float,
+    g0: color,
+    p0: float,
+    g1: color,
+    p1: float,
+    g2: color,
+    p2: float,
+    set-bg-image: bool,
+    bg-image: image,
+    set-color: bool,
+    color: color,
+    set-border-color: bool,
+    border-color: color,
+    set-border-width: bool,
+    border-width: float,
+    set-radius: bool,
+    radius: float,
+    font-family: string,
+    font-size: float,
+    font-weight: int,
+    set-padding: bool,
+    padding: float,
+    set-gap: bool,
+    gap: float,
+    set-opacity: bool,
+    opacity: float,
+    set-shadow: bool,
+    shadow: image,
+}
+
+export global Theme {
+    in-out property <length> rem: 20px;
+    // Skin colour roles (contracts §2).
+    in property <color> background: #141833;
+    in property <color> surface: #0a0f24cc;
+    in property <color> surface-strong: #0d1226;
+    in property <color> text: #ffffff;
+    in property <color> text-muted: #d6dcf0;
+    in property <color> accent: #e9b872;
+    in property <color> on-accent: #1a1206;
+    in property <color> focus: #ffd23f;
+    in property <color> focus-inner: #0d1226;
+    in property <color> warning: #ffb4a8;
+    in property <string> font-body: "Atkinson Hyperlegible Next";
+    in property <string> font-display: "Lexend";
+    in property <float> text-scale: 1;
+    in property <float> radius-tile: 1.2;
+    in property <float> radius-card: 1.4;
+    in property <float> radius-dock: 1.8;
+    in property <duration> focus-ms: 150ms;
+    in property <duration> screen-ms: 200ms;
+    in property <float> focus-scale: 1.06;
+    in property <bool> shadows: true;
+    in property <bool> lite: false;
+    in property <image> wallpaper;
+    in property <bool> has-wallpaper: true;
+    // Prepared pictures: the focus shadow (assets/focus-shadow.png) and the
+    // corner scrim (an ellipse gradient drawn once in Rust).
+    in property <image> focus-shadow;
+    in property <image> scrim-corner;
+    in property <color> scrim-color: #000000;
+    in property <float> scrim-strength: 1;
+    // Living Room shell tokens (shell.json; a skin may override them).
+    in property <color> hairline: #ffffff2e;
+    in property <color> tile-edge: #ffffff38;
+    in property <float> tok-dock-top: 28;
+    in property <float> tok-dock-inset: 3.6;
+    in property <float> tok-row-gap: 2.4;
+    in property <float> tok-tile-gap: 1.6;
+    in property <float> tok-tile-height: 11;
+    in property <float> tok-icon-size: 5.6;
+    in property <float> tok-weather-width: 30;
+    // 0 = four tiles across the dock.
+    in property <float> tok-tile-width: 0;
+    // The pack style sheet's named parts.
+    in property <PartStyle> css-tile;
+    in property <PartStyle> css-tile-focus;
+    in property <PartStyle> css-dock;
+    in property <PartStyle> css-dock-title;
+    in property <PartStyle> css-header;
+    in property <PartStyle> css-clock;
+    in property <PartStyle> css-weather;
+    in property <PartStyle> css-chip;
+
+    out property <int> regular: 450;
+    out property <int> strong: 650;
+    out property <bool> large: text-scale >= 1.25;
+    out property <length> fs-small: 1.2 * rem * text-scale;
+    out property <length> fs-body: 1.5 * rem * text-scale;
+    out property <length> fs-label: 1.7 * rem * text-scale;
+    out property <length> fs-title: 2.2 * rem * text-scale;
+    out property <length> fs-display: 3.2 * rem * text-scale;
+    out property <length> fs-clock: 7.4 * rem * text-scale;
+    out property <length> space-xs: 0.4 * rem;
+    out property <length> space-s: 0.8 * rem;
+    out property <length> space-m: 1.2 * rem;
+    out property <length> space-l: 2 * rem;
+    out property <length> space-xl: 3 * rem;
+    out property <length> hair: max(1px, 0.05 * rem);
+    // Large text (1.25x and up) uses the compact values of living-room/theme/tokens.css.
+    out property <length> dock-top: (large ? 26.5 : tok-dock-top) * rem;
+    out property <length> row-gap: (large ? 1.2 : tok-row-gap) * rem;
+    out property <length> icon-size: (large ? 4.4 : tok-icon-size) * rem;
+    out property <length> symbol-size: (large ? 3.6 : 4.4) * rem;
+    out property <length> tile-pad: (large ? 1 : 1.2) * rem;
+    out property <length> dock-pad-bottom: (large ? 1.2 : 1.8) * rem;
+    out property <length> forecast-icon: (large ? 2 : 2.4) * rem;
+    out property <length> weather-icon: (large ? 3.4 : 4) * rem;
+    out property <duration> focus-anim: focus-ms;
+    // 0.3 rem ring at 0.25 rem offset, 0.2 rem dark inner ring (core.css).
+    out property <length> ring-width: 0.3 * rem;
+    out property <length> ring-offset: 0.25 * rem;
+    out property <length> ring-inner: 0.2 * rem;
+}
+
+// The core's focus ring around a parent of the given radius: a dark inner
+// ring then the thick outline. A style sheet cannot reach it (src/style.rs).
+component FocusRing {
+    in property <length> radius;
+    in property <length> ring: Theme.ring-width;
+    Rectangle {
+        x: -Theme.ring-inner;
+        y: -Theme.ring-inner;
+        width: parent.width + 2 * Theme.ring-inner;
+        height: parent.height + 2 * Theme.ring-inner;
+        border-width: Theme.ring-inner;
+        border-color: Theme.focus-inner;
+        border-radius: radius + Theme.ring-inner;
+    }
+
+    Rectangle {
+        x: -(Theme.ring-offset + ring);
+        y: -(Theme.ring-offset + ring);
+        width: parent.width + 2 * (Theme.ring-offset + ring);
+        height: parent.height + 2 * (Theme.ring-offset + ring);
+        border-width: ring;
+        border-color: Theme.focus;
+        border-radius: radius + Theme.ring-offset + ring;
+    }
+}
+
+// A status chip or the Settings button: a pill with an icon and a label.
+component Chip inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> focused;
+    property <PartStyle> css: Theme.css-chip;
+    height: max(3.4 * Theme.rem, row.preferred-height);
+    width: row.preferred-width;
+    border-radius: css.set-radius ? css.radius * Theme.rem : self.height / 2;
+    border-width: css.set-border-width ? css.border-width * Theme.rem : Theme.hair;
+    border-color: css.set-border-color ? css.border-color : Theme.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Theme.surface;
+    row := HorizontalLayout {
+        padding-left: css.set-padding ? css.padding * Theme.rem : Theme.space-m;
+        padding-right: self.padding-left;
+        spacing: css.set-gap ? css.gap * Theme.rem : Theme.space-s;
+        alignment: start;
+        Image {
+            width: 2.2 * Theme.rem;
+            height: 2.2 * Theme.rem;
+            y: (parent.height - self.height) / 2;
+            source: icon;
+            colorize: css.set-color ? css.color : Theme.text;
+        }
+
+        if label != "": Text {
+            text: label;
+            vertical-alignment: center;
+            font-family: css.font-family != "" ? css.font-family : Theme.font-body;
+            font-size: css.font-size > 0 ? css.font-size * Theme.rem * Theme.text-scale : Theme.fs-small;
+            font-weight: css.font-weight > 0 ? css.font-weight : Theme.strong;
+            color: css.set-color ? css.color : Theme.text;
+        }
+    }
+
+    if focused: FocusRing {
+        radius: parent.border-radius;
+    }
+}
+
+component WeatherCard inherits Rectangle {
+    in property <image> now-icon;
+    in property <string> temperature;
+    in property <string> summary;
+    in property <[DayData]> days;
+    in property <string> credit;
+    property <PartStyle> css: Theme.css-weather;
+    property <length> pad-side: css.set-padding ? css.padding * Theme.rem : Theme.space-l;
+    width: max(Theme.tok-weather-width * Theme.rem, col.preferred-width);
+    height: col.preferred-height;
+    border-radius: (css.set-radius ? css.radius : Theme.radius-card) * Theme.rem;
+    border-width: css.set-border-width ? css.border-width * Theme.rem : Theme.hair;
+    border-color: css.set-border-color ? css.border-color : Theme.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Theme.surface;
+    col := VerticalLayout {
+        padding-top: Theme.space-m;
+        padding-left: pad-side;
+        padding-right: pad-side;
+        padding-bottom: pad-side;
+        spacing: 0;
+        HorizontalLayout {
+            spacing: Theme.space-l;
+            alignment: start;
+            Image {
+                width: Theme.weather-icon;
+                height: Theme.weather-icon;
+                y: (parent.height - self.height) / 2;
+                source: now-icon;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.space-xs;
+                Text {
+                    text: temperature;
+                    font-family: Theme.font-display;
+                    font-size: min(Theme.fs-display, 3.8 * Theme.rem);
+                    font-weight: Theme.strong;
+                    color: css.set-color ? css.color : Theme.text;
+                }
+
+                Text {
+                    text: summary;
+                    font-family: Theme.font-body;
+                    font-size: Theme.fs-body;
+                    font-weight: Theme.regular;
+                    color: css.set-color ? css.color : Theme.text;
+                }
+            }
+        }
+
+        Rectangle {
+            height: Theme.space-m;
+        }
+
+        Rectangle {
+            height: Theme.hair;
+            background: Theme.hairline;
+        }
+
+        Rectangle {
+            height: Theme.space-m;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            for day in days: VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.space-xs;
+                alignment: start;
+                if !Theme.large: Text {
+                    text: day.name;
+                    horizontal-alignment: center;
+                    font-family: Theme.font-body;
+                    font-size: Theme.fs-small;
+                    font-weight: Theme.strong;
+                    color: css.set-color ? css.color : Theme.text;
+                }
+                if !Theme.large: HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        width: Theme.forecast-icon;
+                        height: Theme.forecast-icon;
+                        source: day.icon;
+                    }
+                }
+                // Large text: the day's name and picture share a line.
+                if Theme.large: HorizontalLayout {
+                    alignment: center;
+                    spacing: Theme.space-xs;
+                    Text {
+                        text: day.name;
+                        vertical-alignment: center;
+                        font-family: Theme.font-body;
+                        font-size: Theme.fs-small;
+                        font-weight: Theme.strong;
+                        color: css.set-color ? css.color : Theme.text;
+                    }
+
+                    Image {
+                        width: Theme.forecast-icon;
+                        height: Theme.forecast-icon;
+                        y: (parent.height - self.height) / 2;
+                        source: day.icon;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 0.25 * Theme.fs-small;
+                    Text {
+                        text: day.high;
+                        font-family: Theme.font-body;
+                        font-size: Theme.fs-small;
+                        font-weight: Theme.strong;
+                        color: css.set-color ? css.color : Theme.text;
+                    }
+
+                    Text {
+                        text: day.low;
+                        font-family: Theme.font-body;
+                        font-size: Theme.fs-small;
+                        font-weight: Theme.regular;
+                        color: Theme.text-muted;
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: Theme.space-m;
+        }
+
+        Text {
+            text: credit;
+            font-family: Theme.font-body;
+            font-size: Theme.fs-small;
+            font-weight: Theme.regular;
+            color: Theme.text-muted;
+        }
+    }
+}
+
+// One tile: the slot grows on focus and carries the shadow picture; the face
+// is the app's colour on an opaque base with a static light edge.
+component Tile {
+    in property <TileData> data;
+    in property <bool> active;
+    property <PartStyle> css: Theme.css-tile;
+    property <PartStyle> cssf: Theme.css-tile-focus;
+    property <length> radius: (active && cssf.set-radius ? cssf.radius : css.set-radius ? css.radius : Theme.radius-tile) * Theme.rem;
+    property <length> pad: css.set-padding ? css.padding * Theme.rem : Theme.tile-pad;
+    property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : data.fg;
+    min-height: max(Theme.tok-tile-height * Theme.rem, inner.preferred-height);
+    transform-origin: { x: self.width / 2, y: self.height / 2 };
+    transform-scale-x: active ? Theme.focus-scale * 100% : 100%;
+    transform-scale-y: active ? Theme.focus-scale * 100% : 100%;
+    animate transform-scale-x, transform-scale-y {
+        duration: Theme.focus-anim;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    // The focus shadow is a prepared picture, faded in (plan §6.4 rule 4).
+    Image {
+        x: -1.3 * Theme.rem;
+        y: -0.4 * Theme.rem;
+        width: parent.width + 2.6 * Theme.rem;
+        height: parent.height + 3 * Theme.rem;
+        source: active && cssf.set-shadow ? cssf.shadow : css.set-shadow ? css.shadow : Theme.focus-shadow;
+        image-fit: fill;
+        opacity: active && Theme.shadows && !Theme.lite ? 1 : 0;
+        animate opacity {
+            duration: Theme.focus-anim;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+    }
+
+    Rectangle {
+        opacity: active && cssf.set-opacity ? cssf.opacity : css.set-opacity ? css.opacity : 1;
+        border-radius: radius;
+        background: Theme.surface-strong;
+        Rectangle {
+            border-radius: radius;
+            background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : data.face;
+        }
+
+        if css.set-bg-image || (active && cssf.set-bg-image): Rectangle {
+            border-radius: radius;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: active && cssf.set-bg-image ? cssf.bg-image : css.bg-image;
+                image-fit: cover;
+            }
+        }
+        Rectangle {
+            border-radius: radius;
+            border-width: active && cssf.set-border-width ? cssf.border-width * Theme.rem : css.set-border-width ? css.border-width * Theme.rem : Theme.hair;
+            border-color: active && cssf.set-border-color ? cssf.border-color : css.set-border-color ? css.border-color : Theme.tile-edge;
+        }
+
+        inner := VerticalLayout {
+            padding: pad;
+            spacing: css.set-gap ? css.gap * Theme.rem : Theme.space-s;
+            alignment: start;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: Theme.icon-size;
+                    height: Theme.icon-size;
+                    if data.kind == 0: Rectangle {
+                        border-radius: 1.1 * Theme.rem;
+                        border-width: 0.15 * Theme.rem;
+                        border-color: fg.with-alpha(0.4);
+                        background: fg.with-alpha(0.16);
+                        Text {
+                            text: data.letters;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            font-family: Theme.font-display;
+                            font-size: Theme.icon-size * 0.4;
+                            font-weight: Theme.strong;
+                            color: fg;
+                        }
+                    }
+                    if data.kind == 1: Image {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: Theme.symbol-size;
+                        height: Theme.symbol-size;
+                        source: data.icon;
+                        colorize: fg;
+                    }
+                    // A theme pack's own icon: drawn as it is, at the icon size.
+                    if data.kind == 2: Image {
+                        source: data.icon;
+                        image-fit: contain;
+                    }
+                }
+            }
+
+            Text {
+                text: data.name;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                max-lines: 2;
+                overflow: elide;
+                font-family: css.font-family != "" ? css.font-family : Theme.font-body;
+                font-size: css.font-size > 0 ? css.font-size * Theme.rem * Theme.text-scale : Theme.fs-label;
+                font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Theme.strong;
+                color: fg;
+            }
+        }
+    }
+
+    // Drawn last and outside the face's opacity: no rule can hide it.
+    if active: FocusRing {
+        radius: root.radius;
+    }
+}
+
+// One floating dock: the row's title over its tiles.
+component Dock inherits Rectangle {
+    in property <RowData> row-data;
+    in property <bool> is-active;
+    in property <int> active-col;
+    in property <length> tile-w;
+    property <PartStyle> css: Theme.css-dock;
+    property <PartStyle> tcss: Theme.css-dock-title;
+    property <length> pad-side: css.set-padding ? css.padding * Theme.rem : 1.6 * Theme.rem;
+    property <length> title-h: title.preferred-height;
+    property <length> tiles-top: Theme.hair + 1.3 * Theme.rem + title-h + Theme.space-m;
+    // Wide rows slide sideways only as far as they need to.
+    property <length> pitch: tile-w + Theme.tok-tile-gap * Theme.rem;
+    property <length> slide: max(0, active-col - 3) * pitch;
+    height: tiles-top + strip.preferred-height + Theme.dock-pad-bottom + Theme.hair;
+    border-radius: (css.set-radius ? css.radius : Theme.radius-dock) * Theme.rem;
+    border-width: css.set-border-width ? css.border-width * Theme.rem : Theme.hair;
+    border-color: css.set-border-color ? css.border-color : Theme.hairline;
+    background: css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : Theme.surface;
+    if css.set-bg-image: Rectangle {
+        border-radius: parent.border-radius;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: css.bg-image;
+            image-fit: cover;
+        }
+    }
+    title := Text {
+        x: pad-side;
+        y: Theme.hair + 1.3 * Theme.rem;
+        text: row-data.title;
+        font-family: tcss.font-family != "" ? tcss.font-family : Theme.font-display;
+        font-size: tcss.font-size > 0 ? tcss.font-size * Theme.rem * Theme.text-scale : Theme.fs-title;
+        font-weight: tcss.font-weight > 0 ? tcss.font-weight : Theme.strong;
+        color: tcss.set-color ? tcss.color : Theme.text;
+        opacity: tcss.set-opacity ? tcss.opacity : 1;
+    }
+
+    // Tiles past the dock's edge are cut at its rim; the ring and the shadow
+    // may spill above and below.
+    Rectangle {
+        x: Theme.hair;
+        y: -3 * Theme.rem;
+        width: parent.width - 2 * Theme.hair;
+        height: parent.height + 6 * Theme.rem;
+        clip: true;
+        Rectangle {
+            x: pad-side - Theme.hair - slide;
+            y: 3 * Theme.rem + tiles-top;
+            width: strip.preferred-width;
+            height: strip.preferred-height;
+            animate x {
+                duration: Theme.focus-anim;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+            strip := HorizontalLayout {
+                spacing: Theme.tok-tile-gap * Theme.rem;
+                alignment: start;
+                for t[i] in row-data.tiles: Tile {
+                    width: tile-w;
+                    data: t;
+                    active: is-active && i == active-col;
+                }
+            }
+        }
+    }
+}
+
+component LivingRoom inherits Rectangle {
+    in property <[RowData]> rows;
+    in property <int> active-row;
+    in property <int> active-col;
+    in property <string> time;
+    in property <string> period;
+    in property <string> date;
+    in property <image> network-icon;
+    in property <image> gear-icon;
+    in property <image> now-icon;
+    in property <string> temperature;
+    in property <string> summary;
+    in property <[DayData]> days;
+    in property <string> credit;
+    property <PartStyle> hcss: Theme.css-header;
+    property <PartStyle> ccss: Theme.css-clock;
+    property <length> edge: 4 * Theme.rem;
+    property <length> edge-top: 3.2 * Theme.rem;
+    property <length> inset: Theme.tok-dock-inset * Theme.rem;
+    property <length> pad-side: Theme.css-dock.set-padding ? Theme.css-dock.padding * Theme.rem : 1.6 * Theme.rem;
+    property <length> tile-w: Theme.tok-tile-width > 0 ? Theme.tok-tile-width * Theme.rem : (self.width - 2 * inset - 2 * pad-side - 2 * Theme.hair - 3 * Theme.tok-tile-gap * Theme.rem) / 4;
+    // The header keeps the dock at dock-top, or pushes it down when large text needs room.
+    property <length> header-pad: Theme.large ? Theme.space-l : Theme.row-gap;
+    property <length> header-h: max(clock-col.preferred-height, weather.height);
+    property <length> column-top: edge-top + max(Theme.dock-top - edge-top, header-h + header-pad);
+    // The focused row takes the first row's place (row pitch measured from the layout).
+    property <length> pitch: first-dock-h + Theme.row-gap;
+    in-out property <length> first-dock-h;
+    property <length> shift: max(0, active-row) * pitch;
+    property <bool> browsing: active-row > 0;
+    background: Theme.background;
+    if Theme.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Theme.wallpaper;
+        image-fit: cover;
+    }
+    // The two scrims (living-room/theme/tokens.css), in the skin's scrim colour.
+    Rectangle {
+        background: @linear-gradient(180deg, Theme.scrim-color.with-alpha(0.4 * Theme.scrim-strength) 0%, Theme.scrim-color.with-alpha(0.15 * Theme.scrim-strength) 32%, Theme.scrim-color.with-alpha(0) 48%, Theme.scrim-color.with-alpha(0.35 * Theme.scrim-strength) 100%);
+    }
+
+    Image {
+        x: 0;
+        y: 0;
+        width: parent.width * 0.62;
+        height: parent.height * 0.66;
+        source: Theme.scrim-corner;
+        image-fit: fill;
+        colorize: Theme.scrim-color;
+        opacity: min(1, Theme.scrim-strength);
+    }
+
+    header := Rectangle {
+        x: edge;
+        y: edge-top;
+        width: parent.width - 2 * edge;
+        height: header-h;
+        opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
+        animate opacity {
+            duration: Theme.screen-ms;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        clock-col := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 0;
+            HorizontalLayout {
+                spacing: 0.8 * Theme.rem;
+                alignment: start;
+                time-text := Text {
+                    text: time;
+                    font-family: ccss.font-family != "" ? ccss.font-family : Theme.font-display;
+                    font-size: ccss.font-size > 0 ? ccss.font-size * Theme.rem : min(Theme.fs-clock, 8.8 * Theme.rem);
+                    font-weight: ccss.font-weight > 0 ? ccss.font-weight : Theme.strong;
+                    letter-spacing: -0.02 * self.font-size;
+                    color: ccss.set-color ? ccss.color : Theme.text;
+                }
+
+                // Baseline-aligned "PM".
+                Text {
+                    text: period;
+                    y: time-text.font-metrics.ascent - self.font-metrics.ascent;
+                    font-family: ccss.font-family != "" ? ccss.font-family : Theme.font-display;
+                    font-size: Theme.fs-title;
+                    font-weight: Theme.regular;
+                    color: ccss.set-color ? ccss.color : Theme.text;
+                }
+            }
+
+            Rectangle {
+                height: Theme.space-m;
+            }
+
+            Text {
+                text: date;
+                font-family: Theme.font-body;
+                font-size: Theme.fs-title;
+                font-weight: Theme.regular;
+                color: Theme.text;
+            }
+
+            Rectangle {
+                height: Theme.space-l;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-l;
+                alignment: start;
+                Chip {
+                    icon: network-icon;
+                }
+
+                Chip {
+                    icon: gear-icon;
+                    label: "Settings";
+                    focused: active-row < 0;
+                }
+            }
+        }
+
+        weather := WeatherCard {
+            x: parent.width - self.width;
+            y: 0;
+            now-icon: now-icon;
+            temperature: temperature;
+            summary: summary;
+            days: days;
+            credit: credit;
+        }
+    }
+
+    Rectangle {
+        x: inset;
+        y: column-top - shift;
+        width: parent.width - 2 * inset;
+        height: column.preferred-height;
+        animate y {
+            duration: Theme.screen-ms;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        column := VerticalLayout {
+            spacing: Theme.row-gap;
+            alignment: start;
+            for rd[r] in rows: Dock {
+                row-data: rd;
+                tile-w: tile-w;
+                is-active: r == active-row;
+                active-col: r == active-row ? active-col : 0;
+                init => {
+                    if r == 0 {
+                        root.first-dock-h = self.height;
+                    }
+                }
+                changed height => {
+                    if r == 0 {
+                        root.first-dock-h = self.height;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Big & Clear, minimal: one line of tiles from the same rows, the clock and
+// the weather in words, and the focused app's name under the line.
+component BigClear inherits Rectangle {
+    in property <[TileData]> line;
+    in property <int> active;
+    in property <string> time;
+    in property <string> date;
+    in property <string> weather-now;
+    in property <string> weather-day;
+    in property <string> credit;
+    in property <string> focused-name;
+    property <length> tile-w: 19 * Theme.rem;
+    property <length> gap: Theme.space-l;
+    property <length> gutter: 4 * Theme.rem;
+    property <length> slide: max(0, active - 3) * (tile-w + gap);
+    background: Theme.background;
+    VerticalLayout {
+        padding-top: Theme.space-l;
+        padding-bottom: Theme.space-l;
+        padding-left: gutter;
+        padding-right: gutter;
+        HorizontalLayout {
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: time;
+                    font-family: Theme.font-display;
+                    font-size: min(Theme.fs-clock, 9 * Theme.rem);
+                    font-weight: Theme.strong;
+                    color: Theme.text;
+                }
+
+                Text {
+                    text: date;
+                    font-family: Theme.font-body;
+                    font-size: Theme.fs-title;
+                    font-weight: Theme.strong;
+                    color: Theme.text;
+                }
+            }
+
+            VerticalLayout {
+                alignment: start;
+                Text {
+                    text: weather-now;
+                    horizontal-alignment: right;
+                    font-family: Theme.font-display;
+                    font-size: Theme.fs-title;
+                    font-weight: Theme.strong;
+                    color: Theme.text;
+                }
+
+                Text {
+                    text: weather-day;
+                    horizontal-alignment: right;
+                    font-family: Theme.font-body;
+                    font-size: Theme.fs-label;
+                    font-weight: Theme.regular;
+                    color: Theme.text;
+                }
+
+                Text {
+                    text: credit;
+                    horizontal-alignment: right;
+                    font-family: Theme.font-body;
+                    font-size: Theme.fs-small;
+                    font-weight: Theme.regular;
+                    color: Theme.text-muted;
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            Rectangle {
+                x: -gutter;
+                width: parent.width + 2 * gutter;
+                y: (parent.height - self.height) / 2;
+                height: strip.preferred-height + 2.4 * Theme.rem;
+                clip: true;
+                Rectangle {
+                    x: gutter - slide;
+                    y: 1.2 * Theme.rem;
+                    width: strip.preferred-width;
+                    height: strip.preferred-height;
+                    strip := HorizontalLayout {
+                        spacing: gap;
+                        alignment: start;
+                        for t[i] in line: HorizontalLayout {
+                            if t.group-start && i > 0: Rectangle {
+                                width: 3 * Theme.rem;
+                            }
+                            Rectangle {
+                                property <bool> on: i == active;
+                                width: tile-w * Theme.text-scale;
+                                border-radius: Theme.radius-tile * Theme.rem;
+                                border-width: 0.15 * Theme.rem;
+                                border-color: on ? Theme.accent : #8394b4;
+                                background: on ? Theme.accent : Theme.surface;
+                                VerticalLayout {
+                                    padding: Theme.space-m;
+                                    spacing: Theme.space-m;
+                                    alignment: start;
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 8 * Theme.rem;
+                                            height: 8 * Theme.rem;
+                                            border-radius: 1 * Theme.rem;
+                                            background: t.face;
+                                            if t.kind == 0: Text {
+                                                text: t.letters;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                                font-family: Theme.font-display;
+                                                font-size: Theme.fs-display;
+                                                font-weight: Theme.strong;
+                                                color: t.fg;
+                                            }
+                                            if t.kind == 2: Image {
+                                                source: t.icon;
+                                                image-fit: contain;
+                                            }
+                                            if t.kind == 1: Image {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                width: 5 * Theme.rem;
+                                                height: 5 * Theme.rem;
+                                                source: t.icon;
+                                                colorize: t.fg;
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        text: t.name;
+                                        horizontal-alignment: center;
+                                        wrap: word-wrap;
+                                        font-family: Theme.font-body;
+                                        font-size: Theme.fs-title;
+                                        font-weight: Theme.strong;
+                                        color: on ? Theme.on-accent : Theme.text;
+                                    }
+                                }
+
+                                if on: FocusRing {
+                                    radius: parent.border-radius;
+                                    ring: 0.45 * Theme.rem;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: focused-name;
+            horizontal-alignment: center;
+            font-family: Theme.font-display;
+            font-size: Theme.fs-display;
+            font-weight: Theme.strong;
+            color: Theme.text;
+        }
+
+        Text {
+            text: "Press OK to open.";
+            horizontal-alignment: center;
+            font-family: Theme.font-body;
+            font-size: Theme.fs-body;
+            font-weight: Theme.regular;
+            color: Theme.text-muted;
+        }
+
+        Rectangle {
+            height: 4 * Theme.rem;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Tenfoot (Slint spike 0.13)";
+    background: Theme.background;
+    // 0 = Living Room, 1 = Big & Clear.
+    in property <int> shell: 0;
+    in property <[RowData]> rows;
+    in property <[TileData]> line;
+    in-out property <int> active-row: 0;
+    in-out property <int> active-col: 0;
+    in-out property <int> line-index: 0;
+    in property <string> time: "7:24";
+    in property <string> period: "PM";
+    in property <string> date: "Sunday, December 6";
+    in property <image> network-icon;
+    in property <image> gear-icon;
+    in property <image> now-icon;
+    in property <string> temperature;
+    in property <string> summary;
+    in property <[DayData]> days;
+    in property <string> credit;
+    in property <string> weather-now;
+    in property <string> weather-day;
+    callback open(string);
+    callback back();
+    callback cycle-skin();
+    callback reload-style();
+    callback switch-shell();
+    callback toggle-lite();
+
+    init => {
+        Theme.rem = self.width / 96;
+    }
+    changed width => {
+        Theme.rem = self.width / 96;
+    }
+
+    function row-len(r: int) -> int {
+        return r >= 0 && r < rows.length ? rows[r].tiles.length : 0;
+    }
+
+    // Arrow keys, OK, Back and Home, as core/input.ts maps them.
+    public function nav(key: string) {
+        if shell == 1 {
+            if key == "left" && line-index > 0 {
+                line-index -= 1;
+            } else if key == "right" && line-index < line.length - 1 {
+                line-index += 1;
+            } else if key == "home" {
+                line-index = 0;
+            } else if key == "ok" {
+                open(line[line-index].id);
+            }
+            return;
+        }
+        if key == "home" {
+            active-row = 0;
+            active-col = 0;
+        } else if key == "down" {
+            if active-row < rows.length - 1 {
+                active-row += 1;
+                active-col = min(active-col, row-len(active-row) - 1);
+            }
+        } else if key == "up" {
+            if active-row > 0 {
+                active-row -= 1;
+                active-col = min(active-col, row-len(active-row) - 1);
+            } else if active-row == 0 {
+                active-row = -1;
+            }
+        } else if key == "left" {
+            if active-col > 0 && active-row >= 0 {
+                active-col -= 1;
+            }
+        } else if key == "right" {
+            if active-row >= 0 && active-col < row-len(active-row) - 1 {
+                active-col += 1;
+            }
+        } else if key == "ok" {
+            open(active-row < 0 ? "settings" : rows[active-row].tiles[active-col].id);
+        }
+    }
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.UpArrow {
+                nav("up");
+            } else if event.text == Key.DownArrow {
+                nav("down");
+            } else if event.text == Key.LeftArrow {
+                nav("left");
+            } else if event.text == Key.RightArrow {
+                nav("right");
+            } else if event.text == Key.Return {
+                nav("ok");
+            } else if event.text == Key.Home {
+                nav("home");
+            } else if event.text == Key.Escape {
+                back();
+            } else if event.text == Key.F5 {
+                cycle-skin();
+            } else if event.text == Key.F6 {
+                reload-style();
+            } else if event.text == Key.F7 {
+                switch-shell();
+            } else if event.text == Key.F8 {
+                toggle-lite();
+            } else {
+                return reject;
+            }
+            accept
+        }
+
+        if shell == 0: LivingRoom {
+            width: parent.width;
+            height: parent.height;
+            rows: root.rows;
+            active-row: root.active-row;
+            active-col: root.active-col;
+            time: root.time;
+            period: root.period;
+            date: root.date;
+            network-icon: root.network-icon;
+            gear-icon: root.gear-icon;
+            now-icon: root.now-icon;
+            temperature: root.temperature;
+            summary: root.summary;
+            days: root.days;
+            credit: root.credit;
+        }
+        if shell == 1: BigClear {
+            width: parent.width;
+            height: parent.height;
+            line: root.line;
+            active: root.line-index;
+            time: root.time + " " + root.period;
+            date: root.date;
+            weather-now: root.weather-now;
+            weather-day: root.weather-day;
+            credit: root.credit;
+            focused-name: root.line-index < root.line.length ? root.line[root.line-index].name : "";
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Ocean pack",
+  "shell": "living-room",
+  "colors": {
+    "background": "#0b1d2a",
+    "surface": "#06202ecc",
+    "surfaceStrong": "#04141d",
+    "text": "#ffffff",
+    "textMuted": "#d4ecf7",
+    "accent": "#7fd0ff",
+    "onAccent": "#042030",
+    "focus": "#ffd23f",
+    "focusInner": "#04141d",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 1.2, "card": 1.4, "dock": 1.8 },
+  "wallpaper": { "ref": "pack:ocean.jpg", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1.06, "shadows": true },
+  "shellTokens": { "hairline": "#7fd0ff55", "rain": "#7fd0ff" }
+}
