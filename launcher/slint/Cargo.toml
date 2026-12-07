@@ -72,6 +72,9 @@ png = "0.18"
 # The behaviour tests run the real daemon's handlers (on its fake desktop) next
 # to the window: saveApp -> files -> configChanged -> the new tile on screen.
 launcherd = { path = "../../crates/launcherd" }
+# Random input and daemon messages (tests/stress.rs, races.rs, soak.rs),
+# seeded and shrunk to minimal cases.
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [build-dependencies]
 slint-build = "=1.19.1"
