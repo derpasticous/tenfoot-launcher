@@ -750,9 +750,9 @@ impl<D: Desktop> Daemon<D> {
                 let running = self.running_message();
                 self.send(running);
             }
-            UiMessage::SaveApp { app } => match self.opts.paths.save_app(&app) {
+            UiMessage::SaveApp { app } => match save_app_files(&self.opts.paths, &app) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
-                Err(e) => self.notice(format!("The app {} was not saved: {e}", app.name)),
+                Err(e) => self.notice(format!("There was a problem saving the app {}: {e}", app.name)),
             },
             UiMessage::DeleteApp { app_id } => match remove_app_files(&self.opts.paths, &app_id) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
@@ -1116,6 +1116,31 @@ impl<D: Desktop> Daemon<D> {
 }
 
 // ----- registry helpers (also used by `launcherctl apps`) ---------------------
+
+/// Writes an app's file. A new app also gets a place at the end of the first
+/// row of `rows.json`, so its tile shows (an app in no row has no tile). An
+/// app that already had a file keeps its place, or its absence from the rows.
+/// Without a `rows.json` every app is shown already, so none is written.
+pub fn save_app_files(paths: &ConfigPaths, app: &AppEntry) -> Result<(), String> {
+    let is_new = !paths.app_file(&app.id).exists();
+    paths.save_app(app)?;
+    if !is_new {
+        return Ok(());
+    }
+    let mut rows = match launcher_core::config::read_json::<RowsFile>(&paths.rows_file()) {
+        Ok(Some(rows)) => rows,
+        Ok(None) => return Ok(()),
+        Err(e) => return Err(format!("its tile could not be put in a row (rows.json could not be read: {e})")),
+    };
+    if rows.rows.iter().any(|r| r.apps.contains(&app.id)) {
+        return Ok(());
+    }
+    match rows.rows.first_mut() {
+        Some(first) => first.apps.push(app.id.clone()),
+        None => rows = RowsFile::single_row(vec![app.id.clone()]),
+    }
+    save_rows(paths, &rows)
+}
 
 /// Removes an app's file and its place in `rows.json`.
 pub fn remove_app_files(paths: &ConfigPaths, id: &str) -> Result<(), String> {

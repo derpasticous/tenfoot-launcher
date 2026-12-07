@@ -419,6 +419,41 @@ fn config_requests_are_written_by_the_daemon() {
     assert!(!r.ctl(CtlRequest::Autolaunch(launcher_core::protocol::AutolaunchRequest::Status)).ok);
 }
 
+/// The owner's "adding our own apps doesn't add apps": a new app saved by the
+/// UI gets a place in `rows.json`, or the home screen has no tile for it.
+#[test]
+fn a_new_app_gets_a_place_in_the_rows() {
+    use launcher_core::apps::RowsFile;
+    let mut r = Rig::new("newapp", &[program("game", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into()])).unwrap();
+    r.drain();
+
+    r.ui(UiMessage::SaveApp { app: Box::new(website("news", BrowserChoice::Auto)) });
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!(rows.rows[0].apps, ["game", "news"]);
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    assert!(r.ctl(CtlRequest::Launch { app_id: "news".into() }).ok, "the daemon reloaded its apps");
+
+    // Saving it again (a changed setting) does not add it twice, and an app
+    // taken out of the rows stays out when it is saved again.
+    r.ui(UiMessage::SaveApp { app: Box::new(website("news", BrowserChoice::Auto)) });
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["news".into()])).unwrap();
+    r.ui(UiMessage::SaveApp { app: Box::new(program("game", FullscreenMode::SendF11)) });
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!(rows.rows[0].apps, ["news"]);
+
+    // No rows.json: every app shows already, and none is written.
+    std::fs::remove_file(paths.rows_file()).unwrap();
+    r.ui(UiMessage::SaveApp { app: Box::new(program("radio", FullscreenMode::Auto)) });
+    assert!(!paths.rows_file().exists());
+    // A rows.json with no rows: the new app starts the first row.
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile { schema: 1, rows: vec![] }).unwrap();
+    r.ui(UiMessage::SaveApp { app: Box::new(program("music", FullscreenMode::Auto)) });
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!(rows.rows[0].apps, ["music"]);
+}
+
 /// A clock that moves 100 ms each time it is read.
 struct Stepping(std::cell::Cell<Millis>);
 

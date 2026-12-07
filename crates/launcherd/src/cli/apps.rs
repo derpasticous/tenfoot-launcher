@@ -8,7 +8,7 @@ use launcher_core::apps::{
 };
 use launcher_core::config::{ConfigPaths, read_json};
 
-use crate::supervisor::{remove_app_files, save_rows};
+use crate::supervisor::{remove_app_files, save_app_files};
 
 pub const HELP: &str = "  launcherctl apps list | add --url <address> --name <name> | remove <id>\n  launcherctl apps fullscreen <id> auto|f11|maximise|off";
 
@@ -133,14 +133,8 @@ fn add(paths: &ConfigPaths, rest: &[&str]) -> Result<String, String> {
         tile: Default::default(),
         fullscreen: FullscreenMode::Auto,
     };
-    paths.save_app(&app)?;
     // With a rows file, the new tile goes at the end of the first row.
-    if let Ok(Some(mut rows)) = read_json::<launcher_core::apps::RowsFile>(&paths.rows_file())
-        && let Some(first) = rows.rows.first_mut()
-    {
-        first.apps.push(id.clone());
-        save_rows(paths, &rows)?;
-    }
+    save_app_files(paths, &app)?;
     Ok(format!("added {id}\n"))
 }
 
