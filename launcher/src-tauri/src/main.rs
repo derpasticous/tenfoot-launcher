@@ -37,6 +37,26 @@ fn main() {
             let builder = WebviewWindowBuilder::new(app, bridge::WINDOW, WebviewUrl::default()).title("Tenfoot");
             let builder =
                 if windowed { builder.inner_size(1280.0, 720.0) } else { builder.fullscreen(true).decorations(false) };
+            // WebView2 arguments (they replace wry's defaults, so those are repeated):
+            // - Chromium's occlusion check is off: on the Wyse it took the full-screen
+            //   window for covered, stopped drawing it (a white window) and slowed its
+            //   timers until the daemon restarted it. The daemon decides visibility.
+            // - After three failed starts the daemon passes --safe-theme; the page then
+            //   also draws without the graphics card, for GPU drivers WebView2 cannot
+            //   use. TENFOOT_NO_GPU=1 forces it. Different arguments need their own
+            //   WebView2 data folder.
+            const BASE_ARGS: &str = concat!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion ",
+                "--disable-background-timer-throttling --disable-renderer-backgrounding"
+            );
+            let no_gpu = home::safe_theme() || std::env::var_os("TENFOOT_NO_GPU").is_some();
+            let builder = if no_gpu {
+                builder
+                    .additional_browser_args(&format!("{BASE_ARGS} --disable-gpu --disable-gpu-compositing"))
+                    .data_directory(app.path().app_local_data_dir()?.join("EBWebView-nogpu"))
+            } else {
+                builder.additional_browser_args(BASE_ARGS)
+            };
             let window = builder.build()?;
             window.set_focus()?;
             bridge::start(app.handle().clone(), app.state::<bridge::Bridge>().inner().clone());

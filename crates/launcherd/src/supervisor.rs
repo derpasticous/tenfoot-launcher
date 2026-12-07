@@ -330,7 +330,9 @@ impl<D: Desktop> Daemon<D> {
     fn log(&mut self, line: impl Into<String>) {
         let line = line.into();
         if self.opts.echo_log {
-            eprintln!("launcherd: {line}");
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let secs = START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64();
+            eprintln!("[{secs:7.1}s] launcherd: {line}");
         }
         if self.log.len() == LOG_LINES {
             self.log.pop_front();
@@ -1082,7 +1084,11 @@ impl<D: Desktop> Daemon<D> {
     fn watchdog_action(&mut self, action: WdAction, windows: &[watchdog::Window], now: Millis) {
         match action {
             WdAction::UiFailed(why) => {
-                self.log(format!("restarting the launcher screen: {why}"));
+                let heard = match self.last_heartbeat {
+                    Some(t) => format!("last heartbeat {:.1} s ago", now.saturating_sub(t) as f64 / 1000.0),
+                    None => "no heartbeat yet".to_owned(),
+                };
+                self.log(format!("restarting the launcher screen: {why} ({heard})"));
                 self.feed(Event::UiFailed, now);
             }
             WdAction::EndUi(pid) => {

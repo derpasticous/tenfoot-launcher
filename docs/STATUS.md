@@ -55,6 +55,18 @@
 
   `scripts/wyse/Collect-Tenfoot-Logs.cmd` gathers these logs, the setup progress and Windows' crash
   records. It reads only.
+- **Wyse logs (trial 0.1.1, Windows 10 Enterprise LTSC 2021, HD 8330E driver 26.20 from 2019):** Windows
+  recorded no crash. The window opened white, the daemon restarted it again and again because it "stopped
+  responding" (no heartbeat), and this went on through setup and after it.
+  - **Likely cause (to confirm):** WebView2 took its full-screen window for hidden (Chromium's occlusion
+    check). It stopped drawing, and the page stopped its own heartbeat while hidden.
+  - **Trial 0.1.2 fixes:**
+    - the heartbeat follows the daemon's session, not the page's visibility;
+    - WebView2 runs with the occlusion check and background throttling off;
+    - after three failed starts, the safe theme also turns WebView2's GPU drawing off
+      (`TENFOOT_NO_GPU=1` forces it);
+    - the daemon log has times and the heartbeat's age.
+  - The Visual C++ runtime is not installed on the Wyse: the crt-static build was needed.
 
 ## Done
 

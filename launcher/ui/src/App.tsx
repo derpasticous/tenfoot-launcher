@@ -95,16 +95,23 @@ export function App() {
     let beat: number | undefined;
     let weather: number | undefined;
     const sync = () => {
-      if (onScreen()) {
+      // The heartbeat follows the daemon's session only: whether the window
+      // should be visible is the daemon's call, and a WebView that wrongly
+      // thinks it is hidden must not get itself restarted (the Wyse did).
+      if (stores.session.get().name !== "app") {
         beat ??= window.setInterval(() => daemon.send({ type: "heartbeat", frameMs: meter.takeWorst() }), HEARTBEAT_EVERY);
+      } else {
+        window.clearInterval(beat);
+        beat = undefined;
+      }
+      if (onScreen()) {
         if (inTauri && weather === undefined) {
           void refreshWeatherIntoStore();
           weather = window.setInterval(() => void refreshWeatherIntoStore(), WEATHER_EVERY);
         }
       } else {
-        window.clearInterval(beat);
         window.clearInterval(weather);
-        beat = weather = undefined;
+        weather = undefined;
         meter.stop();
       }
     };
