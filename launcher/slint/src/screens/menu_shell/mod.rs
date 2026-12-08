@@ -15,9 +15,9 @@ use slint::{ComponentHandle, Model};
 
 use super::living_room::{credit, is_add_app_tile, is_empty_home, shown_rows};
 use super::{Ctx, Screen};
-use crate::MenuShellState;
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, rows_model};
+use crate::{Focus, MenuShellState};
 
 /// One menu shell: its id (the registry's, and its focus ids' prefix) and slots.
 pub struct Spec {
@@ -133,9 +133,13 @@ impl MenuShell {
         state.set_reactor_glow(shared.shell_option("reactor", "glow") != "off");
         state.set_meadow_hills(shared.shell_option("meadow", "hills") != "off");
         state.set_marquee_app_light(shared.shell_option("marquee", "light") != "accent");
-        // The rows may have shrunk: keep the row on show among them.
+        // The rows may have changed. Settings is the entry after the last row,
+        // so its place moves with their number; a row on show may be gone.
         let last = self.rows.len().saturating_sub(1) as i32;
-        if state.get_active_row() > last {
+        let focused = ctx.ui.global::<Focus>().get_focused();
+        if target(self.spec.id, &focused) == Target::Settings {
+            self.point_at(ctx, Target::Settings);
+        } else if state.get_active_row() > last {
             self.point_at(ctx, Target::Row(last as usize));
         } else {
             self.feature(ctx);

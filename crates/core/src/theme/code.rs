@@ -201,9 +201,42 @@ mod tests {
 
     #[test]
     fn not_a_code() {
-        for text in ["", "hello", "TVL", "TVL-abc-12345678", "TVLx-abc", "TVL0-abc-12345678", "XYZ1-abc-00000000"] {
+        // A version of more than six digits is not a version.
+        for text in [
+            "",
+            "hello",
+            "TVL",
+            "TVL-abc-12345678",
+            "TVLx-abc",
+            "TVL0-abc-12345678",
+            "XYZ1-abc-00000000",
+            "TVL1234567-abc-00000000",
+            "TVL1abc-00000000",
+        ] {
             assert_eq!(decode(text), Err(ThemeCodeError::NotACode), "{text:?}");
         }
+        // Six digits are still a version.
+        assert_eq!(decode("TVL123456-abc-00000000"), Err(ThemeCodeError::NewerVersion(123_456)));
+    }
+
+    #[test]
+    fn pack_hints_are_plain_file_names() {
+        for good in ["blue-hills.zip", "My pack_2.zip", "x", &"x".repeat(80)] {
+            assert!(pack_hint_ok(good), "{good:?}");
+        }
+        for bad in ["", &"x".repeat(81), "a/b", "C:x", ".hidden", "a..b", "../../evil.zip", "http://x"] {
+            assert!(!pack_hint_ok(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn serde_messages_lose_their_line_numbers() {
+        let e = serde_json::from_str::<u32>("x").unwrap_err();
+        assert!(e.to_string().contains(" at line "), "{e}");
+        assert_eq!(plain_error(&e), "expected value");
+        let e = serde_json::from_value::<u32>(serde_json::json!("x")).unwrap_err();
+        assert_eq!(plain_error(&e), e.to_string());
+        assert!(!plain_error(&e).is_empty());
     }
 
     #[test]
@@ -227,6 +260,22 @@ mod tests {
         let bomb = raw_code("TVL1", &vec![b' '; MAX_JSON_BYTES * 4]);
         assert!(bomb.len() < 1_000);
         assert_eq!(decode(&bomb), Err(ThemeCodeError::TooLong));
+        // Mutation testing (docs/testing/mutants.md): a code wrapped in spaces
+        // up to exactly the pasted-text limit still reads.
+        let code = encode(&skin(), None).unwrap();
+        let padded = format!("{code:<width$}", width = MAX_CODE_CHARS * 2);
+        assert_eq!(padded.len(), MAX_CODE_CHARS * 2);
+        assert_eq!(decode(&padded).unwrap().skin, skin());
+        assert_eq!(decode(&format!("{padded} ")), Err(ThemeCodeError::TooLong));
+        // A code of exactly the longest length is read (and here found damaged).
+        let longest = format!("TVL1-{}-00000000", "A".repeat(MAX_CODE_CHARS - 14));
+        assert_eq!(longest.len(), MAX_CODE_CHARS);
+        assert_eq!(decode(&longest), Err(ThemeCodeError::Damaged));
+        // JSON of exactly the largest size is read (and here is not JSON).
+        assert_eq!(decode(&raw_code("TVL1", &vec![b' '; MAX_JSON_BYTES])), Err(ThemeCodeError::Damaged));
+        // A checksum must be exactly eight hex digits, even when a ninth keeps its value.
+        let (body, sum) = code.rsplit_once('-').unwrap();
+        assert_eq!(decode(&format!("{body}-0{sum}")), Err(ThemeCodeError::Damaged));
     }
 
     #[test]

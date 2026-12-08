@@ -454,4 +454,38 @@ mod tests {
         rows.rows.push(rows.rows[0].clone());
         assert_eq!(rows.validate().unwrap_err().len(), 1);
     }
+
+    /// Mutation testing (docs/testing/mutants.md): the limits are exact.
+    #[test]
+    fn name_and_title_limits_are_exact_and_newer_schemas_are_refused() {
+        let mut app = website();
+        app.name = "n".repeat(MAX_NAME_CHARS);
+        app_is_valid(&app);
+        app.name = "n".repeat(MAX_NAME_CHARS + 1);
+        assert_eq!(app.validate().unwrap_err().len(), 1);
+        app.name = "  ".into();
+        assert_eq!(app.validate().unwrap_err().len(), 1);
+        let mut app = website();
+        app.schema = APP_SCHEMA_VERSION + 1;
+        assert!(app.validate().unwrap_err()[0].contains("newer launcher"));
+
+        let row = |title: &str| Row { id: "watch".into(), title: title.into(), apps: vec![] };
+        let rows = |title: &str| RowsFile { schema: 1, rows: vec![row(title)] };
+        assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS)).validate(), Ok(()));
+        assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS + 1)).validate().unwrap_err().len(), 1);
+        assert_eq!(rows(" ").validate().unwrap_err().len(), 1);
+    }
+
+    /// `keepOpen` and `startHidden` are written only when on.
+    #[test]
+    fn keep_open_and_start_hidden_are_written_only_when_on() {
+        let mut app = website();
+        let off = serde_json::to_string(&app).unwrap();
+        assert!(!off.contains("keepOpen") && !off.contains("startHidden"), "{off}");
+        app.keep_open = true;
+        app.start_hidden = true;
+        let on = serde_json::to_string(&app).unwrap();
+        assert!(on.contains(r#""keepOpen":true"#) && on.contains(r#""startHidden":true"#), "{on}");
+        assert_eq!(serde_json::from_str::<AppEntry>(&on).unwrap(), app);
+    }
 }

@@ -515,6 +515,57 @@ mod tests {
         assert_eq!(clean["big-clear"], vec![place("clock", "main")]);
     }
 
+    /// Mutation testing (docs/testing/mutants.md): every file has its own
+    /// name, and a file that cannot be read is an error, not "no file".
+    #[test]
+    fn every_file_has_its_own_name_and_errors_are_not_missing_files() {
+        let paths = temp_root("names");
+        let all = [
+            paths.config_file(),
+            paths.apps_dir(),
+            paths.app_file("x"),
+            paths.rows_file(),
+            paths.skins_dir(),
+            paths.themes_dir(),
+            paths.icons_dir(),
+            paths.wallpapers_dir(),
+            paths.state_file(),
+            paths.weather_file(),
+            paths.logs_dir(),
+            paths.session_file(),
+            paths.setup_file(),
+            paths.input_file(),
+            paths.help_token_file(),
+        ];
+        let names: std::collections::BTreeSet<_> = all.iter().map(|p| p.strip_prefix(&paths.root).unwrap()).collect();
+        assert_eq!(names.len(), all.len(), "{names:?}");
+        assert!(ConfigPaths::from_env().is_some(), "APPDATA (or HOME) is set wherever tests run");
+
+        // A folder where a file should be, and a file where a folder should be.
+        fs::create_dir_all(paths.config_file()).unwrap();
+        assert!(read_json::<Config>(&paths.config_file()).is_err());
+        assert!(paths.load_config().is_err());
+        fs::write(paths.apps_dir(), b"not a folder").unwrap();
+        assert!(paths.load_apps().is_err());
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+
+    #[test]
+    fn shell_options_keep_only_good_ids() {
+        assert!(shell_option_id_ok("living-room"));
+        assert!(!shell_option_id_ok("Living Room") && !shell_option_id_ok(""));
+        let opt = |pairs: &[(&str, &str)]| -> BTreeMap<String, String> {
+            pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        };
+        let dirty = ShellOptions::from([
+            ("reactor".into(), opt(&[("orb", "calm"), ("Bad Key", "x"), ("speed", "Fast!")])),
+            ("Bad Shell".into(), opt(&[("orb", "calm")])),
+            ("meadow".into(), opt(&[("x y", "z")])),
+        ]);
+        let clean = clean_shell_options(dirty);
+        assert_eq!(clean, ShellOptions::from([("reactor".into(), opt(&[("orb", "calm")]))]));
+    }
+
     #[test]
     fn empty_folder_gives_defaults() {
         let paths = temp_root("empty");

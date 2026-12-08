@@ -469,6 +469,62 @@ mod tests {
     }
 
     #[test]
+    fn length_limits_are_exact() {
+        // A pasted code wrapped in spaces up to exactly the limit still reads.
+        let code = encode_look(&look("reactor")).unwrap();
+        let padded = format!("{code:<width$}", width = MAX_CODE_CHARS * 2);
+        assert_eq!(read_code(&padded).unwrap().look.skin.shell, "reactor");
+        assert_eq!(read_code(&format!("{padded} ")), Err(ThemeCodeError::TooLong));
+        // The part after the prefix: exactly the limit is read (and is damaged here), one more is too long.
+        let longest = format!("TVL2-{}", "Z".repeat(MAX_CODE_CHARS));
+        assert_eq!(read_code(&longest), Err(ThemeCodeError::Damaged));
+        assert_eq!(read_code(&format!("{longest}Z")), Err(ThemeCodeError::TooLong));
+        // Deflated JSON of exactly the largest size is read (and here is not an object).
+        let deflated = |json: &[u8]| {
+            let mut e = DeflateEncoder::new(Vec::new(), Compression::best());
+            e.write_all(json).unwrap();
+            let mut bytes = vec![DEFLATE];
+            bytes.extend_from_slice(&e.finish().unwrap());
+            bytes.extend_from_slice(&crc32fast::hash(json).to_be_bytes());
+            format!("TVL2-{}", base32_encode(&bytes))
+        };
+        assert_eq!(read_code(&deflated(&vec![b' '; MAX_JSON_BYTES])), Err(ThemeCodeError::Damaged));
+        assert_eq!(read_code(&deflated(&vec![b' '; MAX_JSON_BYTES + 1])), Err(ThemeCodeError::TooLong));
+    }
+
+    #[test]
+    fn base32_refuses_left_over_bits() {
+        assert_eq!(base32_decode("00"), Some(vec![0]));
+        assert_eq!(base32_decode("0"), None);
+        assert_eq!(base32_decode("01"), None);
+        assert_eq!(base32_decode("000"), None);
+    }
+
+    #[test]
+    fn same_fields_compares_keys_at_every_level() {
+        use serde_json::json;
+        assert!(same_fields(&json!({"a": 1, "b": {"c": 2}}), &json!({"a": 5, "b": {"c": "x"}})));
+        assert!(!same_fields(&json!({"a": 1}), &json!({"b": 1})));
+        assert!(!same_fields(&json!({"a": 1}), &json!({"a": 1, "b": 2})));
+        assert!(!same_fields(&json!({"a": {"b": 1}}), &json!({"a": 1})));
+        assert!(!same_fields(&json!({"a": 1}), &json!({"a": {"b": 1}})));
+    }
+
+    #[test]
+    fn an_unknown_shell_is_named_without_control_characters() {
+        let ThemeCodeError::InvalidSkin(p) = no_such_shell("space\n\u{7}age") else { panic!() };
+        assert_eq!(p, vec!["this Tenfoot has no look called \"spaceage\"".to_string()]);
+    }
+
+    #[test]
+    fn my_colours_names_fit_the_name_limit() {
+        assert_eq!(my_colours_name("Reactor"), "Reactor (my colours)");
+        let long = my_colours_name(&"x".repeat(40));
+        assert_eq!(long.chars().count(), 40);
+        assert!(long.chars().all(|c| c == 'x'));
+    }
+
+    #[test]
     fn one_colour_and_one_setting_stay_short() {
         let mut l = look("reactor");
         l.skin.colors.accent = HexColor::parse("#ff8800").unwrap();

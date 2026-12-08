@@ -130,4 +130,68 @@ mod tests {
         let b = vec![Rect::new(0.0, 100.0, 100.0, 50.0), Rect::new(300.0, 0.0, 100.0, 50.0)];
         assert_eq!(next_index(&b, 0, Direction::Up), 1);
     }
+
+    // Mutation testing (docs/testing/mutants.md): the edges of each rule.
+
+    #[test]
+    fn a_rectangle_holds_its_left_and_top_edges_but_not_its_right_and_bottom() {
+        let r = Rect::new(10.0, 20.0, 30.0, 40.0);
+        assert_eq!(r.center(), (25.0, 40.0));
+        assert!(r.contains(10.0, 20.0));
+        assert!(r.contains(39.9, 59.9));
+        assert!(!r.contains(40.0, 30.0));
+        assert!(!r.contains(20.0, 60.0));
+        assert!(!r.contains(9.9, 30.0));
+        assert!(!r.contains(20.0, 19.9));
+    }
+
+    #[test]
+    fn the_nearest_item_in_line_wins_whatever_the_order() {
+        let from = Rect::new(0.0, 0.0, 100.0, 100.0);
+        let far = Rect::new(600.0, 0.0, 100.0, 100.0);
+        let near = Rect::new(200.0, 0.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, far, near], 0, Direction::Right), 2);
+        assert_eq!(next_index(&[from, near, far], 0, Direction::Right), 1);
+        // A tie goes to the first in tree order.
+        let level = Rect::new(200.0, 50.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, near, level], 0, Direction::Right), 1);
+        assert_eq!(next_index(&[from, level, near], 0, Direction::Right), 1);
+    }
+
+    #[test]
+    fn touching_edges_do_not_line_up() {
+        // Rows: items just above and just below the current one, nearer than
+        // the one in line far away.
+        let from = Rect::new(0.0, 0.0, 100.0, 100.0);
+        let below = Rect::new(200.0, 100.0, 100.0, 100.0);
+        let above = Rect::new(200.0, -100.0, 100.0, 100.0);
+        let far = Rect::new(600.0, 0.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, below, far], 0, Direction::Right), 2);
+        assert_eq!(next_index(&[from, above, far], 0, Direction::Right), 2);
+        // Columns: items just left and just right of it.
+        let right = Rect::new(100.0, 200.0, 100.0, 100.0);
+        let left = Rect::new(-100.0, 200.0, 100.0, 100.0);
+        let far = Rect::new(0.0, 600.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, right, far], 0, Direction::Down), 2);
+        assert_eq!(next_index(&[from, left, far], 0, Direction::Down), 2);
+    }
+
+    #[test]
+    fn out_of_line_items_weigh_the_sideways_offset_double() {
+        // Neither lines up: A is 100 ahead and 200 aside (score 500), B 350
+        // ahead and 50 aside (450).
+        let from = Rect::new(0.0, 0.0, 100.0, 20.0);
+        let a = Rect::new(100.0, 200.0, 100.0, 20.0);
+        let b = Rect::new(350.0, 50.0, 100.0, 20.0);
+        assert_eq!(next_index(&[from, a, b], 0, Direction::Right), 2);
+        // Left and Up mirror Right and Down.
+        let from = Rect::new(1000.0, 1000.0, 100.0, 100.0);
+        let left = Rect::new(700.0, 1000.0, 100.0, 100.0);
+        let up = Rect::new(1000.0, 700.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, up, left], 0, Direction::Left), 2);
+        assert_eq!(next_index(&[from, left, up], 0, Direction::Up), 2);
+        // An item barely ahead (1 px) is not ahead.
+        let level = Rect::new(1001.0, 1000.0, 100.0, 100.0);
+        assert_eq!(next_index(&[from, level], 0, Direction::Right), 0);
+    }
 }
