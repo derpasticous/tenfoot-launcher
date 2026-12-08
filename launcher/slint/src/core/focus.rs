@@ -303,4 +303,98 @@ mod tests {
         assert_eq!(core.wheel(120.0, 1300), Some(Action::Up));
         assert_eq!(core.wheel(0.0, 2000), None);
     }
+
+    // Mutation testing (docs/testing/mutants.md): what each call answers.
+
+    #[test]
+    fn the_wheel_gap_is_exact() {
+        let mut core = FocusCore::default();
+        assert_eq!(core.wheel(-1.0, 1000), Some(Action::Down));
+        assert_eq!(core.wheel(-1.0, 1000 + WHEEL_GAP_MS - 1), None, "still the same burst");
+        assert_eq!(core.wheel(-1.0, 1000 + WHEEL_GAP_MS), Some(Action::Down), "a new burst");
+        // A wheel step that does nothing does not start a burst.
+        let mut core = FocusCore::default();
+        assert_eq!(core.wheel(0.0, 5000), None);
+        assert_eq!(core.wheel(1.0, 5001), Some(Action::Up));
+    }
+
+    #[test]
+    fn calls_report_exactly_what_changed() {
+        let mut core = FocusCore::default();
+        assert!(!core.set_items(Vec::new()), "nothing to focus, nothing moved");
+        assert_eq!(core.focused(), None);
+        assert_eq!(core.first(), None);
+        assert!(!core.focus_first());
+        assert_eq!(core.handle(Action::Right), Outcome::None, "no items: no move");
+        assert_eq!(core.handle(Action::Ok), Outcome::None, "no items: nothing to choose");
+        assert!(core.set_items(grid()));
+        assert_eq!(core.items(), grid().as_slice());
+        assert_eq!(core.first(), Some("a"));
+        assert_eq!(core.position("a"), Some(0));
+        assert_eq!(core.position("c"), Some(2));
+        assert_eq!(core.position("zz"), None);
+        assert!(!core.focus_first(), "already on the first item");
+        assert!(core.focus("c"));
+        assert!(core.focus("c"), "focusing the focused item is fine");
+        assert_eq!(core.focused(), Some("c"));
+        assert!(core.focus_first());
+        assert_eq!(core.focused(), Some("a"));
+        // Items that change but keep the focused one: no move.
+        assert!(!core.set_items(vec![item("x", 0.0, 0.0), item("a", 120.0, 0.0)]));
+        assert_eq!(core.focused(), Some("a"));
+        // The focused item goes: the first takes it.
+        assert!(core.set_items(vec![item("x", 0.0, 0.0)]));
+        assert_eq!(core.focused(), Some("x"));
+    }
+
+    #[test]
+    fn ok_needs_the_focused_item_on_screen() {
+        let mut core = FocusCore::default();
+        core.set_items(grid());
+        core.focus("d");
+        core.items.retain(|i| i.id != "d");
+        assert_eq!(core.handle(Action::Ok), Outcome::None);
+        // An arrow with the focus gone starts again from the first item.
+        assert_eq!(core.handle(Action::Down), Outcome::Moved);
+        assert_eq!(core.focused(), Some("a"));
+    }
+
+    #[test]
+    fn back_handlers_are_per_screen_and_key() {
+        let mut core = FocusCore::default();
+        core.push_back("settings", "general");
+        core.push_back("themes", "general");
+        core.push_back("settings", "picker");
+        core.push_back("settings", "general");
+        let keys = |core: &FocusCore| -> Vec<String> {
+            core.back_handlers().iter().map(|h| format!("{}/{}", h.screen, h.key)).collect()
+        };
+        assert_eq!(
+            keys(&core),
+            ["themes/general", "settings/picker", "settings/general"],
+            "pushed again: moved to the top, once"
+        );
+        core.pop_back("settings", "general");
+        assert_eq!(keys(&core), ["themes/general", "settings/picker"]);
+        core.pop_back("settings", "editor");
+        core.pop_back("icons", "picker");
+        assert_eq!(keys(&core), ["themes/general", "settings/picker"], "only that screen's key goes");
+        core.clear_back("settings");
+        assert_eq!(keys(&core), ["themes/general"]);
+    }
+
+    #[test]
+    fn the_pointer_flag_follows_the_mouse() {
+        let mut core = FocusCore::default();
+        core.set_items(grid());
+        assert!(!core.pointer());
+        assert!(!core.hover("zz"), "nothing there: no move");
+        assert!(core.pointer(), "but the mouse is in use");
+        assert_eq!(core.focused(), Some("a"));
+        assert!(!core.hover("a"), "already focused");
+        assert!(!core.set_pointer(true));
+        assert!(core.set_pointer(false));
+        assert!(!core.pointer());
+        assert!(!core.set_pointer(false));
+    }
 }

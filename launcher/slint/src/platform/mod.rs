@@ -28,13 +28,19 @@ pub fn trim_memory() {
     windows::trim_working_set();
 }
 
+/// This process's memory in bytes: (working set, committed private bytes).
+/// The soak test logs both.
+pub fn memory() -> Option<(usize, usize)> {
+    #[cfg(windows)]
+    return windows::memory();
+    #[cfg(not(windows))]
+    None
+}
+
 /// The memory this process has committed, in bytes (the pack self-check's cap).
 #[cfg(feature = "shell-packs")]
 pub fn private_memory() -> Option<usize> {
-    #[cfg(windows)]
-    return windows::private_memory();
-    #[cfg(not(windows))]
-    None
+    memory().map(|(_, private)| private)
 }
 
 /// A hard cap on this process's committed memory (the pack self-check runs

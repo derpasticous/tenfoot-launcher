@@ -31,6 +31,9 @@ use crate::{AppWindow, CoreInput, Focus, KeyData, Keyboard as KeyboardState, Liv
 const WEATHER_EVERY: Duration = Duration::from_secs(30 * 60);
 /// How long a notice stays on screen.
 const NOTICE_FOR: Duration = Duration::from_secs(6);
+/// OK on an app while the daemon is gone: nobody can start it.
+pub const NO_DAEMON_NOTICE: &str =
+    "Apps cannot open just now: Tenfoot's helper is not running. Restarting the computer starts it again.";
 /// How long what was heard (or why not) stays on screen.
 const VOICE_RESULT_FOR: Duration = Duration::from_secs(5);
 /// Commands a screen may chain in one go (a guard against loops).
@@ -95,6 +98,8 @@ pub struct App {
     started: Instant,
     timers: Vec<Timer>,
     notice_timer: Timer,
+    /// The pipe link said the daemon is gone (and has not said it is back).
+    daemon_gone: bool,
     visible: bool,
     launched: Option<Launched>,
     /// A screen listens for raw presses (`Ctx::capture_input`): only Home acts.
@@ -143,6 +148,7 @@ pub fn link_changed(connected: bool) {
     if let Some(app) = app
         && let Ok(mut app) = app.try_borrow_mut()
     {
+        app.daemon_gone = !connected;
         app.unanswered_launch_lost();
     }
 }
@@ -205,6 +211,7 @@ impl App {
             started: Instant::now(),
             timers: Vec::new(),
             notice_timer: Timer::default(),
+            daemon_gone: false,
             visible: true,
             launched: None,
             captured: None,
@@ -766,6 +773,11 @@ impl App {
             match command {
                 Command::Send(message) => {
                     if let UiMessage::Launch { app_id } = &message {
+                        // Nobody to start it: "Opening ..." would wait for ever.
+                        if self.daemon_gone {
+                            self.show_notice(NO_DAEMON_NOTICE);
+                            continue;
+                        }
                         self.launch_started(from, app_id);
                     }
                     self.link.send(&message);

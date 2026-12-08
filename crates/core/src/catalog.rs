@@ -541,6 +541,45 @@ mod tests {
         assert!(Catalog::parse("{").is_err());
     }
 
+    /// Mutation testing (docs/testing/mutants.md): the limits are exact.
+    #[test]
+    fn catalog_limits_are_exact() {
+        let mut c = sample();
+        c.entries[0].name = "n".repeat(MAX_NAME_CHARS);
+        assert_eq!(c.validate(), Ok(()));
+        c.entries[0].name = "n".repeat(MAX_NAME_CHARS + 1);
+        assert_eq!(c.validate().unwrap_err().len(), 1);
+        c.entries[0].name = " ".into();
+        assert_eq!(c.validate().unwrap_err().len(), 1);
+        let newer = Catalog { schema: CATALOG_SCHEMA + 1, ..sample() };
+        assert!(newer.validate().unwrap_err()[0].contains("newer Tenfoot"));
+    }
+
+    #[test]
+    fn entries_are_found_by_id() {
+        let c = sample();
+        assert_eq!(c.find("game-hub").map(|e| e.name.as_str()), Some("Game Hub"));
+        assert_eq!(c.find("films-plus").map(|e| e.name.as_str()), Some("Films Plus"));
+        assert!(c.find("nothing").is_none());
+    }
+
+    #[test]
+    fn ids_and_addresses_at_their_edges() {
+        let long = "a".repeat(MAX_ID_CHARS);
+        assert_eq!(unique_id(&long, |id| id == long), format!("{}-2", "a".repeat(MAX_ID_CHARS - 2)));
+        assert_eq!(normalise_url("example.com/my page"), None, "a space: not an address");
+        assert_eq!(name_from_url("https://www.example"), "Example");
+    }
+
+    /// In the repository the resources folder is found from the test
+    /// program (as from tenfoot.exe in an install) and its list is used.
+    #[test]
+    fn the_resources_list_is_found_and_used() {
+        let (c, error) = Catalog::load();
+        assert_eq!(error, None);
+        assert_eq!(c, Catalog::builtin());
+    }
+
     #[test]
     fn search_ranks_names_first() {
         let c = sample();
@@ -579,6 +618,9 @@ mod tests {
         );
         assert_eq!(expand_vars(r"%NOPE%\x.exe", env), None);
         assert_eq!(expand_vars("100% sure", env).as_deref(), Some("100% sure"));
+        // Text between two signs that cannot be a name, and two signs together, stay.
+        assert_eq!(expand_vars("50% off, 20% more", env).as_deref(), Some("50% off, 20% more"));
+        assert_eq!(expand_vars("a %% b", env).as_deref(), Some("a %% b"));
     }
 
     #[test]

@@ -123,12 +123,17 @@ async fn run(
     connected: fn(bool),
 ) {
     let beat = Beat { every: HEARTBEAT_EVERY, silent_limit: UI_SILENT_LIMIT, ping: ping_ui };
+    let mut first = true;
     loop {
         if let Ok(pipe) = open_pipe() {
             let _ = slint::invoke_from_event_loop(move || connected(true));
             serve(pipe, &ready, &beating, &alive, &beat, &mut queue, deliver).await;
             let _ = slint::invoke_from_event_loop(move || connected(false));
+        } else if first {
+            // No daemon at start: the window knows apps cannot open yet.
+            let _ = slint::invoke_from_event_loop(move || connected(false));
         }
+        first = false;
         tokio::time::sleep(RECONNECT_EVERY).await;
     }
 }

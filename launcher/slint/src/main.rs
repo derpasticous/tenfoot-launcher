@@ -8,7 +8,7 @@
 //!
 //! tenfoot [--setup] [--safe-theme] [--sample] [--shell living-room|big-clear|reactor|meadow|marquee]
 //!         [--skin <skin.json | theme code file>] [--text 1.5] [--lite] [--reduce-motion]
-//!         [--size 1920x1080] [--focus-style a|b|c|bold]
+//!         [--size 1920x1080] [--focus-style a|b|c|bold] [--open <screen>[:<view>]] [--tour <ms>]
 //!         [--shell-pack <folder>] [--pack-set <id>=<value>] [--check-pack <folder>]   (feature shell-packs)
 //!
 //!   --setup        open the setup wizard (launcherd --setup passes it on)
@@ -22,12 +22,22 @@
 //!   --check-pack   run the pack self-check headless, print it, exit 0 or 1
 //!   --focus-style  the focus mark: c the accent ring (default), bold the thick
 //!                  yellow outline, a a soft ring, b a lift
+//!   --open         start on one view of a screen (`settings:general`), as the
+//!                  tests and the screenshots show it: for the accessibility-tree
+//!                  check and for looking at one screen (Narrator, NVDA)
+//!   --tour         show every view of every screen in turn, each for <ms>
+//!                  milliseconds (the accessibility-tree check, scripts/a11y-tree.ps1,
+//!                  reads each one; TENFOOT_TEST_STATE says which is up)
 //!
 //! Environment:
 //!   TV_LAUNCHER_WINDOWED  a 1280x720 window instead of full screen (laptop checks)
 //!   TV_LAUNCHER_CONFIG    the config folder (as for launcherd)
 //!   TENFOOT_ASSETS        the folder that holds themes/default/wallpapers
 //!   SLINT_BACKEND         winit-software (default build) or winit-femtovg
+//!   TENFOOT_TEST_STATE    a file the window writes its state to (screen, focused
+//!                         item, shown or hidden, the --tour view) whenever it
+//!                         changes, for the real-window tests (scripts/real-window.ps1,
+//!                         scripts/a11y-tree.ps1). Unset: nothing is written
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -51,6 +61,10 @@ struct Args {
     options: Options,
     size: Option<(u32, u32)>,
     packs: PackArgs,
+    /// `--open <screen>[:<view>]`.
+    open: Option<(String, String)>,
+    /// `--tour <ms>`.
+    tour: Option<u64>,
 }
 
 /// Spike 0.14's flags (they do nothing without the `shell-packs` feature).
@@ -66,6 +80,8 @@ fn args() -> Result<Args, String> {
     let mut size = None;
     let mut display = Display::default();
     let mut packs = PackArgs::default();
+    let mut open = None;
+    let mut tour = None;
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         let mut value = || it.next().ok_or_else(|| format!("{arg} needs a value"));
@@ -83,6 +99,15 @@ fn args() -> Result<Args, String> {
                 let (k, val) = v.split_once('=').ok_or("--pack-set takes id=value")?;
                 packs.settings.push((k.to_string(), val.to_string()));
             }
+            "--open" => {
+                let v = value()?;
+                let (screen, view) = v.split_once(':').unwrap_or((v.as_str(), ""));
+                if tenfoot_ui::screens::find(screen).is_none() {
+                    return Err(format!("--open: there is no screen {screen}"));
+                }
+                open = Some((screen.to_string(), view.to_string()));
+            }
+            "--tour" => tour = Some(value()?.parse().map_err(|_| "--tour takes milliseconds, e.g. 1500")?),
             "--lite" => display.lite = true,
             "--reduce-motion" => display.reduce_motion = true,
             "--focus-style" => {
@@ -97,7 +122,7 @@ fn args() -> Result<Args, String> {
         }
     }
     o.display = display;
-    Ok(Args { options: o, size, packs })
+    Ok(Args { options: o, size, packs, open, tour })
 }
 
 /// Every program checks what it needs at start and says how to fix it.
@@ -134,7 +159,7 @@ fn log_panics() {
 fn main() {
     platform::attach_parent_console();
     log_panics();
-    let Args { mut options, size, packs } = match args() {
+    let Args { mut options, size, packs, open, tour } = match args() {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");
@@ -143,7 +168,7 @@ fn main() {
     };
     startup_checks(&options);
     use_shell_pack(&mut options, packs);
-    if let Err(e) = run(options, size) {
+    if let Err(e) = run(options, size, open, tour) {
         println!(
             "MISSING: a window for the home screen ({e})  How to fix: check the graphics driver, or try SLINT_BACKEND=winit-software"
         );
@@ -193,7 +218,12 @@ fn use_shell_pack(_options: &mut Options, packs: PackArgs) {
     }
 }
 
-fn run(options: Options, size: Option<(u32, u32)>) -> Result<(), slint::PlatformError> {
+fn run(
+    options: Options,
+    size: Option<(u32, u32)>,
+    open: Option<(String, String)>,
+    tour: Option<u64>,
+) -> Result<(), slint::PlatformError> {
     if options.safe_theme {
         // Draws without the GPU whatever the build or SLINT_BACKEND says.
         slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
@@ -231,5 +261,71 @@ fn run(options: Options, size: Option<(u32, u32)>) -> Result<(), slint::Platform
     ui.show()?;
     app.borrow_mut().start();
     start_notice(&app);
+    if let Some((screen, view)) = open {
+        app.borrow_mut().show_view(&screen, &view);
+    }
+    let shown = Rc::new(RefCell::new(String::new()));
+    let _tour = tour.map(|ms| start_tour(&app, std::time::Duration::from_millis(ms), shown.clone()));
+    let _state = std::env::var_os("TENFOOT_TEST_STATE").map(|path| report_state(&app, PathBuf::from(path), shown));
     slint::run_event_loop_until_quit()
+}
+
+/// `--tour`: every view of every screen in turn (home screens as the home of
+/// their own shell), then "done". `shown` names the view on screen.
+fn start_tour(app: &app::AppRc, every: std::time::Duration, shown: Rc<RefCell<String>>) -> slint::Timer {
+    let views: Vec<(&'static str, &'static str, bool)> =
+        tenfoot_ui::screens::REGISTRY.iter().flat_map(|d| d.views.iter().map(move |v| (d.id, *v, d.home))).collect();
+    let app = Rc::downgrade(app);
+    let next = std::cell::Cell::new(0);
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, every, move || {
+        let Some(app) = app.upgrade() else { return };
+        let Ok(mut a) = app.try_borrow_mut() else { return };
+        let Some(&(screen, view, home)) = views.get(next.get()) else {
+            *shown.borrow_mut() = "done".into();
+            return;
+        };
+        if home {
+            a.set_home(screen);
+        } else if a.home_screen() != tenfoot_ui::screens::DEFAULT_HOME {
+            a.set_home(tenfoot_ui::screens::DEFAULT_HOME);
+        }
+        a.show_view(screen, view);
+        *shown.borrow_mut() = format!("{screen}:{view}");
+        next.set(next.get() + 1);
+    });
+    timer
+}
+
+/// How often the test state is looked at.
+const STATE_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// `TENFOOT_TEST_STATE`: writes `{"pid", "screen", "focused", "visible", "view"}` to
+/// `path` whenever one of them changes, so a test outside the program can see
+/// where the focus is without sending input or reading the screen. Only
+/// while the returned timer lives.
+fn report_state(app: &app::AppRc, path: PathBuf, shown: Rc<RefCell<String>>) -> slint::Timer {
+    let app = Rc::downgrade(app);
+    let last = RefCell::new(String::new());
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, STATE_EVERY, move || {
+        let Some(app) = app.upgrade() else { return };
+        let Ok(a) = app.try_borrow() else { return };
+        let state = serde_json::json!({
+            "pid": std::process::id(),
+            "screen": a.current_screen(),
+            "focused": a.focused(),
+            "visible": a.visible(),
+            "view": shown.borrow().as_str(),
+        })
+        .to_string();
+        if *last.borrow() != state {
+            // Written whole, then renamed, so a reader never sees half a file.
+            let partial = path.with_extension("partial");
+            if std::fs::write(&partial, &state).and_then(|()| std::fs::rename(&partial, &path)).is_ok() {
+                *last.borrow_mut() = state;
+            }
+        }
+    });
+    timer
 }

@@ -570,6 +570,56 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
     autolaunch task (job objects), rollback after a deliberately broken UI, SmartScreen on an unsigned
     installer, the update's restart from the remote's point of view (how long the screen is gone).
 
+### Testing additions (8 December 2026; plan-amendments "Testing additions")
+
+Each one writes its results to a file, so the same scripts run on the Wyse. Details in
+`docs/testing.md` and `docs/testing/`.
+
+- **Mutation testing** (`scripts/mutants.ps1`, `docs/testing/mutants.md`): the core run (config,
+  apps, rows, catalog, TVL1/TVL2 codes, button map, the settings-code gate) found 133 missed mutants
+  of 622 (423 caught, 53 unviable, 13 timeouts). 21 new unit tests (and more cases in three) cover them; the rest have a
+  one-line reason each (equivalent or unreachable). The focus-walk and gate runs were stopped by the
+  session's memory guard after their baseline (5 of 146 tested, all caught): **still to run**, with
+  `-Jobs 1` on a build PC with nothing else running.
+- **Real-window test** (`scripts/real-window.ps1`, a test app in `launcher/slint/examples/`): the
+  real release daemon (laptop-test mode) and window start an app from a tile, Home through
+  `launcherctl inject` closes it, an app that ends by itself goes back to its tile: 11 of 11 checked
+  steps pass. Who is in front could not be read (desktop locked, no foreground window): run again
+  with the desktop in use. `tenfoot.exe` gained `--open <screen[:view]>`, `--tour <ms>` and
+  `TENFOOT_TEST_STATE` (its screen, focus and visibility written to a file) for these scripts.
+- **Accessibility tree** (`scripts/a11y-tree.ps1`): 49 views read through UI Automation, read only;
+  every focusable item has a name, nothing to fix. The focused-element check needs the desktop in
+  use; Narrator and NVDA on the Wyse remain the real test.
+- **Soak with a memory log** (`tests/soak.rs`, `docs/testing/soak.md`): the first 50-minute run
+  stopped at step 6 454 on a real bug, now fixed: Meadow, the focus deep in a long fly-out, the rows
+  rewritten (the daemon reconnecting), and the focused app sat clipped below the fly-out's edge with
+  no ring in view (it reported its place only on a change; now also when it is made; regression
+  test `races.rs` `meadow_rows_rewritten_under_an_app_deep_in_its_fly_out`). The second run stopped
+  at step 37 387 on another, also fixed: the menu shells' Settings entry, focused while rows were
+  added, stopped being the entry on show, so Reactor's column scrolled away from it (regression test
+  `races.rs` `reactor_settings_stays_on_show_when_rows_are_added`). Both came from the new
+  worst-case data sets in the random steps (200 apps, long names). The third run stopped at step
+  58 156 on a test bug: the random "mouse Home" step clicked the first thing labelled "Home", which
+  on the Buttons screen is the Home action's row; it now clicks the mouse's Home button itself.
+  The fourth ran the full 50 minutes: 126 282 steps, every rule held. **Memory: not a plateau
+  yet.** Private bytes rise and fall with what is loaded, but their lows rise too (42.7 MB after
+  10 minutes, 52.9 MB after 40), about 20 MB an hour (0.13 MB per 1 000 steps, the order the
+  7 December soak saw). The window's own lists and Slint's caches are bounded; what grows is not
+  found. **Needs the overnight run** (Wyse or a test machine, CSV) to tell a filling cache from a
+  leak.
+- **Worst-case data** (`tests/worst_case.rs`): every view with every awkward name, no apps, 200 apps,
+  no network, no daemon, the daemon crashing mid-launch. **Bug fixed:** OK on an app with the daemon
+  gone left "Opening …" up for ever and blocked every button but Home; now a notice says why and the
+  focus stays (regression test `races.rs` `ok_with_no_daemon_says_so`; the existing pipe-drop race
+  now presses OK before the window hears of the drop, the race it is named for). **Open, a design
+  decision:** long and unbreakable names are cut off on most home shells (and short ones squeezed
+  in Add app's row choices and on Icons at 2×); listed in `docs/testing.md`, Known findings. No apps,
+  the crash mid-launch and every view without a daemon keep one focused item; the setup wizard's
+  loading view now offers "Leave setup for now", so that known finding is gone and its test
+  exemptions are removed (the random checks and `races.rs` now require an item there).
+- **Needs device test:** the overnight soak, the real-window and accessibility-tree scripts on the
+  Wyse with the desktop in use, and the focus-walk mutation run (on a build PC).
+
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
 
 - **Wave 1 (foundation) done:** contracts frozen in `docs/contracts.md`: app registry with icon,

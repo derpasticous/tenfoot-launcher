@@ -1173,4 +1173,121 @@ mod tests {
             }
         }
     }
+
+    /// Mutation testing (docs/testing/mutants.md): every digit key, the keys
+    /// the window reads itself, controller slots out of range, and devices
+    /// that do not have a kind of button.
+    #[test]
+    fn digits_ui_keys_slots_and_devices_are_exact() {
+        let m = InputMap::default();
+        for (i, digit) in DIGITS.into_iter().enumerate() {
+            let i = i as u16;
+            assert_eq!(m.key(vk::DIGIT_0 + i, 0), Some(digit));
+            assert_eq!(m.key(vk::NUMPAD_0 + i, 0), Some(digit));
+            assert!(m.ui_does(vk::DIGIT_0 + i, 0, digit), "the window reads digit {i} itself");
+            assert!(m.ui_does(vk::NUMPAD_0 + i, 0, digit), "the window reads numpad {i} itself");
+        }
+        assert!(!m.ui_does(vk::DIGIT_0 + 10, 0, Action::Ok), "the key after 9 is not a digit");
+        assert!(!m.ui_does(vk::NUMPAD_0 + 10, 0, Action::Ok));
+        assert!(m.ui_does(vk::UP, 0, Action::Up));
+        assert!(!m.ui_does(vk::UP, 0, Action::Down), "only the action it does");
+        assert!(!m.ui_does(vk::UP, CTRL, Action::Up), "not with a modifier");
+        assert!(!m.ui_does(vk::ENTER, WIN | ALT, Action::Home), "the green button is the daemon's");
+        assert!(!m.ui_does(vk::VOLUME_UP, 0, Action::VolumeUp), "volume is the daemon's");
+        assert_eq!(m.key(vk::ENTER, WIN | ALT), Some(Action::Home));
+
+        // A controller entry for a slot that does not exist changes nothing.
+        let f = InputFile {
+            gamepad: vec![PadBinding { button: PadButton::X, slot: Some(PAD_SLOTS), action: Some(Action::Voice) }],
+            ..InputFile::default()
+        };
+        let m = f.map();
+        assert_eq!(m.pad_at(PAD_SLOTS, PadButton::X), None);
+        assert!(!m.pad_slots.contains_key(&(PAD_SLOTS, PadButton::X)));
+
+        // Keyboard buttons only on the keyboard, controller buttons only on controllers.
+        let up = Button::Key { vk: vk::UP, mods: 0 };
+        let ok = Button::Hid { page: PAGE_CONSUMER, usage: 0x0041 };
+        assert_eq!(m.action_of(KEYBOARD, &up), Some(Action::Up));
+        assert_eq!(m.action_of(KEYBOARD, &ok), Some(Action::Ok));
+        assert_eq!(m.action_of("xinput-0", &up), None);
+        assert_eq!(m.action_of("xinput-0", &ok), None);
+        assert_eq!(m.action_of(EVERY_CONTROLLER, &up), None);
+        assert_eq!(m.action_of(KEYBOARD, &Button::Pad(PadButton::A)), None);
+        assert_eq!(m.action_of(EVERY_CONTROLLER, &Button::Pad(PadButton::A)), Some(Action::Ok));
+    }
+
+    #[test]
+    fn button_errors_say_what_is_wrong() {
+        assert!(ButtonError::Fixed.to_string().contains("always moves"));
+        assert_eq!(ButtonError::Unknown("zz".into()).to_string(), "\"zz\" is not a button Tenfoot knows.");
+    }
+
+    /// The Buttons screen's lists: every button of a device, keys before
+    /// remote buttons before controller buttons, then by code.
+    #[test]
+    fn button_lists_are_complete_and_in_order() {
+        let m = InputMap::default();
+        let home: Vec<String> = m.buttons_for(KEYBOARD, Action::Home).iter().map(Button::to_string).collect();
+        assert_eq!(home, ["key:36", "key:172", "key:13:10", "hid:65468:13"]);
+        let keys = m.buttons(KEYBOARD);
+        assert_eq!(keys.len(), m.keys.len() + m.hid.len());
+        assert!(keys.contains(&(Button::Key { vk: vk::UP, mods: 0 }, Action::Up)));
+        let order: Vec<(u8, u32, u32)> = keys.iter().map(|(b, _)| sort_key(b)).collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "sorted: {order:?}");
+        let pads: Vec<Button> = m.buttons("xinput-0").into_iter().map(|(b, _)| b).collect();
+        let want = [
+            PadButton::A,
+            PadButton::B,
+            PadButton::Lb,
+            PadButton::Rb,
+            PadButton::Guide,
+            PadButton::Back,
+            PadButton::Start,
+        ];
+        assert_eq!(pads, want.map(Button::Pad));
+        let back = m.buttons_for(EVERY_CONTROLLER, Action::Back);
+        assert_eq!(back, [Button::Pad(PadButton::B), Button::Pad(PadButton::Back)]);
+        assert!(m.buttons("television").is_empty());
+    }
+
+    #[test]
+    fn fixed_meanings_belong_to_their_device() {
+        assert!(fixed_meaning("xinput-0", "dpadUp").is_some_and(|t| t.contains("always moves")));
+        assert!(fixed_meaning(KEYBOARD, "key:27").is_some_and(|t| t.contains("always means Back")));
+        assert_eq!(fixed_meaning("xinput-0", "key:27"), None, "the Escape key is not a controller's");
+        assert_eq!(fixed_meaning(KEYBOARD, "key:116"), None);
+    }
+
+    #[test]
+    fn a_newer_input_file_is_a_problem() {
+        assert!(InputFile::default().problems().is_empty());
+        let newer = InputFile { schema: INPUT_SCHEMA + 1, ..InputFile::default() };
+        assert_eq!(newer.problems().len(), 1);
+    }
+
+    /// Assigning one button never drops another's entry: the same key with
+    /// another modifier, another remote button, the same button on another
+    /// controller.
+    #[test]
+    fn assigning_keeps_the_other_entries() {
+        let mut f = InputFile::default();
+        f.assign(KEYBOARD, "key:116", Some(Action::Voice)).unwrap();
+        f.assign(KEYBOARD, "key:116:1", Some(Action::Menu)).unwrap();
+        f.assign(KEYBOARD, "key:116", None).unwrap();
+        assert_eq!(f.map().key(116, CTRL), Some(Action::Menu));
+        assert_eq!(f.map().key(116, 0), None);
+
+        f.assign(KEYBOARD, "hid:12:65", Some(Action::Menu)).unwrap();
+        assert_eq!(f.map().hid(PAGE_CONSUMER, 0x41), Some(Action::Menu));
+        f.assign(KEYBOARD, "hid:12:66", Some(Action::Voice)).unwrap();
+        f.assign(KEYBOARD, "hid:12:65", Some(Action::Ok)).unwrap();
+        assert_eq!(f.hid, vec![HidBinding { page: PAGE_CONSUMER, usage: 0x42, action: Some(Action::Voice) }]);
+
+        f.assign("xinput-1", "x", Some(Action::Voice)).unwrap();
+        f.assign("xinput-2", "x", Some(Action::Menu)).unwrap();
+        f.assign("xinput-1", "x", None).unwrap();
+        assert_eq!(f.map().pad_at(2, PadButton::X), Some(Action::Menu));
+        assert_eq!(f.map().pad_at(1, PadButton::X), None);
+    }
 }

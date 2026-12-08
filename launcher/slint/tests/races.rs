@@ -17,8 +17,8 @@ use std::time::Duration;
 use i_slint_backend_testing::{ElementHandle, ElementQuery, mock_elapsed_time};
 use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, UiMessage};
 use random::{Did, Rig};
-use slint::ComponentHandle;
 use slint::platform::Key;
+use slint::{ComponentHandle, Model};
 use tenfoot_ui::Nav;
 use tenfoot_ui::app::Options;
 use tenfoot_ui::core::input::KeyPress;
@@ -32,9 +32,13 @@ fn races() {
     app_exited_before_state_app();
     launch_failed_after_state_app();
     the_pipe_drops_mid_launch_and_comes_back();
+    ok_with_no_daemon_says_so();
     the_pipe_drops_while_an_app_is_in_front();
     the_daemon_restarts_while_an_app_starts();
     config_changed_removes_the_focused_tile_and_its_row();
+    meadow_rows_rewritten_under_an_app_deep_in_its_fly_out();
+    reactor_settings_stays_on_show_when_rows_are_added();
+    pointer_home_ends_a_button_capture();
     a_skin_change_mid_animation();
     text_size_changes_deep_in_settings();
     setup_with_a_daemon_that_never_answers();
@@ -188,16 +192,17 @@ fn launch_failed_after_state_app() {
     ok(&r, "after launchFailed after app");
 }
 
-/// OK while the pipe is down: the launch is lost (the pipe link drops what was
-/// sent without a daemon). When the pipe is back, the daemon says `home`: the
-/// window must not stay on "Opening ..." for ever.
+/// OK just as the pipe drops, before the window hears of it: the launch is
+/// lost (the pipe link drops what was sent without a daemon). When the pipe
+/// is back, the daemon says `home`: the window must not stay on "Opening ..."
+/// for ever.
 fn the_pipe_drops_mid_launch_and_comes_back() {
     let r = rig();
     focus(&r, TILE);
     r.model.borrow_mut().disconnect();
-    tenfoot_ui::app::link_changed(false);
     press(&r, Key::Return);
     assert_ne!(opening(&r), "");
+    tenfoot_ui::app::link_changed(false);
     tenfoot_ui::app::link_changed(true);
     r.model.borrow_mut().reconnect();
     r.app.borrow_mut().pump();
@@ -215,6 +220,35 @@ fn the_pipe_drops_mid_launch_and_comes_back() {
     settle(&r);
     assert_eq!(r.model.borrow().state, SessionState::Launching { app_id: "app-1".into() });
     ok(&r, "launching again after the pipe came back");
+}
+
+/// OK while the window knows the daemon is gone (worst-case finding,
+/// docs/testing.md): nobody can start the app, so no "Opening ..." that would
+/// wait for ever, but a notice that says why; the focus stays on the tile.
+fn ok_with_no_daemon_says_so() {
+    let r = rig();
+    focus(&r, TILE);
+    r.model.borrow_mut().disconnect();
+    tenfoot_ui::app::link_changed(false);
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(opening(&r), "", "no Opening ... with nobody to open the app");
+    assert_eq!(notice(&r), tenfoot_ui::app::NO_DAEMON_NOTICE);
+    assert_eq!(focused(&r), TILE);
+    assert!(
+        !r.model.borrow().lost.iter().any(|m| matches!(m, UiMessage::Launch { .. })),
+        "no launch sent into the void"
+    );
+    ok(&r, "after OK with no daemon");
+    // The daemon is back: a launch works again.
+    tenfoot_ui::app::link_changed(true);
+    r.model.borrow_mut().reconnect();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    press(&r, Key::Return);
+    settle(&r);
+    assert_eq!(r.model.borrow().state, SessionState::Launching { app_id: "app-1".into() });
+    ok(&r, "launching after the daemon came back");
 }
 
 /// The pipe drops while an app is in front and the app ends meanwhile: on
@@ -268,6 +302,75 @@ fn config_changed_removes_the_focused_tile_and_its_row() {
     // Only Settings is left, and it works.
     assert_eq!(r.app.borrow().items().iter().filter(|i| i.id.starts_with("tile-")).count(), 1, "the Settings tile");
     ok(&r, "with no apps at all");
+}
+
+/// Meadow, the focus deep in a long fly-out, and the rows rewritten (the soak
+/// found it after a reconnection): the fly-out's apps are made again, the
+/// focused one already focused, and the list must still scroll to it.
+fn meadow_rows_rewritten_under_an_app_deep_in_its_fly_out() {
+    let r = Rig::new(2, Options::default()); // forty apps in one row
+    r.model.borrow().say(DaemonMessage::Skin { shell: "meadow".into(), skin: None, safe: false });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    focus(&r, "tile-0-20");
+    ok(&r, "deep in Meadow's fly-out");
+    random::write_rows(&r.root, 2);
+    r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(focused(&r), "tile-0-20");
+    ok(&r, "after the rows were rewritten under it");
+    r.model.borrow().say(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
+    r.app.borrow_mut().pump();
+    settle(&r);
+}
+
+/// Reactor at 2x text, the focus on Settings under the rows, and the rows
+/// rewritten from three to eight (the soak found it): Settings must stay the
+/// entry on show, so the column scrolls to it, not to a row.
+fn reactor_settings_stays_on_show_when_rows_are_added() {
+    let r = Rig::new(4, Options::default()); // three rows
+    r.model.borrow().say(DaemonMessage::Skin { shell: "reactor".into(), skin: None, safe: false });
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 2.0, reduce_motion: false, lite: true });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    focus(&r, "reactor-settings");
+    ok(&r, "on Reactor's Settings");
+    random::write_rows(&r.root, random::MANY_APPS); // eight rows
+    r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(focused(&r), "reactor-settings");
+    let ui = r.app.borrow().ui().clone_strong();
+    let state = ui.global::<tenfoot_ui::MenuShellState>();
+    assert_eq!(state.get_menu_index(), state.get_rows().row_count() as i32, "Settings is the entry on show");
+    ok(&r, "after rows were added above Reactor's Settings");
+    r.model.borrow().say(DaemonMessage::Display { text_scale: 1.0, reduce_motion: false, lite: false });
+    r.model.borrow().say(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
+    r.app.borrow_mut().pump();
+    settle(&r);
+}
+
+/// The mouse's Home button while the Buttons screen waits for a press (the
+/// soak found it): Home always goes home, from the mouse too.
+fn pointer_home_ends_a_button_capture() {
+    for (scale, lite) in [(1.0, false), (1.25, true)] {
+        let r = rig();
+        r.model.borrow().say(DaemonMessage::Display { text_scale: scale, reduce_motion: lite, lite });
+        r.app.borrow_mut().pump();
+        r.app.borrow_mut().open("buttons", "capture");
+        settle(&r);
+        r.model.borrow().say(DaemonMessage::Notice { message: "The app closed before it opened.".into() });
+        r.app.borrow_mut().pump();
+        settle(&r);
+        assert_eq!(r.app.borrow().current_screen(), "buttons");
+        let did = random::run(&r, &random::Op::PointerHome);
+        settle(&r);
+        assert!(did.home, "the mouse's Home button is there ({scale}x, lite {lite})");
+        if let Err(e) = random::check(&r, &did) {
+            panic!("the mouse's Home during a capture ({scale}x, lite {lite}): {e} {}", random::context(&r));
+        }
+    }
 }
 
 /// A skin (and shell) change arrives 50 ms into a focus move and a row slide.
@@ -328,14 +431,10 @@ fn setup_with_a_daemon_that_never_answers() {
     // Back to the wizard's start, now with the silent daemon.
     r.app.borrow_mut().show_view("setup", "");
     settle(&r);
-    // Known finding (docs/testing.md): while the wizard waits for its saved
-    // progress it shows no item at all, so nothing is focused until the
-    // answer (or the 30 s timeout). Only Home works meanwhile.
-    if r.app.borrow().items().is_empty() {
-        println!("KNOWN: the setup wizard's loading view has no focusable item while the daemon is slow");
-    } else {
-        ok(&r, "the setup wizard waiting for the daemon");
-    }
+    // Once a known finding (docs/testing.md): while the wizard waits for its
+    // saved progress it showed no item at all. It now offers to leave setup.
+    assert!(!r.app.borrow().items().is_empty(), "the loading view has an item to focus");
+    ok(&r, "the setup wizard waiting for the daemon");
     // Past the 30 s timeout of every request but installs and self-tests.
     for _ in 0..35 {
         mock_elapsed_time(Duration::from_secs(1));

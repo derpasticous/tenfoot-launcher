@@ -29,26 +29,20 @@
 
 mod common;
 
-use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::path::Path;
-use std::rc::Rc;
 
 use i_slint_backend_testing::ElementHandle;
-use launcher_core::protocol::{Action, DaemonMessage, SessionState, UiMessage};
+use launcher_core::protocol::{DaemonMessage, SessionState, UiMessage};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
-use tenfoot_ui::{Diagnostics, Focus, FocusStyle, SetupState, Tokens};
+use tenfoot_ui::{Focus, FocusStyle, Tokens};
 
-/// The bold style keeps the old rule: a ring at least 4 px wide.
-const BOLD_RING: f32 = 4.0;
+use common::checks::*;
 
 /// Items measured per view for Focus Appearance (the first, then spread out).
 const APPEARANCE_SAMPLES: usize = 4;
-
-const ARROWS: [Action; 4] = [Action::Up, Action::Down, Action::Left, Action::Right];
 
 /// The smallest and largest text sizes (`config::TEXT_SCALES`).
 const EXTREMES: [(&str, f64); 2] = [("0.75x", 0.75), ("2x", 2.0)];
@@ -99,73 +93,6 @@ fn shell_contract() {
     heartbeat_follows_the_session(&app, &mut failures);
 
     assert!(failures.is_empty(), "{} contract failures:\n  {}", failures.len(), failures.join("\n  "));
-}
-
-fn check_view(app: &AppRc, name: &str, screen: &str, view: &str, lite: bool, failures: &mut Vec<String>) {
-    let items = app.borrow().items();
-    if items.is_empty() {
-        failures.push(format!("{name}: no focusable items"));
-        return;
-    }
-    one_focus(app, name, "after opening", failures);
-    if lite && app.borrow().ui().global::<Tokens>().get_shadow_opacity_focused() != 0.0 {
-        failures.push(format!("{name}: the focus shadow fades in Lite mode"));
-    }
-    reachable(app, name, screen, view, failures);
-    home_works(app, name, screen, view, failures);
-}
-
-/// Exactly one item focused, one ring, at least 4 px, the item on screen.
-fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>) {
-    // Where the items are now that every move has finished.
-    app.borrow_mut().refresh_focus(false);
-    let a = app.borrow();
-    let items = a.items();
-    let Some(focused) = a.focused() else {
-        failures.push(format!("{name}: nothing focused {when}"));
-        return;
-    };
-    let Some(item) = items.iter().find(|i| i.id == focused) else {
-        failures.push(format!("{name}: the focused item {focused} is not on screen {when}"));
-        return;
-    };
-    if a.ui().global::<Focus>().get_focused() != focused.as_str() {
-        failures.push(format!("{name}: Slint shows another focus than the core {when}"));
-    }
-    let rings = ElementHandle::find_by_element_id(a.ui(), "FocusRing::ring").collect::<Vec<_>>();
-    if rings.len() != 1 {
-        failures.push(format!("{name}: {} focus rings {when} (one expected)", rings.len()));
-        return;
-    }
-    let ring = rings[0].size();
-    let t = a.ui().global::<Tokens>();
-    let width = (ring.width - item.rect.width) / 2.0 - t.get_focus_gap();
-    let least = if t.get_focus_style() == FocusStyle::Bold { BOLD_RING } else { common::appearance::MIN_PERIMETER };
-    if width < least - 0.01 {
-        failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least {least})"));
-    }
-    let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
-    let (cx, cy) = item.rect.center();
-    if !(0.0..=w).contains(&cx) || !(0.0..=h).contains(&cy) {
-        failures.push(format!("{name}: the focused item {focused} is off screen {when}"));
-    }
-    // The setup wizard scrolls its own body between a fixed header and
-    // footer: an item in the body must be wholly inside it.
-    if a.current_screen() == SETUP
-        && !setup_footer(&focused)
-        && let Some(body) = ElementHandle::find_by_element_id(a.ui(), "SetupScreen::body").next()
-    {
-        let top = body.absolute_position().y;
-        let bottom = top + body.size().height;
-        if item.rect.y < top - 1.0 || item.rect.y + item.rect.height > bottom + 1.0 {
-            failures.push(format!("{name}: {focused} is cut off by the setup wizard's scrolling body {when}"));
-        }
-    }
-}
-
-/// The setup wizard's footer buttons (outside its scrolling body).
-fn setup_footer(id: &str) -> bool {
-    id == "overview-leave" || ["-next", "-skip", "-back"].iter().any(|end| id.ends_with(end))
 }
 
 /// WCAG 2.2 Focus Appearance in every focus style, every view, full and
@@ -223,160 +150,6 @@ fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<String>) 
         )),
         Some(_) => {}
         None => failures.push(format!("{name}: {id} disappeared when its focus was cleared")),
-    }
-}
-
-/// Every item can be reached with the arrows from the first one.
-fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
-    let all: BTreeSet<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
-    let start = app.borrow().focused().unwrap_or_default();
-    let mut seen = HashSet::from([start.clone()]);
-    let mut queue = VecDeque::from([start]);
-    while let Some(from) = queue.pop_front() {
-        for arrow in ARROWS {
-            // An item hidden in the current state (the Living Room hides its
-            // top chips while a lower row is active) is reached from the view's start.
-            if !app.borrow_mut().focus(&from) && app.borrow().focused().as_deref() != Some(from.as_str()) {
-                common::show(app, screen, view, current_display(app));
-                app.borrow_mut().focus(&from);
-            }
-            common::settle();
-            app.borrow_mut().action(arrow);
-            common::settle();
-            one_focus(app, name, &format!("after {arrow:?} from {from}"), failures);
-            let a = app.borrow();
-            if a.current_screen() != screen {
-                failures.push(format!("{name}: {arrow:?} from {from} left the screen"));
-                drop(a);
-                common::show(app, screen, view, current_display(app));
-                continue;
-            }
-            if let Some(to) = a.focused()
-                && seen.insert(to.clone())
-            {
-                queue.push_back(to);
-            }
-        }
-    }
-    let missed: Vec<&String> = all.iter().filter(|id| !seen.contains(*id)).collect();
-    if !missed.is_empty() {
-        failures.push(format!("{name}: the arrows never reach {missed:?}"));
-    }
-}
-
-fn current_display(app: &AppRc) -> tenfoot_ui::skin::Display {
-    let ui = app.borrow().ui().clone_strong();
-    let t = ui.global::<Tokens>();
-    common::display(t.get_lite(), f64::from(t.get_user_text_scale()))
-}
-
-/// The screen whose own Home handling (its step list) is allowed to keep it open.
-const SETUP: &str = "setup";
-
-/// Home from anywhere: the home screen, its first item, and `home` sent.
-fn home_works(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
-    common::show(app, screen, view, current_display(app));
-    let before = app.borrow().sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
-    // A key press goes through Slint's capture handler like the remote's.
-    let used = app.borrow_mut().key(&KeyPress::key(Key::Home));
-    common::settle();
-    if !used {
-        failures.push(format!("{name}: the Home key was not used"));
-    }
-    // The exceptions: in the setup wizard Home opens its list of steps
-    // (`Screen::home`, React's onHome) with the focus on its first item; the
-    // wizard stays open and the daemon hears nothing. The startup code screen
-    // stays too (nothing opens before the code), its first key focused.
-    if screen == SETUP {
-        setup_home(app, name, before, failures);
-        return;
-    }
-    if screen == LOCK {
-        lock_home(app, name, before, failures);
-        return;
-    }
-    let a = app.borrow();
-    if a.current_screen() != a.home_screen() {
-        failures.push(format!("{name}: Home stayed on {}", a.current_screen()));
-    }
-    let first = a.items().first().map(|i| i.id.clone());
-    if a.focused() != first {
-        failures.push(format!("{name}: Home focused {:?}, not the first item {first:?}", a.focused()));
-    }
-    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
-    if after != before + 1 {
-        failures.push(format!("{name}: Home did not tell the daemon"));
-    }
-}
-
-/// The startup code screen (config.json `codeAsks.onStartup`).
-const LOCK: &str = "lock";
-
-/// Home on the startup code screen: it stays, its first key focused, and
-/// the daemon hears nothing.
-fn lock_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<String>) {
-    one_focus(app, name, "after Home on the startup code screen", failures);
-    let a = app.borrow();
-    if a.current_screen() != LOCK {
-        failures.push(format!("{name}: Home left the startup code screen without the code"));
-        return;
-    }
-    let first = a.items().first().map(|i| i.id.clone());
-    if a.focused() != first {
-        failures.push(format!("{name}: Home focused {:?}, not the first key {first:?}", a.focused()));
-    }
-    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
-    if after != before {
-        failures.push(format!("{name}: Home on the startup code screen told the daemon `home`"));
-    }
-}
-
-/// Home in the setup wizard: the list of steps, its first item focused.
-fn setup_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<String>) {
-    one_focus(app, name, "after Home in the setup wizard", failures);
-    let a = app.borrow();
-    if a.current_screen() != SETUP {
-        failures.push(format!("{name}: Home closed the setup wizard (it opens the list of steps)"));
-        return;
-    }
-    let view = a.ui().global::<SetupState>().get_view();
-    if view != "overview" {
-        failures.push(format!("{name}: Home in the setup wizard showed {view:?}, not the list of steps"));
-    }
-    let first = a.items().first().map(|i| i.id.clone());
-    if a.focused().as_deref() != Some("overview-continue") || a.focused() != first {
-        failures
-            .push(format!("{name}: Home in the setup wizard focused {:?}, not the first item {first:?}", a.focused()));
-    }
-    let after = a.sent().iter().filter(|m| matches!(m, UiMessage::Home)).count();
-    if after != before {
-        failures.push(format!("{name}: Home in the setup wizard told the daemon `home`"));
-    }
-}
-
-/// No Label is cut off at this text size (ui/core/widgets.slint reports it).
-fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failures: &mut Vec<String>) {
-    let clipped = Rc::new(RefCell::new(Vec::<String>::new()));
-    let ui = app.borrow().ui().clone_strong();
-    let diagnostics = ui.global::<Diagnostics>();
-    diagnostics.set_check_text(false);
-    let sink = clipped.clone();
-    diagnostics.on_clipped(move |text| sink.borrow_mut().push(text.to_string()));
-    for (mode, lite) in common::MODES {
-        common::show(app, screen, view, common::display(lite, scale));
-        // The check turns on after the screen has its final size, so every
-        // Label that is cut off reports it (a change, not the first value).
-        diagnostics.set_check_text(true);
-        common::settle();
-        // A rendered frame, so every Label has its final size and is evaluated.
-        let _ = ui.window().take_snapshot();
-        diagnostics.set_check_text(false);
-        common::settle();
-        let mut texts = std::mem::take(&mut *clipped.borrow_mut());
-        texts.dedup();
-        if !texts.is_empty() {
-            failures.push(format!("{} ({mode}, {scale}x): clipped text {texts:?}", common::label(screen, view)));
-        }
     }
 }
 

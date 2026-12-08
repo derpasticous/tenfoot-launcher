@@ -25,16 +25,15 @@ pub fn trim_working_set() {
     }
 }
 
-/// The memory this process has committed (private bytes).
-#[cfg(feature = "shell-packs")]
-pub fn private_memory() -> Option<usize> {
+/// This process's working set and committed memory (private bytes).
+pub fn memory() -> Option<(usize, usize)> {
     use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     let mut counters =
         PROCESS_MEMORY_COUNTERS { cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32, ..Default::default() };
     // SAFETY: the pseudo-handle needs no closing; `counters` is a live, writable
     // struct whose size is passed in `cb`, as the call requires.
     let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
-    (ok != 0).then_some(counters.PagefileUsage)
+    (ok != 0).then_some((counters.WorkingSetSize, counters.PagefileUsage))
 }
 
 /// Caps the memory this process may commit (a Job object that holds only this

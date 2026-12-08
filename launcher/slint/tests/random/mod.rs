@@ -59,8 +59,12 @@ pub fn seed() -> u64 {
 
 // ----- Worst-case data (break-ui) -----
 
-/// App names a real household produces, up to the longest an app file allows (40).
-pub const NAMES: [&str; 10] = [
+/// App names a real household produces, up to the longest an app file allows
+/// (40 characters, `apps::MAX_NAME_CHARS`): Latin with diacritics and an
+/// unbreakable word, emoji (a family made of joined emoji too), Arabic (right
+/// to left), Japanese and Chinese (wide, no spaces), Hindi and Vietnamese
+/// written with combining marks, and two-letter names.
+pub const NAMES: [&str; 16] = [
     "Stremio",
     "X",
     "The Roku Channel",
@@ -71,10 +75,24 @@ pub const NAMES: [&str; 10] = [
     "BBC iPlayer – Live TV & Catch-up (UK)",
     "Disney+",
     "Jo",
+    "Supercalifragilisticexpialidocious-TV-HD",
+    "قناة الجزيرة الوثائقية للأفلام والمسلسل",
+    "爱奇艺国际版高清电视剧电影综艺动漫纪录片少儿频道全集合",
+    "👨\u{200d}👩\u{200d}👧\u{200d}👦 Family Films 🍿",
+    "हिन्दी फ़िल्में और धारावाहिक",
+    "Truye\u{0302}\u{0300}n hi\u{0300}nh Vie\u{0323}\u{0302}t Nam",
 ];
 
-pub const ROW_TITLES: [&str; 5] =
-    ["Watch", "Games for the grandchildren when they visit on Sundays", "🎵", "Музыка", "Ab"];
+pub const ROW_TITLES: [&str; 8] = [
+    "Watch",
+    "Games for the grandchildren when they visit on Sundays",
+    "🎵",
+    "Музыка",
+    "Ab",
+    "الأفلام والمسلسلات العربية للعائلة كلها",
+    "ドラマとアニメとバラエティ番組の全部",
+    "ดูหนังออนไลน์ฟรีความคมชัดสูงทุกเรื่อง",
+];
 
 pub const NOTICES: [&str; 4] = [
     "Saved.",
@@ -83,9 +101,16 @@ pub const NOTICES: [&str; 4] = [
     "La aplicación no se abrió. Inténtalo de nuevo o pide ayuda.",
 ];
 
-/// Row layouts: the sample's size, no apps at all, forty apps in a row, and
-/// many rows of awkward names.
-pub const ROW_SETS: usize = 5;
+/// Row layouts: the sample's size, no apps at all, forty apps in a row, many
+/// rows of awkward names, every awkward name and title at once, and 200 apps
+/// in eight rows.
+pub const ROW_SETS: usize = 7;
+/// The row set with no apps at all.
+pub const NO_APPS: usize = 1;
+/// The row set with every awkward name and row title.
+pub const WORST_NAMES: usize = 5;
+/// The row set with 200 apps.
+pub const MANY_APPS: usize = 6;
 
 fn app_entry(id: &str, name: &str) -> AppEntry {
     AppEntry {
@@ -110,7 +135,9 @@ pub fn write_rows(root: &Path, set: usize) {
         1 => (0, vec![]),
         2 => (40, vec![40]),
         3 => (10, vec![1, 4, 2, 3]),
-        _ => (6, vec![2, 2, 2]),
+        4 => (6, vec![2, 2, 2]),
+        WORST_NAMES => (NAMES.len() * 2, vec![NAMES.len() / 2, 1, NAMES.len() / 2, 3, NAMES.len() - 4]),
+        _ => (200, vec![25; 8]),
     };
     let ids: Vec<String> = (0..count).map(|i| format!("app-{i}")).collect();
     for (i, id) in ids.iter().enumerate() {
@@ -573,7 +600,9 @@ pub fn run(rig: &Rig, op: &Op) -> Did {
             dispatch(app, WindowEvent::PointerMoved { position: LogicalPosition::new(6.0, 6.0) });
             common::settle();
             let ui = app.borrow().ui().clone_strong();
-            let home = ElementHandle::find_by_accessible_label(&ui, "Home").next();
+            // The mouse's own Home button, not any text that reads "Home" (the
+            // Buttons screen lists a "Home" action: the soak clicked that row).
+            let home = ElementHandle::find_by_element_id(&ui, "PointerHome::label").next();
             if let Some(button) = home {
                 let (p, s) = (button.absolute_position(), button.size());
                 did.home = true;
@@ -677,13 +706,6 @@ pub fn check(rig: &Rig, did: &Did) -> Result<(), String> {
 
     // One item focused, the same in Slint, with one ring, on screen.
     let items = a.items();
-    // Known finding (docs/testing.md): the setup wizard shows no item while it
-    // waits for a slow daemon's `loadProgress` (or one lost with the pipe),
-    // until its 30 s timeout.
-    let unanswered = model.slow_setup || model.lost.iter().any(|m| matches!(m, UiMessage::Setup { .. }));
-    if items.is_empty() && a.current_screen() == "setup" && unanswered {
-        return Ok(());
-    }
     let Some(focused) = a.focused() else { return Err("nothing focused".into()) };
     let Some(item) = items.iter().find(|i| i.id == focused) else {
         return Err(format!("the focused item {focused} is not on screen"));

@@ -454,6 +454,11 @@ export component MeadowScreen inherits Rectangle {
                                         fly.item-h = self.height;
                                     }
                                 }
+                                // Made again already focused (the rows were
+                                // rewritten): no `changed` fires, so report now.
+                                init => {
+                                    report();
+                                }
                                 changed has-focus => {
                                     report();
                                 }

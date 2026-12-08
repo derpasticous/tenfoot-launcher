@@ -22,12 +22,17 @@ Times are this laptop's, debug build, one suite at a time.
 | UI settings | `launcher/slint/tests/ui_settings.rs` | the on-screen keyboard choice in setup and Settings (all three values sent and shown, turned back on with remote keys only), what each does on a text field (Tenfoot keyboard; `off` types in place with the hint; `system` sends `systemKeyboard` show/hide), a real keyboard on a field with `off`, the Jellyfin address; home-screen widgets on, off and moved on both home shells, the defaults unchanged | `cargo test -p tenfoot-ui --test ui_settings` | ~6 s |
 | UI stress | `launcher/slint/tests/stress.rs` | random viewers and a random daemon (see below), fast navigation and held keys; prints the software renderer's frame time during a burst | `cargo test -p tenfoot-ui --test stress -- --nocapture` | ~50 s |
 | Races | `launcher/slint/tests/races.rs` | named glitches: Home while an app starts, OK twice, OK on a second tile, `appExited` before `app`, `launchFailed` after `app`, the pipe dropping mid-launch and while an app is in front, the daemon restarting mid-launch, rows removed under the focus, a skin change mid-animation, text size changed deep in Settings, `--setup` with a daemon that never answers, a notice under "Opening …" | `cargo test -p tenfoot-ui --test races` | ~8 s |
-| Soak | `launcher/slint/tests/soak.rs` | 20 000 random steps on one window with the rules checked after each; working set every 1 000 steps; flags memory that keeps growing | `cargo test -p tenfoot-ui --test soak -- --ignored --nocapture` | ~4.5 min, ignored |
+| Soak with a memory log | `launcher/slint/tests/soak.rs` | random steps on one window (moves, screens, shell and skin switches, the daemon coming and going) with the rules checked after each, a frame drawn every 250 steps; working set and private bytes to a CSV every 15 s; reports a plateau or a leak (`docs/testing/soak.md`) | `TENFOOT_SOAK_MINUTES=50 cargo test -p tenfoot-ui --test soak -- --ignored --nocapture` (or `TENFOOT_SOAK_STEPS`) | as long as asked, ignored |
 | Shell packs: self-check | `launcher/slint/tests/packs.rs` | the two sample packs pass the pack self-check (the contract rules on a pack, plus the speed check against the built-in Living Room) and every pack in `spikes/0.14-shell-packs/bad-packs/` gets its expected answer (`expected.json`: refused for its own reason, or passed because the core's ring makes its trick harmless) | `cargo test -p tenfoot-ui --features shell-packs --test packs -- --nocapture` | ~9 min (debug) |
 | Shell packs: at run time | `launcher/slint/tests/packs_runtime.rs` | the core's ring shows around the focused item whatever a pack does to its own (covers, fades, hides in some states), in every focus style, full/Lite, 1×/1.5×; a Glide in a pack is measured where it ends and fast presses end where slow ones do; the fallback to Living Room for each trigger (no item, slow frames, a panic, a load error) with the notice, the focus on Living Room's first item and the failure remembered until the pack changes; the Living Room pack against the built-in, pixel by pixel | `cargo test -p tenfoot-ui --features shell-packs --test packs_runtime -- --nocapture` | ~45 s |
 | Shell packs: pictures, timings | `launcher/slint/tests/pack_shots.rs`, `pack_bench.rs` | pictures of the packs next to the built-in shell; compile, first-frame and focus-move timings into `spikes/0.14-shell-packs/results/bench.txt` | `cargo test -p tenfoot-ui --features shell-packs --test pack_shots -- --ignored` (and `--release --test pack_bench -- --ignored --nocapture`) | ignored |
 | Screenshots | `launcher/slint/tests/shots.rs` | every view × full/Lite × 1×/1.5× into `shots/slint/` | `cargo test -p tenfoot-ui --test shots -- --ignored` | ignored |
 | End to end | `scripts/e2e-local.ps1` | the real release `launcherd`, `launcherctl` and `tenfoot.exe` on this PC in laptop-test mode: home, launch → app, Home → home with the app closed, tenfoot.exe killed → restarted, the app killed → home | `powershell -File scripts\e2e-local.ps1` | 5 min with the build, 10 s without (`-NoBuild`) |
+| Worst-case data | `launcher/slint/tests/worst_case.rs` | every view and home shell with every awkward name at once (40 characters, Arabic, Japanese, Chinese, Thai, Hindi, Vietnamese with combining marks, joined emoji), no apps and 200 apps: the contract's focus, reach, Home and clipped-text checks at 1× and 2×, full and Lite; no network; no daemon (every view keeps its focus, OK is not left on "Opening …"); the daemon crashing mid-launch. Results to a file | `cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture` | ignored |
+| Real window | `scripts/real-window.ps1` | the real release `launcherd` (laptop-test mode) and `tenfoot.exe` start a test app (`launcher/slint/examples/test_app.rs`) from a tile with `launcherctl inject`; Home through the daemon; read-only Win32 and UI Automation queries check that Tenfoot is in front with the focus on home's first item (an app that ends by itself: on its own tile). The window reports its state through `TENFOOT_TEST_STATE`. Results to a file | `powershell -File scripts
+eal-window.ps1 [-NoBuild]` | ~1 min without the build |
+| Accessibility tree | `scripts/a11y-tree.ps1` | read-only UI Automation over every view (`tenfoot --sample --tour`): every focusable item has a name, the focused item is reported (when Tenfoot is in front). A first pass before Narrator and NVDA. Results to a file | `powershell -File scripts11y-tree.ps1 [-NoBuild]` | ~4 min without the build |
+| Mutation testing | `scripts/mutants.ps1` | cargo-mutants on the focus walk, the settings-code gate, the config, app, rows and catalog parsers, the TVL1/TVL2 codes and the button map: every surviving mutant has a test or a written reason (`docs/testing/mutants.md`) | `powershell -File scripts\mutants.ps1 [-Runs core,focus,gate] [-Jobs 2]` | core 34 min here; focus and gate about 2 h with one job |
 
 ### The random tests
 
@@ -67,12 +72,19 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
 | `launcherd/src/state.rs` | A UI that failed five times in a row was never started again: once the backoff (16 s) was longer than the boot timeout (15 s), the boot timer, counted from the failure, ran out before the restart, counted another failure and pushed the restart further out, for ever. A black screen after a few crashed starts. | Booting counts from the planned restart. | `state.rs` `the_boot_timeout_never_runs_out_before_the_restart_it_waits_for`; `tests/stress.rs` `a_ui_that_crashes_over_and_over_backs_off_to_a_minute_in_safe_theme` |
 | `launcherd/src/supervisor.rs` | A launcher stub that started the real program and ended within one 500 ms tick was reported as "The app closed before it opened" and the program was closed: the exit check ran before feature C adopted the new window. | No exit while any window of the app's tree is left, or while it starts and its tree still runs. | `tests/stress.rs` `a_stub_that_exits_while_its_window_lives_is_still_the_app` |
 | `launcher/slint/src/app.rs` | A text-size (or skin, or rows) change deep in Settings left the focused item below the fold, off screen, with no ring visible. | The core scrolls the focused item back into view after every daemon message. | `tests/races.rs` `text_size_changes_deep_in_settings`; the random viewers |
-| `launcher/slint/src/app.rs` | OK while the pipe was down (the daemon restarting): the launch was lost and "Opening …" stayed for ever, as only an answered launch is cleared by `home`. | When the pipe drops or comes back, an unanswered launch is dropped and the focus goes back to its tile; a daemon that did start it says `launching` again. | `tests/races.rs` `the_pipe_drops_mid_launch_and_comes_back`; the random viewers (`PipeDown`/`PipeUp`) |
+| `launcher/slint/src/app.rs` | OK just as the pipe dropped, before the window heard of it (the daemon restarting): the launch was lost and "Opening …" stayed for ever, as only an answered launch is cleared by `home`. | When the pipe drops or comes back, an unanswered launch is dropped and the focus goes back to its tile; a daemon that did start it says `launching` again. | `tests/races.rs` `the_pipe_drops_mid_launch_and_comes_back`; the random viewers (`PipeDown`/`PipeUp`) |
 | `launcher/slint/ui/app.slint` | A notice that arrived while "Opening …" covered the screen was drawn under it and never seen. | The notice is drawn over the overlay. | `tests/races.rs` `a_notice_while_opening_is_up` |
+| `launcher/slint/ui/screens/meadow/screen.slint` | (the 50-minute soak, 8 December 2026, step 6 454) Meadow, the focus deep in a long fly-out, and the rows rewritten (here as the daemon reconnected): the focused app sat below the fly-out's edge, clipped, with no ring in view. The fly-out scrolls to the app that reports its place, and an app reported only when its focus or place *changed*; made again already focused, it never did. | The app also reports when it is made (`init`). | `tests/races.rs` `meadow_rows_rewritten_under_an_app_deep_in_its_fly_out`; the soak |
+| `launcher/slint/src/screens/menu_shell/mod.rs` | (the soak's second run, step 37 387) Reactor (and the other menu shells), the focus on Settings, and rows added (three to eight, at 2× text): Settings is the entry after the last row, but the entry on show kept its old number, which now named a row, so the column scrolled to that row and left the focused Settings far below the screen. | When the rows change, a focused Settings entry is put on show again at its new place. | `tests/races.rs` `reactor_settings_stays_on_show_when_rows_are_added`; the soak |
+| `launcher/slint/src/app.rs`, `src/link/pipe.rs` | (worst-case data, 8 December 2026) OK on an app while the daemon was gone, and known to be gone: "Opening …" covered the screen and blocked every button but Home until the daemon came back, which may be never. The same with no daemon from the start, as the pipe only reported a lost connection, never a first one that failed. | The window remembers that the pipe link said the daemon is gone; OK on an app then shows a notice ("Apps cannot open just now: Tenfoot's helper is not running …") and sends nothing; the focus stays on the tile. The pipe link reports a first connection that fails. | `tests/races.rs` `ok_with_no_daemon_says_so`; `tests/worst_case.rs` (no daemon) |
 
 ## Known findings (not fixed: screens, or a design decision)
 
-- **The setup wizard's loading view has no focusable item** (`launcher/slint/src/screens/setup/`,
+- **Gone (found 8 December 2026):** the worst-case run found every setup view with one focused item
+  even with no daemon, and `races.rs` no longer met the empty loading view: it now offers "Leave
+  setup for now". The random checks' exemption is removed and `races.rs` asserts an item instead of
+  printing `KNOWN:`. The original finding, for the record:
+  **The setup wizard's loading view has no focusable item** (`launcher/slint/src/screens/setup/`,
   `ui/screens/setup/`). Steps: start with `--setup` while the daemon is slow to answer
   `loadProgress`. Expected: one item focused (the input rule), e.g. a "Skip" or "Back" button.
   Actual: nothing is focused and no ring shows until the answer or the 30 s timeout; only Home works.
@@ -88,11 +100,37 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
   read item positions mid-slide, and a header on its way out still took the focus. Screens now move
   containers with the core's `Glide` and fade them with `Fade` (`ui/core/focus.slint`); the walk
   measures items where those are heading. The stress test has no known differences left.
+- **Worst-case names are cut off on most screens** (`tests/worst_case.rs`, 8 December 2026; a
+  design decision for the visual system, which Impeccable owns). The suite puts every awkward name
+  on the screens at once and runs the contract's clipped-text check (full and Lite, 1× and 2×).
+  No apps: every screen passes. With the awkward names, 30 checks (a screen in one mode at one
+  text size) report cut-off text; with 200 apps another 30, and 8 more in the no-network run, all on
+  the home shells and Add app (the contract, with the sample names, passes):
+  - *A word longer than a tile* ("Supercalifragilisticexpialidocious-TV-HD", 34 letters without a
+    break) on Living Room, Big & Clear, Reactor, Marquee and Icons at 1× (and Meadow at 2×): the
+    Label's check flags a word that would break in the middle.
+    Expected: the name fits, wraps at a sensible place, or the rule allows a mid-word break or an
+    ellipsis for names this long. Needs a decision.
+  - *Long names at 2× text*: Living Room (7 names, among them Latin, Arabic, Chinese, Hindi and
+    emoji names of 37–40 characters), Meadow (Thai, the long word), Icons (8 names, among them
+    short ones such as "Disney+" and "Stremio": a layout question, not the names' length), and
+    Reactor already at 1× (four names of 37–40 characters).
+  - *Long row titles*: Meadow's row heading "Games for the grandchildren when they visit on
+    Sundays" at 1× and 2×.
+  - *Add app, "Put new apps in"*: the row choices are one-line labels in a fixed grid, so long row
+    titles (Japanese, Thai, the 55-character English one) squeeze their neighbours until even
+    "Ab" and "Watch" are cut off (1×). The fix belongs in the shared `ChoiceRow`/`ChoiceOption`
+    (`ui/core/controls.slint`): stack the choices, or let them wrap, when the labels are long.
+  The full list, per screen, is the suite's results file. Until these are settled, `worst_case`
+  fails with exactly these findings; the contract test (sample names) passes.
 - **Frame time on the software renderer.** The stress test prints the time to render one
   1920×1080 frame during a burst (debug build on this laptop: about 300 ms; a release build is much
   faster). It is a number for the Wyse comparison, not a pass/fail here.
 
 ## Soak result (7 December 2026, this laptop, debug build)
+
+Superseded by the 50-minute run with a memory log, 8 December: `docs/testing/soak.md`
+(every rule held for 126 282 steps; memory still creeping by about 20 MB an hour).
 
 20 000 steps in 258 s, all rules held. Working set: 33.8 MB at the start, 46.5 MB after 1 000
 steps (fonts, images and caches filled), 49.2 MB half way, 51.4 MB at the end: +2.7 MB in the
@@ -118,6 +156,32 @@ again" every half second while home. Windows refuses a foreground change to a pr
 not had input, and here nothing sends input; `status` showed no foreground window. Whether the
 home screen comes to the front after Home on the Wyse (shell mode, real remote input) is in the
 checklist below.
+
+## Real-window result (8 December 2026, this laptop, release build)
+
+`scripts/real-window.ps1`: build 7 min, then the run itself 20 s. Laptop-test mode, three tiles of
+the test app (`launcher/slint/examples/test_app.rs`), every button through `launcherctl inject`.
+
+| Step | Result |
+|---|---|
+| 0 home after start; the window reports its focus | pass: `home`, `tile-0-0` focused on the living room |
+| A1 Right reaches the second tile | pass |
+| A2 OK starts the test app; the launcher hides | pass: `app`, one test app, the window hidden |
+| A3 Home: home, the app closed, focus on home's first item | pass: `home` within 1 s, no test app left, `tile-0-0` |
+| B1–B3 the app that ends by itself: home, focus on its tile | pass: `home` 3 s later, `tile-0-2` focused |
+| Tenfoot in front after A3 and B3 (and UI Automation's focus) | not checked: the run was at night with the desktop locked, and Windows reported no foreground window at all |
+| cleanup | 0 of our processes left, temporary folder removed |
+
+Run it again with the desktop in use to read who is in front (the end-to-end run of 7 December saw
+the daemon refused the foreground on this laptop; on the Wyse, shell mode decides).
+
+## Accessibility-tree result (8 December 2026, this laptop, release build)
+
+`scripts/a11y-tree.ps1`, `tenfoot.exe --sample --tour 4000`: 49 views read through UI Automation
+(every home shell, Settings, Icons, Themes, every setup step, Network, Add app, Buttons, the lock).
+Every focusable item has a non-empty name; no `.slint` label was missing,
+so nothing needed fixing. The focused-element check could not run (no foreground window, as above):
+it needs the desktop in use, and Narrator/NVDA on the Wyse remain the real test.
 
 ## Wyse device-test checklist
 
