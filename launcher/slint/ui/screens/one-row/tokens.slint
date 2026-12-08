@@ -1,0 +1,34 @@
+// Living Room, one row (the owner's image 16, 8 December 2026): the sizes
+// that differ from the Living Room's (../living-room/tokens.slint, whose
+// header, tiles, shadows and colours it shares). Sizes in rem: 1 rem = 20 px
+// at 1920 px.
+
+import { Tokens } from "../../tokens.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+
+export global OneRowTokens {
+    // The first row's name starts here at 1x, under the clock and the weather card.
+    out property <length> rows-top: 27.4 * Tokens.rem;
+    // The rows line up with the clock (the Living Room's page edge).
+    out property <length> inset: 3.6 * Tokens.rem;
+    // From a row's name to its apps, and from one row's apps to the next row's name.
+    out property <length> name-gap: Tokens.space-m;
+    out property <length> row-gap: (Tokens.large-text ? 1.4 : 2.4) * Tokens.rem;
+    // Every tile is this size (taller only when large text needs it): three
+    // take about two thirds of the screen.
+    out property <length> tile-width: 19.6 * Tokens.rem;
+    out property <length> tile-height: 12 * Tokens.rem;
+    out property <length> tile-gap: 1.3 * Tokens.rem;
+    // The app names: title-sized, in the 450 weight (between regular and
+    // medium; the bundled weights are 450 and 650).
+    out property <length> label-size: Tokens.font-size-title;
+    out property <int> label-weight: Tokens.font-weight-regular;
+    // Room above a tile's picture, so a picture and a one-line name sit in
+    // the middle of the tile; every picture in a row is at the same height
+    // (a two-line name reaches further down).
+    out property <length> lead: max(0, (tile-height - 2 * LivingRoomTokens.tile-pad - LivingRoomTokens.icon-size - Tokens.space-s - label-size * Tokens.line-height) / 2);
+    // Room above and below a row's clip for the grown tile and its shadow.
+    out property <length> spill: 3 * Tokens.rem;
+    // No apps at all: the line beside the "Add an app" tile.
+    out property <length> empty-max-width: 40 * Tokens.rem;
+}

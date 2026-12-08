@@ -57,7 +57,7 @@ export global LivingRoomState {
 
 // One line of text in a CSS line box (line-height times the font size), the
 // glyphs centred in it as a browser does.
-component LineText inherits Text {
+export component LineText inherits Text {
     in property <float> line-height: Tokens.line-height;
     height: self.font-size * root.line-height;
     vertical-alignment: center;
@@ -112,7 +112,7 @@ component BoxedLabel {
 }
 
 // A status chip or the Settings button: a pill with an icon and a label.
-component ChipFace inherits Rectangle {
+export component ChipFace inherits Rectangle {
     in property <image> icon;
     in property <string> text;
     // No connection or no internet: the chip takes the warning colour (the
@@ -375,7 +375,7 @@ component BigClock inherits HorizontalLayout {
 
 // One widget in one slot, at the slot's size (`large`), from the left or,
 // in the right-hand slots, from the right (`right`).
-component Widget inherits HorizontalLayout {
+export component Widget inherits HorizontalLayout {
     in property <string> widget;
     in property <bool> large;
     in property <bool> right;
@@ -428,6 +428,12 @@ component Widget inherits HorizontalLayout {
 // opaque base with a static light edge.
 component Tile inherits Focusable {
     in property <TileData> data;
+    // What another shell may change (Living Room, one row); the defaults are the Living Room's.
+    in property <length> label-size: Tokens.font-size-label;
+    in property <int> label-weight: Tokens.font-weight-strong;
+    in property <length> rest-height: LivingRoomTokens.tile-height;
+    // Room above the picture, on top of the padding.
+    in property <length> lead: 0;
     property <bool> active: self.has-focus;
     property <PartStyle> css: PackStyle.tile;
     property <PartStyle> cssf: PackStyle.tile-focus;
@@ -442,7 +448,7 @@ component Tile inherits Focusable {
     property <bool> symbol: data.kind == 1;
     property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : add && !active ? Tokens.color-text-muted : monogram || add ? Tokens.color-text : data.fg;
     // The height the tile asks of its row (its unfocused size).
-    out property <length> base-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
+    out property <length> base-height: max(root.rest-height, inner.preferred-height);
     label: data.running ? data.name + ", still open" : data.name;
     radius: face-radius;
 
@@ -499,6 +505,7 @@ component Tile inherits Focusable {
 
             inner := VerticalLayout {
                 padding: pad;
+                padding-top: pad + root.lead;
                 spacing: css.set-gap ? css.gap * Tokens.rem : Tokens.space-s;
                 alignment: start;
                 HorizontalLayout {
@@ -546,8 +553,8 @@ component Tile inherits Focusable {
                     // The tile says the whole name (its label).
                     full-text-elsewhere: true;
                     font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
-                    font-size: css.font-size > 0 ? max(Tokens.font-size-floor, css.font-size * Tokens.rem * Tokens.text-scale) : Tokens.font-size-label;
-                    font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;
+                    font-size: css.font-size > 0 ? max(Tokens.font-size-floor, css.font-size * Tokens.rem * Tokens.text-scale) : root.label-size;
+                    font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : root.label-weight;
                     color: fg;
                 }
             }
@@ -595,9 +602,13 @@ component Tile inherits Focusable {
 // renderer, the one the Wyse uses, ignores transform-scale, so the growth is
 // made by moving the tile's corners outwards: only x and y are animated, and
 // the size follows them. The ring grows with the tile, as in React.
-component TileSlot {
+export component TileSlot {
     in property <TileData> data;
     in property <string> fid;
+    in property <length> label-size: Tokens.font-size-label;
+    in property <int> label-weight: Tokens.font-weight-strong;
+    in property <length> rest-height: LivingRoomTokens.tile-height;
+    in property <length> lead: 0;
     property <length> grow-x: self.width * (Tokens.focus-scale - 1) / 2;
     property <length> grow-y: self.height * (Tokens.focus-scale - 1) / 2;
     min-height: tile.base-height;
@@ -606,6 +617,10 @@ component TileSlot {
     tile := Tile {
         fid: root.fid;
         data: root.data;
+        label-size: root.label-size;
+        label-weight: root.label-weight;
+        rest-height: root.rest-height;
+        lead: root.lead;
         x: self.has-focus ? -root.grow-x : 0;
         y: self.has-focus ? -root.grow-y : 0;
         width: root.width - 2 * self.x;

@@ -183,6 +183,35 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     random-input tests list it; `tests/lavender.rs` drives it with the remote at 1x, Lite, 1.5x and 2x.
   - Needs device test: on the Wyse with the family's remote, at 1.5x and 2x from across the room, the
     row glide and photo on the software renderer.
+- **Living Room, one row (8 December 2026, Part A of the owner's brief: the look; `src/screens/one_row/`, `ui/screens/one-row/`):**
+  - A selectable home screen (shell id `one-row`; a longer id made its theme code too long), not the
+    default (Living Room stays the default and looks as before).
+    Picked in Themes (a miniature: the Living Room's with the first row's apps and no panel) and in
+    the setup wizard's Look step. Its own "Row names" setting, as on the Living Room.
+  - From the owner's images 15 and 16: the Living Room's clock, date, weather card with its credit,
+    network chip, Settings and navy wallpaper; the family's rows with each row's name above its apps
+    and no panel or outline; apps only (no Settings tile, no "Add an app" tile, no "Make it yours"
+    row). Tiles are all one size (19.6 x 12 rem), names title-sized in the 450 weight, the gold ring,
+    the app's icon or the Living Room's monogram. Three apps leave the wallpaper free on the right; a
+    longer row runs off the screen and slides only as far as the focused app needs. Right at the end
+    of a row and Left at its start stay put; Up reaches the header and Settings. No apps at all: one
+    "Add an app" tile and a line of help, so something always has the focus.
+  - Back on the home screen after Settings, the app library or an app, the focus returns to the
+    last app it was on if it is still there, else the first app; Home always goes to the first app.
+    For this a home screen may now name the item to return to (`Screen::return_focus`, used by
+    `close` and after an app), and `Screen::arrow` returning the item itself keeps the focus.
+  - The Living Room's tile takes four properties with its own values as defaults (name size and
+    weight, resting height, room above the picture); its header pieces are exported for reuse.
+  - Adding an app from this shell: there is no "Add an app" tile once there are apps, and Settings
+    has no direct "Add an app" either (only "Run setup again" ends in the app library). Part B (not
+    started) adds Menu options and a Settings route.
+  - Tests: the contract and worst-case tests cover it through the registry; `shell_shots`, emoji,
+    widget settings and random-input tests list it; `tests/one_row.rs` drives it with the remote at
+    1x, Lite, 1.5x and 2x (apps only, one size, the end of the row, Settings, the focus coming back
+    after Settings and after the app went, Home, a long row in view, no apps) and draws pictures
+    (`-- --ignored`, to `shots/slint/one-row/`).
+  - Needs device test: on the Wyse with the family's remote and controller, at 1.5x and 2x from
+    across the room; the row slide on the software renderer; the 450-weight names from the sofa.
 - **Buttons your way (7 December 2026; screen `buttons`, `launcher/slint/README.md`):** Settings,
   "Buttons" remaps any remote, keyboard or controller button to a Tenfoot action, per device (the
   remote/keyboard, one controller, or every controller): choose an action, press the button. A button

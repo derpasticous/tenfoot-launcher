@@ -25,6 +25,7 @@ import { ReactorScreen } from "screens/reactor/screen.slint";
 import { MeadowScreen } from "screens/meadow/screen.slint";
 import { MarqueeScreen } from "screens/marquee/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
+import { OneRowScreen } from "screens/one-row/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -46,6 +47,7 @@ export { ReactorTokens } from "screens/reactor/screen.slint";
 export { MeadowTokens } from "screens/meadow/screen.slint";
 export { MarqueeTokens } from "screens/marquee/screen.slint";
 export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
+export { OneRowState, OneRowTokens } from "screens/one-row/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -133,6 +135,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "lavender": LavenderScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "one-row": OneRowScreen {
             width: parent.width;
             height: parent.height;
         }

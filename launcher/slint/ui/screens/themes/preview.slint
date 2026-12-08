@@ -13,7 +13,7 @@ import { ThemesTokens } from "tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
-    // A shell id: "living-room", "big-clear", "reactor", "meadow", "marquee" or "lavender".
+    // A shell id: "living-room", "big-clear", "reactor", "meadow", "marquee", "lavender" or "one-row".
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
     name: string,
@@ -158,6 +158,8 @@ component MiniLivingRoom inherits Rectangle {
     in property <PreviewLook> look;
     in property <length> r;
     in property <[RowData]> rows;
+    // Living Room, one row: the first row's apps only, with no panel around them.
+    in property <bool> one-row;
     in property <float> user-scale: Tokens.user-text-scale;
     property <float> ts: look.text-scale * user-scale;
     property <bool> large: ts >= 1.25;
@@ -385,12 +387,13 @@ component MiniLivingRoom inherits Rectangle {
         width: parent.width - 2 * inset;
         height: self.preferred-height;
         spacing: (large ? 1.2 : 2.4) * r;
-        for row in [root.rows[0], root.rows[1]]: Rectangle {
+        for row[k] in [root.rows[0], root.rows[1]]: Rectangle {
+            visible: !root.one-row || k == 0;
             height: dock.preferred-height;
             border-radius: look.radius-dock * r;
-            border-width: hairline;
+            border-width: root.one-row ? 0 : hairline;
             border-color: ThemesTokens.pv-hairline;
-            background: look.surface;
+            background: root.one-row ? transparent : look.surface;
             clip: true;
             dock := VerticalLayout {
                 padding-top: 1.3 * r;
@@ -413,7 +416,8 @@ component MiniLivingRoom inherits Rectangle {
                     for t[i] in row.tiles: MiniTile {
                         width: root.tile-w;
                         height: (root.large ? 15 : 11) * root.r;
-                        visible: i < 4;
+                        // One row shows apps only (kind 1: the launcher's own tiles).
+                        visible: i < 4 && !(root.one-row && t.kind == 1);
                         look: root.look;
                         data: t;
                         r: root.r;
@@ -1044,6 +1048,15 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
+    if look.shell == "one-row": MiniLivingRoom {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+        one-row: true;
+    }
     if look.shell == "lavender": MiniLavender {
         width: parent.width;
         height: parent.height;
@@ -1052,7 +1065,7 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee" && look.shell != "lavender": MiniFallback {
+    if look.shell != "living-room" && look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee" && look.shell != "lavender" && look.shell != "one-row": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

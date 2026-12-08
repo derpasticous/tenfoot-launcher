@@ -16,6 +16,7 @@ pub mod living_room;
 pub mod lock;
 pub mod menu_shell;
 pub mod network;
+pub mod one_row;
 #[cfg(feature = "shell-packs")]
 pub mod pack;
 pub mod settings;
@@ -52,6 +53,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "meadow", home: true, views: &[""], make: menu_shell::meadow },
     ScreenDef { id: "marquee", home: true, views: &[""], make: menu_shell::marquee },
     ScreenDef { id: "lavender", home: true, views: &[""], make: lavender::make },
+    ScreenDef { id: "one-row", home: true, views: &[""], make: one_row::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
@@ -333,7 +335,8 @@ pub trait Screen {
 
     /// An arrow from the focused item `from`: the screen may name where it
     /// goes (the setup wizard keeps Down inside its scrolling body before the
-    /// footer). `None`, the default: the core's walk decides.
+    /// footer). `from` itself: the focus stays (the end of a row). `None`,
+    /// the default: the core's walk decides.
     fn arrow(&mut self, _ctx: &mut Ctx, _from: &str, _action: Action) -> Option<String> {
         None
     }
@@ -365,6 +368,14 @@ pub trait Screen {
 
     /// Every message from the daemon, whether or not the screen is on top.
     fn message(&mut self, _ctx: &mut Ctx, _message: &DaemonMessage) {}
+
+    /// A home screen back on top, after a screen above it closed or after an
+    /// app: the item to focus instead of the first one, if it is still on
+    /// screen. `None` (the default): the first item. Home itself always goes
+    /// to the first item (the shell contract).
+    fn return_focus(&mut self, _ctx: &mut Ctx) -> Option<String> {
+        None
+    }
 
     /// The skin changed (a home screen applies its shell tokens here).
     fn skin_changed(&mut self, _ctx: &mut Ctx, _look: &Look) {}
