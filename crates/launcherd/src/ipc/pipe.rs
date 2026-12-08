@@ -115,7 +115,7 @@ fn ask_run_loop(incoming: &Sender<Incoming>, request: CtlRequest) -> CtlResponse
 }
 
 fn failure(message: String) -> CtlResponse {
-    CtlResponse { ok: false, message: Some(message), status: None }
+    CtlResponse { ok: false, message: Some(message), status: None, update: None }
 }
 
 fn log(line: &str) {
@@ -486,7 +486,12 @@ mod tests {
             while let Ok(Incoming::Ctl { request, reply }) = rx.recv_timeout(Duration::from_secs(5)) {
                 answered += 1;
                 let ok = matches!(request, CtlRequest::Status);
-                let _ = reply.send(CtlResponse { ok, message: (!ok).then(|| format!("{request:?}")), status: None });
+                let _ = reply.send(CtlResponse {
+                    ok,
+                    message: (!ok).then(|| format!("{request:?}")),
+                    status: None,
+                    update: None,
+                });
             }
             answered
         })

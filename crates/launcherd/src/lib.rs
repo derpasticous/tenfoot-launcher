@@ -17,6 +17,7 @@ pub mod session;
 pub mod setup;
 pub mod state;
 pub mod supervisor;
+pub mod update;
 pub mod usb;
 pub mod voice;
 pub mod watchdog;

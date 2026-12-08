@@ -35,6 +35,9 @@ pub enum Incoming {
     /// Voice to text: listening ended, words recognized, the model download
     /// (added on slint-rebuild; `crate::voice`).
     Voice(crate::voice::VoiceEvent),
+    /// The updater's check job: download progress and the result (added on
+    /// slint-rebuild; `crate::update`).
+    Update(crate::update::UpdateEvent),
 }
 
 /// What a background job hands back to the run loop.

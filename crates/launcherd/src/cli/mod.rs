@@ -9,6 +9,7 @@
 //! | `session.rs` | `autolaunch …`, `shell on/off/status/check` | autolaunch-and-shell agent |
 //! | `daemon.rs` | `status`, `inject`, `launch`, `weather set`, `doctor` | app-shell agent |
 //! | `network.rs` | `network status`, `wifi scan` (read only) | network agent (slint-rebuild) |
+//! | `update.rs` | `update status/check/install/rollback/auto/verify` | updater (slint-rebuild, Wave 4) |
 //!
 //! Every group exposes `HELP` and `run(args) -> Result<(), String>`; an error
 //! is printed in plain words and the exit code is 1.
@@ -19,6 +20,7 @@ mod icons;
 mod network;
 mod session;
 mod theme;
+mod update;
 
 type Run = fn(&[String]) -> Result<(), String>;
 
@@ -36,6 +38,7 @@ const GROUPS: &[(&str, Run, &str)] = &[
     ("doctor", daemon::run_doctor, daemon::DOCTOR_HELP),
     ("network", network::run_network, network::NETWORK_HELP),
     ("wifi", network::run_wifi, network::WIFI_HELP),
+    ("update", update::run, update::HELP),
 ];
 
 pub fn usage() -> String {
