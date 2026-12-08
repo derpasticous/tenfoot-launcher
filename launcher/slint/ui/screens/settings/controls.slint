@@ -6,13 +6,14 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Focus, Focusable } from "../../core/focus.slint";
-import { Label } from "../../core/widgets.slint";
+import { Label, TopEdge } from "../../core/widgets.slint";
 import { SectionHeader } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 
 // A button with a label and an optional hint under it (React SettingsButton).
 // `wide` fills the column; otherwise it is at least 40 % of the column wide.
-// `primary` takes the accent colour; `quiet` the plain surface.
+// `primary` marks the main action but looks like the others (visual
+// redesign §3.3: no accent buttons); `quiet` takes the plain surface.
 export component SettingsButton inherits Focusable {
     in property <string> text;
     in property <string> hint;
@@ -21,13 +22,13 @@ export component SettingsButton inherits Focusable {
     in property <bool> primary;
     in property <bool> quiet;
     label: hint == "" ? text : text + ". " + hint;
-    radius: Tokens.radius-card;
+    radius: Tokens.radius-control;
     property <length> pad-x: SettingsTokens.pad-x;
     property <length> least: narrow ? 0 : SettingsTokens.column * SettingsTokens.button-share;
     max-width: wide ? 2 * SettingsTokens.column : max(least, max(title.preferred-width, probe.preferred-width) + 2 * pad-x);
     Rectangle {
-        border-radius: Tokens.radius-card;
-        background: root.primary ? Tokens.color-accent : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
+        border-radius: Tokens.radius-control;
+        background: root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
         VerticalLayout {
             padding-left: root.pad-x;
             padding-right: root.pad-x;
@@ -39,14 +40,21 @@ export component SettingsButton inherits Focusable {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
             }
 
             if root.hint != "": Label {
                 text: root.hint;
                 font-size: Tokens.font-size-body;
-                color: root.primary ? Tokens.color-on-accent : Tokens.color-text-muted;
+                color: Tokens.color-text-muted;
             }
+        }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
         }
     }
 

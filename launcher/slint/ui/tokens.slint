@@ -2,7 +2,9 @@
 // durations of its own (CLAUDE.md rule 4; scripts/check_tokens.py). Lead-only.
 //
 // The values mirror launcher/ui/src/theme/tokens.css (the test
-// `skin::tests::tokens_match_css` keeps them equal). The live skin
+// `skin::tests::tokens_match_css` keeps them equal), except what the visual
+// redesign changed in the Slint build only (type roles, skin defaults, the
+// system palette and the state colours). The live skin
 // (src/skin.rs) overwrites the colour roles, fonts, radii, motion and text
 // scale at run time; the device settings (`display`) set Lite mode, reduced
 // motion and the owner's text size.
@@ -25,18 +27,64 @@ export global Tokens {
     // One rem: the window width / 96 (set by the core, app.slint).
     in-out property <length> rem: 20px;
 
-    // ----- Skin colour roles (contracts §2; overwritten by the active skin) -----
-    in property <color> color-background: #171b38;
-    in property <color> color-surface: #080c1c8c;
-    in property <color> color-surface-strong: #0d1226;
-    in property <color> color-text: #ffffff;
-    in property <color> color-text-muted: #d6dcf0;
-    in property <color> color-accent: #e9b872;
-    in property <color> color-on-accent: #1a1206;
-    in property <color> color-focus: #ffd23f;
-    in property <color> color-focus-inner: #0d1226;
-    in property <color> color-scrim: #00000080;
-    in property <color> color-warning: #ffb4a8;
+    // ----- Skin colour roles (contracts §2; src/skin.rs writes the active skin) -----
+    in property <color> skin-color-background: #0a0e1c;
+    in property <color> skin-color-surface: #121a30cc;
+    in property <color> skin-color-surface-strong: #16203a;
+    in property <color> skin-color-text: #ffffff;
+    in property <color> skin-color-text-muted: #aab5d1;
+    in property <color> skin-color-accent: #e9b872;
+    in property <color> skin-color-on-accent: #1a1206;
+    in property <color> skin-color-focus: #ffd23f;
+    in property <color> skin-color-focus-inner: #0d1226;
+    in property <color> skin-color-scrim: #000000b3;
+    in property <color> skin-color-warning: #ffb4a8;
+    in property <color> skin-color-selected: #d9dde3;
+    in property <color> skin-color-on-selected: #14171c;
+
+    // ----- The system palette (visual redesign D1) -----
+    // Settings, Buttons, Network, Icons, Add an app, Themes, Setup, the code
+    // screen and the voice overlay draw in this fixed Neutral palette whatever
+    // the skin (crates/core theme/system.rs; src/skin.rs writes the same
+    // values). `system-color-accent` is the skin's accent where it keeps 3:1
+    // on these colours, else the Neutral text: it is only ever the ring.
+    in property <color> system-color-background: #101318;
+    in property <color> system-color-surface: #171b22;
+    in property <color> system-color-surface-strong: #1d222b;
+    in property <color> system-color-text: #f2f4f8;
+    in property <color> system-color-text-muted: #aab3c0;
+    in property <color> system-color-accent: #f5c064;
+    in property <color> system-color-on-accent: #241a05;
+    in property <color> system-color-focus: #ffd23f;
+    in property <color> system-color-focus-inner: #101318;
+    in property <color> system-color-scrim: #000000b3;
+    in property <color> system-color-warning: #ffb4a8;
+    in property <color> system-color-selected: #d9dde3;
+    in property <color> system-color-on-selected: #14171c;
+    // A system screen is on top (src/app.rs): every role below reads the
+    // system palette. False on the home shells, which keep their skin.
+    in property <bool> system: false;
+
+    // ----- The colour roles screens use -----
+    // State contract (redesign §3.3): the accent is the focus ring only;
+    // `selected` / `on-selected` mark what is chosen; `warning` is errors only;
+    // `hairline` (the text colour, faint) is structure, never a state.
+    out property <color> color-background: system ? system-color-background : skin-color-background;
+    out property <color> color-surface: system ? system-color-surface : skin-color-surface;
+    out property <color> color-surface-strong: system ? system-color-surface-strong : skin-color-surface-strong;
+    out property <color> color-text: system ? system-color-text : skin-color-text;
+    out property <color> color-text-muted: system ? system-color-text-muted : skin-color-text-muted;
+    out property <color> color-accent: system ? system-color-accent : skin-color-accent;
+    out property <color> color-on-accent: system ? system-color-on-accent : skin-color-on-accent;
+    out property <color> color-focus: system ? system-color-focus : skin-color-focus;
+    out property <color> color-focus-inner: system ? system-color-focus-inner : skin-color-focus-inner;
+    out property <color> color-scrim: system ? system-color-scrim : skin-color-scrim;
+    out property <color> color-warning: system ? system-color-warning : skin-color-warning;
+    out property <color> color-selected: system ? system-color-selected : skin-color-selected;
+    out property <color> color-on-selected: system ? system-color-on-selected : skin-color-on-selected;
+    // Elevation (redesign §3.2): an elevated surface's top edge, light from above.
+    out property <float> hairline-alpha: 0.14;
+    out property <color> color-hairline: color-text.with-alpha(hairline-alpha);
     // The scrim role split for the shells' scrims: its colour and its strength
     // relative to the default #00000080 (1 = the shell's own scrims).
     in property <color> scrim-color: #000000;
@@ -55,18 +103,31 @@ export global Tokens {
     out property <float> text-scale: skin-text-scale * user-text-scale;
     // Large text (1.25x and up) switches shells to their compact layouts.
     out property <bool> large-text: text-scale >= 1.25;
-    // The readable floor (CLAUDE.md rule 8): the smallest text at the usual
-    // size. Text sizes below 1x shrink headings and titles but never take any
-    // text under it (owner, 7 December 2026: 0.75x for a monitor at a desk).
-    out property <length> font-size-floor: 1.2 * rem;
-    out property <length> font-size-small: max(font-size-floor, 1.2 * rem * text-scale);
-    out property <length> font-size-body: max(font-size-floor, 1.5 * rem * text-scale);
-    out property <length> font-size-label: max(font-size-floor, 1.7 * rem * text-scale);
-    out property <length> font-size-title: max(font-size-floor, 2.2 * rem * text-scale);
-    out property <length> font-size-display: max(font-size-floor, 3.2 * rem * text-scale);
-    out property <length> font-size-clock: max(font-size-floor, 7.4 * rem * text-scale);
+    // Six type roles (visual redesign §3.1), each with one job:
+    //   micro    credits, step counters, counts            Atkinson 450, muted
+    //   body     hints, descriptions, status lines         Atkinson 450
+    //   label    interactive labels: rows, buttons, chips  Atkinson 650
+    //   title    section headers, questions, shell nav     Lexend 650
+    //   display  screen titles, focused-item captions      Lexend 650
+    //   clock    the shell clock only: fixed, never scales Lexend 500
+    // The readable floors (CLAUDE.md rule 8) hold after scaling (skin x
+    // owner; 0.75x is for a monitor at a desk): no text under 0.75 rem, no
+    // interactive label (nor anything larger) under 1 rem.
+    out property <length> font-size-floor: 0.75 * rem;
+    out property <length> font-size-label-floor: 1 * rem;
+    out property <length> font-size-micro: max(font-size-floor, 0.9 * rem * text-scale);
+    out property <length> font-size-body: max(font-size-floor, 1.15 * rem * text-scale);
+    out property <length> font-size-label: max(font-size-label-floor, 1.35 * rem * text-scale);
+    out property <length> font-size-title: max(font-size-label-floor, 1.8 * rem * text-scale);
+    out property <length> font-size-display: max(font-size-label-floor, 2.6 * rem * text-scale);
+    out property <length> font-size-clock: 7.4 * rem;
+    out property <int> font-weight-clock: 500;
+    // The shell-pack API (draft 1) calls the micro size `font-size-small`.
+    out property <length> font-size-small: font-size-micro;
 
-    // ----- Space -----
+    // ----- Space (redesign §3.2: one job each) -----
+    // xs inside a chip; s between a label and its hint; m a row's padding
+    // top and bottom; l between rows; xl between sections; xxl page margins.
     out property <length> space-xs: 0.4 * rem;
     out property <length> space-s: 0.8 * rem;
     out property <length> space-m: 1.2 * rem;
@@ -75,12 +136,19 @@ export global Tokens {
     out property <length> space-xxl: 4 * rem;
 
     // ----- Shape (the skin's radii are in rem) -----
+    // A skin's radii are part of its identity (redesign §3.2): `tile` is the
+    // control radius (tiles, chips, buttons, fields), `card` the card's,
+    // `dock` the panel's. The system screens use the Neutral radii.
     in property <float> skin-radius-tile: 1.2;
-    in property <float> skin-radius-card: 1.4;
-    in property <float> skin-radius-dock: 1.8;
-    out property <length> radius-tile: skin-radius-tile * rem;
-    out property <length> radius-card: skin-radius-card * rem;
-    out property <length> radius-dock: skin-radius-dock * rem;
+    in property <float> skin-radius-card: 1.3;
+    in property <float> skin-radius-dock: 1.6;
+    out property <float> system-radius-control: 0.6;
+    out property <float> system-radius-card: 0.8;
+    out property <float> system-radius-panel: 1;
+    out property <length> radius-tile: (system ? system-radius-control : skin-radius-tile) * rem;
+    out property <length> radius-control: radius-tile;
+    out property <length> radius-card: (system ? system-radius-card : skin-radius-card) * rem;
+    out property <length> radius-dock: (system ? system-radius-panel : skin-radius-dock) * rem;
     out property <length> hairline: max(1px, 0.05 * rem);
     // Rounding room for the clipped-text check (core/widgets.slint).
     out property <length> clip-tolerance: 1px;
@@ -97,13 +165,16 @@ export global Tokens {
     // unfocused pixels over at least a 2 px perimeter (tests/contract.rs).
     in property <FocusStyle> focus-style: FocusStyle.accent;
     // The accent ring's colour: the skin's accent, or the text colour where
-    // the accent is under 3:1 on the background (src/skin.rs).
-    in property <color> color-focus-soft: #e9b872;
+    // the accent is under 3:1 on the background or a surface (src/skin.rs).
+    // On a system screen, the system palette's accent (the same rule there).
+    in property <color> skin-focus-soft: #e9b872;
+    out property <color> color-focus-soft: system ? system-color-accent : skin-focus-soft;
     out property <length> focus-soft-width: max(3px, 0.15 * rem);
     out property <length> focus-soft-gap: 0.2 * rem;
     out property <length> focus-lift-width: max(3px, 0.15 * rem);
     out property <float> focus-lift-brighten: 0.12;
-    out property <length> focus-accent-width: max(4px, 0.2 * rem);
+    // Redesign §3.3: the ring strong enough to read at 3 m (was max(4px, 0.2rem)).
+    out property <length> focus-accent-width: max(6px, 0.3 * rem);
     out property <length> focus-accent-gap: 0.15 * rem;
     // What the core draws for the chosen style: an inner line against the
     // item (width 0 = none), then the ring `focus-gap` away from the item.
@@ -120,7 +191,7 @@ export global Tokens {
     in property <bool> reduce-motion: false;
     in property <duration> skin-motion-focus: 150ms;
     in property <duration> skin-motion-screen: 200ms;
-    in property <float> skin-focus-scale: 1.06;
+    in property <float> skin-focus-scale: 1.05;
     in property <bool> skin-shadows: true;
     out property <duration> motion-none: 0ms;
     out property <duration> motion-focus: reduce-motion ? motion-none : skin-motion-focus;
@@ -128,6 +199,14 @@ export global Tokens {
     out property <float> focus-scale: min(1.06, skin-focus-scale);
     // Lite mode drops the focus shadow picture (plan §4.8).
     out property <float> shadow-opacity-focused: skin-shadows && !lite ? 1 : 0;
+
+    // ----- States (redesign §3.3) -----
+    // Unfocused steps back: app tiles and brand art at this opacity, so the
+    // focused item is the only thing at full brightness.
+    out property <float> unfocused-opacity: 0.85;
+    // The check mark on a chosen chip (a drawn path, ui/core/controls.slint).
+    out property <length> check-size: 0.6 * font-size-label;
+    out property <length> check-stroke: max(2px, 0.12 * font-size-label);
 
     // ----- Wallpaper (the skin's picture, src/skin.rs) -----
     in property <image> wallpaper;

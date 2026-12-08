@@ -278,7 +278,7 @@ fn strip(mut value: Value) -> Value {
 /// The skin's field names and the short names a code uses for them. Every
 /// field of `SkinV1` but `version` and `shell` (which a patch may not change);
 /// the names inside `shellTokens` are the shell's own and stay as they are.
-const SHORT_NAMES: [(&str, &str); 32] = [
+const SHORT_NAMES: [(&str, &str); 34] = [
     ("name", "n"),
     ("colors", "c"),
     ("fonts", "f"),
@@ -299,6 +299,8 @@ const SHORT_NAMES: [(&str, &str); 32] = [
     ("focusInner", "fi"),
     ("scrim", "sc"),
     ("warning", "wa"),
+    ("selected", "se"),
+    ("onSelected", "os"),
     ("body", "b"),
     ("display", "d"),
     ("tile", "ti"),
@@ -484,7 +486,7 @@ mod tests {
     fn typing_is_forgiving() {
         let mut l = look("meadow");
         l.skin.name = "Grandma's blue".into();
-        l.skin.colors.accent = HexColor::parse("#a8d8ff").unwrap();
+        l.skin.colors.accent = HexColor::parse("#1d4f9e").unwrap();
         let code = encode_look(&l).unwrap();
         let read = |text: &str| read_code(text).map(|r| r.look);
         assert_eq!(read(&code.to_lowercase()), Ok(l.clone()));
@@ -606,7 +608,7 @@ mod tests {
         let ids: Vec<String> = shells().into_iter().map(|s| s.id).collect();
         (
             proptest::sample::select(ids),
-            proptest::collection::vec(proptest::option::of(colour()), 11),
+            proptest::collection::vec(proptest::option::of(colour()), 13),
             proptest::sample::select(vec![1.0, 1.25, 1.5, 1.75, 2.0]),
             0.0..=4.0f64,
             "[A-Za-z0-9' ]{1,30}",
@@ -629,6 +631,8 @@ mod tests {
                     &mut roles.focus_inner,
                     &mut roles.scrim,
                     &mut roles.warning,
+                    &mut roles.selected,
+                    &mut roles.on_selected,
                 ];
                 for (slot, c) in slots.into_iter().zip(colours) {
                     if let Some(c) = c {

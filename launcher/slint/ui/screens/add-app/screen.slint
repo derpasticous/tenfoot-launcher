@@ -68,9 +68,9 @@ component Pill inherits Rectangle {
     in property <string> text;
     in property <bool> strong;
     border-radius: Tokens.radius-dock;
-    border-width: AddAppTokens.pill-border;
-    border-color: strong ? Tokens.color-accent : Tokens.color-text-muted;
-    background: strong ? Tokens.color-accent : transparent;
+    border-width: strong ? 0 : AddAppTokens.pill-border;
+    border-color: Tokens.color-hairline;
+    background: strong ? Tokens.color-selected : transparent;
     HorizontalLayout {
         padding-left: AddAppTokens.pill-pad-x;
         padding-right: AddAppTokens.pill-pad-x;
@@ -81,7 +81,7 @@ component Pill inherits Rectangle {
             wrap: no-wrap;
             font-size: Tokens.font-size-label;
             font-weight: Tokens.font-weight-strong;
-            color: root.strong ? Tokens.color-on-accent : Tokens.color-text;
+            color: root.strong ? Tokens.color-on-selected : Tokens.color-text-muted;
             horizontal-alignment: center;
         }
     }

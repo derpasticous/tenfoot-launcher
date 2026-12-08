@@ -322,6 +322,9 @@ impl App {
     /// notice: its `init` (which runs each time it is created) sets
     /// `Nav.notice-in-screen` again if it draws notices itself.
     fn show_screen(&self, id: &str) {
+        // The system screens draw in the fixed Neutral palette, the home
+        // shells in their skin (visual redesign D1).
+        self.ui.global::<Tokens>().set_system(screens::find(id).is_none_or(|d| !d.home));
         let nav = self.ui.global::<Nav>();
         if nav.get_screen() != id {
             nav.set_notice_in_screen(false);

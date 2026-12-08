@@ -61,6 +61,10 @@ export component AppPlate inherits Rectangle {
     in property <length> radius;
     // The picture alone, without its colour (a backdrop's faint art).
     in property <bool> bare;
+    // Its item has the focus: only then at full strength (visual redesign
+    // §3.3, unfocused art steps back).
+    in property <bool> lit: true;
+    opacity: root.lit ? 1 : Tokens.unfocused-opacity;
     width: root.size;
     height: root.size;
     border-radius: root.radius;
@@ -114,7 +118,7 @@ export component StillOpen inherits HorizontalLayout {
     LineText {
         text: "Still open";
         font-family: Tokens.font-body;
-        font-size: Tokens.font-size-small;
+        font-size: Tokens.font-size-micro;
         font-weight: Tokens.font-weight-strong;
         color: root.ink;
         accessible-role: none;
@@ -167,7 +171,7 @@ export component ChipFace inherits Rectangle {
             wrap: no-wrap;
             vertical-alignment: center;
             font-family: Tokens.font-body;
-            font-size: Tokens.font-size-small;
+            font-size: Tokens.font-size-micro;
             font-weight: Tokens.font-weight-strong;
             color: root.fg;
         }
@@ -264,7 +268,7 @@ export component ShellWidget inherits VerticalLayout {
         Label {
             text: MenuShellState.credit;
             horizontal-alignment: root.align;
-            font-size: Tokens.font-size-small;
+            font-size: Tokens.font-size-micro;
             color: root.ink.muted;
         }
     }

@@ -61,6 +61,46 @@ fn menu_shells() {
     }
 }
 
+/// Meadow is the one light skin: its ring is dark green (3.8:1 on its sky,
+/// 7:1 on its light surfaces) and must never sit on the dark blue chrome.
+/// Every item, on the menu and in a fly-out, in the accent focus style: the
+/// ring's colour against the pixels it covers, at least 3:1 (the median, so
+/// the anti-aliased corners do not count) and nearly so everywhere.
+#[test]
+fn meadow_ring_sits_on_surfaces() {
+    common::init();
+    let app = common::app();
+    common::set_focus_style(&app, tenfoot_ui::FocusStyle::Accent);
+    let mut failures = Vec::new();
+    for text in [1.0, 2.0] {
+        home(&app, "meadow", text, false);
+        let mut ids: Vec<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
+        // The first row's apps (its fly-out shows while its entry is focused).
+        act(&app, Action::Right);
+        ids.extend(app.borrow().items().into_iter().map(|i| i.id).filter(|id| id.starts_with("tile-")));
+        ids.sort();
+        ids.dedup();
+        for id in ids {
+            home(&app, "meadow", text, false);
+            if id.starts_with("tile-") {
+                act(&app, Action::Right);
+            }
+            if !common::focus(&app, &id) {
+                continue;
+            }
+            let Some(m) = common::appearance::measure(&app, &id) else { continue };
+            println!("meadow {text}x {id}: ring {:.2}:1 median, {:.2}:1 least", m.ring_median, m.ring_min);
+            if m.ring_median < 3.0 || m.ring_min < 2.0 {
+                failures.push(format!(
+                    "{text}x {id}: the ring is {:.2}:1 (median), {:.2}:1 (least) on what it covers",
+                    m.ring_median, m.ring_min
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "Meadow's ring leaves its surfaces:\n{}", failures.join("\n"));
+}
+
 fn rows_show_their_apps(app: &AppRc, shell: &str) {
     home(app, shell, 1.0, false);
     let first_row = format!("{shell}-row-0");

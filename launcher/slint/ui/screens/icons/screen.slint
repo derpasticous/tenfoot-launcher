@@ -132,7 +132,8 @@ component GridChoice inherits Focusable {
     Rectangle {
         border-radius: Tokens.radius-card;
         border-width: IconsTokens.choice-border;
-        border-color: root.pressed ? Tokens.color-accent : transparent;
+        // Chosen: an edge in the chosen colour (never the accent: that is the ring).
+        border-color: root.pressed ? Tokens.color-selected : transparent;
         background: Tokens.color-surface-strong;
         VerticalLayout {
             padding: IconsTokens.choice-pad;
@@ -168,9 +169,8 @@ component Action inherits Focusable {
     Rectangle {
         min-height: IconsTokens.action-min-height;
         border-radius: Tokens.radius-card;
-        border-width: IconsTokens.choice-border;
-        border-color: root.pressed ? Tokens.color-accent : transparent;
-        background: root.main ? Tokens.color-accent : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
+        // Chosen: the chosen fill; the main action looks like the others.
+        background: root.pressed ? Tokens.color-selected : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
         HorizontalLayout {
             padding-left: SettingsTokens.pad-x;
             padding-right: SettingsTokens.pad-x;
@@ -180,7 +180,7 @@ component Action inherits Focusable {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.main ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.pressed ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
                 vertical-alignment: center;
             }
         }

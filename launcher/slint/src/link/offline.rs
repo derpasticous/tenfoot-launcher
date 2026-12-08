@@ -109,7 +109,7 @@ pub const SAMPLE_CODES_FOLDER: &str = r"%APPDATA%\tv-launcher\theme-codes";
 pub fn sample_code_files() -> Vec<(String, String)> {
     let mut meadow = theme::safe_skin("meadow");
     meadow.name = "Grandma's meadow".into();
-    meadow.colors.accent = launcher_core::skin::HexColor::parse("#ffcf6e").expect("a colour");
+    meadow.colors.accent = launcher_core::skin::HexColor::parse("#5b2a86").expect("a colour");
     let options = BTreeMap::from([("hills".to_string(), "off".to_string())]);
     let look = |skin, options| SharedLook { skin, options, pack_hint: None };
     let good = share::encode_look(&look(meadow, options)).unwrap_or_default();

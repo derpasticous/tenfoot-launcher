@@ -113,21 +113,23 @@ export component TypingBar inherits Rectangle {
 
 component Key inherits Focusable {
     in property <KeyData> key;
-    property <bool> filled: key.primary || key.on;
+    // A key that is on (Shift, Caps) wears the chosen grammar; Done looks
+    // like every other key (no accent: the ring is the affordance).
+    property <bool> filled: key.on;
     fid: key.id;
     label: key.name;
     checkable: key.toggle;
     checked: key.on;
-    radius: Tokens.radius-card;
+    radius: Tokens.radius-control;
     Rectangle {
-        border-radius: Tokens.radius-card;
-        background: root.filled ? Tokens.color-accent : Tokens.color-surface-strong;
+        border-radius: Tokens.radius-control;
+        background: root.filled ? Tokens.color-selected : Tokens.color-surface-strong;
         Label {
             text: root.key.label;
             wrap: no-wrap;
             font-size: root.key.word ? Tokens.font-size-label : Tokens.font-size-title;
             font-weight: Tokens.font-weight-strong;
-            color: root.filled ? Tokens.color-on-accent : Tokens.color-text;
+            color: root.filled ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
         }

@@ -9,6 +9,7 @@
 //! - [`css`]: the safety rules for a pack's style sheet.
 //! - [`accent`]: the accent colour picked from a wallpaper.
 //! - [`shells`]: the built-in shells and [`safe_skin`].
+//! - [`system`]: the system screens' fixed Neutral palette (visual redesign D1).
 //!
 //! This file holds what the daemon and `launcherctl` share: which skin is
 //! active, and changing it. Loading the active skin never fails: anything
@@ -21,6 +22,7 @@ pub mod css;
 pub mod pack;
 pub mod share;
 pub mod shells;
+pub mod system;
 
 use std::path::{Path, PathBuf};
 

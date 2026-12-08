@@ -204,6 +204,8 @@ fn emergency_skin() -> SkinV1 {
             focus_inner: c("#0d1226"),
             scrim: c("#00000080"),
             warning: c("#ffb4a8"),
+            selected: c("#d9dde3"),
+            on_selected: c("#14171c"),
         },
         fonts: Fonts { body: "Inter".into(), display: "Outfit".into() },
         text_scale: 1.0,

@@ -141,6 +141,12 @@ The rows the settings-like screens (Settings, Themes, the setup wizard) share. E
 `Focusable`: no FocusScope, no key handler, no ring of its own; growable text is a `Label`; sizes
 come from `Tokens` through `ControlTokens`.
 
+The state contract (visual redesign §3.3): the accent colour is the core's focus ring and nothing
+else. What is chosen uses `Tokens.color-selected` / `color-on-selected` with a drawn `CheckMark`
+(`core/widgets.slint`); unfocused labels use `color-text-muted`; unfocused app art sits at
+`Tokens.unfocused-opacity`; elevated surfaces end with a `TopEdge`. The system screens read the
+Neutral palette (`Tokens.system`, set by the core for every non-home screen); the home shells their skin.
+
 - `SectionHeader`: a group's title.
 - `ToggleRow { text, hint, on }`: "On" or "Off" in words, checkable for screen readers.
 - `ChoiceRow { text, hint, fid-prefix, choices: [ChoiceData], value, stack, columns }`: one of a few options

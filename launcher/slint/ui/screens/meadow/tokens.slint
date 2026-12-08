@@ -28,6 +28,10 @@ export global MeadowTokens {
     out property <color> bubble-on-top: #5cc046;
     out property <color> bubble-on-bottom: #2a7a1e;
     out property <length> bubble-pad: 1.6 * Tokens.rem;
+    // The light tray under each control on the bar: Meadow's ring is dark
+    // (a light skin), so it must sit on a light surface, never on the blue
+    // (visual redesign §3.4; tests/menu_shells.rs). Room for the ring and its gap.
+    out property <length> tray-pad: Tokens.focus-accent-gap + Tokens.focus-accent-width + Tokens.hairline;
 
     // The start panel.
     out property <length> panel-width: 32 * Tokens.rem * grow;

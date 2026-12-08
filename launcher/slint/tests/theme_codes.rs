@@ -89,11 +89,12 @@ fn settings_apply_at_once_and_each_look_keeps_its_own(app: &AppRc) {
     assert_eq!(get(app, |s| s.get_options_status()), "Saved. Row names: Hidden.");
     assert!(!app.borrow().ui().global::<LivingRoomState>().get_row_names(), "the home screen hides them at once");
 
-    // A colour of the Living Room's own, saved.
+    // A colour of the Living Room's own, saved (the skin's: the Themes screen
+    // itself draws in the Neutral system palette).
     choose(app, "themes-role-background");
     choose(app, "themes-swatch-3");
     choose(app, "themes-save");
-    let saved = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_color_background();
+    let saved = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background();
 
     // Away to Reactor: its own colours, its own setting.
     choose(app, "themes-shell-reactor");
@@ -102,12 +103,12 @@ fn settings_apply_at_once_and_each_look_keeps_its_own(app: &AppRc) {
     assert!(common::focus(app, "themes-opt-glow-on"));
     choose(app, "themes-opt-glow-off");
     assert!(!app.borrow().ui().global::<MenuShellState>().get_reactor_glow());
-    assert_ne!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_color_background(), saved);
+    assert_ne!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background(), saved);
 
     // And back: the Living Room's colour and setting come back.
     choose(app, "themes-shell-living-room");
     assert_eq!(app.borrow().home_screen(), "living-room");
-    assert_eq!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_color_background(), saved);
+    assert_eq!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background(), saved);
     assert!(!app.borrow().ui().global::<LivingRoomState>().get_row_names());
     let rows = get(app, |s| s.get_options());
     assert_eq!(rows.row_data(0).map(|r| r.value.to_string()).as_deref(), Some("hide"));
@@ -163,7 +164,7 @@ fn files_bring_looks_or_say_why_not(app: &AppRc) {
     let (text, bg) = {
         let a = app.borrow();
         let tokens = a.ui().global::<tenfoot_ui::Tokens>();
-        (tokens.get_color_text(), tokens.get_color_background())
+        (tokens.get_skin_color_text(), tokens.get_skin_color_background())
     };
     assert!(common::appearance::contrast(rgb(text), rgb(bg)) >= 7.0, "the text is readable");
 
@@ -181,7 +182,7 @@ fn rgb(c: slint::Color) -> [u8; 3] {
 
 fn typed_codes_are_checked(app: &AppRc) {
     themes(app, "share", 1.0);
-    let before = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_color_background();
+    let before = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background();
     get(app, |s| s.set_pasted("TVL2-ABCDE-FGHJK-MNPQR".into()));
     choose(app, "themes-import");
     assert!(get(app, |s| s.get_share_warning()));
@@ -194,7 +195,7 @@ fn typed_codes_are_checked(app: &AppRc) {
         "{}",
         get(app, |s| s.get_share_status())
     );
-    assert_eq!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_color_background(), before, "never applied");
+    assert_eq!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background(), before, "never applied");
 
     // A good one, typed in lower case without dashes.
     let mut skin = launcher_core::theme::safe_skin("big-clear");

@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use launcher_core::skin::{HexColor, SkinV1, WallpaperRef};
+use launcher_core::theme::system::{accent_ring, system_palette};
 use launcher_core::theme::{safe_skin, share, validate_skin};
 use slint::{Color, ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
@@ -102,27 +103,11 @@ fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Res
     Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
 }
 
-/// The focus ring needs this contrast with what lies around it (WCAG 2.2
-/// Focus Appearance).
-pub const FOCUS_CONTRAST: f64 = 3.0;
-
 /// The accent focus style's colour: the skin's accent where it keeps 3:1
-/// against the background and the surface laid over it (what lies around a
+/// against the background and both surfaces laid over it (what lies around a
 /// focused item), otherwise the text colour (at least 7:1 by the skin rules).
 pub fn focus_soft(skin: &SkinV1) -> HexColor {
-    let c = &skin.colors;
-    let over = blend(&c.surface, &c.background);
-    let fits = |bg: &HexColor| c.accent.contrast(bg) >= FOCUS_CONTRAST;
-    if fits(&c.background) && fits(&over) { c.accent.clone() } else { c.text.clone() }
-}
-
-/// A colour with alpha laid over an opaque one.
-fn blend(top: &HexColor, under: &HexColor) -> HexColor {
-    let a = f64::from(color(top).alpha()) / 255.0;
-    let ((r1, g1, b1), (r2, g2, b2)) = (top.rgb(), under.rgb());
-    let mix = |x: u8, y: u8| (f64::from(x) * a + f64::from(y) * (1.0 - a)).round() as u8;
-    let hex = format!("#{:02x}{:02x}{:02x}", mix(r1, r2), mix(g1, g2), mix(b1, b2));
-    HexColor::parse(&hex).unwrap_or_else(|| under.clone())
+    accent_ring(&skin.colors.accent, &skin.colors)
 }
 
 /// How the core marks the focused item: `--focus-style a|b|c|bold`.
@@ -164,18 +149,36 @@ pub fn apply(ui: &AppWindow, look: &Look, assets: Option<&Path>) -> Vec<String> 
     let t = ui.global::<Tokens>();
     let mut notes: Vec<String> = skin.contrast_warnings();
     let c = &skin.colors;
-    t.set_color_background(color(&c.background));
-    t.set_color_surface(color(&c.surface));
-    t.set_color_surface_strong(color(&c.surface_strong));
-    t.set_color_text(color(&c.text));
-    t.set_color_text_muted(color(&c.text_muted));
-    t.set_color_accent(color(&c.accent));
-    t.set_color_on_accent(color(&c.on_accent));
-    t.set_color_focus(color(&c.focus));
-    t.set_color_focus_inner(color(&c.focus_inner));
-    t.set_color_focus_soft(color(&focus_soft(skin)));
-    t.set_color_scrim(color(&c.scrim));
-    t.set_color_warning(color(&c.warning));
+    t.set_skin_color_background(color(&c.background));
+    t.set_skin_color_surface(color(&c.surface));
+    t.set_skin_color_surface_strong(color(&c.surface_strong));
+    t.set_skin_color_text(color(&c.text));
+    t.set_skin_color_text_muted(color(&c.text_muted));
+    t.set_skin_color_accent(color(&c.accent));
+    t.set_skin_color_on_accent(color(&c.on_accent));
+    t.set_skin_color_focus(color(&c.focus));
+    t.set_skin_color_focus_inner(color(&c.focus_inner));
+    t.set_skin_focus_soft(color(&focus_soft(skin)));
+    t.set_skin_color_scrim(color(&c.scrim));
+    t.set_skin_color_warning(color(&c.warning));
+    t.set_skin_color_selected(color(&c.selected));
+    t.set_skin_color_on_selected(color(&c.on_selected));
+    // The system screens: the fixed Neutral palette with the skin's accent as
+    // their ring where it keeps 3:1 there (visual redesign D1).
+    let n = system_palette(&c.accent);
+    t.set_system_color_background(color(&n.background));
+    t.set_system_color_surface(color(&n.surface));
+    t.set_system_color_surface_strong(color(&n.surface_strong));
+    t.set_system_color_text(color(&n.text));
+    t.set_system_color_text_muted(color(&n.text_muted));
+    t.set_system_color_accent(color(&n.accent));
+    t.set_system_color_on_accent(color(&n.on_accent));
+    t.set_system_color_focus(color(&n.focus));
+    t.set_system_color_focus_inner(color(&n.focus_inner));
+    t.set_system_color_scrim(color(&n.scrim));
+    t.set_system_color_warning(color(&n.warning));
+    t.set_system_color_selected(color(&n.selected));
+    t.set_system_color_on_selected(color(&n.on_selected));
     // The shells' scrims take the skin's scrim colour; the default (#00000080)
     // gives exactly the shells' own black scrims.
     let scrim = color(&c.scrim);
@@ -317,6 +320,9 @@ mod tests {
         css.parse::<f64>().ok().map(|_| css.to_string())
     }
 
+    /// Tokens the visual redesign changed in the Slint build only.
+    const REDESIGNED: [&str; 3] = ["font-size-", "skin-radius-", "skin-focus-scale"];
+
     /// ui/tokens.slint keeps the values of launcher/ui/src/theme/tokens.css.
     #[test]
     fn tokens_match_css() {
@@ -343,6 +349,12 @@ mod tests {
             if have.contains('?') {
                 continue;
             }
+            // The visual redesign (docs/handoff/visual-redesign-prompt.md) is
+            // the Slint build's own: its type roles, the skin defaults and the
+            // focus scale no longer follow the retired React build.
+            if REDESIGNED.iter().any(|r| key.starts_with(r)) {
+                continue;
+            }
             // The floors (`max(...)`: the ring's least width, the readable text floor) are Slint's own.
             let have = have
                 .trim_start_matches("max(4px, ")
@@ -359,7 +371,7 @@ mod tests {
         for must in ["color-background", "color-focus", "font-size-body", "space-m", "focus-ring-width"] {
             assert!(props.contains_key(must), "ui/tokens.slint has no {must}");
         }
-        assert!(checked >= 30, "only {checked} tokens compared");
+        assert!(checked >= 20, "only {checked} tokens compared");
     }
 
     #[test]
@@ -370,6 +382,40 @@ mod tests {
         assert_eq!(focus_soft(&skin), skin.colors.text);
         assert_eq!(parse_focus_style("a"), Some(FocusStyle::Soft));
         assert_eq!(parse_focus_style("x"), None);
+    }
+
+    /// The system palette in ui/tokens.slint is the core's Neutral palette
+    /// (src/skin.rs writes it too; the defaults show before the first skin).
+    #[test]
+    fn system_palette_matches_the_core() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let slint = std::fs::read_to_string(root.join("ui/tokens.slint")).expect("ui/tokens.slint");
+        let props = slint_props(&slint);
+        let n = launcher_core::theme::system::system_colors();
+        for ((role, _), want) in launcher_core::skin::ColorRoles::ROLES.iter().zip([
+            &n.background,
+            &n.surface,
+            &n.surface_strong,
+            &n.text,
+            &n.text_muted,
+            &n.accent,
+            &n.on_accent,
+            &n.focus,
+            &n.focus_inner,
+            &n.scrim,
+            &n.warning,
+            &n.selected,
+            &n.on_selected,
+        ]) {
+            let mut name = String::from("system-color-");
+            for ch in role.chars() {
+                if ch.is_ascii_uppercase() {
+                    name.push('-');
+                }
+                name.push(ch.to_ascii_lowercase());
+            }
+            assert_eq!(props.get(&name).map(String::as_str), Some(want.as_str()), "{name}");
+        }
     }
 
     #[test]

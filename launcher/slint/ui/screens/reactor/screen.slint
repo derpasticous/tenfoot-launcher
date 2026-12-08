@@ -75,7 +75,7 @@ component Blade inherits Focusable {
 
                 if root.detail != "": Label {
                     text: root.detail;
-                    font-size: Tokens.font-size-small;
+                    font-size: Tokens.font-size-micro;
                     color: on ? ReactorTokens.blade-on-text : ReactorTokens.muted;
                 }
             }
@@ -169,6 +169,7 @@ component AppTile inherits Focusable {
                     data: root.data;
                     size: ReactorTokens.plate-size;
                     radius: ReactorTokens.plate-radius;
+                    lit: root.has-focus;
                 }
             }
 
@@ -350,7 +351,7 @@ export component ReactorScreen inherits Rectangle {
 
             if !Tokens.large-text: Label {
                 text: MenuShellState.menu-index == root.count ? "Press OK to open." : MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
-                font-size: Tokens.font-size-small;
+                font-size: Tokens.font-size-micro;
                 color: ReactorTokens.muted;
             }
         }

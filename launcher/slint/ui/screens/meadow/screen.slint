@@ -59,6 +59,7 @@ component GroupEntry inherits Focusable {
                 data: root.row-data.tiles[0];
                 size: MeadowTokens.plate-size;
                 radius: MeadowTokens.plate-radius;
+                lit: root.has-focus;
             }
 
             VerticalLayout {
@@ -72,7 +73,7 @@ component GroupEntry inherits Focusable {
 
                 Label {
                     text: root.row-data.tiles.length == 1 ? "1 app" : root.row-data.tiles.length + " apps";
-                    font-size: Tokens.font-size-small;
+                    font-size: Tokens.font-size-micro;
                     color: root.on ? MeadowTokens.entry-on-text : MeadowTokens.ink-muted;
                 }
             }
@@ -126,6 +127,7 @@ component FlyItem inherits Focusable {
                 data: root.data;
                 size: MeadowTokens.plate-size;
                 radius: MeadowTokens.plate-radius;
+                lit: root.has-focus;
             }
 
             VerticalLayout {
@@ -150,6 +152,19 @@ component FlyItem inherits Focusable {
 // A glossy blue bar (the panel's header and footer, the bottom bar).
 component BlueGloss inherits Rectangle {
     background: @linear-gradient(180deg, MeadowTokens.bar-top 0%, MeadowTokens.bar-mid 10%, MeadowTokens.bar-low 55%, MeadowTokens.bar-bottom 100%);
+}
+
+// A light tray on the blue bar under a control, so the dark ring has a
+// light surface around it.
+component Tray inherits Rectangle {
+    // The control's own corner radius: the tray's follows the ring's.
+    in property <length> inner-radius: Tokens.radius-tile;
+    border-radius: root.inner-radius + MeadowTokens.tray-pad;
+    background: Tokens.color-surface;
+    HorizontalLayout {
+        padding: MeadowTokens.tray-pad;
+        @children
+    }
 }
 
 export component MeadowScreen inherits Rectangle {
@@ -291,7 +306,7 @@ export component MeadowScreen inherits Rectangle {
                     padding-bottom: Tokens.space-s;
                     Label {
                         text: MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
-                        font-size: Tokens.font-size-small;
+                        font-size: Tokens.font-size-micro;
                         color: MeadowTokens.on-blue;
                     }
                 }
@@ -381,37 +396,44 @@ export component MeadowScreen inherits Rectangle {
             padding-top: Tokens.space-xs;
             padding-bottom: Tokens.space-xs;
             spacing: Tokens.space-m;
-            bubble := Focusable {
-                fid: "meadow-settings";
-                label: "Settings";
-                radius: self.height / 2;
-                Rectangle {
-                    border-radius: self.height / 2;
-                    border-width: MeadowTokens.panel-edge-width;
-                    border-color: MeadowTokens.bubble-edge;
-                    background: bubble.has-focus ? @linear-gradient(180deg, MeadowTokens.bubble-on-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-on-bottom 100%) : @linear-gradient(180deg, MeadowTokens.bubble-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-bottom 100%);
-                    HorizontalLayout {
-                        padding-left: MeadowTokens.bubble-pad;
-                        padding-right: MeadowTokens.bubble-pad;
-                        padding-top: Tokens.space-xs;
-                        padding-bottom: Tokens.space-xs;
-                        spacing: Tokens.space-s;
-                        Image {
-                            width: Tokens.font-size-label;
-                            height: self.width;
-                            y: (parent.height - self.height) / 2;
-                            source: HomeData.gear-icon;
-                            colorize: MeadowTokens.on-blue;
-                        }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Tray {
+                    inner-radius: bubble.height / 2;
+                    bubble := Focusable {
+                        fid: "meadow-settings";
+                        label: "Settings";
+                        radius: self.height / 2;
+                        Rectangle {
+                            border-radius: self.height / 2;
+                            border-width: MeadowTokens.panel-edge-width;
+                            border-color: MeadowTokens.bubble-edge;
+                            background: bubble.has-focus ? @linear-gradient(180deg, MeadowTokens.bubble-on-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-on-bottom 100%) : @linear-gradient(180deg, MeadowTokens.bubble-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-bottom 100%);
+                            HorizontalLayout {
+                                padding-left: MeadowTokens.bubble-pad;
+                                padding-right: MeadowTokens.bubble-pad;
+                                padding-top: Tokens.space-xs;
+                                padding-bottom: Tokens.space-xs;
+                                spacing: Tokens.space-s;
+                                Image {
+                                    width: Tokens.font-size-label;
+                                    height: self.width;
+                                    y: (parent.height - self.height) / 2;
+                                    source: HomeData.gear-icon;
+                                    colorize: MeadowTokens.on-blue;
+                                }
 
-                        Label {
-                            text: "Settings";
-                            wrap: no-wrap;
-                            vertical-alignment: center;
-                            font-family: Tokens.font-display;
-                            font-size: Tokens.font-size-label;
-                            font-weight: Tokens.font-weight-strong;
-                            color: MeadowTokens.on-blue;
+                                Label {
+                                    text: "Settings";
+                                    wrap: no-wrap;
+                                    vertical-alignment: center;
+                                    font-family: Tokens.font-display;
+                                    font-size: Tokens.font-size-label;
+                                    font-weight: Tokens.font-weight-strong;
+                                    color: MeadowTokens.on-blue;
+                                }
+                            }
                         }
                     }
                 }
@@ -436,11 +458,13 @@ export component MeadowScreen inherits Rectangle {
                 }
                 if MenuShellState.slot-chips != "": VerticalLayout {
                     alignment: center;
-                    ShellWidget {
-                        widget: MenuShellState.slot-chips;
-                        right: true;
-                        ink: root.blue-ink;
-                        network-fid: "meadow-network";
+                    Tray {
+                        ShellWidget {
+                            widget: MenuShellState.slot-chips;
+                            right: true;
+                            ink: root.blue-ink;
+                            network-fid: "meadow-network";
+                        }
                     }
                 }
             }

@@ -5,7 +5,7 @@
 use launcher_core::skin::{ColorRoles, HexColor, SkinV1};
 
 /// Every colour role, in the order of `ColorRoles::ROLES`, in plain words.
-pub const ROLE_NAMES: [(&str, &str); 11] = [
+pub const ROLE_NAMES: [(&str, &str); 13] = [
     ("background", "Background"),
     ("surface", "Panels over the picture"),
     ("surfaceStrong", "Solid panels"),
@@ -17,6 +17,8 @@ pub const ROLE_NAMES: [(&str, &str); 11] = [
     ("focusInner", "Focus inner ring"),
     ("scrim", "Shade over the picture"),
     ("warning", "Warnings"),
+    ("selected", "Chosen"),
+    ("onSelected", "Text on chosen"),
 ];
 
 /// The role at `index` of `ROLE_NAMES`.
@@ -32,7 +34,9 @@ pub fn role(colors: &ColorRoles, index: usize) -> &HexColor {
         7 => &colors.focus,
         8 => &colors.focus_inner,
         9 => &colors.scrim,
-        _ => &colors.warning,
+        10 => &colors.warning,
+        11 => &colors.selected,
+        _ => &colors.on_selected,
     }
 }
 
@@ -48,16 +52,19 @@ pub fn role_mut(colors: &mut ColorRoles, index: usize) -> &mut HexColor {
         7 => &mut colors.focus,
         8 => &mut colors.focus_inner,
         9 => &mut colors.scrim,
-        _ => &mut colors.warning,
+        10 => &mut colors.warning,
+        11 => &mut colors.selected,
+        _ => &mut colors.on_selected,
     }
 }
 
 /// The pairs `SkinV1::contrast_warnings` checks, with the same limits, in plain words.
-fn pairs(c: &ColorRoles) -> [(&HexColor, &HexColor, f64, &'static str); 4] {
+fn pairs(c: &ColorRoles) -> [(&HexColor, &HexColor, f64, &'static str); 5] {
     [
         (&c.text, &c.background, 7.0, "Text on the background"),
         (&c.text_muted, &c.background, 4.5, "Quiet text on the background"),
         (&c.on_accent, &c.accent, 4.5, "Text on the highlight colour"),
+        (&c.on_selected, &c.selected, 7.0, "Text on the chosen colour"),
         (&c.focus, &c.focus_inner, 3.0, "The focus outline against its inner ring"),
     ]
 }

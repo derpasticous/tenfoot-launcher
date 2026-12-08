@@ -5,7 +5,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { ControlTokens, TextRow } from "../../core/controls.slint";
-import { Label } from "../../core/widgets.slint";
+import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
 
@@ -28,11 +28,13 @@ export component StepHeading inherits VerticalLayout {
     }
 }
 
-// A short status line (setup-status).
+// A short status line (setup-status): body size; a problem in the warning
+// colour (the accent is the focus ring only).
 export component StatusLine inherits Label {
     in property <int> tone;
-    font-size: Tokens.font-size-label;
-    color: root.tone == 1 ? Tokens.color-accent : root.tone == 2 ? Tokens.color-warning : Tokens.color-text;
+    font-size: Tokens.font-size-body;
+    font-weight: root.tone == 1 ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+    color: root.tone == 2 ? Tokens.color-warning : Tokens.color-text;
 }
 
 export component StatusLines inherits VerticalLayout {
@@ -44,7 +46,8 @@ export component StatusLines inherits VerticalLayout {
     }
 }
 
-// A button with words (setup-button). `primary` takes the accent colour.
+// A button with words (setup-button). `primary` marks the main action but
+// looks like the others (visual redesign §3.3); `pressed` is chosen.
 export component SetupButton inherits Focusable {
     in property <string> text;
     in property <bool> primary;
@@ -56,27 +59,38 @@ export component SetupButton inherits Focusable {
     label: root.text;
     checkable: root.pressed;
     checked: root.pressed;
-    radius: Tokens.radius-card;
+    radius: Tokens.radius-control;
     Rectangle {
         min-width: root.min-w;
         min-height: root.min-h;
-        border-radius: Tokens.radius-card;
-        border-width: SetupTokens.border;
-        border-color: root.primary || root.pressed ? Tokens.color-accent : Tokens.color-text-muted;
-        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
+        border-radius: Tokens.radius-control;
+        background: root.pressed ? Tokens.color-selected : Tokens.color-surface-strong;
         HorizontalLayout {
             padding-left: root.centered ? SetupTokens.button-pad-y : SetupTokens.button-pad-x;
             padding-right: self.padding-left;
             padding-top: SetupTokens.button-pad-y;
             padding-bottom: SetupTokens.button-pad-y;
+            spacing: Tokens.space-s;
+            alignment: root.centered ? center : start;
+            if root.pressed: VerticalLayout {
+                alignment: center;
+                CheckMark { }
+            }
             Label {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.disabled ? Tokens.color-text-muted : root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.pressed ? Tokens.color-on-selected : root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
                 horizontal-alignment: root.centered ? center : left;
                 vertical-alignment: center;
             }
+        }
+
+        if !root.pressed: TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
         }
     }
 }
@@ -126,8 +140,6 @@ export component ChoiceCard inherits Focusable {
     Rectangle {
         min-height: SetupTokens.button-min-height;
         border-radius: Tokens.radius-card;
-        border-width: SetupTokens.border;
-        border-color: root.choice.pressed ? Tokens.color-accent : Tokens.color-text-muted;
         background: Tokens.color-surface-strong;
         VerticalLayout {
             padding-left: SetupTokens.button-pad-x;
@@ -143,6 +155,7 @@ export component ChoiceCard inherits Focusable {
                 text: root.choice.name;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
             }
 
             if root.choice.detail != "": Label {
@@ -155,12 +168,44 @@ export component ChoiceCard inherits Focusable {
                 font-size: Tokens.font-size-body;
                 color: Tokens.color-warning;
             }
-            if root.choice.mark != "": Label {
+            // Chosen: a chip in the chosen grammar (fill, check, words);
+            // otherwise the mark in quiet words.
+            if root.choice.mark != "" && root.choice.pressed: HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    border-radius: Tokens.radius-control;
+                    background: Tokens.color-selected;
+                    HorizontalLayout {
+                        padding-left: Tokens.space-s;
+                        padding-right: Tokens.space-s;
+                        padding-top: Tokens.space-xs;
+                        padding-bottom: Tokens.space-xs;
+                        spacing: Tokens.space-xs;
+                        VerticalLayout {
+                            alignment: center;
+                            CheckMark { }
+                        }
+                        Label {
+                            text: root.choice.mark;
+                            wrap: no-wrap;
+                            font-size: Tokens.font-size-body;
+                            font-weight: Tokens.font-weight-strong;
+                            color: Tokens.color-on-selected;
+                        }
+                    }
+                }
+            }
+            if root.choice.mark != "" && !root.choice.pressed: Label {
                 text: root.choice.mark;
                 font-size: Tokens.font-size-body;
-                font-weight: Tokens.font-weight-strong;
-                color: root.choice.pressed ? Tokens.color-accent : Tokens.color-text-muted;
+                color: Tokens.color-text-muted;
             }
+        }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
         }
     }
 }
