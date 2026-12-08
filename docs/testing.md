@@ -30,6 +30,7 @@ Times are this laptop's, debug build, one suite at a time.
 | Screenshots | `launcher/slint/tests/shots.rs` | every view × full/Lite × 1×/1.5× into `shots/slint/` | `cargo test -p tenfoot-ui --test shots -- --ignored` | ignored |
 | End to end | `scripts/e2e-local.ps1` | the real release `launcherd`, `launcherctl` and `tenfoot.exe` on this PC in laptop-test mode: home, launch → app, Home → home with the app closed, tenfoot.exe killed → restarted, the app killed → home | `powershell -File scripts\e2e-local.ps1` | 5 min with the build, 10 s without (`-NoBuild`) |
 | Worst-case data | `launcher/slint/tests/worst_case.rs` | every view and home shell with every awkward name at once (40 characters, Arabic, Japanese, Chinese, Thai, Hindi, Vietnamese with combining marks, joined emoji), no apps and 200 apps: the contract's focus, reach, Home and clipped-text checks at 1× and 2×, full and Lite; no network; no daemon (every view keeps its focus, OK is not left on "Opening …"); the daemon crashing mid-launch. Results to a file. Its fast part, `awkward_names_fit` (the clipped-text check with every awkward name on every view, 1× and 2×, full and Lite), runs in the normal run | `cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture` | ignored (`awkward_names_fit`: ~40 s) |
+| Every script draws | `launcher/slint/tests/scripts.rs` | every letter of a name in 14 scripts (Chinese simplified and traditional, Japanese, Korean, Thai, Arabic, Hebrew, Devanagari, Bengali, Tamil, Cyrillic, Greek, Vietnamese, Armenian) drawn alone with the software renderer in both skin fonts at 18 and 64 px differs from the missing glyph; a missing font is named for the `MISSING:` line. `fallback_cost` (ignored) writes the setup time and memory to a file | `cargo test -p tenfoot-ui --test scripts` | ~25 s |
 | Real window | `scripts/real-window.ps1` | the real release `launcherd` (laptop-test mode) and `tenfoot.exe` start a test app (`launcher/slint/examples/test_app.rs`) from a tile with `launcherctl inject`; Home through the daemon; read-only Win32 and UI Automation queries check that Tenfoot is in front with the focus on home's first item (an app that ends by itself: on its own tile). The window reports its state through `TENFOOT_TEST_STATE`. Results to a file | `powershell -File scripts
 eal-window.ps1 [-NoBuild]` | ~1 min without the build |
 | Accessibility tree | `scripts/a11y-tree.ps1` | read-only UI Automation over every view (`tenfoot --sample --tour`): every focusable item has a name, the focused item is reported (when Tenfoot is in front). A first pass before Narrator and NVDA. Results to a file | `powershell -File scripts11y-tree.ps1 [-NoBuild]` | ~4 min without the build |
@@ -144,9 +145,12 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
   `shots/worst-case/living-room-awkward-2x-long-word.png`). Steps: an app named
   "爱奇艺国际版高清电视剧电影综艺动漫纪录片少儿频道全集合", any home shell. Expected: every character drawn
   (or a fallback glyph). Actual: about half the characters (爱, 艺, 际, 电视剧 …) leave gaps and the
-  monogram is empty; the layout counts them, so no check fails. Likely glyphs missing from the fonts
-  the renderer has (the bundled fonts in the test backend). Not fixed; needs a look at font fallback
-  and a device test on Tiny10, which may have fewer fonts still.
+  monogram is empty; the layout counts them, so no check fails. **Fixed (8 December):** for Han
+  without a language Windows picks a Japanese font (Yu Gothic UI), which lacks the simplified
+  characters; each script now falls back further, to fonts that ship with Windows
+  (`src/fonts.rs` `add_script_fallbacks`, details in `docs/STATUS.md`). Regression test
+  `tests/scripts.rs` `every_script_draws_real_letters` (14 scripts, both skin fonts, 18 and 64 px).
+  **Needs device test:** Tiny10 on the Wyse, which may have fewer fonts.
   The original finding, for the record:
   **Worst-case names are cut off on most screens** (`tests/worst_case.rs`, 8 December 2026; a
   design decision for the visual system, which Impeccable owns). The suite puts every awkward name

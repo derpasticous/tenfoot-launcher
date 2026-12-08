@@ -653,6 +653,30 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
   the crash mid-launch and every view without a daemon keep one focused item; the setup wizard's
   loading view now offers "Leave setup for now", so that known finding is gone and its test
   exemptions are removed (the random checks and `races.rs` now require an item there).
+- **Names in every script draw real letters (8 December; was "Some Chinese characters draw as
+  nothing").** Root cause: the skin's fonts are Latin only, so other letters come from the system
+  UI font or the one font Windows picks for the letter's script. Slint gives text no language, and
+  for Han without a language DirectWrite picks a Japanese font (Yu Gothic UI on this laptop), which
+  lacks simplified Chinese characters (爱 艺 际 电 视 剧 …): 13 of the worst-case Chinese name's 27
+  drew as gaps and its monogram was empty. **Fix** (`src/fonts.rs` `add_script_fallbacks`, list in
+  `platform::script_fonts`): each script keeps Windows' own pick first, then fonts that ship with
+  Windows, those installed only: Han → Microsoft YaHei, JhengHei, SimSun, then Yu Gothic, Meiryo,
+  MS Gothic, Malgun Gothic; kana → Yu Gothic …; Hangul → Malgun Gothic, Gulim; Thai → Leelawadee
+  UI …; Arabic, Hebrew, Cyrillic, Greek, Armenian, Georgian → Segoe UI …; Devanagari, Bengali, Tamil
+  → Nirmala UI …; Ethiopic → Ebrima. Each letter takes the first font that has it. Only family names
+  are looked up at start (0.5 ms here); a font file is read when a letter first needs it, so Latin
+  names load none. Nothing is bundled. Without any listed font for a language, `tenfoot.exe` prints
+  `MISSING: a font for <language> …  How to fix: …` and goes on. Regression test `tests/scripts.rs`
+  (normal run, ~25 s): every letter of a name in 14 scripts (simplified and traditional Chinese,
+  Japanese, Korean, Thai, Arabic, Hebrew, Devanagari, Bengali, Tamil, Cyrillic, Greek, Vietnamese,
+  Armenian) drawn alone in both skin fonts at 18 and 64 px with the software renderer must differ
+  from the missing glyph; before the fix 52 failed (the 13 Chinese letters × 4). Cost
+  (`scripts.rs fallback_cost`, headless, this laptop): setup 0.04 → 0.55 ms; working set after
+  drawing every script 19.9 → 20.3 MB, private 3.4 → 3.5 MB; Latin-only text unchanged (17.0 MB).
+  A Chinese name can mix two fonts on a system whose pick is Japanese (shared characters from Yu
+  Gothic UI, simplified ones from YaHei). **Needs device test:** Tiny10 on the Wyse may lack some
+  of these fonts: check `tenfoot.exe`'s console for `MISSING: a font for …`, and look at the
+  worst-case names (Icons, Living Room awkward rows) there for gaps.
 - **Needs device test:** the overnight soak, the real-window and accessibility-tree scripts on the
   Wyse with the desktop in use, and the focus-walk mutation run (on a build PC).
 

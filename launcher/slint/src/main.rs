@@ -234,6 +234,13 @@ fn run(
             "MISSING: the Segoe UI Symbol font (emoji in names show in colour and may be hard to read)  How to fix: install Windows' optional fonts, or rename rows and apps without emoji"
         );
     }
+    let scripts = tenfoot_ui::fonts::add_script_fallbacks();
+    if !scripts.is_empty() {
+        println!(
+            "MISSING: a font for {} (names in it show gaps or boxes)  How to fix: add the language's fonts (Windows Settings, Time & language, Language: add the language, or Optional features: its Supplemental Fonts), or rename those rows and apps",
+            scripts.join(", ")
+        );
+    }
     let windowed = std::env::var_os("TV_LAUNCHER_WINDOWED").is_some();
     match size {
         Some((w, h)) => ui.window().set_size(slint::PhysicalSize::new(w, h)),

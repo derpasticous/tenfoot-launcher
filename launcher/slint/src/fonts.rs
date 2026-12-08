@@ -1,4 +1,6 @@
-//! Emoji in names and titles are drawn in the text's colour.
+//! The system fonts behind the skin's (Latin-only) fonts: names in every
+//! script draw real letters (`add_script_fallbacks`), and emoji in names and
+//! titles are drawn in the text's colour (`prefer_monochrome_symbols`).
 //!
 //! Why: the software renderer draws a colour emoji (a `COLR` or bitmap glyph,
 //! Segoe UI Emoji on Windows) in the glyph's own colours whatever the text's
@@ -10,7 +12,9 @@
 //! Letters still come from the skin's fonts and the system UI font first.
 //! An emoji the symbol font lacks (newer ones) still draws in colour.
 
-use slint::fontique_012::fontique::GenericFamily;
+use slint::fontique_012::fontique::{FallbackKey, FamilyId, GenericFamily, Script};
+
+use crate::platform::ScriptFonts;
 
 /// Puts the platform's symbol font after the system UI font. Call it once the
 /// platform is set (after the first window is made); calling again changes
@@ -32,4 +36,52 @@ pub fn prefer_monochrome_symbols() -> bool {
     chain.extend(symbols.into_iter().filter(|s| !chain.contains(s)).collect::<Vec<_>>());
     collection.set_generic_families(GenericFamily::SystemUi, chain.into_iter());
     true
+}
+
+/// Gives each non-Latin script the platform's fonts for it
+/// (`platform::script_fonts`) after the one the system picks.
+///
+/// Why: the skin's fonts are Latin only, so every other letter comes from the
+/// system UI family or the font the system picks for the letter's script; a
+/// letter none of them has draws as the first font's missing glyph (a gap).
+/// The system's pick for Han, asked without a language (Slint gives none), can
+/// be a Japanese font, which lacks simplified Chinese characters such as 爱
+/// and 电: half of a Chinese name drew as gaps. Each letter now takes the
+/// first font in the list that has it.
+///
+/// Only names are looked up here: a font file is read when a letter first
+/// needs it, so Latin-only names load none of them. Call it once the platform
+/// is set; calling again changes nothing. Returns the languages none of whose
+/// listed fonts is installed (the `MISSING:` line in main.rs): their names
+/// may show gaps, unless the system's own pick has every letter.
+pub fn add_script_fallbacks() -> Vec<&'static str> {
+    add_fallbacks(crate::platform::script_fonts())
+}
+
+/// `add_script_fallbacks` with its own list (a test gives fonts no system has).
+pub fn add_fallbacks(entries: &[ScriptFonts]) -> Vec<&'static str> {
+    let mut collection = slint::fontique_012::shared_collection();
+    let mut missing = Vec::new();
+    for entry in entries {
+        let key = FallbackKey::new(Script::from_bytes(entry.script), None);
+        // The system's own pick first (setting the key replaces it), then
+        // what an earlier entry for the same script added.
+        let mut chain: Vec<FamilyId> = collection.fallback_families(key).collect();
+        let mut found = false;
+        for name in entry.families {
+            if let Some(id) = collection.family_id(name) {
+                found = true;
+                if !chain.contains(&id) {
+                    chain.push(id);
+                }
+            }
+        }
+        if !found && !missing.contains(&entry.name) {
+            missing.push(entry.name);
+        }
+        if collection.fallback_families(key).ne(chain.iter().copied()) {
+            collection.set_fallbacks(key, chain.into_iter());
+        }
+    }
+    missing
 }
