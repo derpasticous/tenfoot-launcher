@@ -167,6 +167,8 @@ component StageCard inherits Focusable {
                 Label {
                     text: root.data.name;
                     max-lines: 2;
+                    // The card says the whole name (its label).
+                    full-text-elsewhere: true;
                     vertical-alignment: center;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;

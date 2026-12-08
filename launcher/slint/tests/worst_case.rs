@@ -16,7 +16,15 @@
 //! and Lite. With the daemon gone the rules of the random tests apply
 //! (tests/random: one focus, Home, nothing stuck on "Opening ...").
 //!
-//! Ignored by default (about ten minutes); results go to a file:
+//! A name that does not fit (an app's name, a row title) may end in an
+//! ellipsis or break a word too long for any line only where the Label says
+//! so (`full-text-elsewhere`) and a focusable item says the whole text
+//! (ui/core/widgets.slint, tests/common/checks.rs).
+//!
+//! `awkward_names_fit` (about 40 s, in the normal run) is the clipped-text
+//! check with every awkward name on every view. `worst_case` is ignored by
+//! default (the focus walks and the 200 apps make it long); results go to a
+//! file:
 //!
 //!   cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture
 //!   TENFOOT_WORST_CASE_RESULTS=<file>   (default: tenfoot-worst-case.txt in the temp folder)
@@ -73,7 +81,7 @@ impl Report {
 }
 
 #[test]
-#[ignore = "about ten minutes; cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture"]
+#[ignore = "about half an hour in a debug build (200 apps: 23 min); cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture"]
 fn worst_case() {
     common::init();
     let path = std::env::var_os("TENFOOT_WORST_CASE_RESULTS")
@@ -96,6 +104,28 @@ fn worst_case() {
         "{} worst-case failures:\n  {}",
         report.failures.len(),
         report.failures.join("\n  ")
+    );
+}
+
+/// The fast part, in the normal test run: every awkward name and row title
+/// at once on every view and home shell, and no clipped text at 1x and 2x
+/// (full and Lite). The focus walks, the 200 apps and the daemon cases stay
+/// in `worst_case`.
+#[test]
+fn awkward_names_fit() {
+    common::init();
+    let rig = Rig::new(WORST_NAMES, Options::default());
+    let mut found = Vec::new();
+    for (screen, view) in common::views() {
+        for scale in CLIP_SCALES {
+            no_clipped_text(&rig.app, screen, view, scale, &mut found);
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "{} clipped-text failures with every awkward name:\n  {}",
+        found.len(),
+        found.join("\n  ")
     );
 }
 

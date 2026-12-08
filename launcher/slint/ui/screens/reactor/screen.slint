@@ -259,6 +259,8 @@ component AppTile inherits Focusable {
                 text: root.data.name;
                 horizontal-alignment: center;
                 max-lines: 2;
+                // The tile says the whole name (its label).
+                full-text-elsewhere: true;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
                 color: root.on ? Tokens.color-text : Tokens.color-text-muted;

@@ -165,6 +165,10 @@ component BigTile inherits Focusable {
             Label {
                 text: data.name;
                 horizontal-alignment: center;
+                max-lines: 2;
+                // The tile says the whole name (its label), and so does the
+                // readout under the row while it is focused.
+                full-text-elsewhere: true;
                 font-family: Tokens.font-body;
                 font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;

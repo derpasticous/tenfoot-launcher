@@ -75,6 +75,7 @@ component BoxedLabel {
     in property <TextHorizontalAlignment> horizontal-alignment: left;
     in property <TextWrap> wrap: word-wrap;
     in property <int> max-lines: 0;
+    in property <bool> full-text-elsewhere: false;
     in property <float> line-height: Tokens.line-height;
     property <length> one-line: max(Tokens.hairline, probe.preferred-height);
     property <float> lines: max(1, round(label.preferred-height / one-line));
@@ -96,6 +97,7 @@ component BoxedLabel {
         horizontal-alignment: root.horizontal-alignment;
         wrap: root.wrap;
         max-lines: root.max-lines;
+        full-text-elsewhere: root.full-text-elsewhere;
     }
 
     // One line of this font, never drawn.
@@ -541,6 +543,8 @@ component Tile inherits Focusable {
                     text: data.name;
                     horizontal-alignment: center;
                     max-lines: 2;
+                    // The tile says the whole name (its label).
+                    full-text-elsewhere: true;
                     font-family: css.font-family != "" ? css.font-family : Tokens.font-body;
                     font-size: css.font-size > 0 ? max(Tokens.font-size-floor, css.font-size * Tokens.rem * Tokens.text-scale) : Tokens.font-size-label;
                     font-weight: active && cssf.font-weight > 0 ? cssf.font-weight : css.font-weight > 0 ? css.font-weight : Tokens.font-weight-strong;

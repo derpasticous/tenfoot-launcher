@@ -35,6 +35,9 @@ export global Focus {
 export global Diagnostics {
     in property <bool> check-text: false;
     callback clipped(string);
+    // A name Label ended in an ellipsis or broke a long word on purpose
+    // (core/widgets.slint): the check looks for its full text elsewhere.
+    callback shortened(string);
 }
 
 // The core's focus mark around a parent of the given radius, in the style

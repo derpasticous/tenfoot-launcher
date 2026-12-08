@@ -7,6 +7,18 @@ import { Focus, Focusable, Diagnostics } from "focus.slint";
 // Text that knows whether it fits. Use it for every label inside a
 // Focusable: the contract test checks at 1.5x text that no Label is cut off
 // or shortened with an ellipsis.
+//
+// Names people type (an app's name, a row's title) can be longer than any
+// layout. Such a Label sets `full-text-elsewhere` and a `max-lines`: it keeps
+// to its lines and ends in an ellipsis, and a word wider than a whole line
+// breaks anywhere instead of being cut. That is deliberate shortening, not
+// clipping, only under two conditions the checks enforce:
+// - the full text is said by a focusable item on the screen (its accessible
+//   label; tests/common/checks.rs looks for it after `Diagnostics.shortened`);
+// - a word breaks only in a line at least `Tokens.word-break-min-ems` of its
+//   font size wide, so only a word too long for any tile breaks; a Label
+//   squeezed by its neighbours still reports `clipped`.
+// The text it draws must still fit its height (`clipped` otherwise).
 export component Label {
     in property <string> text;
     in property <length> font-size: Tokens.font-size-body;
@@ -18,6 +30,8 @@ export component Label {
     in property <TextWrap> wrap: word-wrap;
     // 0 = as many lines as needed; otherwise the rest is shortened with an ellipsis.
     in property <int> max-lines: 0;
+    // The full text is said by the focusable item around it (see above).
+    in property <bool> full-text-elsewhere: false;
 
     min-width: shown.min-width;
     min-height: shown.min-height;
@@ -55,10 +69,23 @@ export component Label {
     // Cut off: taller than its room, wider than its room on one line, or (a
     // wrapping label squeezed in its row) narrower than its longest word, so
     // a word would break in the middle.
-    property <bool> clipped: Diagnostics.check-text && (probe.preferred-height > root.height + Tokens.clip-tolerance || (root.wrap == TextWrap.no-wrap && probe.preferred-width > root.width + Tokens.clip-tolerance) || (root.wrap == TextWrap.word-wrap && probe.min-width > root.width + Tokens.clip-tolerance));
+    // A name (`full-text-elsewhere` with `max-lines`) may instead be
+    // shortened: then what it draws must fit, a broken word must be one no
+    // line could hold, and the full text must be said elsewhere (`shortened`).
+    property <bool> name: root.full-text-elsewhere && root.max-lines > 0;
+    property <bool> overflows: probe.preferred-height > root.height + Tokens.clip-tolerance || (root.wrap == TextWrap.no-wrap && probe.preferred-width > root.width + Tokens.clip-tolerance);
+    property <bool> word-breaks: root.wrap == TextWrap.word-wrap && probe.min-width > root.width + Tokens.clip-tolerance;
+    property <bool> line-holds-words: root.width >= Tokens.word-break-min-ems * root.font-size;
+    property <bool> clipped: Diagnostics.check-text && (name ? (shown.preferred-height > root.height + Tokens.clip-tolerance || (word-breaks && !line-holds-words)) : (overflows || word-breaks));
+    property <bool> shortened: Diagnostics.check-text && name && (overflows || word-breaks);
     changed clipped => {
         if clipped {
             Diagnostics.clipped(root.text);
+        }
+    }
+    changed shortened => {
+        if shortened {
+            Diagnostics.shortened(root.text);
         }
     }
 }

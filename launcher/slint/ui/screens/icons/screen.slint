@@ -226,6 +226,8 @@ export component IconsScreen inherits SettingsFrame {
     title: "Icons";
     back: true;
     rail-current: "icons";
+    // The tile grid's columns: the first row is full (Rust's rows).
+    property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
         title: IconsState.view == "tiles" ? "Tile pictures" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
@@ -246,12 +248,17 @@ export component IconsScreen inherits SettingsFrame {
         if IconsState.view == "tiles": VerticalLayout {
             padding: SettingsTokens.gap-s;
             spacing: SettingsTokens.gap-l;
+            // Equal columns (the first row is full), so a long name never
+            // squeezes its neighbours: it wraps to two lines and the choice
+            // says it in full. A short last row keeps the columns with
+            // empty slots.
             for row in IconsState.tiles: HorizontalLayout {
                 spacing: SettingsTokens.gap-l;
-                alignment: start;
                 for t in row.items: GridChoice {
                     fid: "icons-tile-" + t.id;
                     label: t.name;
+                    preferred-width: IconsTokens.choice-min;
+                    horizontal-stretch: 1;
                     Centre {
                         TilePicture {
                             tile: t;
@@ -260,7 +267,14 @@ export component IconsScreen inherits SettingsFrame {
 
                     ChoiceLabel {
                         text: t.name;
+                        max-lines: 2;
+                        full-text-elsewhere: true;
                     }
+                }
+                for slot in max(0, root.tile-columns - row.items.length): Rectangle {
+                    min-width: IconsTokens.choice-min;
+                    preferred-width: IconsTokens.choice-min;
+                    horizontal-stretch: 1;
                 }
             }
         }
