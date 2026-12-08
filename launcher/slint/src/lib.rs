@@ -5,7 +5,7 @@
 //! - `app`: routes keys, clicks and daemon messages (lead-only);
 //! - `screens`: the registry and one folder per screen;
 //! - `link`: the daemon pipe, or offline mode;
-//! - `skin`, `style`, `icons`, `data`: the look and what the home screens draw;
+//! - `skin`, `style`, `icons`, `data`, `fonts`: the look and what the home screens draw;
 //! - `platform`: the few Windows calls (the only unsafe code).
 
 slint::include_modules!();
@@ -13,6 +13,7 @@ slint::include_modules!();
 pub mod app;
 pub mod core;
 pub mod data;
+pub mod fonts;
 pub mod icons;
 pub mod link;
 #[cfg(feature = "shell-packs")]

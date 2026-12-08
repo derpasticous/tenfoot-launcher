@@ -180,6 +180,9 @@ fn keyboard_choice_in_setup() {
         presses += 1;
     }
     assert!(focused(&app).starts_with("keyboard-"), "Down reaches the keyboard choice (at {})", focused(&app));
+    // The actions stand at the bottom right with Next first: one more Down is Next.
+    act(&app, Action::Down);
+    assert_eq!(focused(&app), "look-next", "Down from the step's last choice is Next");
 }
 
 fn each_choice_on_a_text_field() {

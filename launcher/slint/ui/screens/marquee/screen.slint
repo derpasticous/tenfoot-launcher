@@ -402,7 +402,15 @@ export component MarqueeScreen inherits Rectangle {
         // then keeps the line before it on show (never a lone card).
         property <bool> lines: MenuShellState.active-row >= 0 && MenuShellState.active-row < MenuShellState.rows.length && MenuShellState.rows[MenuShellState.active-row].tiles.length > columns;
         property <length> art-two: (view-h - MarqueeTokens.card-gap) / 2 - caption-h - Tokens.clip-tolerance;
-        property <length> art-h: lines && columns > 1 && art-two >= card-w * MarqueeTokens.art-min-ratio ? min(art-one, art-two) : art-one;
+        // One card a line (the largest text): the next card peeks out under
+        // the focused one, out of a fade (redesign §3.5), where the art can
+        // give up that much and stay a picture.
+        property <length> art-peek: view-h - MarqueeTokens.peek-share * view-h - MarqueeTokens.card-gap - caption-h;
+        property <bool> peek: lines && columns == 1 && art-peek >= card-w * MarqueeTokens.art-min-ratio;
+        property <length> art-h: lines && columns > 1 && art-two >= card-w * MarqueeTokens.art-min-ratio ? min(art-one, art-two) : peek ? min(art-one, art-peek) : art-one;
+        // The focused card's line, and whether another line follows it.
+        property <int> line-now: floor(max(0, MenuShellState.active-col) / columns);
+        property <bool> more-below: lines && MenuShellState.active-row >= 0 && (line-now + fit) * columns < MenuShellState.rows[MenuShellState.active-row].tiles.length;
         property <length> card-h: art-h + caption-h;
         property <length> pitch-x: card-w + MarqueeTokens.card-gap;
         property <length> pitch-y: card-h + MarqueeTokens.card-gap;
@@ -436,6 +444,15 @@ export component MarqueeScreen inherits Rectangle {
                     data: t;
                 }
             }
+        }
+
+        // More cards below: the one that peeks out fades into the stage.
+        if stage.peek && stage.more-below && !root.on-settings: ScrollFade {
+            x: 0;
+            y: parent.height - self.height;
+            width: parent.width;
+            height: MarqueeTokens.peek-share * stage.view-h;
+            colorize: Tokens.color-background;
         }
 
         // No apps at all: one line under the action card.

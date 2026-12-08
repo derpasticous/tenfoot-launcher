@@ -9,7 +9,9 @@
 import { Tokens } from "../../tokens.slint";
 
 export global SetupTokens {
-    out property <length> page-width: 78 * Tokens.rem;
+    // The page: a centred column (redesign §3.5: about 2/3 of the width, a
+    // little wider at large text sizes).
+    out property <length> page-width: (Tokens.large-text ? 70 : 64) * Tokens.rem;
     out property <length> pad-x: 4 * Tokens.rem;
     out property <length> pad-y: 2 * Tokens.rem;
     out property <length> pad-bottom: 1.6 * Tokens.rem;
@@ -30,11 +32,10 @@ export global SetupTokens {
     out property <length> code-dot: 1.4 * Tokens.rem;
     out property <length> code-gap: 1 * Tokens.rem;
     out property <length> border: 0.15 * Tokens.rem;
-    out property <length> preview-height: 5.8 * Tokens.rem;
-    out property <length> preview-pad: 0.6 * Tokens.rem;
-    out property <length> preview-tile: 2.2 * Tokens.rem;
-    out property <length> preview-gap: 0.4 * Tokens.rem;
-    out property <length> preview-clock: 1.8 * Tokens.rem;
+    // A look's preview: the Themes miniature of its home screen (a 1920-pixel
+    // home is 96 of its rems), 16:9.
+    out property <float> preview-rems: 96;
+    out property <float> preview-aspect: 9 / 16;
     // A look's preview beside its words (2x text).
     out property <length> preview-side: 16 * Tokens.rem;
     // The step strip: one mark per step.

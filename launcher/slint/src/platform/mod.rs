@@ -13,6 +13,15 @@ pub fn attach_parent_console() -> bool {
     false
 }
 
+/// The system's fonts that draw emoji and symbols in one colour (the text's),
+/// tried before the colour emoji font (`crate::fonts`).
+pub fn symbol_fonts() -> &'static [&'static str] {
+    #[cfg(windows)]
+    return &["Segoe UI Symbol"];
+    #[cfg(not(windows))]
+    &[]
+}
+
 /// Hidden behind an app (plan §3.3): give memory back to the system.
 pub fn trim_memory() {
     #[cfg(windows)]

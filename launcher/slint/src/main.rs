@@ -199,6 +199,11 @@ fn run(options: Options, size: Option<(u32, u32)>) -> Result<(), slint::Platform
         slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select()?;
     }
     let ui = AppWindow::new()?;
+    if !tenfoot_ui::fonts::prefer_monochrome_symbols() {
+        println!(
+            "MISSING: the Segoe UI Symbol font (emoji in names show in colour and may be hard to read)  How to fix: install Windows' optional fonts, or rename rows and apps without emoji"
+        );
+    }
     let windowed = std::env::var_os("TV_LAUNCHER_WINDOWED").is_some();
     match size {
         Some((w, h)) => ui.window().set_size(slint::PhysicalSize::new(w, h)),

@@ -23,6 +23,7 @@ import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, TileData } from "../../core/data.slint";
 import { BigClearTokens } from "tokens.slint";
 import { Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/placeholder.slint";
+import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
 
 export { BigClearTokens }
 
@@ -193,10 +194,10 @@ component BigTile inherits Focusable {
     }
 }
 
-// A "more this way" arrow in a side margin, over the cut-off tiles.
+// A "more this way" arrow in a side margin, over the edge fade: the tile
+// under it peeks out instead of being cut off (redesign §3.5).
 component More inherits Rectangle {
     in property <string> commands;
-    background: Tokens.color-background;
     Path {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -383,6 +384,21 @@ export component BigClearScreen inherits Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    // The line runs on past the screen: the tile at the edge
+                    // fades into the background under the arrow.
+                    if root.more-before: ScrollFadeLeft {
+                        x: 0;
+                        width: gutter + Tokens.fade-height;
+                        height: parent.height;
+                        colorize: Tokens.color-background;
+                    }
+                    if root.more-after: ScrollFadeRight {
+                        x: parent.width - self.width;
+                        width: gutter + Tokens.fade-height;
+                        height: parent.height;
+                        colorize: Tokens.color-background;
                     }
 
                     More {

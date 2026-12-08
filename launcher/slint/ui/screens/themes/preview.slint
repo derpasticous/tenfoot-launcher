@@ -39,6 +39,76 @@ export struct PreviewLook {
     wallpaper: image,
 }
 
+// An app's badge in miniature, in the shells' grammar (menu-shell/placeholder):
+// a monogram is a placeholder (the app's colour, faint, over the strong
+// surface, the letters in the text colour, a hairline and a corner fold), a
+// launcher symbol is drawn in the text colour, a picture as it is.
+component MiniBadge inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <TileData> data;
+    in property <length> size;
+    in property <length> letters;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 5;
+    if data.kind == 0: Rectangle {
+        border-radius: root.border-radius;
+        background: look.surface-strong;
+        Rectangle {
+            border-radius: root.border-radius;
+            background: data.face.with-alpha(ThemesTokens.pv-monogram-tint);
+            border-width: Tokens.hairline;
+            border-color: look.text.with-alpha(ThemesTokens.pv-edge-alpha);
+        }
+
+        Text {
+            text: data.letters;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: look.font-display;
+            font-size: root.letters;
+            font-weight: Tokens.font-weight-strong;
+            color: look.text;
+            accessible-role: none;
+        }
+
+        Path {
+            x: parent.width - self.width - root.size * ThemesTokens.pv-fold-share;
+            y: root.size * ThemesTokens.pv-fold-share;
+            width: root.size * ThemesTokens.pv-fold-share;
+            height: self.width;
+            viewbox-width: 12;
+            viewbox-height: 12;
+            commands: "M 0 0 L 12 0 L 12 12 Z";
+            fill: look.text-muted;
+            stroke: transparent;
+            accessible-role: none;
+        }
+    }
+    if data.kind == 1: Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * 0.8;
+        height: self.width;
+        source: data.icon;
+        colorize: look.text;
+        accessible-role: none;
+    }
+    if data.kind == 2: Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: data.icon;
+            image-fit: contain;
+            accessible-role: none;
+        }
+    }
+}
+
+// A Living Room tile in miniature: a plain face (an app's own colour only
+// behind its own picture), the badge, the name.
 component MiniTile inherits Rectangle {
     in property <PreviewLook> look;
     in property <TileData> data;
@@ -48,9 +118,9 @@ component MiniTile inherits Rectangle {
     background: look.surface-strong;
     Rectangle {
         border-radius: parent.border-radius;
-        background: data.face;
+        background: data.kind == 2 ? data.face : transparent;
         border-width: Tokens.hairline;
-        border-color: ThemesTokens.pv-tile-edge;
+        border-color: look.text.with-alpha(ThemesTokens.pv-edge-alpha);
     }
 
     VerticalLayout {
@@ -59,39 +129,11 @@ component MiniTile inherits Rectangle {
         alignment: center;
         HorizontalLayout {
             alignment: center;
-            Rectangle {
-                width: 5.6 * r;
-                height: 5.6 * r;
-                border-radius: 1.1 * r;
-                border-width: 0.15 * r;
-                border-color: data.kind == 0 ? data.fg.with-alpha(ThemesTokens.pv-badge-edge) : transparent;
-                background: data.kind == 0 ? data.fg.with-alpha(ThemesTokens.pv-badge-fill) : transparent;
-                if data.kind == 0: Text {
-                    text: data.letters;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    font-family: look.font-display;
-                    font-size: 2.24 * r;
-                    font-weight: Tokens.font-weight-strong;
-                    color: data.fg;
-                    accessible-role: none;
-                }
-                if data.kind == 1: Image {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    width: 4.4 * r;
-                    height: 4.4 * r;
-                    source: data.icon;
-                    colorize: data.fg;
-                    accessible-role: none;
-                }
-                if data.kind == 2: Image {
-                    width: parent.width;
-                    height: parent.height;
-                    source: data.icon;
-                    image-fit: contain;
-                    accessible-role: none;
-                }
+            MiniBadge {
+                look: root.look;
+                data: root.data;
+                size: 5.6 * r;
+                letters: 2.24 * r;
             }
         }
 
@@ -104,7 +146,7 @@ component MiniTile inherits Rectangle {
             font-family: look.font-body;
             font-size: 1.7 * r * ts;
             font-weight: Tokens.font-weight-strong;
-            color: data.fg;
+            color: data.kind == 2 ? data.fg : look.text;
             accessible-role: none;
         }
     }
@@ -465,30 +507,11 @@ component MiniBigClear inherits Rectangle {
                         spacing: 1.2 * r;
                         HorizontalLayout {
                             alignment: center;
-                            Rectangle {
-                                width: 8 * r;
-                                height: 8 * r;
-                                border-radius: 1 * r;
-                                background: t.face;
-                                if t.kind == 0: Text {
-                                    text: t.letters;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                    font-family: look.font-display;
-                                    font-size: 3.2 * r * ts;
-                                    font-weight: Tokens.font-weight-strong;
-                                    color: t.fg;
-                                    accessible-role: none;
-                                }
-                                if t.kind != 0: Image {
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    width: 5 * r;
-                                    height: 5 * r;
-                                    source: t.icon;
-                                    colorize: t.kind == 1 ? t.fg : transparent;
-                                    accessible-role: none;
-                                }
+                            MiniBadge {
+                                look: root.look;
+                                data: t;
+                                size: 8 * r;
+                                letters: 3.2 * r * ts;
                             }
                         }
 
@@ -544,21 +567,11 @@ component MiniApp inherits HorizontalLayout {
     in property <float> ts;
     in property <color> ink;
     spacing: 1 * r;
-    Rectangle {
-        width: 3.6 * r;
-        height: 3.6 * r;
-        border-radius: 0.6 * r;
-        background: root.data.face;
-        if root.data.kind == 0: Text {
-            text: root.data.letters;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            font-family: root.look.font-display;
-            font-size: 1.5 * r * root.ts;
-            font-weight: Tokens.font-weight-strong;
-            color: root.data.fg;
-            accessible-role: none;
-        }
+    MiniBadge {
+        look: root.look;
+        data: root.data;
+        size: 3.6 * r;
+        letters: 1.5 * r * root.ts;
     }
 
     Text {

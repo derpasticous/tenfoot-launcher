@@ -49,6 +49,8 @@ export global MarqueeTokens {
     // stage (the art gives up height for it, down to this share of the card's
     // width), so the last line never sits alone on an empty stage.
     out property <float> art-min-ratio: 0.2;
+    // One card a line: the share of the stage the next card peeks into.
+    out property <float> peek-share: 0.25;
     out property <length> icon-size: 6 * Tokens.rem;
     out property <float> letters-share: 0.36;
     // Room around the cards for the ring, the growth and the shadow.

@@ -1,6 +1,8 @@
 // What the wizard's Rust side (src/screens/setup/) shows. One global for the
 // whole wizard: the frame (header, footer, banners) and each step's pieces.
 
+import { PreviewLook } from "../themes/preview.slint";
+
 // A button inside a step. `choice`: drawn as a card (a Jellyfin server, the
 // autolaunch switch) with `detail` under the name.
 export struct SetupAct {
@@ -53,15 +55,6 @@ export struct SetupChoice {
     preview: int,
 }
 
-// A shell's still preview, in that shell's own skin colours.
-export struct SetupPreview {
-    background: color,
-    tile: color,
-    text: color,
-    accent: color,
-    // The skin's tile radius, in rem.
-    radius: float,
-}
 
 // A warning with its buttons (a program a chosen app needs).
 export struct SetupNotice {
@@ -144,7 +137,8 @@ export global SetupState {
     in property <[SetupNotice]> notices;
 
     // ----- Look -----
-    in property <[SetupPreview]> previews;
+    // Each look as the Themes miniatures draw it (its wallpaper, its colours).
+    in property <[PreviewLook]> previews;
     // The on-screen keyboard choice (the Look step): tenfoot, system or off.
     in property <string> keyboard: "tenfoot";
 

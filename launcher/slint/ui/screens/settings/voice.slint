@@ -6,7 +6,7 @@
 // Focus ids: "voice-on", "voice-model", "voice-mic-<auto|0|1|...>",
 // "voice-buttons" (opens Buttons, where hold or tap is chosen).
 
-import { ChoiceData, ChoiceRow, ControlTokens, NoteRow, PushRow, Section, StatusLine, ToggleRow } from "../../core/controls.slint";
+import { ChoiceData, ChoiceRow, ControlTokens, NoteRow, PushRow, Section, StatusLine, StatusRow, ToggleRow } from "../../core/controls.slint";
 
 export global VoiceSettings {
     in property <bool> enabled: true;
@@ -37,10 +37,13 @@ export component VoiceView inherits VerticalLayout {
 
     Section {
         title: "Speech model";
-        StatusLine {
-            text: VoiceSettings.model-line;
-            waiting: VoiceSettings.model == "downloading";
-            warning: VoiceSettings.model == "failed";
+        // The model's state as a row (not a loose line).
+        StatusRow {
+            StatusLine {
+                text: VoiceSettings.model-line;
+                waiting: VoiceSettings.model == "downloading";
+                warning: VoiceSettings.model == "failed";
+            }
         }
 
         if VoiceSettings.model == "missing" || VoiceSettings.model == "failed": PushRow {
@@ -63,8 +66,10 @@ export component VoiceView inherits VerticalLayout {
             value: VoiceSettings.microphone;
             stack: true;
         }
-        StatusLine {
-            text: VoiceSettings.microphone-line;
+        if VoiceSettings.microphone-line != "": StatusRow {
+            StatusLine {
+                text: VoiceSettings.microphone-line;
+            }
         }
     }
 

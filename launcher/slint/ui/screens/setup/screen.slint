@@ -12,7 +12,7 @@ import { Focus } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { ScrollFade, ScrollFadeUp } from "../../core/controls.slint";
 import { SetupTokens } from "tokens.slint";
-import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice } from "state.slint";
+import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupNotice } from "state.slint";
 import { StatusLines, SetupButton } from "parts.slint";
 import { WelcomeBody } from "steps/welcome.slint";
 import { CodeAsksBody } from "steps/code_asks.slint";
@@ -27,11 +27,12 @@ import { StartupBody } from "steps/startup.slint";
 import { FinalCheckBody } from "steps/final_check.slint";
 import { OverviewBody } from "steps/overview.slint";
 
-export { SetupTokens, SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice }
+export { SetupTokens, SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupNotice }
 
 export component SetupScreen inherits Rectangle {
-    // The page column: at most page-width, from the left edge (as React).
+    // The page column: at most page-width, centred (redesign §3.5).
     property <length> page: min(self.width - 2 * SetupTokens.pad-x, SetupTokens.page-width);
+    property <length> side: (self.width - self.page) / 2;
     property <length> ring: SetupTokens.ring-room;
     background: Tokens.color-background;
 
@@ -59,8 +60,8 @@ export component SetupScreen inherits Rectangle {
     VerticalLayout {
         padding-top: SetupTokens.pad-y;
         padding-bottom: SetupTokens.pad-bottom;
-        padding-left: SetupTokens.pad-x - root.ring;
-        padding-right: max(0, root.width - root.page - SetupTokens.pad-x - root.ring);
+        padding-left: root.side - root.ring;
+        padding-right: root.side - root.ring;
         spacing: SetupTokens.gap;
 
         if SetupState.banners.length > 0: VerticalLayout {
@@ -168,15 +169,18 @@ export component SetupScreen inherits Rectangle {
             // The list of steps, and the wait while the answers load: a way
             // out (something is always focused).
             if SetupState.view == "overview" || SetupState.view == "loading": HorizontalLayout {
-                alignment: start;
+                alignment: end;
                 SetupButton {
                     fid: "overview-leave";
                     text: "Leave setup for now";
                 }
             }
+            // The actions at the bottom right (redesign §3.6), Next first:
+            // Down from anywhere in the step lands on it (the nearest of
+            // them, or the first when several line up).
             if SetupState.view != "overview" && SetupState.view != "loading": HorizontalLayout {
                 spacing: SetupTokens.gap;
-                alignment: start;
+                alignment: end;
                 if SetupState.show-next: SetupButton {
                     fid: SetupState.step-id + "-next";
                     text: SetupState.next-label;

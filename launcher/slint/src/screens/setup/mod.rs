@@ -347,7 +347,12 @@ impl Setup {
         state.set_next_label(step.next_label().into());
         state.set_show_back(progress::previous_step(id).is_some());
         state.set_watch_mouse(step.watch_mouse());
-        step.show(&Show { state: ctx.ui.global::<SetupState>(), progress: &self.progress, shared: ctx.shared });
+        step.show(&Show {
+            ui: ctx.ui,
+            state: ctx.ui.global::<SetupState>(),
+            progress: &self.progress,
+            shared: ctx.shared,
+        });
     }
 
     fn show_overview(&self, state: &SetupState) {
