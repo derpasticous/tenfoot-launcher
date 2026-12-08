@@ -13,8 +13,11 @@ something without your private key.
 2. Make the key pair, with a strong password:
 
    ```
-   minisign -G -p tenfoot-release.pub -s tenfoot-release.key
+   minisign -G -E -p tenfoot-release.pub -s tenfoot-release.key
    ```
+
+   `-E` matters: minisign 2.0 makes a post-quantum SLH-DSA key by default (its public key starts with
+   `untrusted comment: minisign2`), and Tenfoot's updater checks Ed25519 signatures only.
 
 3. Keep `tenfoot-release.key` **offline** (a USB stick in a drawer, plus a second copy elsewhere), never in
    the repository, never on the Wyse, never in a cloud folder. Losing it means TVs can no longer be updated
@@ -50,7 +53,7 @@ Until step 4, every build has the placeholder: it says `canUpdate: false`, never
    needed; only the small manifest is signed, not the installer):
 
    ```
-   minisign -Sm dist\tenfoot-update.json -s tenfoot-release.key
+   minisign -S -m dist\tenfoot-update.json -x dist\tenfoot-update.json.minisig -s tenfoot-release.key
    ```
 
    This writes `dist\tenfoot-update.json.minisig`. Do not edit the manifest afterwards.
