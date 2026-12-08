@@ -226,7 +226,9 @@ fn nothing_half_grown(rig: &Rig) -> Result<(), String> {
     }
     for (row, tiles) in rows {
         let mut counts: BTreeMap<Width, usize> = BTreeMap::new();
-        for (_, size) in &tiles {
+        // The focused tile is grown; the rest size comes from the others (a
+        // row of two would otherwise tie between the grown and the plain size).
+        for (_, size) in tiles.iter().filter(|(id, _)| *id != focused) {
             *counts.entry(*size).or_default() += 1;
         }
         let Some((&rest, _)) = counts.iter().max_by_key(|(_, n)| **n) else { continue };

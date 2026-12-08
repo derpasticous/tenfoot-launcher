@@ -1,54 +1,59 @@
-// Reactor tokens: a dark green-black room, a glowing orb, chunky translucent
-// green menu blades. Sizes for a 1920-pixel-wide screen (1 rem = 20 px).
-// Colours measured against the blade and panel fills (text at least 7:1,
-// labels and edges at least 4.5:1 and 3:1).
+// Reactor tokens: a lit plastic console in a green-black room. Chunky
+// blades with a top-lit gloss, a calm glossy orb as furniture, a readout
+// clock. Sizes for a 1920-pixel-wide screen (1 rem = 20 px). Text sits on the
+// skin's surfaces (text at least 7:1, labels at least 4.5:1).
 
 import { Tokens } from "../../tokens.slint";
 
 export global ReactorTokens {
-    // The room: a deep green gradient and a soft glow behind the orb.
-    out property <color> room-top: #020a05;
-    out property <color> room-bottom: #062312;
+    // The room: a printed picture (scanlines, a lift behind the menu) and a
+    // soft glow behind the orb (Themes: "Glow behind the orb").
     out property <color> halo: #2fe060;
-    out property <float> halo-opacity: 0.32;
-    out property <length> halo-size: 64 * Tokens.rem;
+    out property <float> halo-opacity: 0.22;
+    out property <length> halo-size: 56 * Tokens.rem;
     // Over a picture of the owner's choosing: the room colour at this strength.
     out property <float> wallpaper-dim: 0.72;
 
-    // The orb, left of the blades; the blades turn around its centre line.
-    out property <length> orb-size: 22 * Tokens.rem;
-    out property <length> orb-left: 1 * Tokens.rem;
+    // The orb, left of the blades: static furniture. It lifts a little and
+    // brightens while the focus is in the menu, and settles when it leaves
+    // (position and opacity, on focus changes only: nothing runs at rest).
+    out property <length> orb-size: 18 * Tokens.rem;
+    out property <length> orb-left: 1.4 * Tokens.rem;
+    out property <length> orb-lift: 0.4 * Tokens.rem;
+    out property <float> orb-rest: 0.6;
+    out property <float> orb-lit: 0.85;
     // How far down the screen the focus line is (a share of the height).
     out property <float> line-at: 0.54;
 
-    // The blades: chunky, rounded, slightly see-through green.
+    // The blades: chunky lit plastic.
     out property <length> blade-width: 25 * Tokens.rem * max(1, Tokens.text-scale * 0.8);
     out property <length> blade-min-height: 5.2 * Tokens.rem;
     out property <length> blade-gap: 1.1 * Tokens.rem;
-    out property <length> blade-radius: 2.6 * Tokens.rem;
     out property <length> blade-pad: 1.6 * Tokens.rem;
-    out property <length> blade-edge-width: max(2px, 0.15 * Tokens.rem);
     // The blade of the row on show slides out towards its apps.
     out property <length> blade-shift: 2.6 * Tokens.rem;
     // The blades start under the orb's right edge.
-    out property <length> blade-overlap: 7 * Tokens.rem;
-    out property <color> blade-fill: #0d4a22e6;
-    out property <color> blade-edge: #3fbf63;
-    out property <color> blade-lit-edge: #8af59a;
-    out property <color> blade-on-fill: #8af59a;
-    out property <color> blade-on-text: #03160a;
+    out property <length> blade-overlap: 5 * Tokens.rem;
+    out property <float> blade-alpha: 0.94;
     out property <color> notch: #8af59a;
     out property <length> notch-width: 0.6 * Tokens.rem;
     out property <length> notch-height: 2.4 * Tokens.rem;
 
-    // The green glow around a focused blade or app (a prepared picture).
+    // Lit plastic: the gloss strip on every panel's top, a light green top
+    // edge, and the focused blade's inner bevel.
+    out property <color> gloss: #b8ffc8;
+    out property <length> gloss-height: 1.6 * Tokens.rem;
+    out property <float> gloss-opacity: 0.55;
+    out property <color> top-edge: #8af59a99;
+    out property <length> top-edge-width: max(2px, 0.1 * Tokens.rem);
+    out property <color> bevel: #d8ffe0b3;
+    out property <length> bevel-inset: 0.2 * Tokens.rem;
+
+    // The green glow around a focused blade or app: its shadow picture.
     out property <color> glow: #5dff80;
     out property <length> glow-spill: 1.8 * Tokens.rem;
 
     // The panel of the row's apps.
-    out property <color> panel-fill: #04200ee6;
-    out property <color> panel-edge: #3fd46a;
-    out property <length> panel-radius: 2.4 * Tokens.rem;
     out property <length> panel-pad: 2 * Tokens.rem;
     out property <length> panel-gap: 2.4 * Tokens.rem;
     // How far a row's apps slide in from as they appear.
@@ -56,23 +61,17 @@ export global ReactorTokens {
     out property <int> columns: 3;
     out property <length> tile-gap: 1.4 * Tokens.rem;
     out property <length> plate-size: 5.4 * Tokens.rem;
-    out property <length> plate-radius: 1.2 * Tokens.rem;
-    out property <length> tile-radius: 1.6 * Tokens.rem;
+    out property <length> plate-radius: 1.1 * Tokens.rem;
     out property <length> tile-pad: 1.2 * Tokens.rem;
-    out property <color> tile-fill: #0a3a1a;
-    out property <color> tile-edge: #2c9e50;
-    out property <color> tile-on-fill: #8af59a;
-    out property <color> tile-on-text: #03160a;
     out property <color> running: #8af59a;
     // Room for the focus ring and the glow around the grid's edge.
     out property <length> ring-room: 1.4 * Tokens.rem;
 
-    // Text on the blades and the panel.
-    out property <color> text: #ffffff;
-    out property <color> muted: #c4ecce;
-    out property <color> warning: #ffb4a8;
-    out property <color> chip-fill: #0d4a22e6;
-    out property <color> chip-edge: #3fbf63;
+    // The readout clock: wide letters in a drawn hairline frame.
+    out property <length> clock-size: 4.6 * Tokens.rem;
+    out property <float> clock-tracking: 0.08;
+    out property <color> frame: #8af59a59;
+    out property <length> frame-pad: 1 * Tokens.rem;
 
     // The screen's edges.
     out property <length> edge: 3.2 * Tokens.rem;

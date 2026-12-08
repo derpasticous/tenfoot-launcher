@@ -25,6 +25,7 @@ import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "tokens.slint";
+import { Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/placeholder.slint";
 
 export { LivingRoomTokens }
 
@@ -47,6 +48,10 @@ export global LivingRoomState {
     in property <string> slot-side: "weather";
     // The shell's own setting "Row names" (shell.json `options`, chosen in Themes).
     in property <bool> row-names: true;
+    // No apps at all: the first dock holds the "Add an app" tile and one line of help.
+    in property <bool> empty;
+    // The dock's shelf shadow (plan §6.4 rule 4: shadows are pictures).
+    out property <image> shelf-shadow: @image-url("shelf-shadow.png");
 }
 
 // One line of text in a CSS line box (line-height times the font size), the
@@ -347,9 +352,9 @@ component BigClock inherits HorizontalLayout {
         text: HomeData.time;
         font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
         font-size: ccss.font-size > 0 ? ccss.font-size * Tokens.rem : min(Tokens.font-size-clock, LivingRoomTokens.clock-max);
-        font-weight: ccss.font-weight > 0 ? ccss.font-weight : Tokens.font-weight-strong;
+        font-weight: ccss.font-weight > 0 ? ccss.font-weight : Tokens.font-weight-clock;
         letter-spacing: LivingRoomTokens.clock-tracking * self.font-size;
-        color: ccss.set-color ? ccss.color : Tokens.color-text;
+        color: ccss.set-color ? ccss.color : LivingRoomTokens.clock-ink;
     }
 
     // Baseline-aligned "PM".
@@ -360,7 +365,7 @@ component BigClock inherits HorizontalLayout {
         font-family: ccss.font-family != "" ? ccss.font-family : Tokens.font-display;
         font-size: Tokens.font-size-title;
         font-weight: Tokens.font-weight-regular;
-        color: ccss.set-color ? ccss.color : Tokens.color-text;
+        color: ccss.set-color ? ccss.color : LivingRoomTokens.clock-ink;
     }
 }
 
@@ -391,7 +396,7 @@ component Widget inherits HorizontalLayout {
         font-family: Tokens.font-body;
         font-size: Tokens.font-size-title;
         font-weight: Tokens.font-weight-regular;
-        color: Tokens.color-text;
+        color: LivingRoomTokens.clock-ink;
     }
     if root.widget == "weather" && root.large: WeatherCard { }
     // Small: the picture and the temperature on a chip.
@@ -424,7 +429,11 @@ component Tile inherits Focusable {
     property <PartStyle> cssf: PackStyle.tile-focus;
     property <length> face-radius: active && cssf.set-radius ? cssf.radius * Tokens.rem : css.set-radius ? css.radius * Tokens.rem : Tokens.radius-tile;
     property <length> pad: css.set-padding ? css.padding * Tokens.rem : LivingRoomTokens.tile-pad;
-    property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : data.fg;
+    // A monogram is a placeholder (redesign §3.8): a plain tile whose badge
+    // carries the app's colour, faint, with the text colour on it. The "Add an app" tile is quiet.
+    property <bool> monogram: data.kind == 0;
+    property <bool> add: Placeholder.is-add(data);
+    property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : add && !active ? Tokens.color-text-muted : monogram || add ? Tokens.color-text : data.fg;
     // The height the tile asks of its row (its unfocused size).
     out property <length> base-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
     label: data.running ? data.name + ", still open" : data.name;
@@ -450,10 +459,19 @@ component Tile inherits Focusable {
             // Unfocused tiles step back (visual redesign §3.3).
             opacity: active && cssf.set-opacity ? cssf.opacity : css.set-opacity ? css.opacity : active ? 1 : Tokens.unfocused-opacity;
             border-radius: face-radius;
-            background: Tokens.color-surface-strong;
+            background: add ? Tokens.color-surface : Tokens.color-surface-strong;
             Rectangle {
                 border-radius: face-radius;
-                background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : data.face;
+                background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : add || monogram ? transparent : data.face;
+            }
+            Rectangle {
+                border-radius: face-radius;
+                background: LivingRoomTokens.focus-lift;
+                opacity: active ? 1 : 0;
+                animate opacity {
+                    duration: Tokens.motion-focus;
+                    easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+                }
             }
 
             if css.set-bg-image || (active && cssf.set-bg-image): Rectangle {
@@ -481,23 +499,18 @@ component Tile inherits Focusable {
                     Rectangle {
                         width: LivingRoomTokens.icon-size;
                         height: LivingRoomTokens.icon-size;
-                        if data.kind == 0: Rectangle {
-                            border-radius: LivingRoomTokens.icon-radius;
-                            border-width: LivingRoomTokens.badge-ring;
-                            border-color: fg.with-alpha(LivingRoomTokens.badge-edge);
-                            background: fg.with-alpha(LivingRoomTokens.badge-fill);
-                            Text {
-                                text: data.letters;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                font-family: Tokens.font-display;
-                                font-size: LivingRoomTokens.icon-size * LivingRoomTokens.monogram-scale;
-                                font-weight: Tokens.font-weight-strong;
-                                color: fg;
-                                accessible-role: none;
-                            }
+                        if data.kind == 0: MonogramFace {
+                            data: root.data;
+                            radius: LivingRoomTokens.icon-radius;
+                            letters-size: LivingRoomTokens.icon-size * LivingRoomTokens.monogram-scale;
                         }
-                        if data.kind == 1: Image {
+                        if root.add: PlusGlyph {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            size: LivingRoomTokens.symbol-size;
+                            ink: fg;
+                        }
+                        if data.kind == 1 && !root.add: Image {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                             width: LivingRoomTokens.symbol-size;
@@ -655,6 +668,47 @@ component Dock inherits Rectangle {
             source: css.bg-image;
             image-fit: cover;
         }
+    }
+    // The shelf shadow under the dock, so it sits on the wall (a picture;
+    // Lite mode and skins without shadows leave it out).
+    Image {
+        x: -LivingRoomTokens.shelf-side;
+        y: parent.height - LivingRoomTokens.shelf-rise;
+        width: parent.width + 2 * LivingRoomTokens.shelf-side;
+        height: LivingRoomTokens.shelf-drop;
+        source: LivingRoomState.shelf-shadow;
+        image-fit: fill;
+        opacity: Tokens.shadow-opacity-focused;
+        accessible-role: none;
+    }
+
+    // Lamplight from above: a warm hairline along the dock's top edge.
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: max(parent.border-radius, Tokens.hairline);
+        clip: true;
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: 2 * parent.height + Tokens.hairline;
+            border-radius: root.border-radius;
+            border-width: Tokens.hairline;
+            border-color: LivingRoomTokens.warm-edge;
+        }
+    }
+
+    // No apps at all: one line of help beside the "Add an app" tile.
+    if LivingRoomState.empty: Label {
+        x: pad-side + root.tile-w + Tokens.space-l;
+        y: tiles-top + (strip.preferred-height - self.height) / 2;
+        width: min(LivingRoomTokens.empty-max-width, root.width - self.x - pad-side);
+        height: self.preferred-height;
+        text: "Add your first app and it will show up here.";
+        font-size: Tokens.font-size-body;
+        color: Tokens.color-text-muted;
     }
     title := LineText {
         x: pad-side;

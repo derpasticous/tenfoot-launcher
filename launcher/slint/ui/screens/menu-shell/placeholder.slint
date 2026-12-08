@@ -1,0 +1,95 @@
+// Placeholders every home shell draws the same way (visual redesign §3.8):
+//
+// - A monogram (an app with no icon yet) is a deliberate placeholder: the
+//   app's colour, faint, over the shell's strong surface, the letters in the
+//   text colour (so "Yt" is never white on white), a hairline edge and a small
+//   drawn corner fold that says "an icon will go here".
+// - The one "Add an app" tile (src/screens/living_room `shown_rows`) is quiet:
+//   the shell's surface, a drawn plus, a muted label. Never a dashed outline.
+// - "N apps" never counts that tile.
+
+import { Tokens } from "../../tokens.slint";
+import { TileData, RowData } from "../../core/data.slint";
+import { MenuShellTokens } from "tokens.slint";
+
+export global Placeholder {
+    // The "Add an app" tiles: the one the shells add, the empty home's, the sample's.
+    public pure function is-add(t: TileData) -> bool {
+        return t.id == "home-add-app" || t.id == "living-room-add-app" || t.id == "add-app";
+    }
+    // A row's apps, without an "Add an app" tile at its end (the shell's, or
+    // the empty home's only tile).
+    public pure function app-count(row: RowData) -> int {
+        return row.tiles.length > 0 && is-add(row.tiles[row.tiles.length - 1]) ? row.tiles.length - 1 : row.tiles.length;
+    }
+    public pure function count-text(row: RowData) -> string {
+        return app-count(row) == 0 ? "No apps yet" : app-count(row) == 1 ? "1 app" : app-count(row) + " apps";
+    }
+    // A monogram's face: the app's colour, faint, over the strong surface
+    // (text on it stays at least 7:1 in every skin: launcher-core palette checks).
+    public pure function monogram-face(t: TileData) -> color {
+        return t.face.with-alpha(MenuShellTokens.monogram-tint);
+    }
+}
+
+// The corner fold of a monogram: a small drawn triangle in the top right
+// corner, in the muted text colour. Place it in the face's top right corner.
+export component CornerFold inherits Path {
+    in property <color> ink: Tokens.color-text-muted;
+    width: MenuShellTokens.fold-size;
+    height: MenuShellTokens.fold-size;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 0 0 L 12 0 L 12 12 Z";
+    fill: root.ink;
+    stroke: transparent;
+    accessible-role: none;
+}
+
+// A monogram's whole face, filling its parent (letters at `letters-size`).
+export component MonogramFace inherits Rectangle {
+    in property <TileData> data;
+    in property <length> letters-size;
+    in property <length> radius;
+    in property <length> fold-inset: root.radius * MenuShellTokens.fold-inset-share;
+    border-radius: root.radius;
+    background: Tokens.color-surface-strong;
+    Rectangle {
+        border-radius: root.radius;
+        background: Placeholder.monogram-face(root.data);
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-hairline;
+    }
+
+    Text {
+        text: root.data.letters;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: Tokens.font-display;
+        font-size: root.letters-size;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+        accessible-role: none;
+    }
+
+    CornerFold {
+        x: parent.width - self.width - root.fold-inset;
+        y: root.fold-inset;
+    }
+}
+
+// The drawn plus of the "Add an app" tile.
+export component PlusGlyph inherits Path {
+    in property <color> ink: Tokens.color-text-muted;
+    in property <length> size: MenuShellTokens.plus-size;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 12 4 L 12 20 M 4 12 L 20 12";
+    stroke: root.ink;
+    stroke-width: MenuShellTokens.plus-stroke;
+    stroke-line-cap: round;
+    fill: transparent;
+    accessible-role: none;
+}

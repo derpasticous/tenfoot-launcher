@@ -22,6 +22,7 @@ import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, TileData } from "../../core/data.slint";
 import { BigClearTokens } from "tokens.slint";
+import { Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/placeholder.slint";
 
 export { BigClearTokens }
 
@@ -44,6 +45,8 @@ export global BigClearState {
     in property <string> slot-under: "date";
     in property <string> slot-chips: "network";
     in property <string> slot-side: "weather";
+    // No apps at all: the line holds only the "Add an app" tile.
+    in property <bool> empty;
 }
 
 // One line of text in a CSS line box, the glyphs centred in it.
@@ -98,7 +101,8 @@ component ChipFace inherits Rectangle {
 component BigTile inherits Focusable {
     in property <TileData> data;
     property <bool> on: self.has-focus;
-    property <color> ink: on ? Tokens.color-on-accent : Tokens.color-text;
+    property <bool> add: Placeholder.is-add(data);
+    property <color> ink: on ? Tokens.color-on-accent : Tokens.color-text-muted;
     label: data.running ? data.name + ", in use" : data.name;
     width: BigClearTokens.tile-width;
     radius: Tokens.radius-tile;
@@ -125,19 +129,20 @@ component BigTile inherits Focusable {
                     // Unfocused art steps back (visual redesign §3.3).
                     opacity: root.on ? 1 : Tokens.unfocused-opacity;
                     background: Tokens.color-surface;
-                    Rectangle {
+                    if data.kind != 0 && !root.add: Rectangle {
                         background: data.face;
                     }
 
-                    if data.kind == 0: Text {
-                        text: data.letters;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        font-family: Tokens.font-display;
-                        font-size: Tokens.font-size-display;
-                        font-weight: Tokens.font-weight-strong;
-                        color: data.fg;
-                        accessible-role: none;
+                    if data.kind == 0: MonogramFace {
+                        data: root.data;
+                        radius: BigClearTokens.plate-radius;
+                        letters-size: BigClearTokens.plate-size * BigClearTokens.letters-share;
+                    }
+                    if root.add: PlusGlyph {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        size: BigClearTokens.symbol-size;
+                        ink: root.on ? Tokens.color-text : Tokens.color-text-muted;
                     }
                     if data.kind == 2: Image {
                         width: parent.width;
@@ -145,7 +150,7 @@ component BigTile inherits Focusable {
                         source: data.icon;
                         image-fit: contain;
                     }
-                    if data.kind == 1: Image {
+                    if data.kind == 1 && !root.add: Image {
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
                         width: BigClearTokens.symbol-size;
@@ -221,7 +226,7 @@ component Widget inherits VerticalLayout {
         horizontal-alignment: root.align;
         font-family: Tokens.font-display;
         font-size: root.large ? min(Tokens.font-size-clock, BigClearTokens.clock-max) : Tokens.font-size-title;
-        font-weight: Tokens.font-weight-strong;
+        font-weight: root.large ? Tokens.font-weight-clock : Tokens.font-weight-strong;
         color: Tokens.color-text;
     }
     if root.widget == "date": LineText {
@@ -307,6 +312,8 @@ export component BigClearScreen inherits Rectangle {
     // The line's whole width, side margins included (the track's scrollWidth).
     property <length> track-w: count * tile-w + max(0, count - 1) * gap + BigClearState.groups * BigClearTokens.group-gap + 2 * gutter;
     property <length> scroll: 0;
+    // A short line sits in the middle (3 apps or 9 read as one composition).
+    property <length> centre: max(0, (self.width - track-w) / 2);
     property <bool> more-before: scroll > BigClearTokens.slack;
     property <bool> more-after: scroll + self.width < track-w - BigClearTokens.slack;
     background: Tokens.color-background;
@@ -339,11 +346,15 @@ export component BigClearScreen inherits Rectangle {
 
     // The middle: the line of tiles and the focused name, centred together under
     // the top. It comes first in the tree, so Home lands on the first tile.
-    Rectangle {
+    middle-area := Rectangle {
         x: gutter;
         y: Tokens.space-l + top.height;
         width: parent.width - 2 * gutter;
         height: parent.height - 2 * Tokens.space-l - top.height;
+        // At the largest text sizes the hint gives its place up first, so the
+        // tiles and the focused name are never cut off at the bottom.
+        property <length> hint-h: Tokens.font-size-body * Tokens.line-height;
+        property <bool> hint-fits: strip.preferred-height + 2 * BigClearTokens.ring-room + 2 * Tokens.space-s + Tokens.font-size-title * Tokens.line-height + self.hint-h <= self.height;
         middle := VerticalLayout {
             y: max(0, (parent.height - self.preferred-height) / 2);
             height: self.preferred-height;
@@ -355,7 +366,7 @@ export component BigClearScreen inherits Rectangle {
                     width: parent.width + 2 * gutter;
                     clip: true;
                     Rectangle {
-                        x: gutter - root.scroll;
+                        x: gutter + root.centre - root.scroll;
                         y: BigClearTokens.ring-room;
                         width: strip.preferred-width;
                         height: strip.preferred-height;
@@ -396,17 +407,16 @@ export component BigClearScreen inherits Rectangle {
                     text: BigClearState.focused-name;
                     horizontal-alignment: center;
                     font-family: Tokens.font-display;
-                    font-size: Tokens.font-size-display;
+                    font-size: Tokens.font-size-title;
                     font-weight: Tokens.font-weight-strong;
                     color: Tokens.color-text;
                     accessible-role: none;
                 }
 
-                LineText {
-                    text: BigClearState.focused-name == "" ? "" : BigClearState.focused-running ? "Press OK to go back to it." : "Press OK to open.";
+                if middle-area.hint-fits || BigClearState.empty: Label {
+                    text: BigClearState.empty ? "Add your first app and it will show up here." : BigClearState.focused-name == "" ? "" : BigClearState.focused-running ? "Press OK to go back to it." : "Press OK to open.";
                     horizontal-alignment: center;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-label;
+                    font-size: Tokens.font-size-body;
                     color: Tokens.color-text-muted;
                     accessible-role: none;
                 }

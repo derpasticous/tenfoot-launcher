@@ -13,7 +13,7 @@
 
 use slint::{ComponentHandle, Model};
 
-use super::living_room::{credit, shown_rows};
+use super::living_room::{credit, is_add_app_tile, is_empty_home, shown_rows};
 use super::{Ctx, Screen};
 use crate::MenuShellState;
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
@@ -41,18 +41,18 @@ pub static MEADOW_SLOTS: ShellSlots = ShellSlots {
     slots: &[
         Slot { id: "main", name: "Top of the panel, big", size: Size::Large },
         Slot { id: "under", name: "Below it, small", size: Size::Small },
-        Slot { id: "chips", name: "Bottom bar, small", size: Size::Small },
-        Slot { id: "side", name: "Side of the panel, big", size: Size::Large },
+        Slot { id: "chips", name: "Taskbar, small", size: Size::Small },
+        Slot { id: "side", name: "Taskbar, right, small", size: Size::Small },
     ],
     defaults: DEFAULTS,
 };
 
 pub static MARQUEE_SLOTS: ShellSlots = ShellSlots {
     slots: &[
-        Slot { id: "main", name: "Top right, big", size: Size::Large },
-        Slot { id: "under", name: "Below it, small", size: Size::Small },
+        Slot { id: "main", name: "Bottom right, big", size: Size::Large },
+        Slot { id: "under", name: "Below the clock, small", size: Size::Small },
         Slot { id: "chips", name: "Top left, small", size: Size::Small },
-        Slot { id: "side", name: "Bottom right, big", size: Size::Large },
+        Slot { id: "side", name: "Bottom, beside the clock, big", size: Size::Large },
     ],
     defaults: DEFAULTS,
 };
@@ -116,6 +116,9 @@ impl MenuShell {
         self.rows = shown_rows(&ctx.shared.rows);
         let state = ctx.ui.global::<MenuShellState>();
         state.set_rows(rows_model(ctx.ui, &self.rows));
+        state.set_empty(is_empty_home(&self.rows));
+        let apps = self.rows.iter().flat_map(|r| &r.tiles).filter(|t| !is_add_app_tile(t)).count();
+        state.set_app_count(i32::try_from(apps).unwrap_or(i32::MAX));
         if let Some(w) = &ctx.shared.weather {
             state.set_credit(credit(w).into());
             state.set_weather_label(format!("Weather in {}", w.place).into());
@@ -239,6 +242,38 @@ mod tests {
         assert_eq!(target("reactor", "reactor-row-x"), Target::Other);
         assert_eq!(target("reactor", "tile-1"), Target::Other);
         assert_eq!(target("reactor", "reactorsettings"), Target::Other);
+    }
+
+    /// Monogram placeholders (ui/screens/menu-shell/placeholder.slint): the
+    /// app's colour at `MenuShellTokens.monogram-tint` over the skin's strong
+    /// surface, the letters in the skin's text colour. They must read at 7:1
+    /// in every built-in skin, whatever the app's colour (the tile colours
+    /// people can pick, and the sample's white and purple).
+    #[test]
+    fn monogram_letters_read_on_every_app_colour() {
+        use launcher_core::skin::HexColor;
+        use launcher_core::theme::shells::{safe_skin, shells};
+        const TINT: f64 = 0.18; // MenuShellTokens.monogram-tint
+        let faces = [
+            "#1c1f2e", "#37474f", "#005a9c", "#3949ab", "#6a1b9a", "#ad1457", "#b3261e", "#a34400", "#2e6b1f",
+            "#00695c", "#f2c14e", "#f4f4f4", "#1d1838", "#6a2bb5", "#ffffff",
+        ];
+        let mut failed = Vec::new();
+        for shell in shells() {
+            let c = safe_skin(&shell.id).colors;
+            let (br, bg, bb) = c.surface_strong.rgb();
+            for face in faces {
+                let (fr, fg, fb) = HexColor::parse(face).expect("a colour").rgb();
+                let mix = |f: u8, b: u8| (f64::from(f) * TINT + f64::from(b) * (1.0 - TINT)).round() as u8;
+                let plate = format!("#{:02x}{:02x}{:02x}", mix(fr, br), mix(fg, bg), mix(fb, bb));
+                let ratio = c.text.contrast(&HexColor::parse(&plate).expect("a colour"));
+                println!("{} {face}: {ratio:.2}:1", shell.id);
+                if ratio < 7.0 {
+                    failed.push(format!("{}: text on {face} is {ratio:.2}:1", shell.id));
+                }
+            }
+        }
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
     }
 
     #[test]

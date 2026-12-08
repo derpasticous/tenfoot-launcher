@@ -16,11 +16,13 @@ export global BigClearTokens {
     // Tile edge against the background: 5.9:1 (WCAG 1.4.11 asks 3:1).
     in property <color> edge: #8394b4;
 
-    // The tile width grows with the owner's text size so labels never clip.
-    out property <length> tile-width: tile-width-rem * Tokens.rem * Tokens.user-text-scale;
+    // The tile width grows with the text size (skin x owner) so labels never clip.
+    out property <length> tile-width: tile-width-rem * Tokens.rem * Tokens.text-scale;
     out property <length> plate-size: plate-size-rem * Tokens.rem;
     out property <length> plate-radius: 0.85 * Tokens.rem;
     out property <length> symbol-size: 4.2 * Tokens.rem;
+    // A monogram's letters, as a share of the plate.
+    out property <float> letters-share: 0.42;
     out property <length> tile-border: 0.15 * Tokens.rem;
     out property <length> tile-gap: 1.6 * Tokens.rem;
     // A thicker ring than the default shell; the core draws it.
@@ -36,7 +38,8 @@ export global BigClearTokens {
     // The "In use" marker.
     out property <length> marker-size: 0.9 * Tokens.rem;
     // The clock is the largest text already; past this it stops growing.
-    out property <length> clock-max: 7.6 * Tokens.rem;
+    // Calm (visual redesign §3.7): Lexend 500, capped lower than before.
+    out property <length> clock-max: 6.4 * Tokens.rem;
     // The status chips and the Settings button, top right.
     out property <length> chip-height: 3.4 * Tokens.rem;
     out property <length> chip-icon: 2 * Tokens.rem;

@@ -8,6 +8,7 @@
 use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
 
+use super::living_room::{ADD_APP_TILE, add_app_tile};
 use super::{Ctx, Screen};
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, Tile, TileAction, line_model};
@@ -77,12 +78,24 @@ fn weather_words(w: &UiWeather) -> (String, String) {
 
 impl BigClear {
     fn show(&mut self, ctx: &mut Ctx) {
-        let rows = one_line(&ctx.shared.rows);
+        let mut rows = one_line(&ctx.shared.rows);
+        // The line ends in one "Add an app" tile (visual redesign §3.7); with
+        // no apps at all it is the only tile, under one line of help.
+        let empty = rows.is_empty();
+        match rows.last_mut() {
+            Some(last) => last.tiles.push(add_app_tile(ADD_APP_TILE)),
+            None => rows.push(Row {
+                id: "big-clear-empty".into(),
+                title: String::new(),
+                tiles: vec![add_app_tile(ADD_APP_TILE)],
+            }),
+        }
         self.line = rows.iter().flat_map(|r| r.tiles.iter().cloned()).collect();
         self.group_start =
             rows.iter().enumerate().flat_map(|(r, row)| (0..row.tiles.len()).map(move |i| i == 0 && r > 0)).collect();
         let state = ctx.ui.global::<BigClearState>();
         state.set_line(line_model(ctx.ui, &rows));
+        state.set_empty(empty);
         state.set_groups(rows.len().saturating_sub(1) as i32);
         if let Some(w) = &ctx.shared.weather {
             let (now, day) = weather_words(w);
