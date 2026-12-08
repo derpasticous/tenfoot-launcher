@@ -84,7 +84,11 @@ windows-sys = { workspace = true, features = [
     # The pack self-check's memory cap (src/platform, feature shell-packs only).
     "Win32_Security",
     "Win32_System_JobObjects",
+    # The soak and the memory test read the process heap (src/platform).
+    "Win32_System_Memory",
     "Win32_System_ProcessStatus",
+    # HEAP_OPTIMIZE_RESOURCES_INFORMATION (src/platform: release_heap).
+    "Win32_System_SystemServices",
 ] }
 
 [dev-dependencies]

@@ -22,10 +22,23 @@ pub fn symbol_fonts() -> &'static [&'static str] {
     &[]
 }
 
-/// Hidden behind an app (plan §3.3): give memory back to the system.
+/// Hidden behind an app (plan §3.3): give memory back to the system: the
+/// room the heap keeps for freed blocks, then the working set.
 pub fn trim_memory() {
     #[cfg(windows)]
-    windows::trim_working_set();
+    {
+        release_heap();
+        windows::trim_working_set();
+    }
+}
+
+/// Gives the room of freed heap blocks back to the system (committed memory
+/// the heap kept for later). False when the system refused or has no such call.
+pub fn release_heap() -> bool {
+    #[cfg(windows)]
+    return windows::release_heap();
+    #[cfg(not(windows))]
+    false
 }
 
 /// This process's memory in bytes: (working set, committed private bytes).
@@ -33,6 +46,17 @@ pub fn trim_memory() {
 pub fn memory() -> Option<(usize, usize)> {
     #[cfg(windows)]
     return windows::memory();
+    #[cfg(not(windows))]
+    None
+}
+
+/// The process heap in bytes: (in use, committed). Every heap block of the
+/// window is there: Rust's allocator and the Windows libraries both use it.
+/// The memory test and the soak tell a leak (in use keeps rising) from a heap
+/// that keeps freed room committed (committed above in use).
+pub fn heap() -> Option<(usize, usize)> {
+    #[cfg(windows)]
+    return windows::heap();
     #[cfg(not(windows))]
     None
 }
