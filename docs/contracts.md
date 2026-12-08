@@ -63,6 +63,12 @@ Each section names the code that is the source of truth; the tests named there p
   name one), with its licence in `themes/default/wallpapers/LICENSES.md`. Shells draw the wallpaper with
   `background-image: var(--wallpaper-image)` and never resolve references themselves.
 
+- *Added on slint-rebuild (7 December 2026, the visual redesign):* two more colour roles, **selected** and
+  **onSelected** (13 in all): the fill and text of a chosen value, never the accent (the accent means focus
+  only). Skins without them still load, with a default picked by whether the skin is light or dark; theme codes
+  carry them as `se`/`os`. System screens draw in the fixed Neutral palette (`launcher_core::theme::system`),
+  borrowing only the skin's accent for the focus ring (`accent_ring`: the text colour when the accent misses 3:1).
+
 ## 3. Config folder: `crates/core/src/config.rs`
 
 `%APPDATA%\tv-launcher` (override: `TV_LAUNCHER_CONFIG`): `config.json` (language, defaultBrowser,
