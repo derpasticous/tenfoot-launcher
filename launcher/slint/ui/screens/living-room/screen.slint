@@ -26,6 +26,7 @@ import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint
 import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "tokens.slint";
 import { Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/placeholder.slint";
+import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
 
 export { LivingRoomTokens }
 
@@ -130,7 +131,8 @@ component ChipFace inherits Rectangle {
         padding-right: self.padding-left;
         spacing: css.set-gap ? css.gap * Tokens.rem : Tokens.space-s;
         alignment: start;
-        Rectangle {
+        // No picture (the weather before it is checked): no empty square either.
+        if root.icon.width > 0: Rectangle {
             width: LivingRoomTokens.status-icon;
             height: LivingRoomTokens.status-icon;
             y: (parent.height - self.height) / 2;
@@ -433,6 +435,9 @@ component Tile inherits Focusable {
     // carries the app's colour, faint, with the text colour on it. The "Add an app" tile is quiet.
     property <bool> monogram: data.kind == 0;
     property <bool> add: Placeholder.is-add(data);
+    // The launcher's own tiles (Settings, Wallpaper, Themes, Add a row) are
+    // furniture: a plain face, so the lifted focused tile stays the brightest.
+    property <bool> symbol: data.kind == 1;
     property <color> fg: active && cssf.set-color ? cssf.color : css.set-color ? css.color : add && !active ? Tokens.color-text-muted : monogram || add ? Tokens.color-text : data.fg;
     // The height the tile asks of its row (its unfocused size).
     out property <length> base-height: max(LivingRoomTokens.tile-height, inner.preferred-height);
@@ -462,7 +467,7 @@ component Tile inherits Focusable {
             background: add ? Tokens.color-surface : Tokens.color-surface-strong;
             Rectangle {
                 border-radius: face-radius;
-                background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : add || monogram ? transparent : data.face;
+                background: active && cssf.set-gradient ? @linear-gradient(cssf.g-angle * 1deg, cssf.g0 cssf.p0 * 100%, cssf.g1 cssf.p1 * 100%, cssf.g2 cssf.p2 * 100%) : active && cssf.set-bg ? cssf.bg : css.set-gradient ? @linear-gradient(css.g-angle * 1deg, css.g0 css.p0 * 100%, css.g1 css.p1 * 100%, css.g2 css.p2 * 100%) : css.set-bg ? css.bg : add || monogram || symbol ? transparent : data.face;
             }
             Rectangle {
                 border-radius: face-radius;
@@ -722,8 +727,9 @@ component Dock inherits Rectangle {
         opacity: tcss.set-opacity ? tcss.opacity : 1;
     }
 
-    // Tiles past the dock's edge are cut at its rim (it says "more this way");
-    // the ring and the shadow may spill above and below.
+    // Tiles past the dock's edge are cut at its rim and fade into the dock
+    // (the continuation cue, redesign §3.5); the ring and the shadow may
+    // spill above and below.
     Rectangle {
         x: Tokens.hairline;
         y: -LivingRoomTokens.dock-spill;
@@ -744,6 +750,23 @@ component Dock inherits Rectangle {
                     data: t;
                 }
             }
+        }
+
+        // Never over the focused tile's ring: a side where it stands at the
+        // edge keeps the plain rim.
+        if root.slide > Tokens.clip-tolerance && !(root.is-active && root.active-col * root.pitch - root.slide < Tokens.fade-height): ScrollFadeLeft {
+            x: 0;
+            y: LivingRoomTokens.dock-spill + root.tiles-top;
+            width: Tokens.fade-height;
+            height: strip.preferred-height;
+            colorize: Tokens.color-surface-strong;
+        }
+        if root.strip-w - root.slide > root.view-w + Tokens.clip-tolerance && !(root.is-active && root.active-col * root.pitch + root.tile-w - root.slide > root.view-w - Tokens.fade-height): ScrollFadeRight {
+            x: parent.width - self.width;
+            y: LivingRoomTokens.dock-spill + root.tiles-top;
+            width: Tokens.fade-height;
+            height: strip.preferred-height;
+            colorize: Tokens.color-surface-strong;
         }
     }
 }
@@ -909,8 +932,10 @@ export component LivingRoomScreen inherits Rectangle {
         height: notice-row.preferred-height;
         x: (parent.width - self.width) / 2;
         y: column-top - self.height - Tokens.space-m;
+        // The core's notice grammar (core/overlays.slint): a hairline in the
+        // warning colour, never a ring-thick edge that reads as focus.
         border-radius: Tokens.radius-card;
-        border-width: Tokens.focus-ring-width;
+        border-width: Tokens.hairline;
         border-color: Tokens.color-warning;
         background: Tokens.color-surface-strong;
         opacity: self.open ? 1 : 0;
@@ -938,7 +963,7 @@ export component LivingRoomScreen inherits Rectangle {
             Label {
                 text: Nav.notice;
                 vertical-alignment: center;
-                font-size: Tokens.font-size-label;
+                font-size: Tokens.font-size-body;
                 font-weight: Tokens.font-weight-strong;
             }
         }

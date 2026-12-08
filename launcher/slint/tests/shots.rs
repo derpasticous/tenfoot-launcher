@@ -21,6 +21,18 @@ fn save_png(path: &Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> R
     w.write_image_data(buf.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// The redesign's review sizes: each text size, full and Lite.
+const REVIEW_SCALES: [(&str, bool, f64); 8] = [
+    ("0.75x", false, 0.75),
+    ("1x", false, 1.0),
+    ("1.25x", false, 1.25),
+    ("2x", false, 2.0),
+    ("lite-0.75x", true, 0.75),
+    ("lite-1x", true, 1.0),
+    ("lite-1.25x", true, 1.25),
+    ("lite-2x", true, 2.0),
+];
+
 #[test]
 #[ignore = "writes pictures; run with --ignored"]
 fn every_screen() {
@@ -76,9 +88,9 @@ fn text_extremes() {
     assert!(written > 0);
 }
 
-/// Every system screen (not the home shells) at 0.75×, 1× and 2× text, plus
-/// Lite at 1×, in `shots/system/` or `TENFOOT_SHOTS_DIR` (the redesign's
-/// review set; `TENFOOT_SHOTS_ONLY` filters as above).
+/// Every system screen (not the home shells) at 0.75×, 1×, 1.25× and 2×
+/// text, full and Lite, in `shots/system/` or `TENFOOT_SHOTS_DIR` (the
+/// redesign's review set; `TENFOOT_SHOTS_ONLY` filters as above).
 #[test]
 #[ignore = "writes pictures; run with --ignored"]
 fn system_screens() {
@@ -97,9 +109,7 @@ fn system_screens() {
         if only.as_ref().is_some_and(|o| !name.contains(o.as_str())) {
             continue;
         }
-        for (suffix, lite, text) in
-            [("0.75x", false, 0.75), ("1x", false, 1.0), ("2x", false, 2.0), ("lite-1x", true, 1.0)]
-        {
+        for (suffix, lite, text) in REVIEW_SCALES {
             common::show(&app, screen, view, common::display(lite, text));
             let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
             save_png(&out.join(format!("{name}-{suffix}.png")), &buf).expect("the picture is saved");

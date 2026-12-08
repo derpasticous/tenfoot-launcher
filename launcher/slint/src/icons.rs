@@ -136,6 +136,14 @@ pub fn add() -> String {
     svg(r#"<path d="M12 4.5v15M4.5 12h15"/>"#)
 }
 
+/// A new row: two rows of tiles, the lower one still short, and a small plus
+/// where it will grow (the "Add a row" tile; "add" is "Add an app").
+pub fn add_row() -> String {
+    svg(
+        r#"<rect x="3" y="4" width="18" height="6.4" rx="1.6"/><rect x="3" y="13.6" width="9" height="6.4" rx="1.6"/><path d="M18 13.4v7.2M14.4 17h7.2"/>"#,
+    )
+}
+
 pub fn picture() -> String {
     svg(
         r#"<rect x="3" y="4.5" width="18" height="15" rx="2.2"/><circle cx="15.5" cy="9.5" r="1.8"/><path d="M3.5 17.5l5.2-5.4 4.3 4.4 2.2-2.2 4.8 4.6"/>"#,
@@ -170,6 +178,7 @@ pub fn symbol(name: &str) -> Option<String> {
     Some(match name {
         "settings" => gear(),
         "add" => add(),
+        "add-row" => add_row(),
         "picture" => picture(),
         "themes" => themes(),
         "power" => power(),

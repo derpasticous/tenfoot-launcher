@@ -10,7 +10,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focus } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { ScrollFade } from "../../core/controls.slint";
+import { ScrollFade, ScrollFadeUp } from "../../core/controls.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice } from "state.slint";
 import { StatusLines, SetupButton } from "parts.slint";
@@ -139,6 +139,13 @@ export component SetupScreen inherits Rectangle {
                 if SetupState.view == "overview": OverviewBody { }
             }
 
+            // More lies above: what scrolled away peeks out of a fade.
+            if SetupState.scroll > Tokens.clip-tolerance: ScrollFadeUp {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: Tokens.fade-height;
+            }
             // More lies below: the next item peeks out of a fade.
             if inner.preferred-height - SetupState.scroll > body.height + Tokens.clip-tolerance: ScrollFade {
                 x: 0;

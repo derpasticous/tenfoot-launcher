@@ -337,6 +337,7 @@ impl Themes {
         };
         PreviewLook {
             shell: skin.shell.as_str().into(),
+            name: skin.name.as_str().into(),
             background: color(&c.background),
             surface: color(&c.surface),
             surface_strong: color(&c.surface_strong),

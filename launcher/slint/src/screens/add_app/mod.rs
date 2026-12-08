@@ -31,7 +31,11 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::{AddAppState, ChoiceData, LibEntry};
 
-pub const VIEWS: &[&str] = &["", "installed", "website", "program"];
+pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing"];
+
+/// The "nothing" view's search (the empty-results state, redesign §3.8):
+/// words no app in the list has.
+const NOTHING_QUERY: &str = "Quilting club";
 
 /// The Back handler of the views under the library.
 const SUB: &str = "add-sub";
@@ -110,6 +114,8 @@ struct AddApp {
     prog_path: String,
     prog_args: String,
     prog_name: String,
+    /// The "nothing" view: focus the way on once the empty answer is in.
+    focus_escape: bool,
 }
 
 fn state<'a>(ctx: &'a Ctx) -> AddAppState<'a> {
@@ -260,6 +266,7 @@ impl AddApp {
         s.set_installed(model(rows_installed));
         s.set_filter(self.filter.as_str().into());
         s.set_list_note(self.list_note(total).into());
+        s.set_escape(self.escape(total).into());
         s.set_web_address(self.web_address.as_str().into());
         s.set_web_name(self.web_name.as_str().into());
         s.set_web_mode(if self.web_app { "app" } else { "full" }.into());
@@ -293,11 +300,20 @@ impl AddApp {
         (name, letters)
     }
 
+    /// Nothing found: the one way on under the note (redesign §3.8).
+    fn escape(&self, installed_total: usize) -> &'static str {
+        match self.view {
+            View::Library if self.entries.is_empty() && !self.searching => "website",
+            View::Installed if self.installed.is_some() && installed_total == 0 => "program",
+            _ => "",
+        }
+    }
+
     fn list_note(&self, installed_total: usize) -> String {
         match self.view {
             View::Library if self.entries.is_empty() && self.searching => "Looking…".into(),
             View::Library if self.entries.is_empty() => {
-                "No app in Tenfoot's list matches. Try another word, or add a website or program of your own.".into()
+                "Nothing found. Try a shorter name, or add it as a website.".into()
             }
             View::Installed => match &self.installed {
                 None => "Looking for the apps on this PC…".into(),
@@ -427,6 +443,10 @@ impl Screen for AddApp {
         if let Some(words) = ctx.shared.voice_search.borrow_mut().take() {
             self.query = words;
         }
+        if view == "nothing" {
+            self.query = NOTHING_QUERY.into();
+            self.focus_escape = true;
+        }
         ctx.send(UiMessage::Catalog(CatalogRequest::Categories));
         self.search(ctx);
         self.show(ctx);
@@ -446,6 +466,15 @@ impl Screen for AddApp {
             "add-open-installed" => self.open_view(ctx, View::Installed),
             "add-open-website" => self.open_view(ctx, View::Website),
             "add-open-program" => self.open_view(ctx, View::Program),
+            // Nothing found: the searched words become the new tile's name.
+            "add-nothing-website" => {
+                self.web_name = catalog::tidy_name(&self.query);
+                self.open_view(ctx, View::Website);
+            }
+            "add-nothing-program" => {
+                self.prog_name = catalog::tidy_name(&self.filter);
+                self.open_view(ctx, View::Program);
+            }
             "add-search" => Self::ask(ctx, "search", "Search Tenfoot's app list", TextMode::Text, &self.query.clone()),
             "add-installed-filter" => Self::ask(ctx, "filter", "Find an app", TextMode::Text, &self.filter.clone()),
             "add-web-address" => {
@@ -518,6 +547,10 @@ impl Screen for AddApp {
                     let got = Catalog { schema: catalog::CATALOG_SCHEMA, categories: vec![], entries: entries.clone() };
                     self.entries = got.search(&self.query, self.category_name()).into_iter().cloned().collect();
                     self.here = installed.iter().cloned().collect();
+                    if std::mem::take(&mut self.focus_escape) && self.entries.is_empty() {
+                        self.show(ctx);
+                        ctx.focus_item("add-nothing-website");
+                    }
                 }
                 CatalogReply::Done { message, .. } => self.message = Some((message.clone(), false)),
                 CatalogReply::Failed { message, .. } => self.message = Some((message.clone(), true)),

@@ -1017,12 +1017,32 @@ component Rail inherits Rectangle {
     }
 }
 
-// The continuation cue: a fade to the background at the bottom of a
-// scrolling area (a static image, scripts/make_system_art.py).
-// The continuation cue: the bottom of a scrolling area fades into the
-// background, so the next row peeks out instead of being cut off.
+// The continuation cue (redesign §3.5): the bottom of a scrolling area fades
+// into the background, so the next row peeks out instead of being cut off.
+// A static picture (scripts/make_system_art.py); a shell sets `colorize` to
+// its own surface colour.
 export component ScrollFade inherits Image {
     source: @image-url("art/fade-neutral.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The same cue at the top of a list that has scrolled: the row above peeks.
+export component ScrollFadeUp inherits Image {
+    source: @image-url("art/fade-neutral-up.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The same cue at the ends of a row that runs past its left or right edge.
+export component ScrollFadeLeft inherits Image {
+    source: @image-url("art/fade-neutral-left.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+export component ScrollFadeRight inherits Image {
+    source: @image-url("art/fade-neutral-right.png");
     image-fit: fill;
     accessible-role: none;
 }
@@ -1107,6 +1127,13 @@ export component ConsoleFrame inherits Rectangle {
         current: root.rail-current;
     }
 
+    // What scrolled away above peeks out of a fade too.
+    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+        x: root.rail-width;
+        y: 0;
+        width: root.width - root.rail-width;
+        height: Tokens.fade-height;
+    }
     if pane.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
         x: root.rail-width;
         y: root.height - self.height;
@@ -1177,6 +1204,12 @@ export component TaskFrame inherits Rectangle {
         }
     }
 
+    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: Tokens.fade-height;
+    }
     if column.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
         x: 0;
         y: root.height - self.height;
