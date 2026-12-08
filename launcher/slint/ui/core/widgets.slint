@@ -60,6 +60,42 @@ export component Label {
     }
 }
 
+// Elevation (visual redesign §3.2): the hairline top edge of an elevated
+// surface, light from above. Put it last in the surface, at x 0, y 0, the
+// surface's width; it follows the surface's corner radius. A rounded ring
+// clipped to its top band, so only the top edge and the start of the corners
+// show. Drawn only; it never takes room in a layout.
+export component TopEdge inherits Rectangle {
+    in property <length> radius: Tokens.radius-card;
+    height: max(root.radius, Tokens.hairline);
+    clip: true;
+    accessible-role: none;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 2 * parent.height + Tokens.hairline;
+        border-radius: root.radius;
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-hairline;
+    }
+}
+
+// The check mark of a chosen chip (visual redesign §3.3): an original drawn
+// path, never a font glyph. Its colour is the chip's `on-selected` text.
+export component CheckMark inherits Path {
+    in property <color> ink: Tokens.color-on-selected;
+    width: Tokens.check-size;
+    height: Tokens.check-size;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 1.5 6.5 L 4.75 9.5 L 10.5 2.5";
+    stroke: root.ink;
+    stroke-width: Tokens.check-stroke;
+    fill: transparent;
+    accessible-role: none;
+}
+
 // A screen's frame: the background, a title and the content under it, in a
 // centred column (the React settings and setup pages).
 export component ScreenFrame inherits Rectangle {
@@ -113,6 +149,7 @@ export component ListButton inherits Focusable {
                 text: root.title;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
             }
 
             if root.detail != "": Label {
@@ -121,18 +158,27 @@ export component ListButton inherits Focusable {
                 color: Tokens.color-text-muted;
             }
         }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+        }
     }
 }
 
-// A button with a word on it. `primary` takes the accent colour.
+// A button with a word on it. `primary` is kept for the screens that mark
+// their main action, but looks like every other button (visual redesign
+// §3.3: no accent CTAs; the focus ring is the affordance, and a primary
+// action wins by its place and its words).
 export component Button inherits Focusable {
     in property <string> text;
     in property <bool> primary;
     label: text;
-    radius: Tokens.radius-card;
+    radius: Tokens.radius-control;
     Rectangle {
-        border-radius: Tokens.radius-card;
-        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
+        border-radius: Tokens.radius-control;
+        background: Tokens.color-surface-strong;
         HorizontalLayout {
             padding-left: Tokens.space-l;
             padding-right: Tokens.space-l;
@@ -142,9 +188,16 @@ export component Button inherits Focusable {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
                 horizontal-alignment: center;
             }
+        }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
         }
     }
 }

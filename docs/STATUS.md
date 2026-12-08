@@ -307,6 +307,30 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     a voice remote (which capture device Windows offers, its sample rate), real voices from across the
     room, the endpointer's thresholds with a TV playing, the download on Tiny10 (TLS through the
     platform verifier), and the overlay and Settings view at 1.5× and 2× on the TV.
+- **Visual redesign, step 1 (tokens and states) done** (`docs/handoff/visual-redesign-prompt.md` §5.1):
+  - Six type roles (`font-size-micro/body/label/title/display/clock`, 0.9/1.15/1.35/1.8/2.6/7.4 rem) with
+    floors after scaling (no text under 0.75 rem, no label or larger under 1 rem); the clock is fixed and
+    never scales. `font-size-small` stays as the shell-pack API's name for micro.
+  - Spacing roles documented; radii per skin (the skin's `tile` is the control radius); the system
+    screens use the Neutral radii 0.6/0.8/1.0 rem. Every skin's surfaces are lighter than its background
+    (a test), and the shared controls draw a hairline top edge (`TopEdge`).
+  - State contract: the accent is the focus ring only. New colour roles `selected` / `onSelected` in
+    `SkinV1` (old skins, TVL1 and TVL2 codes still load: a dark skin gets #d9dde3/#14171c, a light one
+    #1f3d68/#ffffff), in the colour editor, the contrast warnings and the theme-code contrast floor
+    (7:1). Chosen chips, On pills, the keyboard's Shift/Caps, "In use" and "Chosen" use the selected fill
+    with a drawn check mark (`CheckMark`); Off pills and unchosen chips are quiet; primary buttons and
+    Done lose the accent; unfocused labels are muted; unfocused app art is at 0.85 opacity; the accent
+    ring is max(6 px, 0.3 rem); focus scale 1.05. Big & Clear keeps its fill swap.
+  - New skin colours for all five shells (prompt §3.4). Meadow is light now: its background is a lighter
+    sky (#86b8e6, so even text on it would read at 8:1), its warning #862516 (7.1:1 on its surfaces), and
+    its accent is the dark green ring #1c5c2e. Its bar controls sit on light trays so the ring never
+    meets the blue (`tests/menu_shells.rs` `meadow_ring_sits_on_surfaces`). Every pair is recomputed by
+    `cargo test -p launcher-core palette_table -- --nocapture`.
+  - The system screens (Settings, Buttons, Network, Icons, Add an app, Themes, Setup, the code screen,
+    the voice overlay) draw in the fixed Neutral palette (`theme::system`) with the skin's accent as the
+    ring where it keeps 3:1 there, else the Neutral text. The home shells keep their skins.
+  - **Not done (steps 2–4):** layouts, scroll cues, shell art; see the redesign prompt.
+  - **Needs device test:** the new sizes and the 6 px ring from the sofa; Meadow's light look on the TV.
 - **Needs device test:** all of it.
 
 ### Wave 4 back end: the installer and the signed updater (7 December 2026)

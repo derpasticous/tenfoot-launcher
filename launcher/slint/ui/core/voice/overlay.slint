@@ -70,10 +70,10 @@ export component VoiceOverlay inherits Rectangle {
     y: VoiceTokens.panel-top;
     width: min(root.area-width - 2 * Tokens.space-xxl, VoiceTokens.panel-max-width);
     height: row.preferred-height;
-    border-radius: Tokens.radius-card;
+    border-radius: Tokens.system-radius-card * Tokens.rem;
     border-width: VoiceTokens.border-width;
-    border-color: root.listening ? Tokens.color-accent : root.failed ? Tokens.color-warning : Tokens.color-text-muted;
-    background: Tokens.color-surface-strong;
+    border-color: root.listening ? Tokens.system-color-selected : root.failed ? Tokens.system-color-warning : Tokens.system-color-text-muted;
+    background: Tokens.system-color-surface-strong;
     accessible-role: text;
     accessible-label: root.line == "" ? root.title : root.title + " " + root.line;
     accessible-live-region: assertive;
@@ -88,9 +88,9 @@ export component VoiceOverlay inherits Rectangle {
                 width: VoiceTokens.disc;
                 height: VoiceTokens.disc;
                 border-radius: self.width / 2;
-                background: root.listening ? Tokens.color-accent : Tokens.color-surface;
+                background: root.listening ? Tokens.system-color-selected : Tokens.system-color-surface;
                 MicMark {
-                    ink: root.listening ? Tokens.color-on-accent : root.failed ? Tokens.color-warning : Tokens.color-text-muted;
+                    ink: root.listening ? Tokens.system-color-on-selected : root.failed ? Tokens.system-color-warning : Tokens.system-color-text-muted;
                 }
             }
         }
@@ -103,14 +103,14 @@ export component VoiceOverlay inherits Rectangle {
                 font-family: Tokens.font-display;
                 font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
-                color: Tokens.color-text;
+                color: Tokens.system-color-text;
             }
 
             if root.line != "": Label {
                 text: root.line;
                 font-family: Tokens.font-body;
                 font-size: Tokens.font-size-label;
-                color: Tokens.color-text;
+                color: Tokens.system-color-text;
             }
         }
     }

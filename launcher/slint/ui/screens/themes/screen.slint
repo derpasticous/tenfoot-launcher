@@ -12,7 +12,7 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
-import { ScreenFrame, Label } from "../../core/widgets.slint";
+import { ScreenFrame, Label, TopEdge, CheckMark } from "../../core/widgets.slint";
 import { ChoiceData, ChoiceRow, SectionHeader, StepperRow, TextBox } from "../../core/controls.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
@@ -104,22 +104,10 @@ export global ThemesState {
     in property <bool> export-warning;
 }
 
-// The tick on a chosen button: a white border and a tick, so a choice never
-// looks like the yellow focus ring.
-component Tick inherits Path {
-    width: ThemesTokens.tick-size;
-    height: ThemesTokens.tick-size;
-    viewbox-width: 12;
-    viewbox-height: 12;
-    commands: "M 1 6.5 L 4.5 10 L 11 2";
-    stroke: Tokens.color-text;
-    stroke-width: ThemesTokens.tick-stroke;
-    fill: transparent;
-    accessible-role: none;
-}
-
-// A button of the themes screen (themes.css .themes-button): a bordered
-// panel; `checked` (with `checkable`) is a choice that is on.
+// A button of the themes screen (themes.css .themes-button): a panel;
+// `checked` (with `checkable`) is a choice that is on, in the chosen grammar
+// (the chosen fill, a check mark). `primary` looks like the others (visual
+// redesign §3.3: the focus ring is the only accent).
 component ThemeButton inherits Focusable {
     in property <string> text;
     in property <bool> primary;
@@ -130,22 +118,11 @@ component ThemeButton inherits Focusable {
     property <length> pad-x: root.plain ? Tokens.space-l : ThemesTokens.button-pad-x;
     property <bool> chosen: root.checkable && root.checked;
     label: text;
-    radius: Tokens.radius-card;
+    radius: Tokens.radius-control;
     Rectangle {
         min-height: ThemesTokens.button-min-height;
-        border-radius: Tokens.radius-card;
-        background: root.primary ? Tokens.color-accent : Tokens.color-surface-strong;
-        border-width: root.plain ? 0 : ThemesTokens.border;
-        border-color: root.primary ? Tokens.color-accent : root.chosen ? Tokens.color-text : Tokens.color-text-muted;
-        if root.chosen: Rectangle {
-            x: ThemesTokens.border;
-            y: ThemesTokens.border;
-            width: parent.width - 2 * ThemesTokens.border;
-            height: parent.height - 2 * ThemesTokens.border;
-            border-radius: Tokens.radius-card - ThemesTokens.border;
-            border-width: ThemesTokens.border;
-            border-color: Tokens.color-text;
-        }
+        border-radius: Tokens.radius-control;
+        background: root.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
         HorizontalLayout {
             padding-left: root.pad-x;
             padding-right: root.pad-x;
@@ -153,17 +130,24 @@ component ThemeButton inherits Focusable {
             padding-bottom: self.padding-top;
             spacing: Tokens.space-s;
             alignment: start;
-            if root.chosen: Tick {
+            if root.chosen: CheckMark {
                 y: (parent.height - self.height) / 2;
             }
             Label {
-                width: root.fixed-width > 0 ? root.fixed-width - 2 * root.pad-x - (root.chosen ? ThemesTokens.tick-size + Tokens.space-s : 0) : self.preferred-width;
+                width: root.fixed-width > 0 ? root.fixed-width - 2 * root.pad-x - (root.chosen ? Tokens.check-size + Tokens.space-s : 0) : self.preferred-width;
                 text: root.text;
                 vertical-alignment: center;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.primary ? Tokens.color-on-accent : Tokens.color-text;
+                color: root.chosen ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
             }
+        }
+
+        if !root.chosen: TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
         }
     }
 }
@@ -179,17 +163,6 @@ component LookCard inherits Focusable {
     Rectangle {
         border-radius: Tokens.radius-card;
         background: Tokens.color-surface-strong;
-        border-width: ThemesTokens.border;
-        border-color: card.in-use ? Tokens.color-text : Tokens.color-text-muted;
-        if card.in-use: Rectangle {
-            x: ThemesTokens.border;
-            y: ThemesTokens.border;
-            width: parent.width - 2 * ThemesTokens.border;
-            height: parent.height - 2 * ThemesTokens.border;
-            border-radius: Tokens.radius-card - ThemesTokens.border;
-            border-width: ThemesTokens.border;
-            border-color: Tokens.color-text;
-        }
         VerticalLayout {
             padding: ThemesTokens.card-pad;
             spacing: Tokens.space-xs;
@@ -213,17 +186,22 @@ component LookCard inherits Focusable {
                     y: ThemesTokens.card-pad;
                     width: tag.preferred-width;
                     height: tag.preferred-height;
-                    border-radius: Tokens.radius-tile;
-                    background: Tokens.color-accent;
+                    border-radius: Tokens.radius-control;
+                    background: Tokens.color-selected;
                     tag := HorizontalLayout {
                         padding-left: ThemesTokens.tag-pad-x;
                         padding-right: ThemesTokens.tag-pad-x;
+                        spacing: Tokens.space-xs;
+                        VerticalLayout {
+                            alignment: center;
+                            CheckMark { }
+                        }
                         Label {
                             text: "In use";
                             wrap: no-wrap;
                             font-size: Tokens.font-size-body;
                             font-weight: Tokens.font-weight-strong;
-                            color: Tokens.color-on-accent;
+                            color: Tokens.color-on-selected;
                         }
                     }
                 }
@@ -262,17 +240,10 @@ component RoleButton inherits Focusable {
         height: root.cell-height;
         border-radius: Tokens.radius-card;
         background: Tokens.color-surface-strong;
+        // The role being changed: an edge in the chosen colour (a white
+        // outline is structure, never a state).
         border-width: ThemesTokens.border;
-        border-color: role.chosen ? Tokens.color-text : Tokens.color-text-muted;
-        if role.chosen: Rectangle {
-            x: ThemesTokens.border;
-            y: ThemesTokens.border;
-            width: parent.width - 2 * ThemesTokens.border;
-            height: parent.height - 2 * ThemesTokens.border;
-            border-radius: Tokens.radius-card - ThemesTokens.border;
-            border-width: ThemesTokens.border;
-            border-color: Tokens.color-text;
-        }
+        border-color: role.chosen ? Tokens.color-selected : Tokens.color-hairline;
         HorizontalLayout {
             padding-left: root.pad;
             padding-right: root.pad;

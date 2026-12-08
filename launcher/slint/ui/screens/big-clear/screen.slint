@@ -122,6 +122,8 @@ component BigTile inherits Focusable {
                     height: BigClearTokens.plate-size;
                     border-radius: BigClearTokens.plate-radius;
                     clip: true;
+                    // Unfocused art steps back (visual redesign §3.3).
+                    opacity: root.on ? 1 : Tokens.unfocused-opacity;
                     background: Tokens.color-surface;
                     Rectangle {
                         background: data.face;
@@ -260,7 +262,7 @@ component Widget inherits VerticalLayout {
             text: "This may be out of date.";
             horizontal-alignment: root.align;
             font-family: Tokens.font-body;
-            font-size: Tokens.font-size-small;
+            font-size: Tokens.font-size-micro;
             color: Tokens.color-text-muted;
         }
         Rectangle {
@@ -271,7 +273,7 @@ component Widget inherits VerticalLayout {
             text: HomeData.credit;
             horizontal-alignment: root.align;
             font-family: Tokens.font-body;
-            font-size: Tokens.font-size-small;
+            font-size: Tokens.font-size-micro;
             color: Tokens.color-text-muted;
         }
     }

@@ -15,8 +15,8 @@
 //!   on the startup code screen: its first key, the screen stays);
 //! - every view and home shell also at the smallest (0.75×) and largest (2×)
 //!   text size: reachable, one item focused, Home;
-//! - no text is clipped at 0.75×, 1.5× or 2× text size, and no text size
-//!   goes under the readable floor below 1×;
+//! - no text is clipped at 0.75×, 1.5× or 2× text size, and no type role
+//!   goes under its readable floor (0.75 rem; 1 rem for labels and larger);
 //! - Lite animates only position, scale and opacity;
 //! - the mouse rules: hover focuses, click opens, right-click is Back, the
 //!   wheel moves between rows, the on-screen Home button shows while a mouse
@@ -380,36 +380,48 @@ fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failures: 
     }
 }
 
-/// Below 1x the type tokens keep every text size at the readable floor
-/// (CLAUDE.md rule 8): the smallest at 0.75x is the smallest at 1x.
+/// The type roles keep their readable floors after scaling (CLAUDE.md rule
+/// 8, visual redesign §3.1): no text under 0.75 rem and no label (nor any
+/// larger role) under 1 rem at the smallest sizes; nothing grows below 1x;
+/// the clock is fixed at every size.
 fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
     let ui = app.borrow().ui().clone_strong();
     let t = ui.global::<Tokens>();
+    // (name, size, its floor)
     let sizes = |t: &Tokens| {
+        let (any, label) = (t.get_font_size_floor(), t.get_font_size_label_floor());
         [
-            t.get_font_size_small(),
-            t.get_font_size_body(),
-            t.get_font_size_label(),
-            t.get_font_size_title(),
-            t.get_font_size_display(),
-            t.get_font_size_clock(),
+            ("micro", t.get_font_size_micro(), any),
+            ("body", t.get_font_size_body(), any),
+            ("label", t.get_font_size_label(), label),
+            ("title", t.get_font_size_title(), label),
+            ("display", t.get_font_size_display(), label),
         ]
     };
     common::show(app, "living-room", "", common::display(false, 1.0));
-    let usual = sizes(&t);
-    let floor = usual.iter().copied().fold(f32::MAX, f32::min);
-    if (t.get_font_size_floor() - floor).abs() > 0.01 {
-        failures.push(format!("the floor is {} px, the smallest text at 1x {floor} px", t.get_font_size_floor()));
+    let rem = t.get_rem();
+    if (t.get_font_size_floor() - 0.75 * rem).abs() > 0.01 || (t.get_font_size_label_floor() - rem).abs() > 0.01 {
+        failures.push(format!(
+            "the floors are {} px and {} px, not 0.75 rem and 1 rem",
+            t.get_font_size_floor(),
+            t.get_font_size_label_floor()
+        ));
     }
-    for scale in [0.75, 0.85] {
+    let usual = sizes(&t);
+    let clock = t.get_font_size_clock();
+    for scale in [0.75, 0.85, 2.0] {
         common::show(app, "living-room", "", common::display(false, scale));
-        for (i, size) in sizes(&t).into_iter().enumerate() {
+        for ((name, size, floor), (_, at_1x, _)) in sizes(&t).into_iter().zip(usual) {
             if size < floor - 0.01 {
-                failures.push(format!("text size {i} is {size:.1} px at {scale}x, under the {floor:.1} px floor"));
+                failures.push(format!("the {name} size is {size:.1} px at {scale}x, under its {floor:.1} px floor"));
             }
-            if size > usual[i] + 0.01 {
-                failures.push(format!("text size {i} grew at {scale}x ({size:.1} px > {:.1} px)", usual[i]));
+            if scale < 1.0 && size > at_1x + 0.01 {
+                failures.push(format!("the {name} size grew at {scale}x ({size:.1} px > {at_1x:.1} px)"));
             }
+        }
+        if (t.get_font_size_clock() - clock).abs() > 0.01 {
+            failures
+                .push(format!("the clock changed size at {scale}x ({} px, {clock} px at 1x)", t.get_font_size_clock()));
         }
     }
 }

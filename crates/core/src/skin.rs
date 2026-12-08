@@ -104,8 +104,12 @@ pub struct SkinV1 {
 
 /// Named colour roles. Every shell uses these names; none adds its own colours
 /// except through `shell_tokens`.
+///
+/// `selected` and `on_selected` came with the visual redesign (redesign prompt
+/// §3.3): a skin written before them still loads, with the defaults of
+/// [`ColorRoles::default_selected`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "ColorRolesFile")]
 pub struct ColorRoles {
     /// Behind everything when the wallpaper is missing or loading.
     pub background: HexColor,
@@ -124,12 +128,73 @@ pub struct ColorRoles {
     pub focus_inner: HexColor,
     /// Darkens the wallpaper under text.
     pub scrim: HexColor,
+    /// Errors only.
     pub warning: HexColor,
+    /// What is chosen (a chosen chip, an On pill, the theme in use): a quiet
+    /// fill, never the accent. The accent means only "where the focus is".
+    pub selected: HexColor,
+    /// Text and the check mark on `selected`.
+    pub on_selected: HexColor,
 }
 
+/// `ColorRoles` as a file may hold it: skins and theme codes written before
+/// the redesign have no `selected` / `onSelected`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ColorRolesFile {
+    background: HexColor,
+    surface: HexColor,
+    surface_strong: HexColor,
+    text: HexColor,
+    text_muted: HexColor,
+    accent: HexColor,
+    on_accent: HexColor,
+    focus: HexColor,
+    focus_inner: HexColor,
+    scrim: HexColor,
+    warning: HexColor,
+    selected: Option<HexColor>,
+    on_selected: Option<HexColor>,
+}
+
+impl From<ColorRolesFile> for ColorRoles {
+    fn from(f: ColorRolesFile) -> ColorRoles {
+        let (selected, on_selected) = ColorRoles::default_selected(&f.text, &f.background);
+        ColorRoles {
+            background: f.background,
+            surface: f.surface,
+            surface_strong: f.surface_strong,
+            text: f.text,
+            text_muted: f.text_muted,
+            accent: f.accent,
+            on_accent: f.on_accent,
+            focus: f.focus,
+            focus_inner: f.focus_inner,
+            scrim: f.scrim,
+            warning: f.warning,
+            selected: f.selected.unwrap_or(selected),
+            on_selected: f.on_selected.unwrap_or(on_selected),
+        }
+    }
+}
+
+/// The `selected` pair of a dark skin (light text): a quiet light fill.
+pub const SELECTED_ON_DARK: (&str, &str) = ("#d9dde3", "#14171c");
+/// The `selected` pair of a light skin (dark text): a deep fill.
+pub const SELECTED_ON_LIGHT: (&str, &str) = ("#1f3d68", "#ffffff");
+
 impl ColorRoles {
+    /// `selected` and `on_selected` for a skin that does not name them: a
+    /// light fill where the text is lighter than the background (dark skins),
+    /// a deep one otherwise. Both pairs are over 7:1.
+    pub fn default_selected(text: &HexColor, background: &HexColor) -> (HexColor, HexColor) {
+        let (fill, ink) = if text.luminance() >= background.luminance() { SELECTED_ON_DARK } else { SELECTED_ON_LIGHT };
+        let parse = |s: &str| HexColor::parse(s).expect("a literal colour");
+        (parse(fill), parse(ink))
+    }
+
     /// Role names in the order the editor lists them, with their CSS variable.
-    pub const ROLES: [(&'static str, &'static str); 11] = [
+    pub const ROLES: [(&'static str, &'static str); 13] = [
         ("background", "--color-background"),
         ("surface", "--color-surface"),
         ("surfaceStrong", "--color-surface-strong"),
@@ -141,9 +206,11 @@ impl ColorRoles {
         ("focusInner", "--color-focus-inner"),
         ("scrim", "--color-scrim"),
         ("warning", "--color-warning"),
+        ("selected", "--color-selected"),
+        ("onSelected", "--color-on-selected"),
     ];
 
-    fn values(&self) -> [&HexColor; 11] {
+    fn values(&self) -> [&HexColor; 13] {
         [
             &self.background,
             &self.surface,
@@ -156,6 +223,8 @@ impl ColorRoles {
             &self.focus_inner,
             &self.scrim,
             &self.warning,
+            &self.selected,
+            &self.on_selected,
         ]
     }
 }
@@ -351,6 +420,7 @@ impl SkinV1 {
         need(&c.text, &c.background, 7.0, "text on the background");
         need(&c.text_muted, &c.background, 4.5, "muted text on the background");
         need(&c.on_accent, &c.accent, 4.5, "text on the accent colour");
+        need(&c.on_selected, &c.selected, 7.0, "text on the chosen colour");
         need(&c.focus, &c.focus_inner, 3.0, "focus outline against its inner ring");
         w
     }
@@ -462,6 +532,8 @@ pub(crate) mod tests {
                 focus_inner: c("#0d1226"),
                 scrim: c("#00000080"),
                 warning: c("#ffb4a8"),
+                selected: c("#d9dde3"),
+                on_selected: c("#14171c"),
             },
             fonts: Fonts { body: "Inter".into(), display: "Outfit".into() },
             text_scale: 1.0,
@@ -497,6 +569,30 @@ pub(crate) mod tests {
         assert_eq!(back, skin);
     }
 
+    /// A skin from before the redesign (no `selected` / `onSelected`) still
+    /// loads; a dark one gets the light chosen fill, a light one the deep one,
+    /// and both read at 7:1.
+    #[test]
+    fn skins_without_the_selected_roles_still_load() {
+        let mut json: serde_json::Value = serde_json::to_value(sample()).unwrap();
+        let colors = json["colors"].as_object_mut().unwrap();
+        colors.remove("selected");
+        colors.remove("onSelected");
+        let dark: SkinV1 = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(dark.colors.selected.as_str(), SELECTED_ON_DARK.0);
+        assert_eq!(dark.colors.on_selected.as_str(), SELECTED_ON_DARK.1);
+        json["colors"]["text"] = "#101c33".into();
+        json["colors"]["background"] = "#eaf2fc".into();
+        let light: SkinV1 = serde_json::from_value(json).unwrap();
+        assert_eq!(light.colors.selected.as_str(), SELECTED_ON_LIGHT.0);
+        for pair in [SELECTED_ON_DARK, SELECTED_ON_LIGHT] {
+            let (fill, ink) = (HexColor::parse(pair.0).unwrap(), HexColor::parse(pair.1).unwrap());
+            assert!(ink.contrast(&fill) >= 7.0, "{pair:?}");
+        }
+        let json = serde_json::to_string(&dark).unwrap();
+        assert!(json.contains(r##""onSelected":"#14171c""##), "{json}");
+    }
+
     #[test]
     fn limits_are_enforced() {
         let mut skin = sample();
@@ -524,6 +620,7 @@ pub(crate) mod tests {
         let vars = sample().css_variables();
         let get = |k: &str| vars.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
         assert_eq!(get("--color-surface-strong"), Some("#0d1226"));
+        assert_eq!(get("--color-on-selected"), Some("#14171c"));
         assert_eq!(get("--radius-tile"), Some("1.2rem"));
         assert_eq!(get("--motion-focus"), Some("150ms"));
         assert_eq!(get("--shell-living-room-tile-height"), Some("11rem"));

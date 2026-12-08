@@ -27,6 +27,7 @@ pub fn raise_contrast(colors: &mut ColorRoles) -> bool {
         moved |= fix(&mut colors.text, &mut colors.background, TEXT);
         moved |= fix(&mut colors.text_muted, &mut colors.background, LABEL);
         moved |= fix(&mut colors.on_accent, &mut colors.accent, LABEL);
+        moved |= fix(&mut colors.on_selected, &mut colors.selected, TEXT);
         moved |= fix(&mut colors.focus, &mut colors.focus_inner, RING);
         if !moved {
             break;
@@ -40,6 +41,7 @@ pub fn meets_floor(c: &ColorRoles) -> bool {
     c.text.contrast(&c.background) >= TEXT
         && c.text_muted.contrast(&c.background) >= LABEL
         && c.on_accent.contrast(&c.accent) >= LABEL
+        && c.on_selected.contrast(&c.selected) >= TEXT
         && c.focus.contrast(&c.focus_inner) >= RING
 }
 
@@ -119,6 +121,7 @@ mod tests {
         fn any_colours_meet_the_floor(
             text in hex(), muted in hex(), background in hex(),
             accent in hex(), on_accent in hex(), focus in hex(), inner in hex(),
+            selected in hex(), on_selected in hex(),
         ) {
             let mut colors = safe_skin("living-room").colors;
             colors.text = text;
@@ -128,6 +131,8 @@ mod tests {
             colors.on_accent = on_accent;
             colors.focus = focus;
             colors.focus_inner = inner;
+            colors.selected = selected;
+            colors.on_selected = on_selected;
             raise_contrast(&mut colors);
             prop_assert!(meets_floor(&colors), "{:?}", colors);
             prop_assert_eq!(colors.background.as_str().len(), background.as_str().len());
