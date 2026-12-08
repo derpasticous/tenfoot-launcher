@@ -36,6 +36,48 @@ pub fn memory() -> Option<(usize, usize)> {
     (ok != 0).then_some((counters.WorkingSetSize, counters.PagefileUsage))
 }
 
+/// The process heap (where Rust's allocator and the Windows libraries put
+/// their blocks): bytes in blocks in use, and bytes committed for it.
+pub fn heap() -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::Memory::{GetProcessHeap, HEAP_SUMMARY, HeapSummary};
+    // SAFETY: a plain call; the process heap exists for the process's life
+    // and needs no closing.
+    let heap = unsafe { GetProcessHeap() };
+    if heap.is_null() {
+        return None;
+    }
+    let mut summary = HEAP_SUMMARY { cb: std::mem::size_of::<HEAP_SUMMARY>() as u32, ..Default::default() };
+    // SAFETY: `heap` is the valid process heap; `summary` is a live, writable
+    // struct whose size is passed in `cb`, as the call requires; no flags.
+    let ok = unsafe { HeapSummary(heap, 0, &mut summary) };
+    (ok != 0).then_some((summary.cbAllocated, summary.cbCommitted))
+}
+
+/// Asks the heap manager to give the room of freed blocks back to Windows
+/// (decommit it). The heap keeps that room committed for the next blocks; as
+/// different screens, rows and text sizes come and go, it grows towards the
+/// most the window ever held at once (docs/testing/soak.md). False if
+/// Windows refused (before Windows 8.1).
+pub fn release_heap() -> bool {
+    use windows_sys::Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation};
+    use windows_sys::Win32::System::SystemServices::{
+        HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, HEAP_OPTIMIZE_RESOURCES_INFORMATION,
+    };
+    let info = HEAP_OPTIMIZE_RESOURCES_INFORMATION { Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, Flags: 0 };
+    // SAFETY: a null heap handle asks for every heap of this process (the
+    // documented form); `info` is a live struct of the type the information
+    // class names, with its size.
+    let ok = unsafe {
+        HeapSetInformation(
+            std::ptr::null_mut(),
+            HeapOptimizeResources,
+            (&raw const info).cast(),
+            std::mem::size_of::<HEAP_OPTIMIZE_RESOURCES_INFORMATION>(),
+        )
+    };
+    ok != 0
+}
+
 /// Caps the memory this process may commit (a Job object that holds only this
 /// process; Windows closes it when the process ends). Changes nothing else on
 /// the system. False if Windows refused.

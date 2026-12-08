@@ -69,7 +69,8 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     the walk measures where those are heading.
   
   The soak ran 20 000 steps; memory levels off after about 1 000 steps but still creeps by about
-  0.2 MB per 1 000 steps.
+  0.2 MB per 1 000 steps (8 December: the heap keeping freed room committed, not a leak; see the
+  soak entry below).
 - **Open:**
   - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) ship in the release build (focus walk).
   - The setup wizard's loading view has no focusable item while the daemon is slow.
@@ -601,12 +602,23 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
   worst-case data sets in the random steps (200 apps, long names). The third run stopped at step
   58 156 on a test bug: the random "mouse Home" step clicked the first thing labelled "Home", which
   on the Buttons screen is the Home action's row; it now clicks the mouse's Home button itself.
-  The fourth ran the full 50 minutes: 126 282 steps, every rule held. **Memory: not a plateau
-  yet.** Private bytes rise and fall with what is loaded, but their lows rise too (42.7 MB after
-  10 minutes, 52.9 MB after 40), about 20 MB an hour (0.13 MB per 1 000 steps, the order the
-  7 December soak saw). The window's own lists and Slint's caches are bounded; what grows is not
-  found. **Needs the overnight run** (Wyse or a test machine, CSV) to tell a filling cache from a
-  leak.
+  The fourth ran the full 50 minutes: 126 282 steps, every rule held. Its private bytes' lows rose
+  (42.7 MB after 10 minutes, 52.9 MB after 40) and it said `LEAK?`.
+- **Memory creep found: not a leak (8 December, `docs/testing/soak.md`, "Where the growth was").**
+  Each kind of step looped on its own returns the heap's bytes in use to within 64 bytes
+  (`tests/memory.rs`, new, in the normal run; it fails on a deliberate 100-byte leak per rows
+  rewrite). Every heap block tagged with its age over the soak's exact 120 000 steps: blocks more
+  than 10 000 steps old stay at 0.1–1.6 MB, not rising (a 0.13 MB per 1 000 steps leak would have
+  left 14 MB). What rose was the room Windows' process heap keeps committed for freed blocks: it
+  grows towards the window's peak (19–40 MB in use, 44–60 MB committed) and private bytes follow
+  it, with highs flat at 56–61 MB from minute 15 of a 45-minute soak. **Fix:**
+  `platform::release_heap` (`HeapSetInformation(HeapOptimizeResources)`) gives that room back, and
+  `trim_memory`, called when the window hides behind an app, now calls it (4.6–8.6 MB back each
+  time in a test run; 51.6 → 42.3 MB at the end of the soak). The soak now logs the heap's bytes in
+  use and committed, reads the heap in one state every 2 000 steps and says `PLATEAU in use` when
+  only the committed room rises (this run: same-state lows 19.0, 18.9, 19.7, 21.7 MB by quarter).
+  **Needs device test:** the overnight soak on the Wyse (release build) and private bytes in Task
+  Manager before and after an app opens there.
 - **Worst-case data** (`tests/worst_case.rs`): every view with every awkward name, no apps, 200 apps,
   no network, no daemon, the daemon crashing mid-launch. **Bug fixed:** OK on an app with the daemon
   gone left "Opening …" up for ever and blocked every button but Home; now a notice says why and the
