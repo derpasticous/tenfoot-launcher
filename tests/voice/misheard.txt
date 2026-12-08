@@ -1,0 +1,90 @@
+# Transcripts as a speech recognizer gives them, replayed through the matcher
+# (crates/core/src/voice.rs, `replayed_mishearings_do_the_right_thing`), so the
+# matcher is measured without a model, a microphone or generated speech. The
+# mishearings are the kind whisper base.en makes on app names (the misses of
+# crates/launcherd/tests/voice_samples.rs, docs/STATUS.md "Voice to text") and
+# the controls are sentences that must not open anything.
+#
+#   tile <id> | <name>      a tile on the home screen
+#   <heard> | <action>      what was heard | what Tenfoot should do (as in phrases.txt)
+tile youtube | YouTube
+tile netflix | Netflix
+tile jellyfin | Jellyfin
+tile plex | Plex
+tile spotify | Spotify
+tile kodi | Kodi
+tile twitch | Twitch
+tile stremio | Stremio
+tile disney-plus | Disney+
+tile prime-video | Prime Video
+tile bbc-iplayer | BBC iPlayer
+tile steam | Steam
+tile pokemon | Pokémon TV
+tile musica | Música
+tile zdf | ZDFmediathek
+tile weather | Weather
+
+# Heard right: must keep working.
+Open YouTube. | open youtube
+Open Jellyfin. | open jellyfin
+Open Stremio. | open stremio
+Open Twitch. | open twitch
+Open Plex. | open plex
+Open Kodi. | open kodi
+Open Disney Plus. | open disney-plus
+Open BBC iPlayer. | open bbc-iplayer
+
+# Names misheard.
+Open jelly fin. | open jellyfin
+Open Jelly fan. | open jellyfin
+Open jelly fish. | open jellyfin
+Start jelly film. | open jellyfin
+Open Streamio. | open stremio
+Open Stream io. | open stremio
+Open Stremia. | open stremio
+Launch Stream yo. | open stremio
+Open switch. | open twitch
+Open Twitch TV. | open twitch
+Open twitched. | open twitch
+Open Flex. | open plex
+Open plecks. | open plex
+Open Plax. | open plex
+Open code it. | open kodi
+Open Cody. | open kodi
+Open Kodie. | open kodi
+Open Codi. | open kodi
+Open you tube. | open youtube
+Open net flicks. | open netflix
+Open Netflicks. | open netflix
+Open Spot if I. | open spotify
+Open Spotty fi. | open spotify
+Open Disney. | open disney-plus
+Open Disney+. | open disney-plus
+Open BBC I player. | open bbc-iplayer
+Open Prime. | open prime-video
+Open Steem. | open steam
+Open Pokemon. | open pokemon
+Open Pokemon TV. | open pokemon
+Open Musica. | open musica
+Open ZDF Mediathek. | open zdf
+Open ZDF media tech. | open zdf
+Search Streamio. | search stremio
+Search for jelly fin. | search jellyfin
+Search for Musica. | search música
+
+# Too far off for the matcher (from the sample test's misses): known misses,
+# here so the share stays honest.
+Open Prx. | open plex
+Give him. | home
+
+# Controls: no app, or not a command.
+Open the code editor. | unknown
+Open Spreadsheets. | unknown
+Search cooking shows. | search cooking shows
+Search the news. | search news
+Search for steam trains. | search steam trains
+What is the weather today? | unknown
+Cooking shows. | unknown
+The quick brown fox jumps over the lazy dog. | unknown
+Go home. | home
+Settings. | settings

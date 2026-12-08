@@ -222,6 +222,13 @@ pub enum VoiceCommand {
 pub const OPEN_THRESHOLD: f32 = 0.7;
 /// How close a name said on its own ("YouTube") must be.
 const NAME_ONLY_THRESHOLD: f32 = 0.85;
+/// The score of the first part of a longer name ("Disney" for Disney+).
+const PREFIX_SCORE: f32 = 0.85;
+/// How close search words must be to a tile's name to be searched as that
+/// name ("search streamio" looks for Stremio). Above [`PREFIX_SCORE`], so the
+/// first part of a name ("search cartoon" with a Cartoon Network tile) stays
+/// as it was said.
+const SEARCH_NAME_THRESHOLD: f32 = 0.86;
 
 const FILLER_START: &[&[&str]] = &[
     &["please"],
@@ -342,6 +349,68 @@ fn similarity(a: &str, b: &str) -> f32 {
     1.0 - levenshtein(&a, &b) as f32 / longest as f32
 }
 
+/// Latin letters without their accents ("Pokémon" -> "Pokemon", "Straße" ->
+/// "Strasse"): an English recognizer writes a name it hears without them.
+/// Other scripts are left as they are.
+pub fn fold_accents(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        let plain = match c {
+            'À'..='Å' | 'Ā' | 'Ă' | 'Ą' => "A",
+            'à'..='å' | 'ā' | 'ă' | 'ą' => "a",
+            'Æ' => "AE",
+            'æ' => "ae",
+            'Ç' | 'Ć' | 'Ĉ' | 'Ċ' | 'Č' => "C",
+            'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => "c",
+            'Ð' | 'Ď' | 'Đ' => "D",
+            'ð' | 'ď' | 'đ' => "d",
+            'È'..='Ë' | 'Ē' | 'Ĕ' | 'Ė' | 'Ę' | 'Ě' => "E",
+            'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => "e",
+            'Ĝ' | 'Ğ' | 'Ġ' | 'Ģ' => "G",
+            'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+            'Ì'..='Ï' | 'Ĩ' | 'Ī' | 'Ĭ' | 'Į' | 'İ' => "I",
+            'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => "i",
+            'Ł' | 'Ĺ' | 'Ļ' | 'Ľ' => "L",
+            'ł' | 'ĺ' | 'ļ' | 'ľ' => "l",
+            'Ñ' | 'Ń' | 'Ņ' | 'Ň' => "N",
+            'ñ' | 'ń' | 'ņ' | 'ň' => "n",
+            'Ò'..='Ö' | 'Ø' | 'Ō' | 'Ŏ' | 'Ő' => "O",
+            'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => "o",
+            'Œ' => "OE",
+            'œ' => "oe",
+            'Ŕ' | 'Ř' => "R",
+            'ŕ' | 'ř' => "r",
+            'Ś' | 'Ŝ' | 'Ş' | 'Š' => "S",
+            'ś' | 'ŝ' | 'ş' | 'š' => "s",
+            'ß' => "ss",
+            'Ţ' | 'Ť' => "T",
+            'ţ' | 'ť' => "t",
+            'Þ' => "TH",
+            'þ' => "th",
+            'Ù'..='Ü' | 'Ũ' | 'Ū' | 'Ŭ' | 'Ů' | 'Ű' | 'Ų' => "U",
+            'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => "u",
+            'Ý' | 'Ÿ' => "Y",
+            'ý' | 'ÿ' => "y",
+            'Ź' | 'Ż' | 'Ž' => "Z",
+            'ź' | 'ż' | 'ž' => "z",
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        out.push_str(plain);
+    }
+    out
+}
+
+/// A word as it sounds, roughly: an English final "e" after a consonant is
+/// silent ("code it" sounds like Kodi, "Prime" like "prim").
+fn drop_silent_e(word: &str) -> &str {
+    let b = word.as_bytes();
+    let silent = b.len() >= 3 && b[b.len() - 1] == b'e' && !b"aeiouy".contains(&b[b.len() - 2]);
+    if silent { &word[..word.len() - 1] } else { word }
+}
+
 /// A rough sound-alike spelling, so a recognizer's "netflicks" or "jelly fan"
 /// still finds Netflix or Jellyfin.
 fn sound_fold(s: &str) -> String {
@@ -365,24 +434,31 @@ pub fn name_score(heard: &[String], tile: &[String]) -> f32 {
     if h == t {
         return 1.0;
     }
+    // Without accents: nearly the same letters ("pokemon" for "Pokémon").
+    let (h, t) = (fold_accents(&h), fold_accents(&t));
+    if h == t {
+        return 0.98;
+    }
     // A sound-alike is never as good as the same letters.
-    let mut score = similarity(&h, &t).max(similarity(&sound_fold(&h), &sound_fold(&t)).min(0.95));
+    let sounds =
+        |w: &[String]| sound_fold(&w.iter().map(|x| drop_silent_e(&fold_accents(x)).to_owned()).collect::<String>());
+    let mut score = similarity(&h, &t).max(similarity(&sounds(heard), &sounds(tile)).min(0.95));
     // The first part of a longer name ("Disney" for Disney+, "Prime" for Prime Video).
     let (hc, tc) = (h.chars().count(), t.chars().count());
     if hc >= 4 && hc * 2 >= tc && t.starts_with(&h) {
-        score = score.max(0.85);
+        score = score.max(PREFIX_SCORE);
     }
     score
 }
 
 /// The tile whose name sounds most like `heard` (first in `tiles` on a tie),
 /// with its score.
-fn best_tile<'a>(heard: &[String], tiles: &'a [(String, String)]) -> Option<(&'a str, f32)> {
-    let mut best: Option<(&str, f32)> = None;
-    for (id, name) in tiles {
-        let score = name_score(heard, &words(name));
+fn best_tile<'a>(heard: &[String], tiles: &'a [(String, String)]) -> Option<(&'a (String, String), f32)> {
+    let mut best: Option<(&(String, String), f32)> = None;
+    for tile in tiles {
+        let score = name_score(heard, &words(&tile.1));
         if best.is_none_or(|(_, b)| score > b) {
-            best = Some((id.as_str(), score));
+            best = Some((tile, score));
         }
     }
     best
@@ -406,6 +482,12 @@ pub fn interpret(heard: &str, tiles: &[(String, String)]) -> VoiceCommand {
     }
     if let Some(verb) = SEARCH_VERBS.iter().find(|v| starts_with(w, v)) {
         let rest = strip_leading(&w[verb.len()..], SEARCH_FILLERS);
+        // A tile's name misheard is searched as it is spelt.
+        if let Some(((_, name), score)) = best_tile(rest, tiles)
+            && score >= SEARCH_NAME_THRESHOLD
+        {
+            return VoiceCommand::Search(name.clone());
+        }
         return VoiceCommand::Search(rest.join(" "));
     }
     if let Some(verb) = OPEN_VERBS.iter().find(|v| starts_with(w, v)) {
@@ -414,7 +496,7 @@ pub fn interpret(heard: &str, tiles: &[(String, String)]) -> VoiceCommand {
             return VoiceCommand::Unknown;
         }
         return match best_tile(name, tiles) {
-            Some((id, score)) if score >= OPEN_THRESHOLD => VoiceCommand::Open(id.to_string()),
+            Some(((id, _), score)) if score >= OPEN_THRESHOLD => VoiceCommand::Open(id.clone()),
             _ => VoiceCommand::NoSuchApp(name.join(" ")),
         };
     }
@@ -422,10 +504,10 @@ pub fn interpret(heard: &str, tiles: &[(String, String)]) -> VoiceCommand {
     let name = strip_leading(w, NAME_FILLERS);
     if !name.is_empty()
         && name.len() <= 4
-        && let Some((id, score)) = best_tile(name, tiles)
+        && let Some(((id, _), score)) = best_tile(name, tiles)
         && score >= NAME_ONLY_THRESHOLD
     {
-        return VoiceCommand::Open(id.to_string());
+        return VoiceCommand::Open(id.clone());
     }
     VoiceCommand::Unknown
 }
@@ -535,6 +617,102 @@ mod tests {
         for (said, want) in cases {
             assert_eq!(interpret(said, &t), want, "{said:?}");
         }
+    }
+
+    /// A user's own tiles, some not in English.
+    fn more_tiles() -> Vec<(String, String)> {
+        [
+            ("kodi", "Kodi"),
+            ("plex", "Plex"),
+            ("stremio", "Stremio"),
+            ("twitch", "Twitch"),
+            ("jellyfin", "Jellyfin"),
+            ("pokemon", "Pokémon TV"),
+            ("musica", "Música"),
+            ("zdf", "ZDFmediathek"),
+            ("strasse", "Straßenfeger"),
+        ]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+    }
+
+    #[test]
+    fn misheard_names_still_open_the_right_tile() {
+        let t = more_tiles();
+        let cases = [
+            // A silent final "e": "code it" sounds like Kodi.
+            ("Open code it.", open("kodi")),
+            ("open streamio", open("stremio")),
+            ("Open Stream io", open("stremio")),
+            ("open jelly fish", open("jellyfin")),
+            ("open switch", open("twitch")),
+            ("open flex", open("plex")),
+            // Accents and letters a recognizer leaves out.
+            ("open Pokemon TV", open("pokemon")),
+            ("open pokemon", open("pokemon")),
+            ("open musica", open("musica")),
+            ("Musica", open("musica")),
+            ("open ZDF Mediathek", open("zdf")),
+            ("open strassenfeger", open("strasse")),
+            // Still not a match for something else.
+            ("open the code editor", VoiceCommand::NoSuchApp("code editor".into())),
+        ];
+        for (said, want) in cases {
+            assert_eq!(interpret(said, &t), want, "{said:?}");
+        }
+    }
+
+    #[test]
+    fn search_words_that_name_a_tile_take_its_spelling() {
+        let t = more_tiles();
+        assert_eq!(interpret("search streamio", &t), VoiceCommand::Search("Stremio".into()));
+        assert_eq!(interpret("Search for Jelly fin.", &t), VoiceCommand::Search("Jellyfin".into()));
+        assert_eq!(interpret("search musica", &t), VoiceCommand::Search("Música".into()));
+        // Words that are not a name stay as they were.
+        assert_eq!(interpret("search cooking shows", &t), VoiceCommand::Search("cooking shows".into()));
+        assert_eq!(interpret("search the news", &t), VoiceCommand::Search("news".into()));
+    }
+
+    #[test]
+    fn accents_fold_to_plain_letters() {
+        assert_eq!(fold_accents("Pokémon Música Ærø Straße"), "Pokemon Musica AEro Strasse");
+        assert_eq!(fold_accents("テレビ"), "テレビ");
+    }
+
+    /// Replays transcripts a recognizer really gives (`tests/voice/misheard.txt`)
+    /// through the matcher: the share that does the right thing must not fall.
+    #[test]
+    fn replayed_mishearings_do_the_right_thing() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/voice/misheard.txt");
+        let text = std::fs::read_to_string(&path).expect("tests/voice/misheard.txt");
+        let mut tiles = Vec::new();
+        let mut cases = Vec::new();
+        for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let (left, right) = line.split_once('|').expect("a | in every line");
+            match left.trim().strip_prefix("tile ") {
+                Some(id) => tiles.push((id.trim().to_string(), right.trim().to_string())),
+                None => cases.push((left.trim().to_string(), right.trim().to_string())),
+            }
+        }
+        let action = |c: VoiceCommand| match c {
+            VoiceCommand::Open(id) => format!("open {id}"),
+            VoiceCommand::Home => "home".into(),
+            VoiceCommand::Settings => "settings".into(),
+            VoiceCommand::Search(w) => format!("search {}", words(&w).join(" ")).trim_end().to_string(),
+            VoiceCommand::NoSuchApp(_) | VoiceCommand::Unknown => "unknown".into(),
+        };
+        let mut wrong = Vec::new();
+        for (heard, want) in &cases {
+            let got = action(interpret(heard, &tiles));
+            if &got != want {
+                wrong.push(format!("{heard:?} -> {got} (wanted {want})"));
+            }
+        }
+        let right = cases.len() - wrong.len();
+        println!("misheard.txt: {right} of {} right; wrong: {wrong:#?}", cases.len());
+        assert!(cases.len() >= 40, "the replay has {} cases", cases.len());
+        assert!(right * 100 >= cases.len() * 95, "only {right} of {} right: {wrong:#?}", cases.len());
     }
 
     #[test]
@@ -725,9 +903,24 @@ mod tests {
         fn search_keeps_the_words(w in prop::collection::vec("[b-z][a-z]{2,8}", 1..5), t in tile_set()) {
             prop_assume!(!SEARCH_FILLERS.contains(&w[0].as_str()));
             prop_assume!(!w.iter().any(|x| FILLER_END.iter().any(|f| f.contains(&x.as_str()))));
+            // Words that sound like a tile's name are searched as that name.
+            prop_assume!(t.iter().all(|(_, n)| name_score(&w, &words(n)) < SEARCH_NAME_THRESHOLD));
             let said = w.join(" ");
             prop_assert_eq!(interpret(&format!("Search for {said}."), &t), VoiceCommand::Search(said.clone()));
             prop_assert_eq!(interpret(&format!("search {said}"), &t), VoiceCommand::Search(said));
+        }
+
+        /// "search" and a tile's name, spaced and cased anyhow, searches for
+        /// that name as the tile spells it.
+        #[test]
+        fn search_for_a_tile_name_uses_its_spelling(
+            t in tile_set().prop_filter("some tiles", |t| !t.is_empty()),
+            pick in any::<prop::sample::Index>(),
+            upper in any::<bool>(),
+        ) {
+            let (_, name) = &t[pick.index(t.len())];
+            let said = if upper { name.replace(' ', "").to_uppercase() } else { name.clone() };
+            prop_assert_eq!(interpret(&format!("search {said}"), &t), VoiceCommand::Search(name.clone()));
         }
 
         /// An open command picks the tile whose name scores best, and only
