@@ -20,8 +20,8 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, SessionState, ThemeRequest, UiMessage, VoiceRequest,
-    VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
+    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, SessionState, ThemeRequest, UiMessage, UpdateRequest,
+    UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
@@ -85,6 +85,21 @@ pub struct OfflineLink {
     code_files: Vec<(String, String)>,
     /// Voice to text as the sample daemon has it (no microphone is opened).
     voice: VoiceStatus,
+    /// The updater as the sample daemon has it (nothing is downloaded or run).
+    update: UpdateStatus,
+}
+
+/// The updater in offline mode: a sample version with one kept before it,
+/// nothing checked yet, the automatic check off (its default).
+pub fn sample_update() -> UpdateStatus {
+    UpdateStatus {
+        current: "0.1.0".into(),
+        previous: Some("0.0.9".into()),
+        automatic: false,
+        last_check: None,
+        can_update: true,
+        state: UpdateState::Idle,
+    }
 }
 
 /// Voice to text in offline mode: two sample microphones, no model yet.
@@ -178,7 +193,26 @@ impl OfflineLink {
             shell_options: ShellOptions::new(),
             code_files: sample_code_files(),
             voice: sample_voice(),
+            update: sample_update(),
         }
+    }
+
+    /// The updater as the sample daemon answers it: a check finds a sample
+    /// newer version ready at once; install and go back only say so.
+    fn update(&mut self, request: &UpdateRequest) {
+        let version = "0.2.0".to_string();
+        match request {
+            UpdateRequest::Status => {}
+            UpdateRequest::Check => self.update.state = UpdateState::Ready { version },
+            UpdateRequest::Install => self.update.state = UpdateState::Installing { version },
+            UpdateRequest::Rollback => {
+                if let Some(previous) = self.update.previous.clone() {
+                    self.update.state = UpdateState::RollingBack { version: previous };
+                }
+            }
+            UpdateRequest::Settings { automatic } => self.update.automatic = *automatic,
+        }
+        self.answer(DaemonMessage::UpdateStatus { status: self.update.clone() });
     }
 
     /// Voice as the sample daemon answers it: the download finishes at once,
@@ -507,8 +541,10 @@ impl DaemonLink for OfflineLink {
                 self.answer(self.ui_settings());
                 self.answer(self.shell_settings());
                 self.answer(DaemonMessage::VoiceStatus { status: self.voice.clone() });
+                self.answer(DaemonMessage::UpdateStatus { status: self.update.clone() });
             }
             UiMessage::Voice(request) => self.voice(request),
+            UiMessage::Update(request) => self.update(request),
             UiMessage::ShellSettings { shell, options } => {
                 self.set_shell_options(shell, options);
                 self.config_changed(ConfigFile::Config);

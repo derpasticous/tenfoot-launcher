@@ -329,15 +329,48 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - The system screens (Settings, Buttons, Network, Icons, Add an app, Themes, Setup, the code screen,
     the voice overlay) draw in the fixed Neutral palette (`theme::system`) with the skin's accent as the
     ring where it keeps 3:1 there, else the Neutral text. The home shells keep their skins.
-  - **Not done (steps 2–4):** layouts, scroll cues, shell art; see the redesign prompt.
+  - **Not done (steps 3–4):** shell art; see the redesign prompt.
   - **Needs device test:** the new sizes and the 6 px ring from the sofa; Meadow's light look on the TV.
+- **Visual redesign, step 2 (the system screens) done** (prompt §3.5, §3.6, system parts of §3.3/§3.8):
+  - Shared grammar in `ui/core/controls.slint`: `ConsoleFrame` (a left rail with drawn line glyphs
+    showing where you are, never focusable, plus a right pane with Back, title and an optional action),
+    `TaskFrame` (a centred card for code entry, button capture, a question and no adapter), `Section`
+    (title, hairline rule, `space-xl` between sections), `PushRow` (label, hint, value preview, chevron),
+    `NoteRow` (info glyph), `StatusLine` (waiting dots or warning glyph), `ToggleRow`/`ChoiceRow` with
+    `disabled` (a taken widget place is a hairline chip said as "taken", not "(taken)"), `CodeEntry` with
+    `CodeSlots` (a marker under the next slot, the warning's room kept, a warning edge on the card).
+  - Continuation cue: when a pane, card or the setup body runs past the screen, the next row peeks out of
+    a static fade (`ui/core/art/fade-neutral.png`, made by `scripts/make_system_art.py` from the Neutral
+    background token). The core scrolls with a larger margin (`scroll-margin`), so the row after the
+    focused one shows.
+  - The Neutral chosen fill is toned down to #3a4352 with #f2f4f8 on it (9.1:1, ring 6:1 on it) so a
+    chosen chip is never brighter than the focused item; `palette_table` passes.
+  - Screens: Settings (list with value previews, General, Widgets, code, code asks, Voice, and the new
+    **Updates** view), Buttons (list, capture, confirm), Network (status card, list with Forget inside
+    each row, password, code, no adapter), Icons, Add an app (rail of the four ways; the website and
+    program forms show the tile they will make, name and letters from the same rules as adding), Themes
+    (section rules, chosen roles and swatches in the chosen grammar with a check badge, Marquee's mini
+    band in its own colours), the start-up code screen, the setup wizard (step strip, title at title
+    size, a way out while loading, the look card side by side at 2×), the keyboard (room for Done's
+    ring at 2×) and the voice overlay (quiet edge, the line at body size).
+  - **Updates** (Settings → Updates, behind the settings code): the version, Check for updates, the
+    download's progress, the result in plain words, Install when ready, Go back to the previous version,
+    and a daily automatic check (off by default), over `update {action}` and `updateStatus`. The
+    offline link answers with a sample (Check finds 0.2.0).
+  - Themes quiets the launcher's notice while it is open (the import sentence showed twice); another
+    notice shows as a line under its header.
+  - The contract test's clipped-text check now also catches a wrapping label squeezed narrower than its
+    longest word. `tests/shots.rs system_screens` writes every system view at 0.75×, 1×, 2× and Lite 1×.
+  - Left: no countdown on the capture card (it needs a ticking timer: an idle change). The setup footer
+    keeps Next, Skip, Go back on the left (moving Next to the right would change the spatial walk).
+  - **Needs device test:** the rail and panes from the sofa at 1× and 2×, the fade's look on the TV,
+    Updates against a real release, the Themes preview pinned while scrolling.
 - **Needs device test:** all of it.
 
 ### Wave 4 back end: the installer and the signed updater (7 December 2026)
 
 Specs: plan-amendments "Installer", "Updates from GitHub Releases", "Windows updater, signed", "Lightness
-budget". The Settings screen for updates is not built (a redesign of Settings runs in parallel); the protocol
-is ready for it.
+budget". The Settings screen for updates came with redesign step 2 (Settings → Updates).
 
 - **Installer** (`installer/`): NSIS 3.13, portable, fetched by `installer\get-nsis.ps1` into `.tools\`
   (gitignored) and checked against a pinned SHA-256 (no install, no admin rights). Why NSIS: the owner's

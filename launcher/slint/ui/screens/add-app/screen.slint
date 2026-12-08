@@ -2,7 +2,7 @@
 // common TV apps to browse, search and add in one press, the apps already on
 // this PC, and a website, web app, program or shortcut of the viewer's own.
 // Rust (src/screens/add_app) holds the state and asks the daemon; this file
-// only draws it.
+// only draws it. The rail on the left shows which of the four ways is open.
 //
 // Views (AddAppState.view): "library", "installed", "website", "program".
 // Focus ids:
@@ -15,8 +15,8 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
-import { Label, ScreenFrame, Button, Paragraph, Heading } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, SectionHeader, TextRow } from "../../core/controls.slint";
+import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
+import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TextRow } from "../../core/controls.slint";
 import { AddAppTokens } from "tokens.slint";
 
 export { AddAppTokens }
@@ -30,7 +30,7 @@ export struct LibEntry {
     tags: string,
     // The pill: "Add", "Added", "Install first".
     status: string,
-    // OK adds it now (the pill in the accent colour).
+    // OK adds it now.
     ready: bool,
     // What a screen reader says.
     label: string,
@@ -61,28 +61,41 @@ export global AddAppState {
     in property <string> prog-name;
     // What the typed file is ("A program", "A shortcut", or a problem).
     in property <string> prog-kind;
+    // The tile a website or program would get: its name and letters.
+    in property <string> tile-name;
+    in property <string> tile-letters;
 }
 
-// The status pill at the end of an entry.
+// The state at the end of an entry: "Add" (a quiet chip: OK adds it),
+// "Added" (the chosen grammar: it is on the home screen), anything else
+// unavailable (a hairline, no fill).
 component Pill inherits Rectangle {
     in property <string> text;
-    in property <bool> strong;
-    border-radius: Tokens.radius-dock;
-    border-width: strong ? 0 : AddAppTokens.pill-border;
+    in property <bool> ready;
+    in property <bool> lit;
+    property <bool> added: !root.ready && root.text == "Added";
+    border-radius: Tokens.radius-control;
+    border-width: root.ready || root.added ? 0 : AddAppTokens.pill-border;
     border-color: Tokens.color-hairline;
-    background: strong ? Tokens.color-selected : transparent;
+    background: root.added ? Tokens.color-selected : root.ready ? Tokens.color-surface-strong : transparent;
     HorizontalLayout {
         padding-left: AddAppTokens.pill-pad-x;
         padding-right: AddAppTokens.pill-pad-x;
         padding-top: AddAppTokens.pill-pad-y;
         padding-bottom: AddAppTokens.pill-pad-y;
+        spacing: Tokens.space-xs;
+        if root.added: VerticalLayout {
+            alignment: center;
+            CheckMark { }
+        }
         Label {
             text: root.text;
             wrap: no-wrap;
-            font-size: Tokens.font-size-label;
+            font-size: Tokens.font-size-body;
             font-weight: Tokens.font-weight-strong;
-            color: root.strong ? Tokens.color-on-selected : Tokens.color-text-muted;
+            color: root.added ? Tokens.color-on-selected : root.lit ? Tokens.color-text : Tokens.color-text-muted;
             horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }
@@ -94,12 +107,12 @@ component EntryRow inherits Focusable {
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
+        background: Tokens.color-surface;
         HorizontalLayout {
             padding-left: AddAppTokens.pad-x;
             padding-right: AddAppTokens.pad-x;
-            padding-top: AddAppTokens.pad-y;
-            padding-bottom: AddAppTokens.pad-y;
+            padding-top: ControlTokens.row-pad-y;
+            padding-bottom: ControlTokens.row-pad-y;
             spacing: AddAppTokens.gap;
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -109,6 +122,7 @@ component EntryRow inherits Focusable {
                     text: root.entry.name;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
+                    color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
                 }
 
                 if root.entry.about != "": Label {
@@ -118,7 +132,7 @@ component EntryRow inherits Focusable {
                 }
                 if root.entry.tags != "": Label {
                     text: root.entry.tags;
-                    font-size: Tokens.font-size-body;
+                    font-size: Tokens.font-size-micro;
                     color: Tokens.color-text-muted;
                 }
             }
@@ -128,99 +142,86 @@ component EntryRow inherits Focusable {
                 horizontal-stretch: 0;
                 Pill {
                     text: root.entry.status;
-                    strong: root.entry.ready;
+                    ready: root.entry.ready;
+                    lit: root.has-focus;
                 }
             }
+        }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
         }
     }
 }
 
-// A header: Back and the view's title.
-component Header inherits HorizontalLayout {
-    spacing: Tokens.space-l;
+// The tile a new website or program gets, at the home screen's size: its
+// letters on the strong surface (no icon yet: the corner mark says it waits
+// for one), its name under it.
+component TilePreview inherits VerticalLayout {
+    spacing: Tokens.space-s;
     alignment: start;
-    Button {
-        fid: "add-back";
-        text: "Back";
+    Label {
+        text: "This is what the tile will look like.";
+        font-size: Tokens.font-size-micro;
+        color: Tokens.color-text-muted;
     }
 
-    Heading {
-        text: AddAppState.title;
-        font-size: Tokens.font-size-display;
-        vertical-alignment: center;
+    Rectangle {
+        width: AddAppTokens.tile;
+        height: self.width;
+        border-radius: Tokens.radius-card;
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-hairline;
+        background: Tokens.color-surface-strong;
+        accessible-role: AccessibleRole.text;
+        accessible-label: "Tile preview: " + (AddAppState.tile-name == "" ? "no name yet" : AddAppState.tile-name);
+        Text {
+            text: AddAppState.tile-letters == "" ? "?" : AddAppState.tile-letters;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-display;
+            font-weight: Tokens.font-weight-strong;
+            color: AddAppState.tile-letters == "" ? Tokens.color-text-muted : Tokens.color-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        // The corner mark: a placeholder waiting for its icon.
+        Path {
+            x: parent.width - self.width - AddAppTokens.fold-inset;
+            y: AddAppTokens.fold-inset;
+            width: AddAppTokens.fold;
+            height: AddAppTokens.fold;
+            viewbox-width: 10;
+            viewbox-height: 10;
+            commands: "M 0 0 L 10 0 L 10 10 Z";
+            fill: Tokens.color-text-muted;
+            accessible-role: none;
+        }
+    }
+
+    Label {
+        text: AddAppState.tile-name == "" ? "Its name comes from what you type." : AddAppState.tile-name;
+        font-size: Tokens.font-size-label;
+        font-weight: Tokens.font-weight-strong;
+        color: AddAppState.tile-name == "" ? Tokens.color-text-muted : Tokens.color-text;
     }
 }
 
-// The last result or what is happening, said by screen readers when it changes.
-component Message inherits Paragraph {
-    text: AddAppState.message;
-    font-weight: Tokens.font-weight-strong;
-    color: AddAppState.message-warning ? Tokens.color-warning : Tokens.color-text;
-    accessible-role: text;
-    accessible-label: self.text;
-    accessible-live-region: polite;
-}
-
-export component AddAppScreen inherits ScreenFrame {
-    column-width: AddAppTokens.column;
-
-    Header { }
+export component AddAppScreen inherits ConsoleFrame {
+    title: AddAppState.title;
+    back-fid: "add-back";
+    rail: Rails.add-app;
+    rail-title: "Add an app";
+    rail-current: AddAppState.view;
+    property <length> preview-w: root.pane-width * AddAppTokens.preview-share;
 
     // ----- The library -----
-    if AddAppState.view == "library": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-
-        Paragraph {
+    if AddAppState.view == "library": Section {
+        NoteRow {
             text: "Choose an app and press OK to put it on the home screen. Websites open in their own browser window.";
-            color: Tokens.color-text-muted;
-        }
-
-        // Other ways to add an app.
-        if !AddAppTokens.stack-ways: HorizontalLayout {
-            spacing: AddAppTokens.gap;
-            alignment: start;
-            Button {
-                fid: "add-open-installed";
-                text: "Apps on this PC";
-            }
-
-            Button {
-                fid: "add-open-website";
-                text: "A website";
-            }
-
-            Button {
-                fid: "add-open-program";
-                text: "A program or shortcut";
-            }
-        }
-        if AddAppTokens.stack-ways: VerticalLayout {
-            spacing: AddAppTokens.gap-s;
-            alignment: start;
-            HorizontalLayout {
-                alignment: start;
-                Button {
-                    fid: "add-open-installed";
-                    text: "Apps on this PC";
-                }
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                Button {
-                    fid: "add-open-website";
-                    text: "A website";
-                }
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                Button {
-                    fid: "add-open-program";
-                    text: "A program or shortcut";
-                }
-            }
         }
 
         if AddAppState.rows.length > 1: ChoiceRow {
@@ -230,10 +231,35 @@ export component AddAppScreen inherits ScreenFrame {
             value: AddAppState.row;
             columns: AddAppTokens.category-columns;
         }
+    }
 
+    // Other ways to add an app (the rail shows where each one is).
+    if AddAppState.view == "library": Section {
+        title: "Something else";
+        PushRow {
+            fid: "add-open-installed";
+            glyph: "pc";
+            text: "Apps on this PC";
+        }
+
+        PushRow {
+            fid: "add-open-website";
+            glyph: "website";
+            text: "A website";
+        }
+
+        PushRow {
+            fid: "add-open-program";
+            glyph: "program";
+            text: "A program or shortcut";
+        }
+    }
+
+    if AddAppState.view == "library": Section {
+        title: "Tenfoot's app list";
         TextRow {
             fid: "add-search";
-            text: "Search Tenfoot's app list";
+            text: "Search";
             value: AddAppState.query;
             placeholder: "A name, or a kind of app such as films";
         }
@@ -243,15 +269,17 @@ export component AddAppScreen inherits ScreenFrame {
             choices: AddAppState.categories;
             value: AddAppState.category;
             columns: AddAppTokens.category-columns;
+            bare: true;
         }
 
-        if AddAppState.message != "": Message { }
+        StatusLine {
+            text: AddAppState.message;
+            warning: AddAppState.message-warning;
+        }
 
-        if AddAppState.list-note != "": Paragraph {
+        StatusLine {
             text: AddAppState.list-note;
-            color: Tokens.color-text-muted;
-            accessible-role: text;
-            accessible-label: self.text;
+            waiting: AddAppState.list-note == "Looking…";
         }
 
         for e[i] in AddAppState.entries: EntryRow {
@@ -261,12 +289,9 @@ export component AddAppScreen inherits ScreenFrame {
     }
 
     // ----- The apps on this PC -----
-    if AddAppState.view == "installed": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
+    if AddAppState.view == "installed": Section {
+        NoteRow {
             text: "Programs, shortcuts and Store apps already on this PC. Press OK to put one on the home screen.";
-            color: Tokens.color-text-muted;
         }
 
         TextRow {
@@ -276,13 +301,14 @@ export component AddAppScreen inherits ScreenFrame {
             placeholder: "Part of its name";
         }
 
-        if AddAppState.message != "": Message { }
+        StatusLine {
+            text: AddAppState.message;
+            warning: AddAppState.message-warning;
+        }
 
-        if AddAppState.list-note != "": Paragraph {
+        StatusLine {
             text: AddAppState.list-note;
-            color: Tokens.color-text-muted;
-            accessible-role: text;
-            accessible-label: self.text;
+            waiting: AddAppState.list-note == "Looking for the apps on this PC…";
         }
 
         for e[i] in AddAppState.installed: EntryRow {
@@ -291,95 +317,110 @@ export component AddAppScreen inherits ScreenFrame {
         }
     }
 
-    // ----- A website or web app -----
-    if AddAppState.view == "website": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
-            text: "Any website can be a tile. It opens in a real browser with its own sign-ins, apart from the other apps.";
-            color: Tokens.color-text-muted;
-        }
-
-        TextRow {
-            fid: "add-web-address";
-            text: "Address";
-            value: AddAppState.web-address;
-            placeholder: "For example: example.com";
-        }
-
-        TextRow {
-            fid: "add-web-name";
-            text: "Name on the tile";
-            value: AddAppState.web-name;
-            placeholder: "Taken from the address";
-        }
-
-        ChoiceRow {
-            text: "Open it as";
-            hint: "A web app (PWA) opens in its own window without the browser's bars.";
-            fid-prefix: "add-web-mode";
-            choices: [{ value: "full", label: "Full screen" }, { value: "app", label: "Web app" }];
-            value: AddAppState.web-mode;
-        }
-
-        if AddAppState.message != "": Message { }
-
-        HorizontalLayout {
-            alignment: start;
-            Button {
-                fid: "add-web-add";
-                text: "Add to the home screen";
-                primary: true;
+    // ----- A website or web app: the form, and the tile it makes -----
+    if AddAppState.view == "website": HorizontalLayout {
+        spacing: Tokens.space-xl;
+        Section {
+            width: Tokens.large-text ? root.pane-width : root.pane-width - root.preview-w - Tokens.space-xl;
+            NoteRow {
+                text: "Any website can be a tile. It opens in a real browser with its own sign-ins, apart from the other apps.";
             }
+
+            TextRow {
+                fid: "add-web-address";
+                text: "Address";
+                value: AddAppState.web-address;
+                placeholder: "For example: example.com";
+            }
+
+            TextRow {
+                fid: "add-web-name";
+                text: "Name on the tile";
+                value: AddAppState.web-name;
+                placeholder: "Taken from the address";
+            }
+
+            ChoiceRow {
+                text: "Open it as";
+                hint: "A web app (PWA) opens in its own window without the browser's bars.";
+                fid-prefix: "add-web-mode";
+                choices: [{ value: "full", label: "Full screen" }, { value: "app", label: "Web app" }];
+                value: AddAppState.web-mode;
+            }
+
+            StatusLine {
+                text: AddAppState.message;
+                warning: AddAppState.message-warning;
+            }
+
+            Actions {
+                PlainButton {
+                    fid: "add-web-add";
+                    text: "Add to the home screen";
+                }
+            }
+
+            // With large text the form takes the pane's width; the tile goes under it.
+            if Tokens.large-text: TilePreview { }
+        }
+
+        if !Tokens.large-text: TilePreview {
+            width: root.preview-w;
         }
     }
 
-    // ----- A program or shortcut -----
-    if AddAppState.view == "program": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
-            text: "A program (.exe) with its options, or a shortcut (.lnk or .url). Type its full path.";
-            color: Tokens.color-text-muted;
-        }
-
-        TextRow {
-            fid: "add-prog-path";
-            text: "File";
-            value: AddAppState.prog-path;
-            placeholder: "For example: C:\\Games\\Game.exe";
-        }
-
-        if AddAppState.prog-kind != "": Paragraph {
-            text: AddAppState.prog-kind;
-            color: Tokens.color-text-muted;
-            accessible-role: text;
-            accessible-label: self.text;
-        }
-
-        TextRow {
-            fid: "add-prog-args";
-            text: "Options (programs only)";
-            value: AddAppState.prog-args;
-            placeholder: "For example: --fullscreen";
-        }
-
-        TextRow {
-            fid: "add-prog-name";
-            text: "Name on the tile";
-            value: AddAppState.prog-name;
-            placeholder: "Taken from the file";
-        }
-
-        if AddAppState.message != "": Message { }
-
-        HorizontalLayout {
-            alignment: start;
-            Button {
-                fid: "add-prog-add";
-                text: "Add to the home screen";
-                primary: true;
+    // ----- A program or shortcut: the form, and the tile it makes -----
+    if AddAppState.view == "program": HorizontalLayout {
+        spacing: Tokens.space-xl;
+        Section {
+            width: Tokens.large-text ? root.pane-width : root.pane-width - root.preview-w - Tokens.space-xl;
+            NoteRow {
+                text: "A program (.exe) with its options, or a shortcut (.lnk or .url). Type its full path.";
             }
+
+            TextRow {
+                fid: "add-prog-path";
+                text: "File";
+                value: AddAppState.prog-path;
+                placeholder: "For example: C:\\Games\\Game.exe";
+            }
+
+            StatusLine {
+                text: AddAppState.prog-kind;
+            }
+
+            TextRow {
+                fid: "add-prog-args";
+                text: "Options (programs only)";
+                value: AddAppState.prog-args;
+                placeholder: "For example: --fullscreen";
+            }
+
+            TextRow {
+                fid: "add-prog-name";
+                text: "Name on the tile";
+                value: AddAppState.prog-name;
+                placeholder: "Taken from the file";
+            }
+
+            StatusLine {
+                text: AddAppState.message;
+                warning: AddAppState.message-warning;
+            }
+
+            Actions {
+                PlainButton {
+                    fid: "add-prog-add";
+                    text: "Add to the home screen";
+                }
+            }
+
+            // With large text the form takes the pane's width; the tile goes under it.
+            if Tokens.large-text: TilePreview { }
+        }
+
+        if !Tokens.large-text: TilePreview {
+            width: root.preview-w;
         }
     }
 }

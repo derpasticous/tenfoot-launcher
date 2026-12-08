@@ -1,0 +1,119 @@
+// Settings, Updates (view "updates"): this Tenfoot's version, looking for a
+// new one, installing it when it is ready, going back to the version before,
+// and the daily automatic check (off unless chosen). Rust
+// (src/screens/settings/updates.rs) holds the daemon's `updateStatus`; this
+// file only draws it. The daemon does the work (rule 1): it checks the
+// signature, downloads, and runs the installer only at home with no app open.
+//
+// Focus ids: "updates-check", "updates-install", "updates-rollback",
+// "updates-auto".
+
+import { Tokens } from "../../tokens.slint";
+import { ControlTokens, NoteRow, PushRow, Section, StatusLine, ToggleRow } from "../../core/controls.slint";
+import { SettingsTokens } from "tokens.slint";
+
+export global UpdatesState {
+    // The daemon has answered (false: waiting for the launcher service).
+    in property <bool> known;
+    // This Tenfoot's version ("0.1.0"), and the one "Go back" installs ("").
+    in property <string> current;
+    in property <string> previous;
+    // What is happening, in plain words, and how to draw it.
+    in property <string> line;
+    in property <bool> waiting;
+    in property <bool> warning;
+    // When it last looked ("Last looked 3 hours ago."), or "".
+    in property <string> last-check;
+    // Downloading: how far (0-100), or -1.
+    in property <int> percent: -1;
+    // The version that is ready to install ("" when none).
+    in property <string> ready;
+    // Install waits for the home screen.
+    in property <bool> install-waiting;
+    // What the buttons may do now.
+    in property <bool> can-check;
+    in property <bool> can-update: true;
+    in property <bool> busy;
+    in property <bool> automatic;
+}
+
+// How far a download has come: a bar (its width follows the percent; it
+// moves only when the daemon says so, never on its own).
+component Progress inherits Rectangle {
+    in property <int> percent;
+    height: SettingsTokens.progress-height;
+    border-radius: self.height / 2;
+    background: Tokens.color-surface-strong;
+    accessible-role: progress-indicator;
+    accessible-value: root.percent + "%";
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.percent, 0, 100) / 100;
+        border-radius: parent.border-radius;
+        background: Tokens.color-text-muted;
+    }
+}
+
+export component UpdatesView inherits VerticalLayout {
+    spacing: ControlTokens.section-gap;
+    alignment: start;
+
+    Section {
+        title: "This TV";
+        StatusLine {
+            text: UpdatesState.known ? "Tenfoot " + UpdatesState.current : "";
+        }
+
+        StatusLine {
+            text: UpdatesState.line;
+            waiting: UpdatesState.waiting;
+            warning: UpdatesState.warning;
+            keep: true;
+        }
+
+        if UpdatesState.percent >= 0: Progress {
+            percent: UpdatesState.percent;
+        }
+        if UpdatesState.last-check != "": StatusLine {
+            text: UpdatesState.last-check;
+        }
+        if UpdatesState.can-update: PushRow {
+            fid: "updates-check";
+            text: "Check for updates";
+            hint: "Looks for a new version now. It is downloaded and checked, then waits for you to install it.";
+            push: false;
+            disabled: !UpdatesState.can-check;
+        }
+        if UpdatesState.ready != "": PushRow {
+            fid: "updates-install";
+            text: "Install version " + UpdatesState.ready;
+            hint: UpdatesState.install-waiting ? "It installs when you are back on the home screen with no app open." : "Tenfoot closes and starts again in a few seconds.";
+            push: false;
+            disabled: UpdatesState.install-waiting || UpdatesState.busy;
+        }
+        if !UpdatesState.can-update && UpdatesState.known: NoteRow {
+            text: "This copy of Tenfoot was built without the release key, so it never updates itself.";
+        }
+    }
+
+    if UpdatesState.previous != "": Section {
+        title: "The version before";
+        PushRow {
+            fid: "updates-rollback";
+            text: "Go back to version " + UpdatesState.previous;
+            hint: "If the new version does not work well. Tenfoot closes and starts again.";
+            push: false;
+            disabled: UpdatesState.busy;
+        }
+    }
+
+    if UpdatesState.can-update: Section {
+        title: "Automatic";
+        ToggleRow {
+            fid: "updates-auto";
+            text: "Look for updates every day";
+            hint: "A new version is downloaded by itself, and installs only when you choose Install.";
+            on: UpdatesState.automatic;
+        }
+    }
+}

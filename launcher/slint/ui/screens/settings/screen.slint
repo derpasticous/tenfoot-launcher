@@ -4,7 +4,7 @@
 // state; this file only draws it.
 //
 // Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks",
-// "voice" (voice.slint).
+// "voice" (voice.slint), "updates" (updates.slint).
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
@@ -22,14 +22,14 @@
 //            "general-shell-on"
 
 import { Tokens } from "../../tokens.slint";
-import { Focusable } from "../../core/focus.slint";
-import { Label } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, KeyboardChoiceRow, SectionHeader, StepperRow, TextRow, ToggleRow } from "../../core/controls.slint";
+import { Focus } from "../../core/focus.slint";
+import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, KeyboardChoiceRow, NoteRow, PushRow, Section, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
-import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
+import { SettingsFrame, SettingsButton, Note } from "controls.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
+import { UpdatesState, UpdatesView } from "updates.slint";
 
-export { SettingsTokens, VoiceSettings }
+export { SettingsTokens, VoiceSettings, UpdatesState }
 
 export struct PlaceData {
     name: string,
@@ -108,6 +108,9 @@ export global SettingsState {
     in property <[CheckData]> checks;
     in property <bool> checks-passed;
 
+    // The look in use, by name (the Look row's value).
+    in property <string> look-name;
+
     // ----- The on-screen keyboard (config.json `onScreenKeyboard`) -----
     in property <string> keyboard: "tenfoot";
 
@@ -125,27 +128,15 @@ export global SettingsState {
     ];
 }
 
-component Panel inherits VerticalLayout {
-    in property <string> title;
-    spacing: SettingsTokens.gap-m;
-    alignment: start;
-    PanelTitle {
-        text: root.title;
-    }
-
-    @children
-}
-
-component ShellPanel inherits Panel {
+// The TV-only mode section of General.
+component ShellPanel inherits Section {
     title: "TV-only mode";
-    if SettingsState.shell == "later": Note {
+    if SettingsState.shell == "later": NoteRow {
         text: "This choice appears after a week of everyday use.";
     }
-    if SettingsState.shell == "pending": Strong {
+    if SettingsState.shell == "pending": StatusLine {
         text: "Keep these changes? If you do nothing, the computer goes back to normal in " + SettingsState.seconds-left + " seconds.";
-        accessible-role: text;
-        accessible-label: self.text;
-        accessible-live-region: polite;
+        waiting: true;
     }
     if SettingsState.shell == "pending": SettingsButton {
         fid: "general-shell-keep";
@@ -155,7 +146,7 @@ component ShellPanel inherits Panel {
         fid: "general-shell-revert";
         text: "Go back to normal";
     }
-    if SettingsState.shell == "on": Note {
+    if SettingsState.shell == "on": NoteRow {
         text: "TV-only mode is on: this account shows only the TV screen, not the Windows desktop. To reach Windows, press Ctrl+Alt+Delete and open Task Manager.";
     }
     if SettingsState.shell == "on": SettingsButton {
@@ -163,7 +154,7 @@ component ShellPanel inherits Panel {
         text: "Turn off TV-only mode";
         hint: "The desktop comes back the next time you sign in.";
     }
-    if SettingsState.shell == "off": Note {
+    if SettingsState.shell == "off": NoteRow {
         text: "Shows only the TV screen for this account, without the Windows desktop. First, check that this computer is ready.";
     }
     if SettingsState.shell == "off": SettingsButton {
@@ -174,23 +165,22 @@ component ShellPanel inherits Panel {
         spacing: SettingsTokens.gap-s;
         for c in SettingsState.checks: HorizontalLayout {
             spacing: SettingsTokens.gap-m;
-            Text {
-                width: SettingsTokens.column * SettingsTokens.check-share;
-                text: c.ok ? "Ready" : "Needs attention";
-                wrap: word-wrap;
-                font-family: Tokens.font-body;
-                font-size: Tokens.font-size-body;
-                font-weight: Tokens.font-weight-strong;
-                color: c.ok ? Tokens.color-text : Tokens.color-warning;
+            VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                StateChip {
+                    text: c.ok ? "Ready" : "Needs attention";
+                    chosen: c.ok;
+                }
             }
 
             VerticalLayout {
-                Text {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: Tokens.space-xs;
+                StatusLine {
                     text: c.message;
-                    wrap: word-wrap;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-body;
-                    color: Tokens.color-text;
+                    warning: !c.ok;
                 }
 
                 if !c.ok && c.fix != "": Note {
@@ -206,138 +196,155 @@ component ShellPanel inherits Panel {
     }
 }
 
-export component SettingsScreen inherits SettingsFrame {
-    title: SettingsState.view == "general" ? "General" : SettingsState.view == "widgets" ? "Home screen widgets" : SettingsState.view == "code-asks" ? "Settings code" : SettingsState.view == "voice" ? "Voice" : "Settings";
-    back: SettingsState.view == "general" || SettingsState.view == "widgets" || SettingsState.view == "code-asks" || SettingsState.view == "voice";
+export component SettingsScreen inherits Rectangle {
+    property <string> view: SettingsState.view;
+    property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates";
+    // Where you are on the rail: the section open, or on the list the
+    // section of the row that has the focus.
+    property <string> focused: Focus.focused;
+    property <string> list-here: focused == "settings-general" || focused == "settings-keyboard-tenfoot" || focused == "settings-keyboard-system" || focused == "settings-keyboard-off" ? "general"
+        : focused == "settings-network" ? "network" : focused == "settings-buttons" ? "buttons" : focused == "settings-icons" ? "icons"
+        : focused == "settings-themes" ? "themes" : focused == "settings-widgets" ? "widgets" : focused == "settings-code" ? "code"
+        : focused == "settings-voice" ? "voice" : focused == "settings-updates" ? "updates" : "";
+    background: Tokens.color-background;
 
     // ----- The code (the settings code's own prompt, or a new code twice) -----
-    if SettingsState.view == "code": CodeEntry {
-        prompt: SettingsState.code-prompt;
-        typed: SettingsState.typed;
-        message: SettingsState.message;
-        cancel-text: "Cancel";
-    }
-
-    // ----- The list of sections -----
-    if SettingsState.view == "list": VerticalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        SettingsButton {
-            fid: "settings-general";
-            text: "General";
-            hint: "Starting up, text size, movement, how apps fill the screen";
-            wide: true;
-        }
-
-        // A few presses from the top, so a keyboard turned off by mistake
-        // can be turned back on with only the remote.
-        KeyboardChoiceRow {
-            text: "On-screen keyboard";
-            hint: "What opens when you need to type, for example a Wi-Fi password.";
-            fid-prefix: "settings-keyboard";
-            value: SettingsState.keyboard;
-            stack: Tokens.large-text;
-        }
-
-        SettingsButton {
-            fid: "settings-network";
-            text: "Network";
-            hint: "Cable or Wi-Fi, join a Wi-Fi network";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-buttons";
-            text: "Buttons";
-            hint: "What each remote, keyboard and controller button does, and the voice button";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-icons";
-            text: "Icons";
-            hint: "Change the picture on a tile";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-themes";
-            text: "Look and colours";
-            hint: "Colours, pictures and layouts";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-widgets";
-            text: "Home screen widgets";
-            hint: "Clock, date, weather and network: on or off, and where they go";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-code";
-            text: "Settings code";
-            hint: "What asks for the 4-digit code, and changing or removing it";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-voice";
-            text: "Voice";
-            hint: "Speak instead of typing; the speech model and the microphone";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-setup";
-            text: "Run setup again";
-            hint: "Go through the first-time steps once more";
-            wide: true;
-        }
-
-        SettingsButton {
-            fid: "settings-close";
-            text: "Back to home";
-            wide: true;
-        }
-
-        // About (the Slint licence asks for this line).
-        Note {
-            text: "Tenfoot is free and open source, for anyone to use and change. Its screens are made with Slint (slint.dev), used under the Slint Royalty-free License 2.0.";
+    if root.view == "code": TaskFrame {
+        eyebrow: "Settings";
+        title: SettingsState.code-prompt;
+        warning: SettingsState.message != "";
+        CodeEntry {
+            typed: SettingsState.typed;
+            message: SettingsState.message;
+            cancel-text: "Cancel";
         }
     }
 
-    // ----- General -----
-    if SettingsState.view == "general": VerticalLayout {
-        spacing: SettingsTokens.gap-xl;
-        alignment: start;
+    if root.view != "code": SettingsFrame {
+        title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : "Settings";
+        back: root.section;
+        rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" ? "updates" : root.list-here;
+
+        // ----- The list of sections -----
+        if root.view == "list": Section {
+            PushRow {
+                fid: "settings-general";
+                text: "General";
+                hint: "Starting up, text size, movement, how apps fill the screen";
+                value: SettingsState.text-scale;
+            }
+
+            // A few presses from the top, so a keyboard turned off by mistake
+            // can be turned back on with only the remote.
+            KeyboardChoiceRow {
+                text: "On-screen keyboard";
+                hint: "What opens when you need to type, for example a Wi-Fi password.";
+                fid-prefix: "settings-keyboard";
+                value: SettingsState.keyboard;
+                stack: Tokens.large-text;
+            }
+
+            PushRow {
+                fid: "settings-network";
+                text: "Network";
+                hint: "Cable or Wi-Fi, join a Wi-Fi network";
+            }
+
+            PushRow {
+                fid: "settings-buttons";
+                text: "Buttons";
+                hint: "What each remote, keyboard and controller button does, and the voice button";
+            }
+
+            PushRow {
+                fid: "settings-icons";
+                text: "Icons";
+                hint: "Change the picture on a tile";
+            }
+
+            PushRow {
+                fid: "settings-themes";
+                text: "Look and colours";
+                hint: "Colours, pictures and layouts";
+                value: SettingsState.look-name;
+            }
+
+            PushRow {
+                fid: "settings-widgets";
+                text: "Home screen widgets";
+                hint: "Clock, date, weather and network: on or off, and where they go";
+            }
+
+            PushRow {
+                fid: "settings-code";
+                text: "Settings code";
+                hint: "What asks for the 4-digit code, and changing or removing it";
+                value: SettingsState.code-set ? "Set" : "Not set";
+            }
+
+            PushRow {
+                fid: "settings-voice";
+                text: "Voice";
+                hint: "Speak instead of typing; the speech model and the microphone";
+                value: VoiceSettings.enabled ? "On" : "Off";
+            }
+
+            PushRow {
+                fid: "settings-updates";
+                text: "Updates";
+                hint: "New versions of Tenfoot, and going back to the one before";
+                value: UpdatesState.current;
+            }
+        }
+
+        if root.view == "list": Section {
+            title: "Tenfoot";
+            PushRow {
+                fid: "settings-setup";
+                text: "Run setup again";
+                hint: "Go through the first-time steps once more";
+            }
+
+            PushRow {
+                fid: "settings-close";
+                text: "Back to home";
+                push: false;
+            }
+
+            // About (the Slint licence asks for this line).
+            NoteRow {
+                text: "Tenfoot is free and open source, for anyone to use and change. Its screens are made with Slint (slint.dev), used under the Slint Royalty-free License 2.0.";
+            }
+        }
+
+        // ----- General -----
         // While "keep these changes?" waits, it comes first, right under Back.
-        if SettingsState.shell == "pending": ShellPanel { }
+        if root.view == "general" && SettingsState.shell == "pending": ShellPanel { }
 
-        Panel {
+        if root.view == "general": Section {
             title: "Starting up";
             ToggleRow {
                 fid: "general-autolaunch";
                 text: "Open the TV screen when the computer starts";
                 hint: SettingsState.autolaunch-known ? "" : "Waiting for the launcher service…";
                 on: SettingsState.autolaunch-on;
+                disabled: !SettingsState.autolaunch-known;
             }
 
-            Note {
-                text: "For the TV screen to appear with no keyboard, Windows must also sign in by itself. Tenfoot does not keep your password. The button opens the Windows page where you can turn on automatic sign-in.";
+            NoteRow {
+                text: "For the TV screen to appear with no keyboard, Windows must also sign in by itself. Tenfoot does not keep your password. The button below opens the Windows page where you can turn on automatic sign-in.";
             }
 
-            if SettingsState.sign-in != "": Strong {
+            if SettingsState.sign-in != "": StatusLine {
                 text: SettingsState.sign-in;
             }
-
             SettingsButton {
                 fid: "general-signin";
                 text: "Open the Windows sign-in settings";
             }
         }
 
-        Panel {
+        if root.view == "general": Section {
             title: "Screen";
             // Each step applies at once, so the page itself is the preview.
             StepperRow {
@@ -364,9 +371,9 @@ export component SettingsScreen inherits SettingsFrame {
             }
         }
 
-        Panel {
+        if root.view == "general": Section {
             title: "Weather";
-            Note {
+            StatusLine {
                 text: SettingsState.weather-now;
             }
 
@@ -388,11 +395,8 @@ export component SettingsScreen inherits SettingsFrame {
                 text: "Find this place";
             }
 
-            if SettingsState.weather-status != "": Note {
+            StatusLine {
                 text: SettingsState.weather-status;
-                accessible-role: text;
-                accessible-label: self.text;
-                accessible-live-region: polite;
             }
 
             for p[i] in SettingsState.places: SettingsButton {
@@ -402,44 +406,42 @@ export component SettingsScreen inherits SettingsFrame {
             }
         }
 
-        Panel {
+        if root.view == "general": Section {
             title: "Filling the screen";
-            Note {
+            NoteRow {
                 text: "How each app fills the TV. Automatic works for most apps. Choose “Leave it alone” for games that set up the screen themselves.";
             }
 
-            if !SettingsState.apps-loaded: Note {
+            if !SettingsState.apps-loaded: StatusLine {
                 text: "Loading your apps…";
+                waiting: true;
             }
-            if SettingsState.apps-loaded && SettingsState.apps.length == 0: Note {
+            if SettingsState.apps-loaded && SettingsState.apps.length == 0: StatusLine {
                 text: "No apps have been added yet.";
             }
             for app in SettingsState.apps: ChoiceRow {
                 text: app.name;
                 fid-prefix: "general-fullscreen-" + app.id;
+                stack: Tokens.large-text;
                 choices: SettingsState.fullscreen-modes;
                 value: app.mode;
             }
         }
 
-        if SettingsState.shell != "pending": ShellPanel { }
-    }
+        if root.view == "general" && SettingsState.shell != "pending": ShellPanel { }
 
-    // ----- The settings code: what asks for it, changing and removing it -----
-    if SettingsState.view == "code-asks": VerticalLayout {
-        spacing: SettingsTokens.gap-xl;
-        alignment: start;
-        Note {
-            text: SettingsState.code-set ? "Turning a switch off, changing the code and removing it always ask for the code." : "No settings code is set, so nothing asks for one. The switches count once a code is set.";
+        // ----- The settings code: what asks for it, changing and removing it -----
+        if root.view == "code-asks": Section {
+            NoteRow {
+                text: SettingsState.code-set ? "Turning a switch off, changing the code and removing it always ask for the code." : "No settings code is set, so nothing asks for one. The switches count once a code is set.";
+            }
+
+            StatusLine {
+                text: SettingsState.code-status;
+            }
         }
 
-        if SettingsState.code-status != "": Strong {
-            text: SettingsState.code-status;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
-        }
-        Panel {
+        if root.view == "code-asks": Section {
             title: "What asks for the code";
             CodeAsksRows {
                 fid-prefix: "asks";
@@ -451,7 +453,7 @@ export component SettingsScreen inherits SettingsFrame {
             }
         }
 
-        Panel {
+        if root.view == "code-asks": Section {
             title: "The code";
             SettingsButton {
                 fid: "code-new";
@@ -464,44 +466,43 @@ export component SettingsScreen inherits SettingsFrame {
                 hint: "Then nothing asks for a code.";
             }
         }
-    }
-    // ----- Voice (voice.slint) -----
-    if SettingsState.view == "voice": VoiceView { }
 
-    // ----- Home screen widgets -----
-    if SettingsState.view == "widgets": VerticalLayout {
-        spacing: SettingsTokens.gap-xl;
-        alignment: start;
-        Note {
-            text: SettingsState.widgets-note;
-        }
+        // ----- Voice (voice.slint) -----
+        if root.view == "voice": VoiceView { }
 
-        if SettingsState.widgets-status != "": Strong {
-            text: SettingsState.widgets-status;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
-        }
-        for w in SettingsState.widgets: VerticalLayout {
-            spacing: SettingsTokens.gap-m;
-            alignment: start;
-            SectionHeader {
-                text: w.name;
+        // ----- Updates (updates.slint) -----
+        if root.view == "updates": UpdatesView { }
+
+        // ----- Home screen widgets -----
+        if root.view == "widgets": Section {
+            NoteRow {
+                text: SettingsState.widgets-note;
             }
 
-            ToggleRow {
-                fid: "widgets-on-" + w.id;
-                text: "Show " + w.name;
-                on: w.on;
+            StatusLine {
+                text: SettingsState.widgets-status;
             }
+        }
 
-            ChoiceRow {
-                text: "Place";
-                fid-prefix: "widgets-place-" + w.id;
-                choices: w.places;
-                value: w.slot;
-                columns: 2;
-                stack: Tokens.large-text;
+        if root.view == "widgets": VerticalLayout {
+            spacing: ControlTokens.section-gap;
+            for w in SettingsState.widgets: Section {
+                title: w.name;
+                ToggleRow {
+                    fid: "widgets-on-" + w.id;
+                    text: "Show " + w.name;
+                    on: w.on;
+                }
+
+                ChoiceRow {
+                    text: "Place";
+                    hint: "A place another widget uses is marked as taken.";
+                    fid-prefix: "widgets-place-" + w.id;
+                    choices: w.places;
+                    value: w.slot;
+                    columns: 2;
+                    stack: Tokens.large-text;
+                }
             }
         }
     }

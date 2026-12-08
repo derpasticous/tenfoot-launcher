@@ -111,6 +111,8 @@ pub struct Shared {
     pub voice: Option<launcher_core::protocol::VoiceStatus>,
     /// "search <words>" said aloud: the app library takes the words when it opens.
     pub voice_search: std::cell::RefCell<Option<String>>,
+    /// The updater: the daemon's last `updateStatus` (`None` before the first).
+    pub update: Option<launcher_core::protocol::UpdateStatus>,
 }
 
 /// The code in offline mode (`--sample`, tests, screenshots), as the React

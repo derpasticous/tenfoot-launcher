@@ -75,6 +75,9 @@ export global SetupState {
     in property <string> view: "loading";
     // "Tenfoot setup · Step 1 of 11", the step's title and its intro lines.
     in property <string> count;
+    // The step strip: this step's number (from 1) and how many there are; 0 = no strip.
+    in property <int> step-number;
+    in property <int> step-total;
     in property <string> title;
     in property <[string]> intro;
     // Above the page: "Welcome back …", a load error.

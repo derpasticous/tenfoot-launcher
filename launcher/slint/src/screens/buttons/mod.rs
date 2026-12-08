@@ -205,8 +205,11 @@ impl Buttons {
 
     fn show_list(&self, ctx: &Ctx) {
         let s = state(ctx);
-        let devices =
-            self.devices().into_iter().map(|(id, n)| ChoiceData { value: id.into(), label: n.into() }).collect();
+        let devices = self
+            .devices()
+            .into_iter()
+            .map(|(id, n)| ChoiceData { value: id.into(), label: n.into(), disabled: false })
+            .collect();
         s.set_devices(model(devices));
         s.set_device(self.device.as_str().into());
         let map = self.file.map();
@@ -230,7 +233,7 @@ impl Buttons {
         s.set_voice_buttons(names(&voice, "No voice button yet. Choose this, then press it.").into());
         let modes = [VoiceMode::Tap, VoiceMode::Hold]
             .into_iter()
-            .map(|m| ChoiceData { value: mode_value(m).into(), label: mode_words(m).into() })
+            .map(|m| ChoiceData { value: mode_value(m).into(), label: mode_words(m).into(), disabled: false })
             .collect();
         s.set_voice_modes(model(modes));
         s.set_voice_mode(mode_value(self.file.voice_mode).into());

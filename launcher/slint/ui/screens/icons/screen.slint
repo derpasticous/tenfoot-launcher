@@ -16,6 +16,7 @@ import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note } from "../settings/controls.slint";
+import { NoteRow, Section, StatusLine } from "../../core/controls.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
 
@@ -224,35 +225,21 @@ component Current inherits VerticalLayout {
 export component IconsScreen inherits SettingsFrame {
     title: "Icons";
     back: true;
+    rail-current: "icons";
 
-    VerticalLayout {
-        padding-top: IconsTokens.section-pad-y;
-        padding-bottom: IconsTokens.section-pad-y;
-        padding-left: IconsTokens.section-pad-x;
-        padding-right: IconsTokens.section-pad-x;
+    Section {
+        title: IconsState.view == "tiles" ? "Tile pictures" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
-        alignment: start;
 
-        PanelTitle {
-            text: IconsState.view == "tiles" ? "Tile pictures" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
-        }
-
-        if IconsState.view == "tiles": Hint {
+        if IconsState.view == "tiles": NoteRow {
             text: "Choose a tile to change its picture or its colour.";
         }
 
         // The last answer; one line high even when empty, so nothing jumps.
-        Text {
+        StatusLine {
             text: IconsState.status;
-            min-height: Tokens.font-size-body * Tokens.line-height;
-            wrap: word-wrap;
-            font-family: Tokens.font-body;
-            font-size: Tokens.font-size-body;
-            font-weight: Tokens.font-weight-strong;
-            color: IconsState.problem ? Tokens.color-warning : Tokens.color-text;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
+            warning: IconsState.problem;
+            keep: true;
         }
 
         // ----- Every app tile -----

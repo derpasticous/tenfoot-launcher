@@ -52,7 +52,10 @@ export component Label {
     }
 
     // Only evaluated while the contract test asks (Diagnostics.check-text).
-    property <bool> clipped: Diagnostics.check-text && (probe.preferred-height > root.height + Tokens.clip-tolerance || (root.wrap == TextWrap.no-wrap && probe.preferred-width > root.width + Tokens.clip-tolerance));
+    // Cut off: taller than its room, wider than its room on one line, or (a
+    // wrapping label squeezed in its row) narrower than its longest word, so
+    // a word would break in the middle.
+    property <bool> clipped: Diagnostics.check-text && (probe.preferred-height > root.height + Tokens.clip-tolerance || (root.wrap == TextWrap.no-wrap && probe.preferred-width > root.width + Tokens.clip-tolerance) || (root.wrap == TextWrap.word-wrap && probe.min-width > root.width + Tokens.clip-tolerance));
     changed clipped => {
         if clipped {
             Diagnostics.clipped(root.text);

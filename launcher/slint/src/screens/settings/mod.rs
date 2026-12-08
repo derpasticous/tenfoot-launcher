@@ -18,11 +18,12 @@
 //! here: `Ctx::needs_code` (the gate in `launcher_core::admin`) decides.
 //!
 //! Views: "code", "list", "general", "widgets", "code-asks", "voice"
-//! (`voice.rs`). The start ("")
+//! (`voice.rs`), "updates" (`updates.rs`). The start ("")
 //! asks for the code when the gate says Settings asks; "code-then-<screen>"
 //! opens that screen once the code is right (the home screen's Themes, Add
 //! an app and setup tiles, through `Ctx::open_guarded`).
 
+mod updates;
 mod voice;
 
 use std::rc::Rc;
@@ -46,7 +47,7 @@ use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
-pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW];
+pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW];
 
 const CODE_LENGTH: usize = 4;
 /// TV-only mode is offered after a week of everyday use.
@@ -438,6 +439,12 @@ impl Settings {
         state(ctx).set_keyboard(keyboard::value_of(ctx.shared.keyboard).into());
     }
 
+    /// The look in use, by name: the "Look and colours" row's value.
+    fn show_look(&self, ctx: &Ctx) {
+        let name = launcher_core::theme::find_shell(&ctx.shared.home).map_or_else(String::new, |s| s.name);
+        state(ctx).set_look_name(name.into());
+    }
+
     fn choose_keyboard(&self, ctx: &mut Ctx, value: &str) {
         if let Some(choice) = keyboard::from_value(value) {
             state(ctx).set_keyboard(value.into());
@@ -458,6 +465,21 @@ impl Settings {
         ctx.pop_back(voice::VIEW);
         self.show(ctx, "list");
         ctx.focus_item("settings-voice");
+    }
+
+    // ----- Updates (updates.rs) -----
+
+    fn open_updates(&mut self, ctx: &mut Ctx) {
+        updates::open(ctx);
+        self.show(ctx, updates::VIEW);
+        ctx.push_back(updates::VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_updates(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(updates::VIEW);
+        self.show(ctx, "list");
+        ctx.focus_item("settings-updates");
     }
 
     // ----- Home screen widgets -----
@@ -504,8 +526,7 @@ impl Settings {
                     .map(|slot| {
                         let there = layout.in_slot(slot.id);
                         let taken = !there.is_empty() && there != *id;
-                        let label = if taken { format!("{} (taken)", slot.name) } else { slot.name.to_string() };
-                        ChoiceData { value: slot.id.into(), label: label.into() }
+                        ChoiceData { value: slot.id.into(), label: slot.name.into(), disabled: taken }
                     })
                     .collect();
                 Some(WidgetData {
@@ -777,12 +798,15 @@ impl Screen for Settings {
         // "code-then-<screen>": the home screen's tiles, when the gate asked.
         self.then_open = view.strip_prefix("code-then-").and_then(super::find).map(|d| d.id);
         self.show_keyboard(ctx);
+        self.show_look(ctx);
+        updates::show(ctx);
         match view {
             "list" => self.show(ctx, "list"),
             GENERAL => self.open_general(ctx),
             WIDGETS_VIEW => self.open_widgets(ctx),
             CODE_ASKS => self.open_section(ctx),
             voice::VIEW => self.open_voice(ctx),
+            updates::VIEW => self.open_updates(ctx),
             "code" => self.show(ctx, "code"),
             _ if self.then_open.is_some() => self.show(ctx, "code"),
             // The gate decides (`codeAsks.settings`; no code set: nothing asks).
@@ -817,6 +841,9 @@ impl Screen for Settings {
             "settings-voice" => self.open_voice(ctx),
             "settings-back" if view == voice::VIEW => self.leave_voice(ctx),
             _ if item.starts_with("voice-") && voice::select(ctx, item) => {}
+            "settings-updates" => self.open_updates(ctx),
+            "settings-back" if view == updates::VIEW => self.leave_updates(ctx),
+            _ if item.starts_with("updates-") && updates::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
@@ -841,6 +868,7 @@ impl Screen for Settings {
             CODE_ASKS => self.leave_section(ctx),
             CODE_VIEW => self.leave_code(ctx),
             voice::VIEW => self.leave_voice(ctx),
+            updates::VIEW => self.leave_updates(ctx),
             _ => {}
         }
     }
@@ -896,6 +924,7 @@ impl Screen for Settings {
                 self.show_shell(ctx);
             }
             DaemonMessage::VoiceStatus { .. } => voice::show(ctx),
+            DaemonMessage::UpdateStatus { .. } => updates::show(ctx),
             DaemonMessage::WeatherPlaces { places } => {
                 self.places = places.clone();
                 self.show_town(ctx);
@@ -913,6 +942,8 @@ impl Screen for Settings {
         self.show_display(ctx);
         self.show_weather(ctx);
         self.show_keyboard(ctx);
+        self.show_look(ctx);
+        updates::show(ctx);
         self.show_widgets(ctx);
         self.show_code_asks(ctx);
     }
