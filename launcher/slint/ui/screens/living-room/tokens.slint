@@ -27,6 +27,15 @@ export global LivingRoomTokens {
 
     // A static edge on every tile face, so a dark app colour never melts into the dock.
     out property <color> tile-edge: #ffffff38;
+    // The focused tile's face is lifted by this much light, so it is the
+    // brightest tile in the row whatever the other apps' colours are.
+    out property <color> focus-lift: #ffffff1a;
+    // The dock sits on the wall (visual redesign §3.7): a warm hairline along
+    // its top, lamplight from above, and a printed shelf shadow under it.
+    out property <color> warm-edge: #f2c98a66;
+    out property <length> shelf-side: 1.2 * Tokens.rem;
+    out property <length> shelf-rise: 0.4 * Tokens.rem;
+    out property <length> shelf-drop: 2.6 * Tokens.rem;
 
     // Page frame: the clock, the chips and the weather sit this far from the screen edges.
     out property <length> edge: 3.6 * Tokens.rem;
@@ -55,9 +64,6 @@ export global LivingRoomTokens {
     out property <length> icon-size: (Tokens.large-text ? 3.6 : icon-size-rem) * Tokens.rem;
     out property <length> icon-radius: 0.9 * Tokens.rem;
     out property <length> symbol-size: (Tokens.large-text ? 3 : 3.6) * Tokens.rem;
-    out property <length> badge-ring: 0.15 * Tokens.rem;
-    out property <float> badge-fill: 0.16;
-    out property <float> badge-edge: 0.4;
     out property <float> monogram-scale: 0.4;
     out property <length> running-dot: 0.7 * Tokens.rem;
     // How far the focus shadow picture reaches beyond the tile (never wider
@@ -69,7 +75,10 @@ export global LivingRoomTokens {
     // Header
     out property <length> clock-gap: 0.8 * Tokens.rem;
     out property <float> clock-tracking: -0.02;
-    out property <length> clock-max: 6.4 * Tokens.rem;
+    // The clock is calm (redesign §3.7): Lexend 500, 6.6 rem at most, a
+    // muted white, so the focused tile is the brightest thing on the screen.
+    out property <length> clock-max: 6.6 * Tokens.rem;
+    out property <color> clock-ink: Tokens.color-text.mix(Tokens.color-text-muted, 0.55);
     out property <length> temperature-max: 3.2 * Tokens.rem;
     out property <length> weather-width: weather-width-rem * Tokens.rem;
     out property <length> weather-pad: 1.6 * Tokens.rem;
@@ -78,6 +87,9 @@ export global LivingRoomTokens {
     out property <length> status-icon: 1.8 * Tokens.rem;
     out property <length> status-button: 2.8 * Tokens.rem;
     out property <length> chip-pad: 1 * Tokens.rem;
+
+    // No apps at all: the line beside the "Add an app" tile.
+    out property <length> empty-max-width: 40 * Tokens.rem;
 
     // The launcher's notice above the first dock (React's weather width x 1.6).
     out property <length> notice-max-width: 48 * Tokens.rem;

@@ -15,8 +15,9 @@ import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, RowData, TileData } from "../../core/data.slint";
 import { MenuShellTokens } from "tokens.slint";
+import { Placeholder, MonogramFace, PlusGlyph, CornerFold } from "placeholder.slint";
 
-export { MenuShellTokens }
+export { MenuShellTokens, Placeholder, MonogramFace, PlusGlyph, CornerFold }
 
 export global MenuShellState {
     // The rows without the Settings tile (each shell has its own Settings
@@ -41,6 +42,10 @@ export global MenuShellState {
     in property <string> slot-under: "date";
     in property <string> slot-chips: "network";
     in property <string> slot-side: "weather";
+    // No apps at all: each shell shows its composed empty state.
+    in property <bool> empty;
+    // How many apps the rows hold ("Add an app" tiles not counted).
+    in property <int> app-count;
     // Each shell's own settings (shell.json `options`, chosen in Themes).
     in property <bool> reactor-glow: true;
     in property <bool> meadow-hills: true;
@@ -54,43 +59,45 @@ export component LineText inherits Text {
     vertical-alignment: center;
 }
 
-// An app's picture: its colour with the monogram, line symbol or own icon.
+// An app's picture: its own icon on its colour, a line symbol, or the
+// monogram placeholder (placeholder.slint). The "Add an app" tile's plus sits
+// on the quiet surface, in the muted ink.
 export component AppPlate inherits Rectangle {
     in property <TileData> data;
     in property <length> size;
     in property <length> radius;
-    // The picture alone, without its colour (a backdrop's faint art).
-    in property <bool> bare;
     // Its item has the focus: only then at full strength (visual redesign
     // §3.3, unfocused art steps back).
     in property <bool> lit: true;
+    property <bool> add: Placeholder.is-add(root.data);
     opacity: root.lit ? 1 : Tokens.unfocused-opacity;
     width: root.size;
     height: root.size;
     border-radius: root.radius;
     clip: true;
-    background: root.bare ? transparent : Tokens.color-surface-strong;
-    if !root.bare: Rectangle {
+    background: root.add ? Tokens.color-surface : Tokens.color-surface-strong;
+    if root.data.kind != 0 && !root.add: Rectangle {
         background: root.data.face;
     }
 
-    if root.data.kind == 0: Text {
-        text: root.data.letters;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        font-family: Tokens.font-display;
-        font-size: root.size * MenuShellTokens.letters-scale;
-        font-weight: Tokens.font-weight-strong;
-        color: root.bare ? Tokens.color-text : root.data.fg;
-        accessible-role: none;
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: root.radius;
+        letters-size: root.size * MenuShellTokens.letters-scale;
     }
-    if root.data.kind == 1: Image {
+    if root.add: PlusGlyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: root.size * MenuShellTokens.symbol-scale;
+        ink: root.lit ? Tokens.color-text : Tokens.color-text-muted;
+    }
+    if root.data.kind == 1 && !root.add: Image {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: root.size * MenuShellTokens.symbol-scale;
         height: self.width;
         source: root.data.icon;
-        colorize: root.bare ? Tokens.color-text : root.data.fg;
+        colorize: root.data.fg;
     }
     if root.data.kind == 2: Image {
         width: parent.width;
@@ -128,6 +135,8 @@ export component StillOpen inherits HorizontalLayout {
 // The colours a shell draws its chips and widgets in.
 export struct WidgetInk {
     text: color,
+    // The big clock: calmer than the text (visual redesign §3.7).
+    clock: color,
     muted: color,
     warning: color,
     chip-fill: color,
@@ -187,6 +196,10 @@ export component ShellWidget inherits VerticalLayout {
     in property <bool> right;
     in property <WidgetInk> ink;
     in property <string> network-fid;
+    // The big clock's size: each shell's own, capped (visual redesign §3.7).
+    in property <length> clock-size: MenuShellTokens.clock-max;
+    // Letter spacing, as a share of the clock's size (Reactor's readout is wide).
+    in property <float> clock-tracking: 0;
     property <TextHorizontalAlignment> align: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
     alignment: start;
     if root.widget == "clock" && root.large: HorizontalLayout {
@@ -197,9 +210,10 @@ export component ShellWidget inherits VerticalLayout {
             vertical-alignment: center;
             text: HomeData.time;
             font-family: Tokens.font-display;
-            font-size: min(Tokens.font-size-clock, MenuShellTokens.clock-max);
-            font-weight: Tokens.font-weight-strong;
-            color: root.ink.text;
+            font-size: min(Tokens.font-size-clock, root.clock-size);
+            font-weight: Tokens.font-weight-clock;
+            letter-spacing: root.clock-tracking * self.font-size;
+            color: root.ink.clock;
         }
 
         Text {
@@ -207,8 +221,8 @@ export component ShellWidget inherits VerticalLayout {
             height: self.preferred-height;
             y: (time.font-size - time.font-metrics.ascent + time.font-metrics.descent) / 2 + time.font-metrics.ascent - self.font-metrics.ascent;
             font-family: Tokens.font-display;
-            font-size: Tokens.font-size-title;
-            color: root.ink.text;
+            font-size: min(Tokens.font-size-title, time.font-size * MenuShellTokens.period-share);
+            color: root.ink.clock;
         }
     }
     if root.widget == "clock" && !root.large: LineText {

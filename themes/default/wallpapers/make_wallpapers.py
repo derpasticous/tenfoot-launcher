@@ -82,15 +82,20 @@ def luminance(rgb):
 
 # id: (ground top, ground bottom, shapes as (cx, cy, rx, ry, colour from, colour to, angle))
 WALLPAPERS = {
+    # Dusk, recomposed for the Living Room (visual redesign §3.7): a dark,
+    # quiet upper left where the clock and the dock live, the blue mass behind
+    # the weather card, and the warm disc low on the right, where no chrome
+    # sits, so it never meets a panel edge or the focus ring. A faint lamp
+    # lights the wall from the upper left (LAMPS below).
     "dusk": (
-        "#12162e",
-        "#1d2446",
+        "#0b0f22",
+        "#18203f",
         [
-            (-120, -260, 900, 900, "#1f2750", "#28336a", 60),
-            (1780, 560, 560, 560, "#2c3d73", "#3b558f", 120),
-            (1640, 70, 160, 160, "#f0c27e", "#e0985f", 45),
-            (980, 980, 420, 420, "#c7705a", "#9e4f4a", 30),
-            (220, 1180, 520, 420, "#263166", "#33407c", 90),
+            (-160, -300, 940, 900, "#121833", "#18204a", 60),
+            (1820, 380, 560, 560, "#24336a", "#324a86", 120),
+            (180, 1200, 560, 420, "#1d2754", "#28356c", 90),
+            (960, 1190, 470, 300, "#8e4e4c", "#6a363d", 30),
+            (1710, 1010, 165, 165, "#f0c27e", "#d98f5c", 45),
         ],
     ),
     "meadow": (
@@ -129,11 +134,25 @@ WALLPAPERS = {
 }
 
 
+# A soft lamp on the wall: (x, y, reach in px, colour, strength 0..1). Added
+# after the shapes, as light, so it warms whatever it falls on.
+LAMPS = {"dusk": (-120, -160, 1400, "#ffc27a", 0.09)}
+
+
+def lamp(canvas, spec):
+    x, y, reach, colour, strength = spec
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    t = np.clip(1 - np.hypot(xs - x, ys - y) / reach, 0, 1) ** 2.2
+    canvas += hex_rgb(colour) * (t * strength)[..., None]
+
+
 def make_wallpaper(name, spec):
     top, bottom, shapes = spec
     canvas = vertical_gradient(top, bottom)
     for shape in shapes:
         layer(canvas, shape)
+    if name in LAMPS:
+        lamp(canvas, LAMPS[name])
     # A whisper of grain so the gradients do not band on a TV.
     rng = np.random.default_rng(len(name))
     canvas += rng.normal(0.0, 1.2, canvas.shape).astype(np.float32)

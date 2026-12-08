@@ -365,6 +365,55 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     keeps Next, Skip, Go back on the left (moving Next to the right would change the spatial walk).
   - **Needs device test:** the rail and panes from the sofa at 1× and 2×, the fade's look on the TV,
     Updates against a real release, the Themes preview pinned while scrolling.
+
+  - **Not done then (steps 2–4):** layouts, scroll cues, shell art; step 3 below.
+  - **Needs device test:** the new sizes and the 6 px ring from the sofa; Meadow's light look on the TV.
+- **Visual redesign, step 3 (the five home shells, placeholders, shell art) done** (prompt §3.7–§3.9):
+  - **Living Room:** Dusk recomposed (quiet dark corner behind the clock, warm lamp light from the top
+    left, the warm disc moved to the lower right); docks stand on a shelf (a printed shadow picture and a
+    warm top hairline). Monogram tiles are plain; the colour lives on the badge. The focused tile gets a
+    light lift on its face, the shadow picture and the ring, so it is the brightest tile whatever the
+    other apps' colours are. Clock Lexend 500, capped at 6.6 rem, in a softer ink.
+  - **Marquee:** a theatre, not cards in a list. Menu words at title size split by hairlines, a stage of
+    16:9 cards under a printed spotlight cone (tinted by the app or the accent: the stage-light option),
+    a vignette and a row of static bulbs, and a readout strip at the bottom right. The ghost "+" is gone.
+    The card art gives up height first, so one whole card always fits the stage (2× text).
+  - **Meadow:** era chrome instead of trays. The start panel is a window standing on the taskbar
+    (gloss title bar holding the clock, white body, pale footer), flyouts are real windows with title
+    bars, the taskbar is a gloss bar with a green Settings pill on a light bezel and a pale notification
+    area. Radii 10–12 px. The dark green ring meets only light surfaces (`meadow_ring_sits_on_surfaces`).
+    A flyout's first app stays level with its group (so Left goes back to it); a long list rises only
+    that far and scrolls inside its window.
+  - **Reactor:** a printed room (scanlines baked in), a calmer static orb that lifts 0.4 rem and
+    brightens only while a menu entry has the focus (y and opacity, 150 ms, off in Lite), glossy
+    bevelled blades without a focused fill, the clock in a hairline frame with an "N apps" status line.
+  - **Big & Clear:** skin text scale 1.25; fill-swap focus kept; the line is centred when short; the
+    focused name at title size (no display-size echo); the hint gives its place up first at the largest
+    text sizes so nothing clips.
+  - **Placeholders (§3.8):** monogram tiles (the app colour at 18 % over the strong surface, letters in
+    the text colour, a corner fold; a Rust test checks ≥7:1 for 15 face colours in every skin); one
+    quiet "Add an app" tile at the end of the first row (Big & Clear: of the line); no apps at all: the
+    add tile plus one line of help in each shell; "N apps" never counts the add tile ("No apps yet").
+  - **Shell art** (`scripts/make_shell_art.py`, `themes/default/wallpapers/make_wallpapers.py`, all
+    original): shelf-shadow 4.7 KB, soft-shadow 7.4 KB, cone 31.3 KB, vignette 8.4 KB, spot 9.6 KB,
+    gloss-bar 0.2 KB, gloss 0.2 KB, glow 4.3 KB, halo 9.0 KB, orb 23.4 KB (was 45.3 KB), hills 25.8 KB,
+    room 124.0 KB, dusk 64.0 KB (was 70.2 KB). About 0.32 MB of shell art in all.
+  - **Changed expectations:** the add tile at the end of the first row; Meadow's slot names and its side
+    slot is Small (taskbar); Big & Clear's tile width follows the full text scale (skin × owner);
+    Marquee's stage is a card grid. `tests/stress.rs` `nothing_half_grown` takes the row's plain size from
+    the unfocused tiles (a two-tile row, now common with the add tile, tied grown against plain).
+  - **Focused item brightest and most elevated (screenshots at 0.75×/1×/2×, Lite, sample, forty, no
+    apps, long names; `cargo test -p tenfoot-ui --test shell_shots -- --ignored`):** Living Room yes
+    (lift, shadow, ring); Marquee yes (amber band or the ring and shadow on the lit card; unfocused cards
+    at 0.85); Meadow yes (deep blue fill and ring on white); Reactor yes (ring, glow picture, unfocused
+    blades muted); Big & Clear yes (accent fill swap).
+  - **Left:** Living Room's settings-style symbol tiles (Wallpaper, Themes) have faces about as light as
+    the lifted focused tile; the ring and shadow still carry focus. Meadow's notification area leaves
+    space when the weather is missing. Meadow's flyouts show two or three apps at a time for the lower
+    groups, with no scroll cue yet.
+  - **Needs device test:** smoothness on the Wyse software renderer of Marquee's card glide and stage
+    fade, Reactor's orb lift, Living Room's lift fade and dock slide, Meadow's flyout fade; the printed
+    room and cone pictures at 1080p on the TV; Meadow's gloss chrome and Dusk's lamp from the sofa.
 - **Needs device test:** all of it.
 
 ### Wave 4 back end: the installer and the signed updater (7 December 2026)

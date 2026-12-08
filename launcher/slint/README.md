@@ -265,12 +265,20 @@ a menu of the rows (and Settings) with the focused row's apps beside it. They sh
 `launcher-core` lists them. Pictures are drawn once by `scripts/make_shell_art.py` (original art;
 glows are prepared images, never blur).
 
-- **Reactor:** blades turn around an orb's centre line; the row on show slides out towards a glowing
-  panel of its apps.
-- **Meadow:** a start panel with the clock and the groups; a group's apps open in a cascading fly-out
-  lined up with it; a glossy bar with a round Settings button.
-- **Marquee:** big words glide through a fixed band; the row's apps slide out beside it with the
-  focused app on the same line; the stage is lit in that app's colour.
+- **Reactor:** a lit plastic console: chunky blades with a top-lit gloss turn around a calm orb's
+  centre line (the orb lifts and brightens only when the focus enters the menu); the row on show
+  shifts out towards a panel of its apps; a readout clock in a hairline frame.
+- **Meadow:** an early-2000s desktop: a start panel window standing on a glossy blue taskbar (title
+  bar with the clock, groups on white, as tall as its rows); a group's apps open in a fly-out window
+  lined up with it; a green Settings pill and a pale notification area on the taskbar.
+- **Marquee:** a warm theatre: words at the title size glide through a fixed band, hairlines between
+  them; the row's apps are 16:9 cards on a spotlit stage; the clock and weather in a hairline
+  readout strip.
+
+Placeholders are shared (`ui/screens/menu-shell/placeholder.slint`, visual redesign §3.8): a monogram
+is the app's colour, faint, over the strong surface with the letters in the text colour and a small
+corner fold; the first row ends in one quiet "Add an app" tile (`living_room::shown_rows`; Big & Clear
+ends its line with it); with no apps at all each shell shows its composed empty state.
 
 The entry whose apps are out steps a little towards them. Besides the cue, that keeps Left from an
 app on its own row: the core's geometry breaks ties between overlapping neighbours by distance.

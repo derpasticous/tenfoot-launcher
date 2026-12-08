@@ -1,13 +1,22 @@
 // Reactor: an original home shell that evokes the console dashboards of the
-// early 2000s. A glowing orb sits on the left of a dark green room; chunky
-// translucent menu blades (one per row, then Settings) turn around the orb's
-// centre line: the blade in focus always sits on that line and the column
-// slides to bring it there. The blade of the row on show slides out towards a
-// glowing panel of that row's apps, which slide in as the row changes.
+// early 2000s: a lit plastic console in a green-black room.
 //
-// The glows are prepared pictures (scripts/make_shell_art.py), never blur.
-// The orb leans towards the apps while one has the focus and settles back on
-// the menu; in Lite mode it stays still and no glow fades in.
+// - The room is a printed picture (faint scanlines, a lift behind the menu)
+//   with a soft glow behind the orb (Themes: "Glow behind the orb").
+// - Chunky blades (one per row, then Settings) turn around the orb's centre
+//   line: the blade in focus always sits on that line and the column slides
+//   to bring it there. The blade of the row on show shifts out towards the
+//   panel of that row's apps, which slide in as the row changes.
+// - Lit plastic: every blade and the panel carry a top-lit gloss strip and a
+//   light green top edge (prepared pictures and lines, never blur). The
+//   focused blade or app is at full strength with its glow picture and an
+//   inner bevel; the others step back. No fills swap: the core's ring marks
+//   the focus.
+// - The orb is static furniture: it lifts 0.4 rem and brightens while the
+//   focus is in the menu, and settles when it leaves (150 ms, on focus
+//   changes only). In Lite mode it stays still and no glow shows.
+// - The clock is a readout: wide letters in a drawn hairline frame, with a
+//   status line under it.
 //
 // Widgets in slots (src/core/widgets.rs): "main" (top right, big), "under"
 // (below it, small), "chips" (top left, small) and "side" (bottom right, big).
@@ -19,10 +28,56 @@ import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, TileData } from "../../core/data.slint";
-import { MenuShellState, AppPlate, ChipFace, LineText, ShellWidget, WidgetInk } from "../menu-shell/parts.slint";
+import { MenuShellState, AppPlate, ChipFace, LineText, ShellWidget, WidgetInk, Placeholder } from "../menu-shell/parts.slint";
 import { ReactorTokens } from "tokens.slint";
 
 export { ReactorTokens }
+
+// Lit plastic on a surface's top: the gloss strip and a light green edge,
+// following the surface's corner radius. Drawn only.
+component Gloss inherits Rectangle {
+    in property <length> radius;
+    height: max(ReactorTokens.gloss-height, root.radius);
+    clip: true;
+    accessible-role: none;
+    Image {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: ReactorTokens.gloss-height;
+        source: @image-url("gloss.png");
+        image-fit: fill;
+        colorize: ReactorTokens.gloss;
+        opacity: ReactorTokens.gloss-opacity;
+    }
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 2 * parent.height + ReactorTokens.top-edge-width;
+        border-radius: root.radius;
+        border-width: ReactorTokens.top-edge-width;
+        border-color: ReactorTokens.top-edge;
+    }
+}
+
+// The focused item's inner bevel: a light line just inside its top edge.
+component Bevel inherits Rectangle {
+    in property <length> radius;
+    height: max(root.radius, Tokens.hairline);
+    clip: true;
+    accessible-role: none;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 2 * parent.height + Tokens.hairline;
+        border-radius: max(0, root.radius - ReactorTokens.bevel-inset);
+        border-width: Tokens.hairline;
+        border-color: ReactorTokens.bevel;
+    }
+}
 
 // One blade's face: a notch while its row is on show, an optional icon, the
 // title and a line under it.
@@ -34,13 +89,13 @@ component Blade inherits Focusable {
     // Its row is on show (the blade has slid out).
     in property <bool> lit;
     property <bool> on: self.has-focus;
-    property <color> ink: on ? ReactorTokens.blade-on-text : ReactorTokens.text;
-    radius: ReactorTokens.blade-radius;
+    property <color> ink: on || lit ? Tokens.color-text : Tokens.color-text-muted;
+    radius: Tokens.radius-card;
     Rectangle {
-        border-radius: ReactorTokens.blade-radius;
-        background: on ? ReactorTokens.blade-on-fill : ReactorTokens.blade-fill;
-        border-width: ReactorTokens.blade-edge-width;
-        border-color: on || lit ? ReactorTokens.blade-lit-edge : ReactorTokens.blade-edge;
+        // Unfocused blades step back (visual redesign §3.3).
+        opacity: root.on ? 1 : Tokens.unfocused-opacity;
+        border-radius: Tokens.radius-card;
+        background: Tokens.color-surface.with-alpha(ReactorTokens.blade-alpha);
         HorizontalLayout {
             min-height: ReactorTokens.blade-min-height;
             padding-left: ReactorTokens.blade-pad;
@@ -76,15 +131,29 @@ component Blade inherits Focusable {
                 if root.detail != "": Label {
                     text: root.detail;
                     font-size: Tokens.font-size-micro;
-                    color: on ? ReactorTokens.blade-on-text : ReactorTokens.muted;
+                    color: Tokens.color-text-muted;
                 }
             }
+        }
+
+        Gloss {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-card;
+        }
+
+        if root.on: Bevel {
+            x: ReactorTokens.bevel-inset;
+            y: ReactorTokens.bevel-inset;
+            width: parent.width - 2 * ReactorTokens.bevel-inset;
+            radius: Tokens.radius-card;
         }
     }
 }
 
-// A blade in the column: it slides out while its row is on show, and the
-// glow fades in behind it while it has the focus.
+// A blade in the column: it slides out while its row is on show, and its
+// glow picture fades in behind it while it has the focus.
 component BladeSlot {
     in property <string> fid;
     in property <string> title;
@@ -129,13 +198,12 @@ component BladeSlot {
     }
 }
 
-// One app in the panel: its plate and name on a dark green slab that lights
-// up when focused.
+// One app in the panel: its plate and name on a plastic slab.
 component AppTile inherits Focusable {
     in property <TileData> data;
     property <bool> on: self.has-focus;
     label: data.running ? data.name + ", still open" : data.name;
-    radius: ReactorTokens.tile-radius;
+    radius: Tokens.radius-tile;
     Rectangle {
         Image {
             x: -ReactorTokens.glow-spill;
@@ -153,10 +221,22 @@ component AppTile inherits Focusable {
         }
 
         Rectangle {
-            border-radius: ReactorTokens.tile-radius;
-            background: root.on ? ReactorTokens.tile-on-fill : ReactorTokens.tile-fill;
-            border-width: ReactorTokens.blade-edge-width;
-            border-color: root.on ? ReactorTokens.blade-lit-edge : ReactorTokens.tile-edge;
+            opacity: root.on ? 1 : Tokens.unfocused-opacity;
+            border-radius: Tokens.radius-tile;
+            background: Placeholder.is-add(root.data) ? Tokens.color-surface : Tokens.color-surface-strong;
+            Gloss {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                radius: Tokens.radius-tile;
+            }
+
+            if root.on: Bevel {
+                x: ReactorTokens.bevel-inset;
+                y: ReactorTokens.bevel-inset;
+                width: parent.width - 2 * ReactorTokens.bevel-inset;
+                radius: Tokens.radius-tile;
+            }
         }
 
         VerticalLayout {
@@ -179,7 +259,7 @@ component AppTile inherits Focusable {
                 max-lines: 2;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.on ? ReactorTokens.tile-on-text : ReactorTokens.text;
+                color: root.on ? Tokens.color-text : Tokens.color-text-muted;
             }
         }
 
@@ -190,7 +270,7 @@ component AppTile inherits Focusable {
             width: ReactorTokens.notch-width * 2;
             height: self.width;
             border-radius: self.width / 2;
-            background: root.on ? ReactorTokens.tile-on-text : ReactorTokens.running;
+            background: ReactorTokens.running;
         }
     }
 }
@@ -198,12 +278,13 @@ component AppTile inherits Focusable {
 export component ReactorScreen inherits Rectangle {
     property <int> count: MenuShellState.rows.length;
     property <WidgetInk> ink: {
-        text: ReactorTokens.text,
-        muted: ReactorTokens.muted,
-        warning: ReactorTokens.warning,
-        chip-fill: ReactorTokens.chip-fill,
-        chip-edge: ReactorTokens.chip-edge,
-        chip-radius: ReactorTokens.blade-radius,
+        text: Tokens.color-text,
+        clock: Tokens.color-text.mix(Tokens.color-text-muted, 0.55),
+        muted: Tokens.color-text-muted,
+        warning: Tokens.color-warning,
+        chip-fill: Tokens.color-surface,
+        chip-edge: ReactorTokens.frame,
+        chip-radius: Tokens.radius-tile,
     };
     property <length> orb-size: Tokens.large-text ? ReactorTokens.orb-size * 0.7 : ReactorTokens.orb-size;
     property <length> line-y: self.height * ReactorTokens.line-at;
@@ -214,8 +295,18 @@ export component ReactorScreen inherits Rectangle {
     property <length> chips-bottom: ReactorTokens.edge-top + chips.preferred-height;
     property <length> clock-bottom: ReactorTokens.edge-top + clock-col.preferred-height;
     property <bool> has-side: MenuShellState.slot-side != "";
-    background: @linear-gradient(180deg, ReactorTokens.room-top 0%, ReactorTokens.room-bottom 100%);
+    property <bool> on-settings: MenuShellState.menu-index == root.count;
+    // The orb's state: lifted and brighter while a menu entry has the focus.
+    property <bool> orb-up: MenuShellState.on-menu && !Tokens.lite;
+    background: Tokens.color-background;
 
+    if !Tokens.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("room.jpg");
+        image-fit: fill;
+        accessible-role: none;
+    }
     if Tokens.has-wallpaper: Image {
         width: parent.width;
         height: parent.height;
@@ -223,12 +314,10 @@ export component ReactorScreen inherits Rectangle {
         image-fit: cover;
     }
     if Tokens.has-wallpaper: Rectangle {
-        background: ReactorTokens.room-top.with-alpha(ReactorTokens.wallpaper-dim);
+        background: Tokens.color-background.with-alpha(ReactorTokens.wallpaper-dim);
     }
 
-    // The glow behind the orb, and the orb. It leans towards the apps while
-    // one has the focus, and settles back with the menu (still in Lite mode).
-    // The glow can be turned off (Themes: "Glow behind the orb").
+    // The glow behind the orb (Themes: "Glow behind the orb"), and the orb.
     if MenuShellState.reactor-glow: Image {
         x: ReactorTokens.orb-left + (root.orb-size - self.width) / 2;
         y: root.line-y - self.height / 2;
@@ -237,17 +326,19 @@ export component ReactorScreen inherits Rectangle {
         source: @image-url("halo.png");
         colorize: ReactorTokens.halo;
         opacity: ReactorTokens.halo-opacity;
+        accessible-role: none;
     }
 
     Image {
-        x: ReactorTokens.orb-left + (MenuShellState.on-menu || Tokens.lite ? 0 : ReactorTokens.blade-shift);
-        y: root.line-y - self.height / 2;
+        x: ReactorTokens.orb-left;
+        y: root.line-y - self.height / 2 - (root.orb-up ? ReactorTokens.orb-lift : 0);
         width: root.orb-size;
         height: self.width;
         source: @image-url("orb.png");
+        opacity: root.orb-up || Tokens.lite ? ReactorTokens.orb-lit : ReactorTokens.orb-rest;
         accessible-role: none;
-        animate x {
-            duration: Tokens.motion-screen;
+        animate y, opacity {
+            duration: Tokens.motion-focus;
             easing: cubic-bezier(0.2, 0.8, 0.2, 1);
         }
     }
@@ -270,7 +361,7 @@ export component ReactorScreen inherits Rectangle {
                 for row[r] in MenuShellState.rows: BladeSlot {
                     fid: "reactor-row-" + r;
                     title: row.title;
-                    detail: row.tiles.length == 1 ? "1 app" : row.tiles.length + " apps";
+                    detail: Placeholder.count-text(row);
                     active: MenuShellState.menu-index == r;
                     function report() {
                         if self.active {
@@ -295,7 +386,7 @@ export component ReactorScreen inherits Rectangle {
                     title: "Settings";
                     icon: HomeData.gear-icon;
                     has-icon: true;
-                    active: MenuShellState.menu-index == root.count;
+                    active: root.on-settings;
                     function report() {
                         if self.active {
                             root.active-mid = self.y + self.height / 2;
@@ -330,10 +421,15 @@ export component ReactorScreen inherits Rectangle {
         y: root.clock-bottom + Tokens.space-m;
         width: parent.width - self.x - ReactorTokens.edge;
         height: (root.has-side ? side.y - Tokens.space-m : parent.height - ReactorTokens.edge) - self.y;
-        border-radius: ReactorTokens.panel-radius;
-        background: ReactorTokens.panel-fill;
-        border-width: ReactorTokens.blade-edge-width;
-        border-color: ReactorTokens.panel-edge;
+        border-radius: Tokens.radius-dock;
+        background: Tokens.color-surface.with-alpha(ReactorTokens.blade-alpha);
+
+        Gloss {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-dock;
+        }
 
         heading := VerticalLayout {
             x: ReactorTokens.panel-pad;
@@ -341,18 +437,19 @@ export component ReactorScreen inherits Rectangle {
             width: parent.width - 2 * ReactorTokens.panel-pad;
             height: self.preferred-height;
             alignment: start;
+            // The row's name, once, at the title size (the blade says it too).
             Label {
-                text: MenuShellState.menu-index == root.count ? "Settings" : MenuShellState.rows[MenuShellState.active-row].title;
+                text: root.on-settings ? "Settings" : MenuShellState.rows[MenuShellState.active-row].title;
                 font-family: Tokens.font-display;
                 font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
-                color: ReactorTokens.text;
+                color: Tokens.color-text;
             }
 
-            if !Tokens.large-text: Label {
-                text: MenuShellState.menu-index == root.count ? "Press OK to open." : MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
-                font-size: Tokens.font-size-micro;
-                color: ReactorTokens.muted;
+            if !Tokens.large-text || MenuShellState.empty: Label {
+                text: MenuShellState.empty && !root.on-settings ? "Add your first app and it will show up here." : root.on-settings ? "Press OK to open." : MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
+                font-size: MenuShellState.empty ? Tokens.font-size-body : Tokens.font-size-micro;
+                color: Tokens.color-text-muted;
             }
         }
 
@@ -365,7 +462,7 @@ export component ReactorScreen inherits Rectangle {
             clip: true;
             property <int> fit: max(1, floor((self.height - 2 * ReactorTokens.ring-room + ReactorTokens.tile-gap) / panel.pitch-y));
             for row[r] in MenuShellState.rows: Fade {
-                property <bool> shown: r == MenuShellState.active-row && MenuShellState.menu-index != root.count;
+                property <bool> shown: r == MenuShellState.active-row && !root.on-settings;
                 property <int> line: floor(max(0, MenuShellState.active-col) / panel.columns);
                 visible: self.shown;
                 to-opacity: self.shown ? 1 : 0;
@@ -411,19 +508,40 @@ export component ReactorScreen inherits Rectangle {
         }
     }
 
-    // Top right: the big slot and the one under it.
+    // Top right: the readout (the big slot in a hairline frame, a status
+    // line under it), then the slot under it.
     clock-col := VerticalLayout {
         x: parent.width - self.width - ReactorTokens.edge;
         y: ReactorTokens.edge-top;
         width: self.preferred-width;
         height: self.preferred-height;
-        spacing: Tokens.space-xs;
-        if MenuShellState.slot-main != "": ShellWidget {
-            widget: MenuShellState.slot-main;
-            large: true;
-            right: true;
-            ink: root.ink;
-            network-fid: "reactor-network";
+        spacing: Tokens.space-s;
+        if MenuShellState.slot-main != "": Rectangle {
+            border-radius: Tokens.radius-tile;
+            border-width: Tokens.hairline;
+            border-color: ReactorTokens.frame;
+            background: Tokens.color-surface.with-alpha(ReactorTokens.blade-alpha);
+            HorizontalLayout {
+                padding: ReactorTokens.frame-pad;
+                padding-top: ReactorTokens.frame-pad / 2;
+                padding-bottom: ReactorTokens.frame-pad / 2;
+                ShellWidget {
+                    widget: MenuShellState.slot-main;
+                    large: true;
+                    right: true;
+                    clock-size: ReactorTokens.clock-size;
+                    clock-tracking: ReactorTokens.clock-tracking;
+                    ink: root.ink;
+                    network-fid: "reactor-network";
+                }
+            }
+        }
+        if MenuShellState.slot-main == "clock": LineText {
+            text: (MenuShellState.empty ? "No apps yet" : MenuShellState.app-count == 1 ? "1 app" : MenuShellState.app-count + " apps") + (HomeData.network-text == "" ? "" : " · " + HomeData.network-text);
+            horizontal-alignment: right;
+            font-family: Tokens.font-body;
+            font-size: Tokens.font-size-micro;
+            color: Tokens.color-text-muted;
         }
         if MenuShellState.slot-under != "": ShellWidget {
             widget: MenuShellState.slot-under;

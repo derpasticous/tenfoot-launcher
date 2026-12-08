@@ -1,68 +1,65 @@
-// Marquee tokens: a dark stage, a main menu of big words that glides through
-// a fixed highlight band, a sub-menu that slides out beside it, and a
-// backdrop lit in the focused app's colour. Sizes for a 1920-pixel-wide
-// screen (1 rem = 20 px).
+// Marquee tokens: a warm dark theatre. Stage left, the menu: words that
+// glide through a fixed band, hairlines between them. Stage right, the
+// spotlit stage: the row's apps as large 16:9 cards. A hairline readout
+// strip with the clock and the weather at the bottom right. Sizes for a
+// 1920-pixel-wide screen (1 rem = 20 px). Colours come from the skin
+// (skin.json) where a role fits; the few below are the shell's own.
 
 import { Tokens } from "../../tokens.slint";
 
 export global MarqueeTokens {
     out property <float> grow: max(1, Tokens.text-scale * 0.75);
 
-    // The stage: the background, a spotlight in the focused app's colour,
-    // and the app's own picture, large and faint, on the right.
-    out property <color> stage: #0b0d14;
-    out property <length> spot-size: 80 * Tokens.rem;
-    out property <float> spot-opacity: 0.5;
+    // The house: the skin's background, its edges darkened by a printed
+    // vignette, and a spotlight cone from the top of the stage, tinted with
+    // the focused app's colour (or the skin's accent: Themes, "Stage light").
+    out property <float> cone-opacity: 0.34;
     // Dark app colours are lifted so the light still shows.
-    out property <float> spot-lift: 0.8;
-    out property <length> art-size: 44 * Tokens.rem;
-    out property <float> art-opacity: 0.14;
-    out property <length> art-right: -6 * Tokens.rem;
-    // The shade over the stage's left side, where the words are.
-    out property <float> shade-left: 0.94;
-    out property <float> shade-mid: 0.7;
-    out property <float> wallpaper-dim: 0.75;
+    out property <float> cone-lift: 0.8;
+    out property <float> wallpaper-dim: 0.78;
+    // The marquee motif: a row of small static bulbs along the stage's top
+    // edge (drawn; nothing blinks).
+    out property <color> bulb: #b88a3e;
+    out property <length> bulb-size: 0.5 * Tokens.rem;
+    out property <length> bulb-gap: 3.2 * Tokens.rem;
+    out property <int> bulbs: 8;
 
-    // The focus line (a share of the height) and the band on it.
-    out property <float> line-at: 0.5;
-    out property <color> band: #f2b53c;
-    out property <color> band-off: #1d2232;
-    out property <color> band-edge: #f2b53c;
-    out property <length> band-edge-width: 0.5 * Tokens.rem;
-    out property <float> band-fade: 0.85;
+    // The focus line (a share of the height) and the band on it: the shell's
+    // row treatment (amber fill, dark words) under the core's ring.
+    out property <float> line-at: 0.46;
+    out property <length> band-edge-width: 0.3 * Tokens.rem;
 
-    // The main menu: big words.
-    out property <length> menu-left: 4 * Tokens.rem;
-    out property <length> menu-width: 26 * Tokens.rem * grow;
-    out property <length> word-size: min(Tokens.font-size-display, 4.6 * Tokens.rem);
-    out property <length> word-pad: 1.2 * Tokens.rem;
-    out property <length> word-gap: 0.4 * Tokens.rem;
-    // The word on the band steps this far towards its apps.
-    out property <length> word-step: 1.2 * Tokens.rem;
-    out property <color> word-on: #1a1206;
+    // The menu: words at the title size, hairlines between them.
+    out property <length> menu-left: 3.2 * Tokens.rem;
+    out property <length> menu-width: 22 * Tokens.rem * grow;
+    out property <length> word-pad: 1 * Tokens.rem;
+    out property <length> word-pad-y: 0.7 * Tokens.rem;
+    // The word on the band steps this far towards the stage.
+    out property <length> word-step: 1 * Tokens.rem;
+    out property <float> rule-alpha: 0.1;
 
-    // The sub-menu: the row's apps beside it.
-    out property <length> sub-gap: 3 * Tokens.rem;
-    out property <length> sub-width: 32 * Tokens.rem * grow;
-    out property <length> sub-pad: 1.2 * Tokens.rem;
-    out property <length> sub-slide: 4 * Tokens.rem;
-    out property <color> sub-panel: #161a26d9;
-    out property <color> sub-panel-edge: #2c3346;
-    out property <length> item-pad: 0.8 * Tokens.rem;
-    out property <length> item-gap: 0.4 * Tokens.rem;
-    out property <length> plate-size: 4.4 * Tokens.rem;
-    out property <length> plate-radius: 0.6 * Tokens.rem;
-    out property <length> item-radius: 0.6 * Tokens.rem;
-    out property <color> item-on: #f2b53c;
-    out property <color> item-on-text: #1a1206;
+    // The stage: the row's apps as 16:9 cards.
+    out property <length> stage-gap: 3.2 * Tokens.rem;
+    out property <length> stage-slide: 3 * Tokens.rem;
+    out property <length> card-gap: 1.6 * Tokens.rem;
+    out property <length> card-pad: 0.9 * Tokens.rem;
+    out property <length> art-max-height: 13 * Tokens.rem;
+    out property <float> art-ratio: 0.5625;
+    out property <length> icon-size: 6 * Tokens.rem;
+    out property <float> letters-share: 0.36;
+    // Room around the cards for the ring, the growth and the shadow.
+    out property <length> ring-room: 1.6 * Tokens.rem;
+    out property <length> shadow-side: 1.4 * Tokens.rem;
+    out property <length> shadow-top: 0.6 * Tokens.rem;
+    out property <length> shadow-bottom: 2.4 * Tokens.rem;
+    // No apps at all: the one action card, centred, and its line.
+    out property <length> empty-card-width: 24 * Tokens.rem;
     out property <color> running: #8fd6b5;
 
-    // Text on the stage.
-    out property <color> text: #ffffff;
-    out property <color> muted: #cfd5e4;
-    out property <color> warning: #ffb4a8;
-    out property <color> chip-fill: #161a26;
-    out property <color> chip-edge: #3a4258;
+    // The readout strip, bottom right: hairline-framed, the clock calm.
+    out property <length> clock-size: 3.4 * Tokens.rem;
+    out property <float> clock-tracking: 0.02;
+    out property <length> readout-pad: 1 * Tokens.rem;
 
     out property <length> edge: 3.2 * Tokens.rem;
     out property <length> edge-top: 2.4 * Tokens.rem;

@@ -1,18 +1,29 @@
 // Meadow: an original home shell that evokes the friendly desktops of the
-// early 2000s. Rolling green hills under a blue sky (an original picture,
-// scripts/make_shell_art.py), a glossy blue bar along the bottom with a round
-// green Settings button and a tray, and a start panel standing on the bar:
-// the clock in its blue header, the rows as a list of groups, the weather on
-// pale blue. The panel stands from the top of the screen to the bar, with the
-// groups at its top: a group's apps open in a white fly-out beside it, lined
-// up with the group as a cascading menu, so Right goes in and Left comes back.
+// early 2000s. The era is in the chrome, not only the wallpaper:
+//
+// - Rolling green hills under a blue sky (an original picture,
+//   scripts/make_shell_art.py; Themes: "Hills picture") fill the screen.
+// - A glossy blue taskbar along the bottom (a prepared picture) with the
+//   Settings button as a green pill on the left and a pale notification
+//   area on the right (the network and the weather).
+// - A start panel standing on the taskbar: a window with a 1 px dark border,
+//   a glossy blue title bar with the clock in white, the rows as a list of
+//   groups on white, and a pale footer. It is as tall as its rows; the
+//   hills fill the rest.
+// - A group's apps open in a fly-out "window" beside it (title bar, border,
+//   soft shadow picture), lined up with the group as a cascading menu, so
+//   Right goes in and Left comes back.
+//
+// Light skin, two focus channels: the core's dark green ring plus a deep
+// blue fill on the focused row. Every focusable thing sits on a light
+// surface, so the dark ring never meets the blue (tests/menu_shells.rs).
 //
 // Calm on purpose: nothing grows or glows. The fly-out fades in and follows
-// its group; long lists scroll. Lite mode looks the same (no pictures fade).
+// its group; long lists scroll. Lite mode drops only the shadow pictures.
 //
-// Widgets in slots (src/core/widgets.rs): "main" (top of the panel, big),
-// "under" (below it, small), "chips" (the bar's tray, small) and "side" (the
-// panel's pale side, big).
+// Widgets in slots (src/core/widgets.rs): "main" (the panel's title bar,
+// big), "under" (below it, small), "chips" and "side" (the taskbar's
+// notification area, small).
 //
 // Focus ids: "meadow-row-<r>", "meadow-settings", "meadow-network" and
 // "tile-<r>-<c>" (src/screens/menu_shell/mod.rs).
@@ -21,7 +32,7 @@ import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, RowData, TileData } from "../../core/data.slint";
-import { MenuShellState, AppPlate, ChipFace, StillOpen, ShellWidget, WidgetInk } from "../menu-shell/parts.slint";
+import { MenuShellState, AppPlate, ChipFace, StillOpen, ShellWidget, WidgetInk, Placeholder } from "../menu-shell/parts.slint";
 import { MeadowTokens } from "tokens.slint";
 
 export { MeadowTokens }
@@ -40,6 +51,36 @@ component Arrow inherits Path {
     stroke-line-join: round;
 }
 
+// The glossy blue of a title bar or the taskbar (a prepared picture).
+component GlossBar inherits Image {
+    source: @image-url("gloss-bar.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The soft shadow under a window (a prepared picture; Lite leaves it out).
+component WindowShadow inherits Image {
+    // The window's size: the shadow reaches past it.
+    in property <length> for-width;
+    in property <length> for-height;
+    x: -MeadowTokens.shadow-side;
+    y: -MeadowTokens.shadow-top;
+    width: root.for-width + 2 * MeadowTokens.shadow-side;
+    height: root.for-height + MeadowTokens.shadow-top + MeadowTokens.shadow-bottom;
+    source: @image-url("../menu-shell/soft-shadow.png");
+    image-fit: fill;
+    opacity: Tokens.shadow-opacity-focused;
+    accessible-role: none;
+}
+
+// A window's 1 px dark border, drawn over its contents.
+component WindowEdge inherits Rectangle {
+    border-radius: Tokens.radius-card;
+    border-width: Tokens.hairline;
+    border-color: MeadowTokens.window-edge;
+    accessible-role: none;
+}
+
 // A group (a row) in the start panel: its first app's plate, its title and
 // how many apps it has, and an arrow towards the fly-out.
 component GroupEntry inherits Focusable {
@@ -47,11 +88,18 @@ component GroupEntry inherits Focusable {
     // Its apps are in the fly-out.
     in property <bool> lit;
     property <bool> on: self.has-focus;
-    property <color> ink: on ? MeadowTokens.entry-on-text : MeadowTokens.ink;
-    radius: MeadowTokens.entry-radius;
+    property <color> ink: on ? MeadowTokens.on-blue : lit ? Tokens.color-text : Tokens.color-text-muted;
+    radius: Tokens.radius-tile;
     Rectangle {
-        border-radius: MeadowTokens.entry-radius;
-        background: root.on ? MeadowTokens.entry-on-fill : root.lit ? MeadowTokens.entry-lit-fill : transparent;
+        border-radius: Tokens.radius-tile;
+        background: root.on ? MeadowTokens.entry-on-fill : transparent;
+        // The group whose apps are out, while the focus is in its fly-out.
+        if root.lit && !root.on: Rectangle {
+            x: 0;
+            width: MeadowTokens.marker-width;
+            border-radius: self.width / 2;
+            background: Tokens.color-selected;
+        }
         HorizontalLayout {
             padding: MeadowTokens.entry-pad;
             spacing: Tokens.space-m;
@@ -72,9 +120,9 @@ component GroupEntry inherits Focusable {
                 }
 
                 Label {
-                    text: root.row-data.tiles.length == 1 ? "1 app" : root.row-data.tiles.length + " apps";
+                    text: Placeholder.count-text(root.row-data);
                     font-size: Tokens.font-size-micro;
-                    color: root.on ? MeadowTokens.entry-on-text : MeadowTokens.ink-muted;
+                    color: root.on ? MeadowTokens.on-blue : Tokens.color-text-muted;
                 }
             }
 
@@ -116,9 +164,9 @@ component FlyItem inherits Focusable {
     in property <TileData> data;
     property <bool> on: self.has-focus;
     label: data.running ? data.name + ", still open" : data.name;
-    radius: MeadowTokens.entry-radius;
+    radius: Tokens.radius-tile;
     Rectangle {
-        border-radius: MeadowTokens.entry-radius;
+        border-radius: Tokens.radius-tile;
         background: root.on ? MeadowTokens.entry-on-fill : transparent;
         HorizontalLayout {
             padding: MeadowTokens.entry-pad;
@@ -137,33 +185,15 @@ component FlyItem inherits Focusable {
                     max-lines: 2;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
-                    color: root.on ? MeadowTokens.entry-on-text : MeadowTokens.ink;
+                    color: root.on ? MeadowTokens.on-blue : Tokens.color-text-muted;
                 }
 
                 if root.data.running: StillOpen {
-                    ink: root.on ? MeadowTokens.entry-on-text : MeadowTokens.ink;
-                    dot: root.on ? MeadowTokens.entry-on-text : MeadowTokens.running;
+                    ink: root.on ? MeadowTokens.on-blue : Tokens.color-text;
+                    dot: root.on ? MeadowTokens.on-blue : MeadowTokens.running;
                 }
             }
         }
-    }
-}
-
-// A glossy blue bar (the panel's header and footer, the bottom bar).
-component BlueGloss inherits Rectangle {
-    background: @linear-gradient(180deg, MeadowTokens.bar-top 0%, MeadowTokens.bar-mid 10%, MeadowTokens.bar-low 55%, MeadowTokens.bar-bottom 100%);
-}
-
-// A light tray on the blue bar under a control, so the dark ring has a
-// light surface around it.
-component Tray inherits Rectangle {
-    // The control's own corner radius: the tray's follows the ring's.
-    in property <length> inner-radius: Tokens.radius-tile;
-    border-radius: root.inner-radius + MeadowTokens.tray-pad;
-    background: Tokens.color-surface;
-    HorizontalLayout {
-        padding: MeadowTokens.tray-pad;
-        @children
     }
 }
 
@@ -171,31 +201,38 @@ export component MeadowScreen inherits Rectangle {
     property <int> count: MenuShellState.rows.length;
     property <WidgetInk> blue-ink: {
         text: MeadowTokens.on-blue,
+        clock: MeadowTokens.on-blue,
         muted: MeadowTokens.on-blue-muted,
         warning: MeadowTokens.warning-on-blue,
-        chip-fill: MeadowTokens.chip-fill,
-        chip-edge: MeadowTokens.chip-edge,
+        chip-fill: Tokens.color-surface,
+        chip-edge: MeadowTokens.tray-edge,
         chip-radius: Tokens.radius-tile,
     };
     property <WidgetInk> pale-ink: {
-        text: MeadowTokens.ink,
-        muted: MeadowTokens.ink-muted,
-        warning: MeadowTokens.warning,
-        chip-fill: MeadowTokens.pale-chip-fill,
-        chip-edge: MeadowTokens.pale-chip-edge,
+        text: Tokens.color-text,
+        clock: Tokens.color-text,
+        muted: Tokens.color-text-muted,
+        warning: Tokens.color-warning,
+        chip-fill: Tokens.color-surface,
+        chip-edge: MeadowTokens.tray-edge,
         chip-radius: Tokens.radius-tile,
     };
     property <length> bar-h: max(MeadowTokens.bar-height, bar-row.preferred-height);
     property <length> bar-y: self.height - bar-h;
+    // The start panel is as tall as its rows, up to the top of the screen.
+    property <length> head-h: head.preferred-height;
+    property <length> foot-h: foot.preferred-height;
+    property <length> list-h: list.preferred-height + 2 * MeadowTokens.panel-pad;
+    property <length> groups-view-h: max(MeadowTokens.plate-size, min(list-h, bar-y - MeadowTokens.panel-top-min - head-h - foot-h - 2 * Tokens.hairline));
+    property <length> panel-h: head-h + groups-view-h + foot-h + 2 * Tokens.hairline;
     // The active group in the panel's list (reported by it), and how far the
     // list is scrolled to keep it in view.
     property <length> entry-y;
     property <length> entry-h;
-    property <length> groups-view-h: max(MeadowTokens.plate-size, bar-y - MeadowTokens.panel-top-min - header.preferred-height - side.preferred-height - footer.preferred-height - Tokens.hairline);
     property <length> groups-scroll: max(0, min(entry-y, entry-y + entry-h + MeadowTokens.panel-pad - groups-view-h));
     // The active group's top on screen: where its fly-out lines up.
-    property <length> entry-top: panel.y + header.height + MeadowTokens.panel-pad + entry-y - groups-scroll;
-    background: MeadowTokens.bar-mid;
+    property <length> entry-top: panel.y + Tokens.hairline + head-h + MeadowTokens.panel-pad + entry-y - groups-scroll;
+    background: Tokens.color-background;
 
     // The hills can be turned off (Themes: "Hills picture"): a plain blue sky.
     if Tokens.has-wallpaper || MenuShellState.meadow-hills: Image {
@@ -205,124 +242,139 @@ export component MeadowScreen inherits Rectangle {
         image-fit: cover;
     }
     if !Tokens.has-wallpaper && !MenuShellState.meadow-hills: Rectangle {
-        background: @linear-gradient(180deg, MeadowTokens.bar-top 0%, MeadowTokens.bar-bottom 100%);
+        background: @linear-gradient(180deg, MeadowTokens.sky-top 0%, MeadowTokens.sky-bottom 100%);
     }
 
-    // The start panel, standing on the bar. It comes first in the tree, so
-    // Home lands on the first group.
+    // The start panel, standing on the taskbar. It comes first in the tree,
+    // so Home lands on the first group.
     panel := Rectangle {
         x: MeadowTokens.panel-left;
-        y: MeadowTokens.panel-top-min;
+        y: root.bar-y - root.panel-h;
         width: MeadowTokens.panel-width;
-        height: root.bar-y - self.y;
-        border-top-left-radius: MeadowTokens.panel-radius;
-        border-top-right-radius: MeadowTokens.panel-radius;
-        background: MeadowTokens.panel-body;
-        clip: true;
-        col := VerticalLayout {
-            header := BlueGloss {
-                height: head.preferred-height;
-                head := VerticalLayout {
-                    padding: MeadowTokens.panel-pad;
-                    spacing: Tokens.space-xs;
-                    if MenuShellState.slot-main != "": ShellWidget {
-                        widget: MenuShellState.slot-main;
-                        large: true;
-                        ink: root.blue-ink;
-                        network-fid: "meadow-network";
+        height: root.panel-h;
+        WindowShadow {
+            for-width: parent.width;
+            for-height: parent.height;
+        }
+        Rectangle {
+            border-radius: Tokens.radius-card;
+            background: Tokens.color-surface;
+            clip: true;
+            VerticalLayout {
+                padding: Tokens.hairline;
+                // The title bar: the clock in white on glossy blue.
+                Rectangle {
+                    height: root.head-h;
+                    GlossBar {
+                        width: parent.width;
+                        height: parent.height;
                     }
-                    if MenuShellState.slot-under != "": ShellWidget {
-                        widget: MenuShellState.slot-under;
-                        ink: root.blue-ink;
-                        network-fid: "meadow-network";
+
+                    head := VerticalLayout {
+                        padding-left: MeadowTokens.panel-pad;
+                        padding-right: MeadowTokens.panel-pad;
+                        padding-top: Tokens.space-m;
+                        padding-bottom: Tokens.space-m;
+                        spacing: Tokens.space-xs;
+                        if MenuShellState.slot-main != "": ShellWidget {
+                            widget: MenuShellState.slot-main;
+                            large: true;
+                            clock-size: MeadowTokens.clock-size;
+                            ink: root.blue-ink;
+                            network-fid: "meadow-network";
+                        }
+                        if MenuShellState.slot-under != "": ShellWidget {
+                            widget: MenuShellState.slot-under;
+                            ink: root.blue-ink;
+                            network-fid: "meadow-network";
+                        }
                     }
                 }
-            }
 
-            // The groups, at the top so their fly-outs have room below them.
-            Rectangle {
-                height: root.groups-view-h;
-                clip: true;
-                Glide {
-                    to-x: MeadowTokens.panel-pad;
-                    to-y: MeadowTokens.panel-pad - root.groups-scroll;
-                    width: parent.width - 2 * MeadowTokens.panel-pad - MeadowTokens.entry-step;
-                    height: list.preferred-height;
-                    list := VerticalLayout {
-                        spacing: Tokens.space-xs;
-                        for row[r] in MenuShellState.rows: GroupSlot {
-                            fid: "meadow-row-" + r;
-                            row-data: row;
-                            lit: MenuShellState.menu-index == r;
-                            function report() {
-                                if self.lit {
-                                    root.entry-y = self.y;
-                                    root.entry-h = self.height;
+                // The groups, on white.
+                Rectangle {
+                    height: root.groups-view-h;
+                    clip: true;
+                    Glide {
+                        to-x: MeadowTokens.panel-pad;
+                        to-y: MeadowTokens.panel-pad - root.groups-scroll;
+                        width: parent.width - 2 * MeadowTokens.panel-pad - MeadowTokens.entry-step;
+                        height: list.preferred-height;
+                        list := VerticalLayout {
+                            spacing: Tokens.space-xs;
+                            for row[r] in MenuShellState.rows: GroupSlot {
+                                fid: "meadow-row-" + r;
+                                row-data: row;
+                                lit: MenuShellState.menu-index == r;
+                                function report() {
+                                    if self.lit {
+                                        root.entry-y = self.y;
+                                        root.entry-h = self.height;
+                                    }
                                 }
-                            }
-                            init => {
-                                report();
-                            }
-                            changed lit => {
-                                report();
-                            }
-                            changed y => {
-                                report();
-                            }
-                            changed height => {
-                                report();
+                                init => {
+                                    report();
+                                }
+                                changed lit => {
+                                    report();
+                                }
+                                changed y => {
+                                    report();
+                                }
+                                changed height => {
+                                    report();
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Rectangle {
-                height: Tokens.hairline;
-                background: MeadowTokens.rule;
-            }
-
-            side := Rectangle {
-                background: MeadowTokens.panel-side;
-                height: side-col.preferred-height;
-                side-col := VerticalLayout {
-                    padding: MeadowTokens.panel-pad;
-                    // Large text: the widget draws small, so the groups keep their room.
-                    if MenuShellState.slot-side != "": ShellWidget {
-                        widget: MenuShellState.slot-side;
-                        large: !Tokens.large-text;
-                        ink: root.pale-ink;
-                        network-fid: "meadow-network";
+                // The pale footer: what the remote does here, or, with no
+                // apps at all, the one line of help.
+                Rectangle {
+                    height: root.foot-h;
+                    background: Tokens.color-surface-strong;
+                    Rectangle {
+                        y: 0;
+                        height: Tokens.hairline;
+                        background: MeadowTokens.tray-edge;
                     }
-                }
-            }
 
-            footer := BlueGloss {
-                height: foot.preferred-height;
-                foot := HorizontalLayout {
-                    padding-left: MeadowTokens.panel-pad;
-                    padding-right: MeadowTokens.panel-pad;
-                    padding-top: Tokens.space-s;
-                    padding-bottom: Tokens.space-s;
-                    Label {
-                        text: MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
-                        font-size: Tokens.font-size-micro;
-                        color: MeadowTokens.on-blue;
+                    foot := HorizontalLayout {
+                        padding-left: MeadowTokens.panel-pad;
+                        padding-right: MeadowTokens.panel-pad;
+                        padding-top: Tokens.space-s;
+                        padding-bottom: Tokens.space-s;
+                        Label {
+                            text: MenuShellState.empty ? "Add your first app and it will show up here." : MenuShellState.on-menu ? "Press Right for the apps." : "Press OK to open.";
+                            font-size: MenuShellState.empty ? Tokens.font-size-body : Tokens.font-size-micro;
+                            color: Tokens.color-text-muted;
+                        }
                     }
                 }
             }
         }
+
+        WindowEdge { }
     }
 
-    // The fly-out of the active group's apps, lined up with the group.
+    // The fly-out window of the active group's apps, lined up with the group.
     for row[r] in MenuShellState.rows: fly := Fade {
         property <bool> shown: r == MenuShellState.active-row && MenuShellState.menu-index != root.count;
         // The focused app in the list (reported by it), and the list's scroll.
         property <length> item-y;
         property <length> item-h;
+        property <length> title-h: caption.preferred-height;
         property <length> room: root.bar-y - MeadowTokens.panel-top-min;
-        property <length> box-h: min(items.preferred-height + 2 * MeadowTokens.flyout-pad, room);
-        property <length> scroll: MenuShellState.active-col < 0 ? 0 : max(0, min(item-y, item-y + item-h + MeadowTokens.flyout-pad - box-h));
+        property <length> full-h: min(title-h + items.preferred-height + 2 * MeadowTokens.flyout-pad + 2 * Tokens.hairline, room);
+        // The first app lines up with the group; a long list may rise, but only
+        // so far that its first app still overlaps the group (Left goes back to
+        // it), and the rest scrolls inside the window.
+        property <length> aligned: root.entry-top - title-h - MeadowTokens.flyout-pad - Tokens.hairline;
+        property <length> top: max(MeadowTokens.panel-top-min, min(aligned, max(root.bar-y - full-h, aligned - root.entry-h / 2)));
+        property <length> box-h: min(full-h, root.bar-y - top);
+        property <length> body-h: box-h - title-h - 2 * Tokens.hairline;
+        property <length> scroll: MenuShellState.active-col < 0 ? 0 : max(0, min(item-y, item-y + item-h + MeadowTokens.flyout-pad - body-h));
         visible: self.shown;
         to-opacity: self.shown ? 1 : 0;
         duration: Tokens.motion-focus;
@@ -330,60 +382,97 @@ export component MeadowScreen inherits Rectangle {
         height: parent.height;
         Glide {
             to-x: panel.x + panel.width - MeadowTokens.flyout-overlap;
-            to-y: max(MeadowTokens.panel-top-min, min(root.entry-top - MeadowTokens.flyout-pad, root.bar-y - fly.box-h));
+            to-y: fly.top;
             duration: Tokens.motion-focus;
             width: min(MeadowTokens.flyout-width, root.width - panel.x - panel.width + MeadowTokens.flyout-overlap - MeadowTokens.panel-left);
             height: fly.box-h;
-            // A hard offset shadow (a flat colour: no blur).
-            Rectangle {
-                x: MeadowTokens.flyout-shadow-offset;
-                y: MeadowTokens.flyout-shadow-offset;
-                border-radius: MeadowTokens.entry-radius;
-                background: MeadowTokens.flyout-shadow;
+            WindowShadow {
+                for-width: parent.width;
+                for-height: parent.height;
             }
-
             Rectangle {
-                border-radius: MeadowTokens.entry-radius;
-                background: MeadowTokens.panel-body;
-                border-width: MeadowTokens.panel-edge-width;
-                border-color: MeadowTokens.flyout-edge;
+                border-radius: Tokens.radius-card;
+                background: Tokens.color-surface;
                 clip: true;
-                Glide {
-                    to-x: MeadowTokens.flyout-pad;
-                    to-y: MeadowTokens.flyout-pad - fly.scroll;
-                    width: parent.width - 2 * MeadowTokens.flyout-pad;
-                    height: items.preferred-height;
-                    items := VerticalLayout {
-                        spacing: Tokens.space-xs;
-                        for t[i] in row.tiles: FlyItem {
-                            fid: "tile-" + r + "-" + i;
-                            data: t;
-                            function report() {
-                                if self.has-focus {
-                                    fly.item-y = self.y;
-                                    fly.item-h = self.height;
+                // The window's title bar: the group's name on glossy blue.
+                Rectangle {
+                    x: Tokens.hairline;
+                    y: Tokens.hairline;
+                    width: parent.width - 2 * Tokens.hairline;
+                    height: fly.title-h;
+                    GlossBar {
+                        width: parent.width;
+                        height: parent.height;
+                    }
+
+                    caption := HorizontalLayout {
+                        padding-left: MeadowTokens.panel-pad;
+                        padding-right: MeadowTokens.panel-pad;
+                        padding-top: Tokens.space-s;
+                        padding-bottom: Tokens.space-s;
+                        Label {
+                            text: row.title;
+                            wrap: no-wrap;
+                            max-lines: 1;
+                            font-size: Tokens.font-size-body;
+                            font-weight: Tokens.font-weight-strong;
+                            color: MeadowTokens.on-blue;
+                            accessible-role: none;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    x: Tokens.hairline;
+                    y: Tokens.hairline + fly.title-h;
+                    width: parent.width - 2 * Tokens.hairline;
+                    height: fly.body-h;
+                    clip: true;
+                    Glide {
+                        to-x: MeadowTokens.flyout-pad;
+                        to-y: MeadowTokens.flyout-pad - fly.scroll;
+                        width: parent.width - 2 * MeadowTokens.flyout-pad;
+                        height: items.preferred-height;
+                        items := VerticalLayout {
+                            spacing: Tokens.space-xs;
+                            for t[i] in row.tiles: FlyItem {
+                                fid: "tile-" + r + "-" + i;
+                                data: t;
+                                function report() {
+                                    if self.has-focus {
+                                        fly.item-y = self.y;
+                                        fly.item-h = self.height;
+                                    }
                                 }
-                            }
-                            changed has-focus => {
-                                report();
-                            }
-                            changed y => {
-                                report();
-                            }
-                            changed height => {
-                                report();
+                                changed has-focus => {
+                                    report();
+                                }
+                                changed y => {
+                                    report();
+                                }
+                                changed height => {
+                                    report();
+                                }
                             }
                         }
                     }
                 }
             }
+
+            WindowEdge { }
         }
     }
 
-    // The bottom bar: the round Settings button, then the tray.
-    BlueGloss {
+    // The taskbar: the green Settings pill on its bezel, then the
+    // notification area.
+    Rectangle {
         y: root.bar-y;
         height: root.bar-h;
+        GlossBar {
+            width: parent.width;
+            height: parent.height;
+        }
+
         Rectangle {
             height: MeadowTokens.bar-line-width;
             y: 0;
@@ -399,39 +488,47 @@ export component MeadowScreen inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
-                Tray {
-                    inner-radius: bubble.height / 2;
-                    bubble := Focusable {
-                        fid: "meadow-settings";
-                        label: "Settings";
-                        radius: self.height / 2;
-                        Rectangle {
-                            border-radius: self.height / 2;
-                            border-width: MeadowTokens.panel-edge-width;
-                            border-color: MeadowTokens.bubble-edge;
-                            background: bubble.has-focus ? @linear-gradient(180deg, MeadowTokens.bubble-on-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-on-bottom 100%) : @linear-gradient(180deg, MeadowTokens.bubble-top 0%, MeadowTokens.bubble-mid 45%, MeadowTokens.bubble-bottom 100%);
-                            HorizontalLayout {
-                                padding-left: MeadowTokens.bubble-pad;
-                                padding-right: MeadowTokens.bubble-pad;
-                                padding-top: Tokens.space-xs;
-                                padding-bottom: Tokens.space-xs;
-                                spacing: Tokens.space-s;
-                                Image {
-                                    width: Tokens.font-size-label;
-                                    height: self.width;
-                                    y: (parent.height - self.height) / 2;
-                                    source: HomeData.gear-icon;
-                                    colorize: MeadowTokens.on-blue;
-                                }
+                // A light bezel around the pill, as glossy buttons of the
+                // era had: it keeps the dark ring on a light surface.
+                Rectangle {
+                    border-radius: Tokens.radius-dock + MeadowTokens.ring-room;
+                    border-width: Tokens.hairline;
+                    border-color: MeadowTokens.bezel-edge;
+                    background: @linear-gradient(180deg, MeadowTokens.bezel-top 0%, MeadowTokens.bezel-bottom 100%);
+                    HorizontalLayout {
+                        padding: MeadowTokens.ring-room;
+                        pill := Focusable {
+                            fid: "meadow-settings";
+                            label: "Settings";
+                            radius: Tokens.radius-dock;
+                            Rectangle {
+                                border-radius: Tokens.radius-dock;
+                                border-width: Tokens.hairline;
+                                border-color: MeadowTokens.pill-edge;
+                                background: pill.has-focus ? @linear-gradient(180deg, MeadowTokens.pill-on-top 0%, MeadowTokens.pill-mid 45%, MeadowTokens.pill-on-bottom 100%) : @linear-gradient(180deg, MeadowTokens.pill-top 0%, MeadowTokens.pill-mid 45%, MeadowTokens.pill-bottom 100%);
+                                HorizontalLayout {
+                                    padding-left: MeadowTokens.pill-pad;
+                                    padding-right: MeadowTokens.pill-pad;
+                                    padding-top: Tokens.space-xs;
+                                    padding-bottom: Tokens.space-xs;
+                                    spacing: Tokens.space-s;
+                                    Image {
+                                        width: Tokens.font-size-label;
+                                        height: self.width;
+                                        y: (parent.height - self.height) / 2;
+                                        source: HomeData.gear-icon;
+                                        colorize: MeadowTokens.on-blue;
+                                    }
 
-                                Label {
-                                    text: "Settings";
-                                    wrap: no-wrap;
-                                    vertical-alignment: center;
-                                    font-family: Tokens.font-display;
-                                    font-size: Tokens.font-size-label;
-                                    font-weight: Tokens.font-weight-strong;
-                                    color: MeadowTokens.on-blue;
+                                    Label {
+                                        text: "Settings";
+                                        wrap: no-wrap;
+                                        vertical-alignment: center;
+                                        font-family: Tokens.font-display;
+                                        font-size: Tokens.font-size-label;
+                                        font-weight: Tokens.font-weight-strong;
+                                        color: MeadowTokens.on-blue;
+                                    }
                                 }
                             }
                         }
@@ -443,26 +540,35 @@ export component MeadowScreen inherits Rectangle {
                 horizontal-stretch: 1;
             }
 
-            HorizontalLayout {
-                alignment: end;
-                spacing: Tokens.space-m;
-                if HomeData.usb: VerticalLayout {
-                    alignment: center;
-                    ChipFace {
-                        icon: HomeData.usb-icon;
-                        text: "USB stick plugged in";
-                        ink: root.blue-ink;
-                        accessible-role: text;
-                        accessible-label: self.text;
-                    }
-                }
-                if MenuShellState.slot-chips != "": VerticalLayout {
-                    alignment: center;
-                    Tray {
-                        ShellWidget {
+            // The notification area: pale and recessed, its chips on it.
+            if HomeData.usb || MenuShellState.slot-chips != "" || MenuShellState.slot-side != "": VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Rectangle {
+                    border-radius: Tokens.radius-tile + MeadowTokens.ring-room;
+                    border-width: Tokens.hairline;
+                    border-color: MeadowTokens.bezel-edge;
+                    background: Tokens.color-surface-strong;
+                    HorizontalLayout {
+                        padding: MeadowTokens.ring-room;
+                        spacing: Tokens.space-l;
+                        if HomeData.usb: ChipFace {
+                            icon: HomeData.usb-icon;
+                            text: "USB stick plugged in";
+                            ink: root.pale-ink;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                        if MenuShellState.slot-chips != "": ShellWidget {
                             widget: MenuShellState.slot-chips;
                             right: true;
-                            ink: root.blue-ink;
+                            ink: root.pale-ink;
+                            network-fid: "meadow-network";
+                        }
+                        if MenuShellState.slot-side != "": ShellWidget {
+                            widget: MenuShellState.slot-side;
+                            right: true;
+                            ink: root.pale-ink;
                             network-fid: "meadow-network";
                         }
                     }

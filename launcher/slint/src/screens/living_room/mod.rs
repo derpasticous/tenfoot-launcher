@@ -46,31 +46,55 @@ fn is_settings_tile(t: &Tile) -> bool {
     t.action == TileAction::Screen("settings".into())
 }
 
+/// The id of the row shown when there are no apps at all.
+pub(crate) const EMPTY_ROW: &str = "living-room-empty";
+/// The id of the one "Add an app" tile at the end of the first row (visual
+/// redesign §3.8: one quiet affordance, never more than one on the screen).
+pub(crate) const ADD_APP_TILE: &str = "home-add-app";
+
+/// An "Add an app" tile: it opens the app library (behind the settings code
+/// when the family asked for that).
+pub(crate) fn add_app_tile(id: &str) -> Tile {
+    Tile {
+        id: id.into(),
+        name: "Add an app".into(),
+        icon: TileIcon::Symbol("add".into()),
+        colors: TileColors::Plain,
+        action: TileAction::Screen("addApp".into()),
+        running: false,
+    }
+}
+
+pub(crate) fn is_add_app_tile(t: &Tile) -> bool {
+    t.action == TileAction::Screen("addApp".into())
+}
+
 /// Shown when there are no rows yet, so one item is always focusable (Home.tsx `FALLBACK_ROWS`).
 fn fallback_rows() -> Vec<Row> {
-    vec![Row {
-        id: "living-room-empty".into(),
-        title: "Your apps".into(),
-        tiles: vec![Tile {
-            id: "living-room-add-app".into(),
-            name: "Add an app".into(),
-            icon: TileIcon::Symbol("add".into()),
-            colors: TileColors::Plain,
-            action: TileAction::Screen("addApp".into()),
-            running: false,
-        }],
-    }]
+    vec![Row { id: EMPTY_ROW.into(), title: "Your apps".into(), tiles: vec![add_app_tile("living-room-add-app")] }]
 }
 
 /// The rows as the Living Room shows them: the header has its own Settings
-/// button, so the Settings tile is left out, and so are rows left empty.
+/// button, so the Settings tile is left out, and so are rows left empty. The
+/// first row ends in one "Add an app" tile unless a row already offers it.
 pub(crate) fn shown_rows(rows: &[Row]) -> Vec<Row> {
-    let shown: Vec<Row> = rows
+    let mut shown: Vec<Row> = rows
         .iter()
         .map(|r| Row { tiles: r.tiles.iter().filter(|t| !is_settings_tile(t)).cloned().collect(), ..r.clone() })
         .filter(|r| !r.tiles.is_empty())
         .collect();
-    if shown.is_empty() { fallback_rows() } else { shown }
+    if shown.is_empty() {
+        return fallback_rows();
+    }
+    if !shown.iter().flat_map(|r| &r.tiles).any(is_add_app_tile) {
+        shown[0].tiles.push(add_app_tile(ADD_APP_TILE));
+    }
+    shown
+}
+
+/// No apps at all: the home screen shows its composed empty state.
+pub(crate) fn is_empty_home(rows: &[Row]) -> bool {
+    matches!(rows, [only] if only.id == EMPTY_ROW)
 }
 
 /// The weather card's last line: "Last checked at 7:05 PM. " while the
@@ -96,6 +120,7 @@ impl LivingRoom {
         self.rows = shown_rows(&ctx.shared.rows);
         let state = ctx.ui.global::<LivingRoomState>();
         state.set_rows(rows_model(ctx.ui, &self.rows));
+        state.set_empty(is_empty_home(&self.rows));
         if let Some(w) = &ctx.shared.weather {
             state.set_credit(credit(w).into());
             state.set_weather_label(format!("Weather in {}", w.place).into());
@@ -190,6 +215,23 @@ mod tests {
         let empty = shown_rows(&crate::data::build_rows(&[], &[], std::path::Path::new(".")));
         assert_eq!(empty.len(), 1);
         assert_eq!(empty[0].tiles[0].id, "living-room-add-app");
+        assert!(is_empty_home(&empty));
+        assert!(!is_empty_home(&rows));
+    }
+
+    #[test]
+    fn the_first_row_ends_in_one_add_an_app_tile() {
+        // The sample's "Make it yours" row already offers it: nothing is added.
+        let sample = shown_rows(&crate::data::sample_rows());
+        assert_eq!(sample.iter().flat_map(|r| &r.tiles).filter(|t| is_add_app_tile(t)).count(), 1);
+        // Rows of apps only: one tile, at the end of the first row.
+        let mut rows = crate::data::sample_rows();
+        rows.truncate(1);
+        rows.push(Row { id: "more".into(), title: "More".into(), tiles: rows[0].tiles[..2].to_vec() });
+        let shown = shown_rows(&rows);
+        assert_eq!(shown[0].tiles.last().map(|t| t.id.as_str()), Some(ADD_APP_TILE));
+        assert_eq!(shown.iter().flat_map(|r| &r.tiles).filter(|t| is_add_app_tile(t)).count(), 1);
+        assert_eq!(shown[1].tiles.len(), 2);
     }
 
     #[test]
