@@ -156,6 +156,24 @@ pub fn write_rows(root: &Path, set: usize) {
     write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
 }
 
+/// Writes rows of named apps into the config folder: (row title, app names).
+pub fn write_named_rows(root: &Path, rows: &[(&str, &[&str])]) {
+    let paths = ConfigPaths::new(root);
+    let _ = std::fs::remove_dir_all(paths.apps_dir());
+    let rows = rows
+        .iter()
+        .enumerate()
+        .map(|(r, (title, names))| {
+            let apps: Vec<String> = (0..names.len()).map(|c| format!("app-{r}-{c}")).collect();
+            for (id, name) in apps.iter().zip(names.iter()) {
+                paths.save_app(&app_entry(id, name)).expect("an app file");
+            }
+            RowEntry { id: format!("row-{r}"), title: (*title).into(), apps }
+        })
+        .collect();
+    write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
+}
+
 // ----- The model daemon -----
 
 pub struct Model {
@@ -372,10 +390,19 @@ static RIGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::ne
 
 impl Rig {
     pub fn new(rows: usize, options: Options) -> Rig {
+        Rig::with(|root| write_rows(root, rows), options)
+    }
+
+    /// A rig whose config folder holds these rows: (row title, app names).
+    pub fn named(rows: &[(&str, &[&str])], options: Options) -> Rig {
+        Rig::with(|root| write_named_rows(root, rows), options)
+    }
+
+    fn with(write: impl FnOnce(&Path), options: Options) -> Rig {
         let n = RIGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!("tenfoot-random-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        write_rows(&root, rows);
+        write(&root);
         let inbox: Inbox = Rc::new(RefCell::new(VecDeque::new()));
         let model = Rc::new(RefCell::new(Model::new(inbox.clone())));
         let ui = AppWindow::new().expect("the window");
@@ -409,7 +436,7 @@ pub const KEYS: [Key; 9] = [
 ];
 
 /// Every built-in home shell (a skin message switches between them).
-pub const HOME_SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
+pub const HOME_SHELLS: [&str; 6] = ["living-room", "big-clear", "reactor", "meadow", "marquee", "lavender"];
 
 #[derive(Clone, Debug)]
 pub enum Op {

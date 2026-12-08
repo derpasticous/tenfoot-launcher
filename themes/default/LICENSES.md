@@ -45,6 +45,13 @@ The launcher's one set of faces, shared by every shell and screen (declared in
 The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-ext), fetched with
 `impeccable font-fetch`.
 
+## The Lavender home screen (`launcher/slint/ui/screens/lavender/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `fonts/inter-tight-450.ttf`, `fonts/inter-tight-700.ttf` | Inter Tight at weights 450 and 700, Lavender's only face (the owner's design is drawn in a tight geometric sans; Lexend is much wider) | Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight). SIL Open Font License 1.1, text in `fonts/OFL-inter-tight.txt`. Static instances of the variable font from the google/fonts repository (`ofl/intertight`), cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`). Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+| `screens/lavender/backdrop.jpg` | The photo behind the top right of the home screen | "Cityscape Skyline" by Verne Ho, https://stocksnap.io/photo/cityscape-skyline-KDOIQSH4ZW, released under CC0 1.0 (public domain dedication; no attribution required, credited here as thanks). The 960 px download, colour-graded to the purple dusk of the owner's design (a gradient map from night purple to warm light, mixed with the original, highlights compressed so white text keeps 7:1 on any pixel) and saved as a 73 KB JPEG |
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

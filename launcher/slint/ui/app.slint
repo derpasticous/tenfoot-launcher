@@ -9,6 +9,8 @@ import "fonts/atkinson-450.ttf";
 import "fonts/atkinson-650.ttf";
 import "fonts/lexend-450.ttf";
 import "fonts/lexend-650.ttf";
+import "fonts/inter-tight-450.ttf";
+import "fonts/inter-tight-700.ttf";
 
 import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
@@ -22,6 +24,7 @@ import { BigClearScreen } from "screens/big-clear/screen.slint";
 import { ReactorScreen } from "screens/reactor/screen.slint";
 import { MeadowScreen } from "screens/meadow/screen.slint";
 import { MarqueeScreen } from "screens/marquee/screen.slint";
+import { LavenderScreen } from "screens/lavender/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -42,6 +45,7 @@ export { MenuShellState, MenuShellTokens } from "screens/menu-shell/parts.slint"
 export { ReactorTokens } from "screens/reactor/screen.slint";
 export { MeadowTokens } from "screens/meadow/screen.slint";
 export { MarqueeTokens } from "screens/marquee/screen.slint";
+export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -125,6 +129,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "marquee": MarqueeScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "lavender": LavenderScreen {
             width: parent.width;
             height: parent.height;
         }

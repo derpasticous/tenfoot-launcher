@@ -836,3 +836,11 @@ sky) is tested to sit only on surfaces. Order: after the settings-code/text-size
 (1) tokens and states, alone; (2) system screens and (3) shells, in parallel; (4) empty states and the
 full screenshot set at 0.75x, 1x, 1.25x and 2x. `DESIGN.md` and `PRODUCT.md` are updated to match. The
 five testing additions follow, then the installer and updater.
+
+## Now playing from Windows media sessions (owner's designs, 8 December 2026)
+
+Now playing from Windows media sessions: title, artist, art, progress, play/pause/skip, for the Lavender
+banner and the Guide's Spotify row (owner's designs, 8 Dec 2026). The Lavender home screen already has the
+banner's layout (`launcher/slint/ui/screens/lavender/screen.slint`, `Banner`), shown only while
+`LavenderState.playing-shown` is true; nothing sets it until this feature is built, and its screenshot
+uses demo data only. Builds on spike 0.12 and section 5 ("Now playing") above.

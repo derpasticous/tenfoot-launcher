@@ -1,0 +1,13 @@
+{
+  "id": "lavender",
+  "name": "Lavender",
+  "tokens": [],
+  "options": [
+    {
+      "id": "name",
+      "name": "Show the Tenfoot name",
+      "hint": "The word tenfoot at the top left.",
+      "choices": [["off", "Off"], ["on", "On"]]
+    }
+  ]
+}

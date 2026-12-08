@@ -11,6 +11,7 @@ pub mod add_app;
 pub mod big_clear;
 pub mod buttons;
 pub mod icons;
+pub mod lavender;
 pub mod living_room;
 pub mod lock;
 pub mod menu_shell;
@@ -50,6 +51,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "reactor", home: true, views: &[""], make: menu_shell::reactor },
     ScreenDef { id: "meadow", home: true, views: &[""], make: menu_shell::meadow },
     ScreenDef { id: "marquee", home: true, views: &[""], make: menu_shell::marquee },
+    ScreenDef { id: "lavender", home: true, views: &[""], make: lavender::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

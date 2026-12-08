@@ -212,8 +212,13 @@ type Width = i32;
 /// has the same size once the animations have finished. Growth always changes
 /// the width; in a list (Meadow, Marquee) a long name wraps to a second line at
 /// the largest text sizes, which changes only the height, so a tile whose
-/// width matches counts as at rest.
-fn nothing_half_grown(rig: &Rig) -> Result<(), String> {
+/// width matches counts as at rest. Lavender's apps are plain words, each as
+/// wide as its name, and never grow (its skin's focus scale is 1), so it has
+/// no common size to compare with.
+fn nothing_half_grown(rig: &Rig, shell: &str) -> Result<(), String> {
+    if shell == "lavender" {
+        return Ok(());
+    }
     let a = rig.app.borrow();
     let focused = a.focused().unwrap_or_default();
     let mut rows: BTreeMap<String, Vec<(String, Width)>> = BTreeMap::new();
@@ -293,7 +298,7 @@ fn fast_navigation_ends_where_slow_navigation_ends() {
             }
             common::settle();
             let got = focused_on_screen(&fast).map_err(TestCaseError::fail)?;
-            nothing_half_grown(&fast).map_err(TestCaseError::fail)?;
+            nothing_half_grown(&fast, place.shell).map_err(TestCaseError::fail)?;
             if got != want {
                 let keys: Vec<String> = presses.iter().map(|(k, g)| format!("{:?}+{g}ms", ARROWS[*k])).collect();
                 return Err(TestCaseError::fail(format!(
@@ -368,7 +373,7 @@ fn a_held_key_repeats_like_single_presses() {
                     failures.push(line);
                 }
             }
-            if let Err(e) = nothing_half_grown(&held) {
+            if let Err(e) = nothing_half_grown(&held, place.shell) {
                 failures.push(format!("{}: after holding {key:?}: {e}", place.name));
             }
         }

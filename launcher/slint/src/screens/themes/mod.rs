@@ -63,6 +63,9 @@ pub(crate) fn description(shell: &str) -> &'static str {
         "reactor" => "A glowing orb and big green menu blades on a dark background, each row's apps beside them.",
         "meadow" => "Green hills, a blue sky, a start panel with your rows, and each row's apps in a menu beside it.",
         "marquee" => "Your rows as big words on a dark stage, their apps sliding out beside them in each app's colour.",
+        "lavender" => {
+            "Your apps as plain words in rows on deep purple, the one you are on written large over a city at dusk."
+        }
         _ => "",
     }
 }
