@@ -44,6 +44,10 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/slint/ui/screens/marquee/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/marquee/skin.json"),
     },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/lavender/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/lavender/skin.json"),
+    },
 ];
 
 #[derive(Deserialize)]

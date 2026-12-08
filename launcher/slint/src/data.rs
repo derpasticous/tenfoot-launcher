@@ -350,6 +350,7 @@ pub fn show_weather(ui: &AppWindow, weather: Option<&UiWeather>, ink: &WeatherIn
     home.set_now_icon(icons::image(&icons::weather(w.now.kind, ink)));
     home.set_temperature(format!("{}°{}", w.now.temperature, w.unit).into());
     home.set_summary(summary.into());
+    home.set_condition(w.now.description.to_lowercase().into());
     home.set_days(ModelRc::from(Rc::new(VecModel::from(days))));
     home.set_credit(w.attribution.as_str().into());
     home.set_stale(w.stale);
@@ -372,6 +373,7 @@ pub fn show_clock(ui: &AppWindow) {
     home.set_time(time);
     home.set_period(period);
     home.set_date(date);
+    home.set_date_short(Local::now().format("%a, %b %-d").to_string().into());
 }
 
 /// The status icons, in white (tinted where they are drawn).

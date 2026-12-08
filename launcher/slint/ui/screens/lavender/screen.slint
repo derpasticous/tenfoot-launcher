@@ -1,0 +1,791 @@
+// Lavender: the owner's own home screen design (8 December 2026), built as
+// their two pictures show it. A deep purple-black background; "tenfoot" top
+// left and the date, the weather and the time top right; the focused app's
+// name big at the top left with "OK Open" under it, over a photo that fades
+// out before the rows; the rows (Watch, Listen, Play ...) down the screen,
+// each with its name in lavender in a left column and its apps as plain
+// words across, thin lines between them; "Add an app" and "Settings" at the
+// bottom right.
+//
+// The focused item, everywhere on this screen, takes the owner's focus style:
+// a pale lavender fill with dark text (the skin's `selected` and
+// `on-selected`), a dark gap and the lavender ring the core draws around it.
+//
+// The now-playing banner (the owner's second picture) is built as a part and
+// shown only while LavenderState.playing-shown is true. Nothing sets it yet:
+// there is no now-playing source until Windows media sessions are built
+// (docs/plan-amendments.md). The screenshots show it with demo data only.
+//
+// Widgets in slots (src/core/widgets.rs): four places on the top line, right
+// to left "last" (the time), "third" (the weather), "second" (the date) and
+// "first" (empty; the network status when it is turned on).
+//
+// Focus ids: "tile-<row>-<col>" (rows as shown: no Settings or "Add an app"
+// tile, empty rows left out), "lavender-add-app", "lavender-settings",
+// "lavender-network" and, with the banner, "lavender-player-previous",
+// "lavender-player-pause" and "lavender-player-next".
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, Nav, RowData } from "../../core/data.slint";
+import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
+import { LavenderTokens } from "tokens.slint";
+
+export { LavenderTokens }
+
+export global LavenderState {
+    // The rows as shown (src/screens/lavender/mod.rs `shown_rows`).
+    in property <[RowData]> rows;
+    // The focused app's row and place; -1 while the focus is off the rows.
+    in property <int> active-row: 0;
+    in property <int> active-col: 0;
+    // What the big name says: the focused app, or the focused button.
+    in property <string> focus-name;
+    // No apps at all: one line of help where the rows would be.
+    in property <bool> empty;
+    // The widget in each place on the top line ("" = empty).
+    in property <string> slot-first: "";
+    in property <string> slot-second: "date";
+    in property <string> slot-third: "weather";
+    in property <string> slot-last: "clock";
+    // "Weather in Springfield" (screen readers).
+    in property <string> weather-label: "Weather";
+    // The lowercase "tenfoot" top left (Themes, "Show the Tenfoot name"; off
+    // by default).
+    in property <bool> show-name: false;
+    // The now-playing banner. Never set in the product yet (no source).
+    in property <bool> playing-shown: false;
+    in property <string> playing-source;
+    in property <string> playing-title;
+    in property <string> playing-artist;
+    in property <image> playing-art;
+    in property <float> playing-progress;
+    in property <bool> playing-paused;
+    // The photo behind the top right (a small bundled JPEG; THIRD-PARTY in
+    // themes/default/LICENSES.md).
+    out property <image> backdrop: @image-url("backdrop.jpg");
+}
+
+// A word the viewer can choose: an app, "Add an app", "Settings". Plain
+// text; focused, a pale fill fades in under dark text (both fade, so only
+// opacity moves).
+component Word inherits Focusable {
+    in property <string> text;
+    in property <length> font-size: LavenderTokens.name-size;
+    property <bool> on: self.has-focus;
+    // The word's room is its regular weight's; the bold focused word is
+    // centred over it, reaching into the padding.
+    property <length> text-w: min(LavenderTokens.name-max, probe.preferred-width + Tokens.clip-tolerance);
+    property <length> bold-w: min(LavenderTokens.name-max, bold-probe.preferred-width + Tokens.clip-tolerance);
+    property <length> pad-x: LavenderTokens.item-pad-x;
+    radius: Tokens.radius-tile;
+    label: root.text;
+
+    Rectangle {
+        min-width: root.text-w + 2 * root.pad-x;
+        preferred-width: self.min-width;
+        min-height: max(LavenderTokens.item-height, plain.preferred-height + 2 * LavenderTokens.item-pad-y);
+        preferred-height: self.min-height;
+
+        Rectangle {
+            border-radius: root.radius;
+            background: Tokens.color-selected;
+            opacity: root.on ? 1 : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+        }
+
+        Rectangle {
+            opacity: root.on ? 0 : 1;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+            plain := Label {
+                x: root.pad-x;
+                y: (parent.height - self.height) / 2;
+                width: root.text-w;
+                height: self.preferred-height;
+                text: root.text;
+                font-family: LavenderTokens.font;
+                font-size: root.font-size;
+                font-weight: LavenderTokens.weight-regular;
+                color: Tokens.color-text;
+                max-lines: 2;
+                full-text-elsewhere: true;
+            }
+        }
+
+        Rectangle {
+            opacity: root.on ? 1 : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+            Label {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.bold-w;
+                height: self.preferred-height;
+                text: root.text;
+                font-family: LavenderTokens.font;
+                font-size: root.font-size;
+                font-weight: LavenderTokens.weight-bold;
+                color: Tokens.color-on-selected;
+                max-lines: 2;
+                full-text-elsewhere: true;
+            }
+        }
+
+        // The name on one line, never drawn: how wide the word is.
+        probe := Text {
+            visible: false;
+            text: root.text;
+            font-family: LavenderTokens.font;
+            font-size: root.font-size;
+            font-weight: LavenderTokens.weight-regular;
+            accessible-role: none;
+        }
+
+        bold-probe := Text {
+            visible: false;
+            text: root.text;
+            font-family: LavenderTokens.font;
+            font-size: root.font-size;
+            font-weight: LavenderTokens.weight-bold;
+            accessible-role: none;
+        }
+    }
+}
+
+// A key on the remote, boxed ("OK"), as the hints show it.
+component KeyBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> arrow;
+    width: root.arrow ? LavenderTokens.arrow-key-width : max(LavenderTokens.key-min-width, key.preferred-width + 2 * LavenderTokens.key-pad);
+    height: LavenderTokens.key-height;
+    border-width: LavenderTokens.key-border;
+    border-color: Tokens.color-text;
+    accessible-role: none;
+    key := Text {
+        visible: !root.arrow;
+        width: parent.width;
+        height: parent.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.key-size;
+        font-weight: LavenderTokens.weight-bold;
+        color: Tokens.color-text;
+        accessible-role: none;
+    }
+
+    if root.arrow: Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.height * 0.6;
+        height: root.height * 0.6;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 12 21 L 12 4 M 5 11 L 12 4 L 19 11";
+        stroke: Tokens.color-text;
+        stroke-width: LavenderTokens.key-border;
+        fill: transparent;
+        accessible-role: none;
+    }
+}
+
+// A key and what it does: "[OK] Open Stremio".
+component Hint inherits HorizontalLayout {
+    in property <string> key;
+    in property <bool> arrow;
+    in property <string> text;
+    in property <length> font-size: LavenderTokens.hint-size;
+    spacing: LavenderTokens.hint-gap;
+    alignment: start;
+    KeyBox {
+        y: (parent.height - self.height) / 2;
+        text: root.key;
+        arrow: root.arrow;
+    }
+
+    Text {
+        vertical-alignment: center;
+        text: root.text;
+        font-family: LavenderTokens.font;
+        font-size: root.font-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-text;
+        accessible-label: (root.arrow ? "Up: " : root.key + ": ") + root.text;
+    }
+}
+
+// One widget on the top line.
+component TopWidget inherits HorizontalLayout {
+    in property <string> widget;
+    alignment: end;
+    if root.widget == "date": Text {
+        text: HomeData.date-short;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.top-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-text;
+    }
+    if root.widget == "weather" && HomeData.has-weather: Text {
+        text: HomeData.condition != "" ? HomeData.temperature + ", " + HomeData.condition : HomeData.temperature;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.top-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-text;
+        accessible-label: LavenderState.weather-label + ": " + HomeData.temperature + ", " + HomeData.summary;
+    }
+    if root.widget == "clock": Text {
+        text: HomeData.time + " " + HomeData.period;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.top-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-text;
+    }
+    if root.widget == "network": Word {
+        fid: "lavender-network";
+        text: HomeData.network-text != "" ? HomeData.network-text : "Network";
+        label: HomeData.network-label;
+        font-size: LavenderTokens.top-size;
+    }
+}
+
+// One row: its name in the left column, its apps across. A row wider than
+// the screen slides sideways only as far as the focused app needs, keeping
+// part of the next app in view.
+component Row inherits Rectangle {
+    in property <RowData> row-data;
+    in property <int> row-index;
+    in property <bool> is-active;
+    in property <int> active-col;
+    property <length> apps-x: LavenderTokens.label-column - LavenderTokens.item-pad-x;
+    property <length> view-w: self.width - root.apps-x;
+    property <length> strip-w: strip.preferred-width;
+    property <length> active-x;
+    property <length> active-w;
+    property <length> slide: 0;
+    property <length> most: max(0, root.strip-w - root.view-w + LavenderTokens.spill);
+    height: max(LavenderTokens.row-height, title.preferred-height + 2 * Tokens.space-m, strip.preferred-height + 2 * LavenderTokens.item-pad-y);
+
+    function fit() {
+        if root.is-active {
+            let room = root.view-w - LavenderTokens.peek;
+            if root.active-x + root.active-w - root.slide > room {
+                root.slide = root.active-x + root.active-w - room;
+            } else if root.active-x - root.slide < 0 {
+                root.slide = max(0, root.active-x - LavenderTokens.peek);
+            }
+        }
+        root.slide = max(0, min(root.slide, root.most));
+    }
+    changed active-x => {
+        fit();
+    }
+    changed active-w => {
+        fit();
+    }
+    changed is-active => {
+        fit();
+    }
+    changed view-w => {
+        fit();
+    }
+    changed strip-w => {
+        fit();
+    }
+
+    title := Label {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: root.apps-x - Tokens.space-m;
+        height: self.preferred-height;
+        text: root.row-data.title;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.label-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-text-muted;
+        // A row name longer than its row is shortened; the row's first app
+        // says it in full.
+        max-lines: LavenderTokens.label-max-lines;
+        full-text-elsewhere: true;
+    }
+
+    // The apps, cut at the safe area's right edge; the ring may spill left.
+    Rectangle {
+        x: root.apps-x - LavenderTokens.spill;
+        y: 0;
+        width: root.view-w + LavenderTokens.spill;
+        height: parent.height;
+        clip: true;
+        Glide {
+            to-x: LavenderTokens.spill - root.slide;
+            to-y: (parent.height - self.height) / 2;
+            width: strip.preferred-width;
+            height: strip.preferred-height;
+            strip := HorizontalLayout {
+                spacing: LavenderTokens.item-gap;
+                alignment: start;
+                for t[i] in root.row-data.tiles: Word {
+                    fid: "tile-" + root.row-index + "-" + i;
+                    text: t.name;
+                    label: (i == 0 ? root.row-data.title + ": " : "") + (t.running ? t.name + ", still open" : t.name);
+                    property <bool> mine: root.is-active && root.active-col == i;
+                    function report() {
+                        if self.mine {
+                            root.active-x = self.x;
+                            root.active-w = self.width;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed mine => {
+                        report();
+                    }
+                    changed x => {
+                        report();
+                    }
+                    changed width => {
+                        report();
+                    }
+                }
+            }
+        }
+
+        // More apps past an edge: the row fades into the background there,
+        // never over the focused app's ring.
+        if root.slide > Tokens.clip-tolerance && !(root.is-active && root.active-x - root.slide < Tokens.fade-height): ScrollFadeLeft {
+            x: 0;
+            y: 0;
+            width: Tokens.fade-height;
+            height: parent.height;
+            colorize: Tokens.color-background;
+        }
+        if root.strip-w - root.slide > root.view-w + Tokens.clip-tolerance: ScrollFadeRight {
+            x: parent.width - self.width;
+            y: 0;
+            width: Tokens.fade-height;
+            height: parent.height;
+            colorize: Tokens.color-background;
+        }
+    }
+
+    // The thin line under the row.
+    Rectangle {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        height: LavenderTokens.divider-width;
+        background: LavenderTokens.divider;
+    }
+}
+
+// A player button on the banner: dark when focused (the banner is pale, so
+// the fill style turns over: a dark fill, the pale gap, a dark outline).
+component PlayerButton inherits Focusable {
+    in property <string> commands;
+    property <bool> on: self.has-focus;
+    radius: Tokens.radius-tile;
+    width: LavenderTokens.control-box;
+    height: LavenderTokens.control-box;
+    Rectangle {
+        Rectangle {
+            border-radius: root.radius;
+            background: Tokens.color-on-selected;
+            opacity: root.on ? 1 : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            }
+        }
+
+        // The outline beyond the core's ring, so the mark shows on the pale banner.
+        Rectangle {
+            x: -(Tokens.focus-gap + Tokens.focus-width + LavenderTokens.key-border);
+            y: self.x;
+            width: parent.width - 2 * self.x;
+            height: parent.height - 2 * self.y;
+            border-radius: root.radius - self.x;
+            border-width: LavenderTokens.key-border;
+            border-color: Tokens.color-on-selected;
+            opacity: root.on ? 1 : 0;
+        }
+
+        Path {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: LavenderTokens.control-size;
+            height: LavenderTokens.control-size;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.commands;
+            fill: root.on ? Tokens.color-selected : Tokens.color-on-selected;
+            accessible-role: none;
+        }
+    }
+}
+
+// The now-playing banner (the owner's second picture): the album art at the
+// left, then where it plays, the title, the artist, the progress and the
+// player's buttons, dark on the pale lavender.
+component Banner inherits Rectangle {
+    background: Tokens.color-selected;
+    property <length> text-x: self.height + LavenderTokens.banner-text-x;
+    accessible-role: groupbox;
+    accessible-label: "Now playing: " + LavenderState.playing-title + " by " + LavenderState.playing-artist;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.height;
+        height: parent.height;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: LavenderState.playing-art;
+            image-fit: cover;
+            accessible-role: none;
+        }
+    }
+
+    source := Text {
+        x: root.text-x;
+        y: LavenderTokens.banner-source-baseline - self.font-metrics.ascent;
+        text: LavenderState.playing-source;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.banner-source-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-on-selected;
+        accessible-role: none;
+    }
+
+    Label {
+        x: root.text-x - LavenderTokens.hero-nudge / 2;
+        y: LavenderTokens.banner-title-baseline - LavenderTokens.banner-title-size * 0.97;
+        width: root.width - self.x - LavenderTokens.banner-text-x;
+        height: self.preferred-height;
+        text: LavenderState.playing-title;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.banner-title-size;
+        font-weight: LavenderTokens.weight-bold;
+        color: Tokens.color-on-selected;
+        wrap: no-wrap;
+        max-lines: 1;
+        full-text-elsewhere: true;
+    }
+
+    Text {
+        x: root.text-x;
+        y: LavenderTokens.banner-artist-baseline - self.font-metrics.ascent;
+        text: LavenderState.playing-artist;
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.banner-artist-size;
+        font-weight: LavenderTokens.weight-regular;
+        color: Tokens.color-on-selected;
+        accessible-role: none;
+    }
+
+    // The progress: the part played dark, the rest faint.
+    Rectangle {
+        x: root.text-x;
+        y: LavenderTokens.progress-y;
+        width: min(LavenderTokens.progress-width, controls.x - self.x - LavenderTokens.control-gap);
+        height: LavenderTokens.progress-thick;
+        background: Tokens.color-on-selected.with-alpha(LavenderTokens.progress-rest);
+        Rectangle {
+            x: 0;
+            width: parent.width * max(0, min(1, LavenderState.playing-progress));
+            background: Tokens.color-on-selected;
+        }
+    }
+
+    controls := HorizontalLayout {
+        x: root.width - self.preferred-width - LavenderTokens.control-right;
+        y: LavenderTokens.control-y - LavenderTokens.control-box / 2;
+        spacing: LavenderTokens.control-gap - LavenderTokens.control-box + LavenderTokens.control-size;
+        PlayerButton {
+            fid: "lavender-player-previous";
+            label: "Previous";
+            commands: "M 4 3 L 7 3 L 7 21 L 4 21 Z M 21 3 L 21 21 L 9 12 Z";
+        }
+
+        PlayerButton {
+            fid: "lavender-player-pause";
+            label: LavenderState.playing-paused ? "Play" : "Pause";
+            commands: LavenderState.playing-paused ? "M 6 3 L 20 12 L 6 21 Z" : "M 5 3 L 10 3 L 10 21 L 5 21 Z M 14 3 L 19 3 L 19 21 L 14 21 Z";
+        }
+
+        PlayerButton {
+            fid: "lavender-player-next";
+            label: "Next";
+            commands: "M 3 3 L 15 12 L 3 21 Z M 17 3 L 20 3 L 20 21 L 17 21 Z";
+        }
+    }
+}
+
+export component LavenderScreen inherits Rectangle {
+    property <length> safe-x: LavenderTokens.safe-x;
+    property <length> photo-x: self.width * LavenderTokens.photo-left;
+    property <length> photo-w: self.width - self.photo-x;
+    property <bool> playing: LavenderState.playing-shown;
+    // The bottom line: its items' bottom edge, the same in every state.
+    property <length> footer-y: self.height - LavenderTokens.footer-bottom - footer.preferred-height;
+    // The rows' window: from the first row's place to above the bottom line.
+    property <length> rows-h: max(LavenderTokens.row-height, root.footer-y - Tokens.space-m - LavenderTokens.rows-top);
+    property <length> active-y;
+    property <length> active-h;
+    property <length> shift: 0;
+    background: Tokens.color-background;
+
+    function fit-rows() {
+        if LavenderState.active-row >= 0 {
+            // A row taller than the window (a long name at large text):
+            // its middle, where its apps are, in the middle of the window.
+            if root.active-h > root.rows-h {
+                root.shift = root.active-y + (root.active-h - root.rows-h) / 2;
+            } else if root.active-y + root.active-h - root.shift > root.rows-h {
+                root.shift = root.active-y + root.active-h - root.rows-h;
+            } else if root.active-y < root.shift {
+                root.shift = root.active-y;
+            }
+        }
+        root.shift = max(0, min(root.shift, column.preferred-height - root.rows-h));
+    }
+    changed active-y => {
+        fit-rows();
+    }
+    changed active-h => {
+        fit-rows();
+    }
+    changed rows-h => {
+        fit-rows();
+    }
+
+    // The photo, faded into the background towards the left and before the
+    // first row, and darkened under the top line. Not behind the banner.
+    if !root.playing: Rectangle {
+        x: root.photo-x;
+        y: 0;
+        width: root.photo-w;
+        height: LavenderTokens.rows-top;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: LavenderState.backdrop;
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            x: 0;
+            width: parent.width * LavenderTokens.photo-fade-left;
+            background: @linear-gradient(90deg, Tokens.color-background 0%, Tokens.color-background.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            height: parent.height * LavenderTokens.photo-top-shade-end;
+            y: 0;
+            background: @linear-gradient(180deg, Tokens.color-background.with-alpha(LavenderTokens.photo-top-shade) 0%, Tokens.color-background.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            y: parent.height * (1 - LavenderTokens.photo-fade-bottom);
+            height: parent.height * LavenderTokens.photo-fade-bottom;
+            background: @linear-gradient(180deg, Tokens.color-background.with-alpha(0) 0%, Tokens.color-background 100%);
+        }
+    }
+
+    // The rows come first in the tree, so Home lands on the first app.
+    Rectangle {
+        x: root.safe-x;
+        y: LavenderTokens.rows-top;
+        width: root.width - 2 * root.safe-x;
+        height: root.rows-h;
+        clip: true;
+        Glide {
+            to-x: 0;
+            to-y: -root.shift;
+            duration: Tokens.motion-screen;
+            width: parent.width;
+            height: column.preferred-height;
+            column := VerticalLayout {
+                alignment: start;
+                spacing: 0;
+                for rd[r] in LavenderState.rows: Row {
+                    row-data: rd;
+                    row-index: r;
+                    is-active: r == LavenderState.active-row;
+                    active-col: LavenderState.active-col;
+                    function report() {
+                        if self.is-active {
+                            root.active-y = self.y;
+                            root.active-h = self.height;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed is-active => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+            }
+        }
+
+        if LavenderState.empty: Label {
+            x: 0;
+            y: Tokens.space-m;
+            width: parent.width;
+            height: self.preferred-height;
+            text: "Add your first app and it will show up here.";
+            font-family: LavenderTokens.font;
+            font-size: LavenderTokens.label-size;
+            color: Tokens.color-text-muted;
+        }
+    }
+
+    // The bottom line, right: "Add an app" and "Settings" (their words end
+    // at the safe area; the fill reaches a little past them).
+    footer := HorizontalLayout {
+        x: root.width - root.safe-x + LavenderTokens.item-pad-x - self.preferred-width;
+        y: root.footer-y;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: LavenderTokens.footer-gap;
+        Word {
+            fid: "lavender-add-app";
+            text: "Add an app";
+        }
+
+        Word {
+            fid: "lavender-settings";
+            text: "Settings";
+        }
+    }
+
+    // The bottom line, left: the hint bar (with the banner; otherwise the
+    // hint sits under the big name).
+    if root.playing: HorizontalLayout {
+        x: root.safe-x;
+        y: root.footer-y;
+        height: footer.preferred-height;
+        width: self.preferred-width;
+        spacing: LavenderTokens.bar-gap;
+        Hint {
+            key: "OK";
+            text: "Open " + LavenderState.focus-name;
+            font-size: LavenderTokens.bar-size;
+        }
+
+        Hint {
+            arrow: true;
+            text: "Player";
+            font-size: LavenderTokens.bar-size;
+        }
+    }
+
+    // The top line: the wordmark (when shown), and the widgets on its baseline.
+    if LavenderState.show-name: Text {
+        x: root.safe-x;
+        y: max(LavenderTokens.safe-y, root.baseline - self.font-metrics.ascent);
+        text: "tenfoot";
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.wordmark-size;
+        font-weight: LavenderTokens.weight-bold;
+        letter-spacing: LavenderTokens.wordmark-tracking * self.font-size;
+        color: Tokens.color-text;
+        accessible-label: "Tenfoot";
+    }
+
+    property <length> baseline: max(LavenderTokens.top-baseline, LavenderTokens.safe-y + probe.font-metrics.ascent);
+    probe := Text {
+        visible: false;
+        text: "X";
+        font-family: LavenderTokens.font;
+        font-size: LavenderTokens.top-size;
+        accessible-role: none;
+    }
+
+    top := HorizontalLayout {
+        x: root.width - root.safe-x - self.preferred-width;
+        y: root.baseline - probe.font-metrics.ascent;
+        width: self.preferred-width;
+        height: probe.preferred-height;
+        spacing: LavenderTokens.top-gap;
+        if LavenderState.slot-first != "": TopWidget {
+            widget: LavenderState.slot-first;
+        }
+        if LavenderState.slot-second != "": TopWidget {
+            widget: LavenderState.slot-second;
+        }
+        if LavenderState.slot-third != "": TopWidget {
+            widget: LavenderState.slot-third;
+        }
+        if LavenderState.slot-last != "": TopWidget {
+            widget: LavenderState.slot-last;
+        }
+    }
+
+    // The focused item, big, with what OK does under it.
+    if !root.playing: Rectangle {
+        property <length> room: root.width - LavenderTokens.hero-x - root.safe-x;
+        property <bool> long: name-probe.preferred-width > self.room;
+        x: LavenderTokens.hero-x - LavenderTokens.hero-nudge;
+        y: 0;
+        width: self.room + LavenderTokens.hero-nudge;
+        height: root.height;
+        name-probe := Text {
+            visible: false;
+            text: LavenderState.focus-name;
+            font-family: LavenderTokens.font;
+            font-size: LavenderTokens.hero-size;
+            font-weight: LavenderTokens.weight-bold;
+            accessible-role: none;
+        }
+
+        name := Label {
+            x: 0;
+            y: LavenderTokens.hero-hint-y - LavenderTokens.hero-gap - self.height;
+            width: parent.width;
+            height: self.preferred-height;
+            text: LavenderState.focus-name;
+            font-family: LavenderTokens.font;
+            font-size: parent.long ? LavenderTokens.hero-size-long : LavenderTokens.hero-size;
+            font-weight: LavenderTokens.weight-bold;
+            color: Tokens.color-text;
+            max-lines: 2;
+            full-text-elsewhere: true;
+        }
+
+        Hint {
+            x: LavenderTokens.hero-nudge;
+            y: LavenderTokens.hero-hint-y;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            key: "OK";
+            text: "Open";
+        }
+    }
+
+    if root.playing: Banner {
+        x: root.safe-x;
+        y: LavenderTokens.banner-top;
+        width: root.width - 2 * root.safe-x;
+        height: LavenderTokens.banner-height;
+    }
+}

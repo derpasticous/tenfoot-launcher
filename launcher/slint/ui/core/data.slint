@@ -63,6 +63,8 @@ export global HomeData {
     in property <string> time;
     in property <string> period;
     in property <string> date;
+    // "Sun, Dec 6" (Lavender's top line).
+    in property <string> date-short;
     // The internet works (the daemon's `network` message; true until it says).
     in property <bool> online: true;
     // The network chip (src/data.rs `network_chip`): the words on it ("" when
@@ -78,6 +80,8 @@ export global HomeData {
     in property <image> now-icon;
     in property <string> temperature;
     in property <string> summary;
+    // The weather now in lower-case words, "partly cloudy" (Lavender's top line).
+    in property <string> condition;
     in property <[DayData]> days;
     in property <string> credit;
     in property <bool> stale;

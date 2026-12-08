@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Lavender",
+  "shell": "lavender",
+  "colors": {
+    "background": "#120f25",
+    "surface": "#1b1734",
+    "surfaceStrong": "#241f42",
+    "text": "#ffffff",
+    "textMuted": "#c9bcf5",
+    "accent": "#dcd2fe",
+    "onAccent": "#0d0a1c",
+    "focus": "#dcd2fe",
+    "focusInner": "#120f25",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8",
+    "selected": "#cbbefb",
+    "onSelected": "#0d0a1c"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.15, "card": 0.3, "dock": 0.3 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": false },
+  "shellTokens": {}
+}

@@ -20,7 +20,7 @@ use tenfoot_ui::app::Options;
 
 use common::appearance::contrast;
 
-const SHELLS: [&str; 5] = ["living-room", "marquee", "meadow", "reactor", "big-clear"];
+const SHELLS: [&str; 6] = ["living-room", "marquee", "meadow", "reactor", "big-clear", "lavender"];
 const TITLE: &str = "🎵";
 /// Text against its background (CLAUDE.md rule 8).
 const TEXT_CONTRAST: f64 = 7.0;

@@ -13,7 +13,7 @@ import { ThemesTokens } from "tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
-    // A shell id: "living-room", "big-clear", "reactor", "meadow" or "marquee".
+    // A shell id: "living-room", "big-clear", "reactor", "meadow", "marquee" or "lavender".
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
     name: string,
@@ -866,6 +866,96 @@ component MiniMarquee inherits Rectangle {
     }
 }
 
+// Lavender (ui/screens/lavender): the photo top right fading into the
+// background, the first app's name big, the rows as words under their names
+// with thin lines between them, the first app in the pale fill.
+component MiniLavender inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    background: look.background;
+    clip: true;
+    Rectangle {
+        x: parent.width * 0.33;
+        width: parent.width - self.x;
+        height: 30 * r;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: @image-url("../lavender/backdrop.jpg");
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            x: 0;
+            width: parent.width * 0.42;
+            background: @linear-gradient(90deg, root.look.background 0%, root.look.background.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            y: parent.height * 0.55;
+            height: parent.height * 0.45;
+            background: @linear-gradient(180deg, root.look.background.with-alpha(0) 0%, root.look.background 100%);
+        }
+    }
+
+    Text {
+        x: 5.2 * r;
+        y: 11 * r;
+        text: root.rows[0].tiles[0].name;
+        font-family: "Inter Tight";
+        font-size: 7.1 * r;
+        font-weight: Tokens.font-weight-strong;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    for row[i] in root.rows: Rectangle {
+        visible: i < 3;
+        x: 4.8 * r;
+        y: 28.55 * r + i * 4.9 * r;
+        width: parent.width - 9.6 * r;
+        height: 4.9 * r;
+        Text {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            text: row.title;
+            font-family: "Inter Tight";
+            font-size: 1.65 * r * root.ts;
+            color: root.look.text-muted;
+            accessible-role: none;
+        }
+
+        HorizontalLayout {
+            x: 15.05 * r;
+            y: (parent.height - self.height) / 2;
+            height: 3.3 * r * root.ts;
+            spacing: r;
+            for t[j] in row.tiles: Rectangle {
+                visible: j < 4;
+                width: word.preferred-width + 2.9 * r;
+                background: i == 0 && j == 0 ? root.look.accent : transparent;
+                word := Text {
+                    text: t.name;
+                    font-family: "Inter Tight";
+                    font-size: 2.3 * r * root.ts;
+                    color: i == 0 && j == 0 ? root.look.on-accent : root.look.text;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Rectangle {
+            y: parent.height - self.height;
+            height: 0.1 * r;
+            background: root.look.text.with-alpha(ThemesTokens.pv-lavender-line);
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -954,7 +1044,15 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee": MiniFallback {
+    if look.shell == "lavender": MiniLavender {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee" && look.shell != "lavender": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

@@ -159,6 +159,30 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     on the Wyse (software renderer); the orb and glow pictures on the TV; all three with the family's
     remote, at 1.5x and 2x from across the room; `better-accessibility` and Impeccable `critique`
     passes on the screenshots (not run yet).
+- **Lavender, the owner's home design (8 December 2026; `src/screens/lavender/`, `ui/screens/lavender/`):**
+  - A selectable home screen, not the default (Living Room stays the default). Picked in Themes (with
+    a miniature in the live preview) and in the setup wizard's Look step like the other shells.
+    Its own setting in Themes, "Show the Tenfoot name" (off by default), shows the lowercase
+    "tenfoot" at the top left (`shellOptions.lavender.name`).
+  - Built from the owner's two pictures: deep purple-black, lowercase "tenfoot" (when the setting is on), date, weather and time
+    at the top right (the home widgets' four slots), the focused app's name written large with "OK
+    Open" under it, rows Watch/Listen/Play as plain words with a lavender label column and thin
+    dividers, the focused word on a pale-lavender fill with dark text, "Add an app" and "Settings" at
+    the bottom right (Down from the last row). Up and Down move exactly one row. Long rows slide
+    sideways with the next app peeking; long names wrap to two lines.
+  - Bundles Inter Tight (OFL, two static weights cut to the Lexend character set, about 100 KB) and a
+    CC0 city photo graded purple (73 KB); both credited in `themes/default/LICENSES.md`. The photo is
+    graded so white text keeps 7.7:1 on its brightest pixel and ends before the first row (measured
+    from the screenshots: top line 8.1:1 or more, hero name 7.7:1 or more).
+  - The now-playing banner (image 13) is laid out but never shown in the product: it appears only with
+    demo data in `tests/lavender.rs` (`lavender-DEMO-banner-*` pictures). Real media sessions are a
+    later phase (`docs/plan-amendments.md`).
+  - `HomeData` gained `date-short` and `condition` (short date and lowercase weather word); the lead
+    may want them in `docs/contracts.md`.
+  - Tests: the contract and screenshot tests cover it through the registry; `shell_shots`, emoji and
+    random-input tests list it; `tests/lavender.rs` drives it with the remote at 1x, Lite, 1.5x and 2x.
+  - Needs device test: on the Wyse with the family's remote, at 1.5x and 2x from across the room, the
+    row glide and photo on the software renderer.
 - **Buttons your way (7 December 2026; screen `buttons`, `launcher/slint/README.md`):** Settings,
   "Buttons" remaps any remote, keyboard or controller button to a Tenfoot action, per device (the
   remote/keyboard, one controller, or every controller): choose an action, press the button. A button

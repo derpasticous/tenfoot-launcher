@@ -19,7 +19,7 @@ use launcher_core::protocol::Action;
 use slint::ComponentHandle;
 use tenfoot_ui::app::{AppRc, Options};
 
-const SHELLS: [&str; 5] = ["living-room", "marquee", "meadow", "reactor", "big-clear"];
+const SHELLS: [&str; 6] = ["living-room", "marquee", "meadow", "reactor", "big-clear", "lavender"];
 
 fn out_dir() -> PathBuf {
     let dir = std::env::var_os("TENFOOT_SHOTS_DIR")

@@ -1,0 +1,112 @@
+// Lavender tokens: the owner's own home screen design (8 December 2026),
+// measured from their two pictures (1672 x 941) and scaled to 1920 x 1080.
+// Sizes in rem: 1 rem = 20 px at 1920 px. The colours are the skin's
+// (skin.json): text, textMuted (the row names), accent (the ring), selected
+// and onSelected (the pale focus fill and the dark text on it, also the
+// now-playing banner). Only what no skin role covers lives here.
+
+import { Tokens } from "../../tokens.slint";
+
+export global LavenderTokens {
+    // The owner's geometric sans: Inter Tight, bundled (ui/fonts, OFL).
+    out property <string> font: "Inter Tight";
+    out property <int> weight-regular: 450;
+    out property <int> weight-bold: 700;
+
+    // The TV safe area (CLAUDE.md, the brief): all text stays inside it.
+    out property <length> safe-x: 4.8 * Tokens.rem;
+    out property <length> safe-y: 2.7 * Tokens.rem;
+
+    // The top line: the wordmark left, date, weather and time right, on one baseline.
+    out property <length> wordmark-size: 3.35 * Tokens.rem;
+    out property <float> wordmark-tracking: -0.02;
+    out property <length> top-baseline: 5.75 * Tokens.rem;
+    out property <length> top-size: 1.8 * Tokens.rem * Tokens.text-scale;
+    out property <length> top-gap: 2.2 * Tokens.rem;
+
+    // The focused app, big, top left, with "OK Open" under it.
+    out property <length> hero-x: 5.6 * Tokens.rem;
+    // The big name, fixed like a clock (it never scales with the text size);
+    // a name too wide for one line takes the second size on two lines.
+    // Large text (1.25x and up) gives the rows more room: the big name takes
+    // its second size and the rows start higher.
+    out property <length> hero-size: (Tokens.large-text ? 4.6 : 7.1) * Tokens.rem;
+    out property <length> hero-size-long: 4.6 * Tokens.rem;
+    out property <float> hero-tracking: -0.03;
+    // The name's glyphs start a little right of its box (the S's side bearing).
+    out property <length> hero-nudge: 0.35 * Tokens.rem;
+    out property <length> hero-hint-y: (Tokens.large-text ? 17.6 : 21.2) * Tokens.rem;
+    out property <length> hero-gap: 0.55 * Tokens.rem;
+    out property <length> hint-size: 2.1 * Tokens.rem * Tokens.text-scale;
+    out property <length> hint-gap: 1 * Tokens.rem;
+
+    // The boxed key ("OK", "↑"): a thin white frame, the key's name in bold.
+    out property <length> key-height: 2.05 * Tokens.rem * Tokens.text-scale;
+    out property <length> key-min-width: 3.5 * Tokens.rem * Tokens.text-scale;
+    out property <length> arrow-key-width: 2.85 * Tokens.rem * Tokens.text-scale;
+    out property <length> key-pad: 0.6 * Tokens.rem * Tokens.text-scale;
+    out property <length> key-border: max(2px, 0.1 * Tokens.rem);
+    out property <length> key-size: max(Tokens.font-size-floor, 1.2 * Tokens.rem * Tokens.text-scale);
+
+    // The photo behind the top right (backdrop.jpg), faded into the
+    // background before the first row (it ends at rows-top) and towards the
+    // left. The JPEG is graded so white text keeps 7:1 on its brightest
+    // pixel; the shade under the top line only deepens it.
+    out property <float> photo-left: 0.33;
+    out property <float> photo-fade-left: 0.42;
+    out property <float> photo-fade-bottom: 0.45;
+    out property <float> photo-top-shade: 0.55;
+    out property <float> photo-top-shade-end: 0.28;
+
+    // The rows: the name in a left column, the apps as words across.
+    out property <length> rows-top: (Tokens.large-text ? 23 : 28.55) * Tokens.rem;
+    // From the safe edge to where the first app's name starts.
+    // The owner's column, widened at large text so a row name's line holds
+    // the core's word-break minimum (a long word is shortened, not cut).
+    out property <length> label-column: max(16.5 * Tokens.rem, (Tokens.word-break-min-ems + 0.3) * label-size + item-pad-x + Tokens.space-m);
+    out property <int> label-max-lines: 2;
+    out property <length> label-size: max(Tokens.font-size-label-floor, 1.65 * Tokens.rem * Tokens.text-scale);
+    out property <length> row-height: 4.9 * Tokens.rem;
+    out property <length> divider-width: 0.1 * Tokens.rem;
+    out property <color> divider: #3d375a;
+    out property <length> name-size: max(Tokens.font-size-label-floor, 2.3 * Tokens.rem * Tokens.text-scale);
+    // An app: its name with room for the fill around it.
+    out property <length> item-pad-x: 1.45 * Tokens.rem;
+    out property <length> item-pad-y: 0.4 * Tokens.rem;
+    out property <length> item-height: 3.3 * Tokens.rem * Tokens.text-scale;
+    out property <length> item-gap: 1 * Tokens.rem;
+    // A long name wraps onto two lines at this width.
+    out property <length> name-max: 22 * Tokens.rem * Tokens.text-scale;
+    // Room for the ring outside a row's clip, and how much of the next app
+    // stays in view past the focused one.
+    out property <length> spill: 1 * Tokens.rem;
+    out property <length> peek: 4 * Tokens.rem;
+
+    // The bottom line: "Add an app" and "Settings" right, the hint bar left.
+    out property <length> footer-bottom: (Tokens.large-text ? 3 : 4.6) * Tokens.rem;
+    out property <length> footer-gap: 1.25 * Tokens.rem;
+    out property <length> bar-size: 1.75 * Tokens.rem * Tokens.text-scale;
+    out property <length> bar-gap: 4 * Tokens.rem;
+
+    // The now-playing banner (shown only when a now-playing source exists).
+    out property <length> banner-top: 8.5 * Tokens.rem;
+    out property <length> banner-height: 17.95 * Tokens.rem;
+    out property <length> banner-text-x: 2.3 * Tokens.rem;
+    out property <length> banner-source-size: max(Tokens.font-size-label-floor, 1.55 * Tokens.rem * Tokens.text-scale);
+    out property <length> banner-title-size: 4.7 * Tokens.rem;
+    out property <float> banner-title-tracking: -0.03;
+    out property <length> banner-artist-size: max(Tokens.font-size-label-floor, 2.35 * Tokens.rem * Tokens.text-scale);
+    out property <length> banner-source-baseline: 3.15 * Tokens.rem;
+    out property <length> banner-title-baseline: 8.9 * Tokens.rem;
+    out property <length> banner-artist-baseline: 11.9 * Tokens.rem;
+    out property <length> progress-y: 14.75 * Tokens.rem;
+    out property <length> progress-width: 44.65 * Tokens.rem;
+    out property <length> progress-thick: 0.35 * Tokens.rem;
+    out property <float> progress-rest: 0.2;
+    out property <length> control-size: 2.6 * Tokens.rem;
+    out property <length> control-box: 3.4 * Tokens.rem;
+    out property <length> control-gap: 2.1 * Tokens.rem;
+    out property <length> control-right: 2.55 * Tokens.rem;
+    out property <length> control-y: 13.8 * Tokens.rem;
+    out property <length> control-stroke: 0.3 * Tokens.rem;
+}
