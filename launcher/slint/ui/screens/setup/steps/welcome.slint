@@ -3,6 +3,7 @@
 
 import { Tokens } from "../../../tokens.slint";
 import { Label } from "../../../core/widgets.slint";
+import { CodeSlots } from "../../../core/controls.slint";
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
 import { BodyText, StepHeading, StatusLine, StatusLines, SetupButton } from "../parts.slint";
@@ -36,18 +37,9 @@ export component WelcomeBody inherits VerticalLayout {
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
             }
-            if !root.saved: HorizontalLayout {
-                spacing: SetupTokens.code-gap;
-                alignment: start;
-                padding-top: SetupTokens.gap;
-                for i in 4: Rectangle {
-                    width: SetupTokens.code-dot;
-                    height: SetupTokens.code-dot;
-                    border-radius: SetupTokens.code-dot / 2;
-                    border-width: SetupTokens.border;
-                    border-color: Tokens.color-text;
-                    background: i < SetupState.code-typed ? Tokens.color-text : Tokens.color-text.with-alpha(0);
-                }
+            // The same slots as every code screen: a dot per digit, a marker under the next.
+            if !root.saved: CodeSlots {
+                typed: SetupState.code-typed;
             }
             StatusLines {
                 lines: SetupState.lines;
@@ -69,7 +61,7 @@ export component WelcomeBody inherits VerticalLayout {
                 fid: "code-" + key;
                 text: key == "delete" ? "Delete" : key == "clear" ? "Clear" : key;
                 centered: true;
-                min-w: SetupTokens.pad-key-size;
+                min-w: SetupTokens.pad-key-width;
                 min-h: SetupTokens.pad-key-size;
             }
         }

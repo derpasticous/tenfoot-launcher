@@ -154,6 +154,10 @@ export component OnScreenKeyboard inherits Rectangle {
         alignment: center;
         padding-left: (root.width - Tokens.keyboard-width) / 2;
         padding-right: self.padding-left;
+        // Room above and below for the focus ring, so Done's ring on the
+        // bottom row never touches the screen's edge (2x text).
+        padding-top: Tokens.space-xl;
+        padding-bottom: Tokens.space-xl;
         spacing: Tokens.space-m;
         Text {
             text: Keyboard.title;

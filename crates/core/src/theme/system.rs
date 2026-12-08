@@ -33,8 +33,10 @@ pub fn system_colors() -> ColorRoles {
         focus_inner: hex("#101318"),
         scrim: hex("#000000b3"),
         warning: hex("#ffb4a8"),
-        selected: hex("#d9dde3"),
-        on_selected: hex("#14171c"),
+        // A quiet raised grey with light text: a chosen chip is never
+        // brighter than the focused item (redesign step 2).
+        selected: hex("#3a4352"),
+        on_selected: hex("#f2f4f8"),
     }
 }
 

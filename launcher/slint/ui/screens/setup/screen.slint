@@ -10,6 +10,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focus } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
+import { ScrollFade } from "../../core/controls.slint";
 import { SetupTokens } from "tokens.slint";
 import { SetupState, SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupNotice } from "state.slint";
 import { StatusLines, SetupButton } from "parts.slint";
@@ -82,10 +83,22 @@ export component SetupScreen inherits Rectangle {
                 color: Tokens.color-text-muted;
             }
 
+            // The step strip: a mark per step, the steps before this one
+            // and this one filled (the count above says it in words).
+            if SetupState.step-total > 0: HorizontalLayout {
+                spacing: SetupTokens.strip-gap;
+                alignment: start;
+                for i in SetupState.step-total: Rectangle {
+                    width: SetupTokens.strip-mark;
+                    height: SetupTokens.strip-height;
+                    border-radius: self.height / 2;
+                    background: i < SetupState.step-number ? Tokens.color-text-muted : Tokens.color-surface-strong;
+                }
+            }
             Label {
                 text: SetupState.title;
                 font-family: Tokens.font-display;
-                font-size: Tokens.font-size-display;
+                font-size: Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
             }
         }
@@ -94,7 +107,7 @@ export component SetupScreen inherits Rectangle {
             vertical-stretch: 1;
             min-height: 0;
             clip: true;
-            VerticalLayout {
+            inner := VerticalLayout {
                 x: 0;
                 y: -SetupState.scroll;
                 width: parent.width;
@@ -125,9 +138,17 @@ export component SetupScreen inherits Rectangle {
                 if SetupState.view == "finalCheck": FinalCheckBody { }
                 if SetupState.view == "overview": OverviewBody { }
             }
+
+            // More lies below: the next item peeks out of a fade.
+            if inner.preferred-height - SetupState.scroll > body.height + Tokens.clip-tolerance: ScrollFade {
+                x: 0;
+                y: parent.height - self.height;
+                width: parent.width;
+                height: Tokens.fade-height;
+            }
         }
 
-        if SetupState.footer && SetupState.view != "loading": VerticalLayout {
+        if SetupState.footer: VerticalLayout {
             vertical-stretch: 0;
             padding-left: root.ring;
             padding-right: root.ring;
@@ -137,14 +158,16 @@ export component SetupScreen inherits Rectangle {
                 background: Tokens.color-surface;
             }
 
-            if SetupState.view == "overview": HorizontalLayout {
+            // The list of steps, and the wait while the answers load: a way
+            // out (something is always focused).
+            if SetupState.view == "overview" || SetupState.view == "loading": HorizontalLayout {
                 alignment: start;
                 SetupButton {
                     fid: "overview-leave";
                     text: "Leave setup for now";
                 }
             }
-            if SetupState.view != "overview": HorizontalLayout {
+            if SetupState.view != "overview" && SetupState.view != "loading": HorizontalLayout {
                 spacing: SetupTokens.gap;
                 alignment: start;
                 if SetupState.show-next: SetupButton {

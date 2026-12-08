@@ -13,8 +13,8 @@
 //   confirm: "buttons-yes", "buttons-no"
 
 import { Tokens } from "../../tokens.slint";
-import { Label, ScreenFrame, Button, ListButton, Paragraph, Heading } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, SectionHeader } from "../../core/controls.slint";
+import { Label } from "../../core/widgets.slint";
+import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, Glyph, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TaskFrame } from "../../core/controls.slint";
 import { ButtonsTokens } from "tokens.slint";
 
 export { ButtonsTokens }
@@ -49,93 +49,85 @@ export global ButtonsState {
     in property <string> no-text;
 }
 
-export component ButtonsScreen inherits ScreenFrame {
-    column-width: ButtonsTokens.column;
+export component ButtonsScreen inherits Rectangle {
+    background: Tokens.color-background;
 
-    HorizontalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        if ButtonsState.view == "list": Button {
-            fid: "buttons-back";
-            text: "Back";
-        }
-
-        Heading {
-            text: "Buttons";
-            font-size: Tokens.font-size-display;
-            vertical-alignment: center;
-        }
-    }
-
-    // ----- Waiting for a button -----
-    if ButtonsState.view == "capture": Rectangle {
-        border-radius: Tokens.radius-card;
-        border-width: ButtonsTokens.listen-border;
-        border-color: Tokens.color-text-muted;
-        background: Tokens.color-surface;
-        VerticalLayout {
-            padding-left: ButtonsTokens.pad-x;
-            padding-right: ButtonsTokens.pad-x;
-            padding-top: ButtonsTokens.pad-y;
-            padding-bottom: ButtonsTokens.pad-y;
-            spacing: ButtonsTokens.gap;
-            Heading {
-                text: ButtonsState.capture-title;
-                accessible-role: text;
-                accessible-label: self.text;
-                accessible-live-region: assertive;
-            }
-
-            Paragraph {
-                text: ButtonsState.capture-text;
-            }
-
-            if ButtonsState.capture-hint != "": Paragraph {
-                text: ButtonsState.capture-hint;
-                font-weight: Tokens.font-weight-strong;
-                color: Tokens.color-warning;
-                accessible-role: text;
-                accessible-label: self.text;
-                accessible-live-region: assertive;
-            }
-
-            Paragraph {
-                text: "Home always goes home and stops this.";
-                color: Tokens.color-text-muted;
-            }
-
-            HorizontalLayout {
+    // ----- Waiting for a button: a card with a drawn remote -----
+    if ButtonsState.view == "capture": TaskFrame {
+        eyebrow: "Buttons";
+        HorizontalLayout {
+            spacing: Tokens.space-l;
+            VerticalLayout {
                 alignment: start;
-                Button {
-                    fid: "buttons-cancel";
-                    text: "Cancel";
+                horizontal-stretch: 0;
+                Glyph {
+                    kind: "buttons";
+                    size: ButtonsTokens.capture-glyph;
+                    ink: Tokens.color-text-muted;
                 }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Tokens.space-m;
+                alignment: start;
+                Label {
+                    text: ButtonsState.capture-title;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-title;
+                    font-weight: Tokens.font-weight-strong;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                    accessible-live-region: assertive;
+                }
+
+                Label {
+                    text: ButtonsState.capture-text;
+                    font-size: Tokens.font-size-body;
+                }
+
+                StatusLine {
+                    text: ButtonsState.capture-hint;
+                    warning: true;
+                    accessible-live-region: assertive;
+                }
+
+                Label {
+                    text: "Home always goes home and stops this.";
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text-muted;
+                }
+            }
+        }
+
+        Actions {
+            PlainButton {
+                fid: "buttons-cancel";
+                text: "Cancel";
             }
         }
     }
 
     // ----- A question before a change -----
-    if ButtonsState.view == "confirm": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
+    if ButtonsState.view == "confirm": TaskFrame {
+        eyebrow: "Buttons";
+        Label {
             text: ButtonsState.confirm-text;
-            font-size: Tokens.font-size-label;
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-title;
+            font-weight: Tokens.font-weight-strong;
             accessible-role: text;
             accessible-label: self.text;
             accessible-live-region: assertive;
         }
 
-        HorizontalLayout {
-            spacing: ButtonsTokens.gap;
-            alignment: start;
-            Button {
+        Actions {
+            PlainButton {
                 fid: "buttons-yes";
                 text: ButtonsState.yes-text;
-                primary: true;
             }
 
-            Button {
+            PlainButton {
                 fid: "buttons-no";
                 text: ButtonsState.no-text;
             }
@@ -143,63 +135,62 @@ export component ButtonsScreen inherits ScreenFrame {
     }
 
     // ----- The list -----
-    if ButtonsState.view == "list": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
-            text: "Choose an action, then press the button you want to use for it. Home always goes home, and a keyboard's arrows, Enter, Escape and Home and a controller's cross-shaped pad always keep their meaning, so there is always a way back.";
-            color: Tokens.color-text-muted;
+    if ButtonsState.view == "list": ConsoleFrame {
+        title: "Buttons";
+        back-fid: "buttons-back";
+        rail: Rails.settings;
+        rail-title: "Settings";
+        rail-current: "buttons";
+
+        Section {
+            NoteRow {
+                text: "Choose an action, then press the button you want to use for it. Home always goes home, and a keyboard's arrows, Enter, Escape and Home and a controller's cross-shaped pad always keep their meaning, so there is always a way back.";
+            }
+
+            StatusLine {
+                text: ButtonsState.message;
+                warning: ButtonsState.message-warning;
+            }
+
+            ChoiceRow {
+                text: "Buttons of";
+                fid-prefix: "buttons-device";
+                stack: Tokens.large-text;
+                choices: ButtonsState.devices;
+                value: ButtonsState.device;
+            }
         }
 
-        if ButtonsState.message != "": Paragraph {
-            text: ButtonsState.message;
-            font-weight: Tokens.font-weight-strong;
-            color: ButtonsState.message-warning ? Tokens.color-warning : Tokens.color-text;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
+        Section {
+            title: "Voice button";
+            PushRow {
+                fid: "buttons-voice";
+                text: "Press your voice button";
+                value: ButtonsState.voice-buttons;
+            }
+
+            ChoiceRow {
+                text: "How the voice button works";
+                fid-prefix: "buttons-voice-mode";
+                stack: Tokens.large-text;
+                choices: ButtonsState.voice-modes;
+                value: ButtonsState.voice-mode;
+            }
         }
 
-        ChoiceRow {
-            text: "Buttons of";
-            fid-prefix: "buttons-device";
-            choices: ButtonsState.devices;
-            value: ButtonsState.device;
-        }
+        Section {
+            title: "What each button does";
+            for row[i] in ButtonsState.rows: PushRow {
+                fid: "buttons-action-" + i;
+                text: row.action;
+                value: row.buttons;
+                description: "Choose to give " + row.action + " another button.";
+            }
 
-        SectionHeader {
-            text: "Voice button";
-        }
-
-        ListButton {
-            fid: "buttons-voice";
-            title: "Press your voice button";
-            detail: ButtonsState.voice-buttons;
-        }
-
-        ChoiceRow {
-            text: "How the voice button works";
-            fid-prefix: "buttons-voice-mode";
-            choices: ButtonsState.voice-modes;
-            value: ButtonsState.voice-mode;
-        }
-
-        SectionHeader {
-            text: "What each button does";
-        }
-
-        for row[i] in ButtonsState.rows: ListButton {
-            fid: "buttons-action-" + i;
-            title: row.action;
-            detail: row.buttons;
-            description: "Choose to give " + row.action + " another button.";
-        }
-
-        HorizontalLayout {
-            alignment: start;
-            Button {
+            PushRow {
                 fid: "buttons-reset";
                 text: "Reset these buttons";
+                push: false;
             }
         }
     }

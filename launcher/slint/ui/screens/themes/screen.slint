@@ -13,7 +13,8 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { ScreenFrame, Label, TopEdge, CheckMark } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, SectionHeader, StepperRow, TextBox } from "../../core/controls.slint";
+import { ChoiceData, ChoiceRow, NoteRow, Section, StatusLine, StepperRow, TextBox } from "../../core/controls.slint";
+import { Nav } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
 import { RowData, TileData } from "../../core/data.slint";
@@ -223,6 +224,21 @@ component LookCard inherits Focusable {
     }
 }
 
+// The chosen mark on a colour: a check on the chosen fill, with a
+// background-coloured edge so it reads on any colour under it.
+component CheckBadge inherits Rectangle {
+    width: ThemesTokens.badge;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: Tokens.color-selected;
+    border-width: Tokens.hairline * 2;
+    border-color: Tokens.color-background;
+    CheckMark {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
 // A colour role: its colour in a chip, and its name.
 component RoleButton inherits Focusable {
     in property <RoleItem> role;
@@ -239,11 +255,10 @@ component RoleButton inherits Focusable {
     Rectangle {
         height: root.cell-height;
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
-        // The role being changed: an edge in the chosen colour (a white
-        // outline is structure, never a state).
-        border-width: ThemesTokens.border;
-        border-color: role.chosen ? Tokens.color-selected : Tokens.color-hairline;
+        // The role being changed: the chosen fill, and a check on its chip.
+        background: role.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
+        border-width: role.chosen ? 0 : Tokens.hairline;
+        border-color: Tokens.color-hairline;
         HorizontalLayout {
             padding-left: root.pad;
             padding-right: root.pad;
@@ -259,9 +274,14 @@ component RoleButton inherits Focusable {
                 border-width: ThemesTokens.border;
                 border-color: Tokens.color-text;
                 background: role.colour;
+                if role.chosen: CheckBadge {
+                    x: parent.width - self.width / 2 - ThemesTokens.badge-inset;
+                    y: -self.height / 2 + ThemesTokens.badge-inset;
+                }
             }
 
             Label {
+                color: role.chosen ? Tokens.color-on-selected : Tokens.color-text;
                 width: root.cell-width - 2 * root.pad - ThemesTokens.chip-size - Tokens.space-s;
                 height: root.cell-height - 2 * ThemesTokens.button-pad-y;
                 text: role.name;
@@ -287,7 +307,7 @@ component Swatch inherits Focusable {
         border-radius: Tokens.radius-tile;
         background: Tokens.color-surface-strong;
         border-width: ThemesTokens.border;
-        border-color: root.checked ? Tokens.color-text : Tokens.color-text-muted;
+        border-color: Tokens.color-text-muted;
         Rectangle {
             x: ThemesTokens.swatch-pad;
             y: ThemesTokens.swatch-pad;
@@ -295,8 +315,12 @@ component Swatch inherits Focusable {
             height: parent.height - 2 * ThemesTokens.swatch-pad;
             border-radius: Tokens.radius-tile * 0.7;
             background: root.colour;
-            border-width: root.checked ? ThemesTokens.border : 0;
-            border-color: Tokens.color-text;
+        }
+
+        // The role's colour now: a check badge (the chosen grammar), not an outline.
+        if root.checked: CheckBadge {
+            x: parent.width - self.width + ThemesTokens.badge-inset;
+            y: -ThemesTokens.badge-inset;
         }
     }
 }
@@ -334,6 +358,13 @@ component WarningPanel inherits Rectangle {
 
 export component ThemesScreen inherits ScreenFrame {
     title: "";
+    // The screen says its own results (an import's sentence is the share
+    // line), so the launcher's notice does not pop up over it a second time.
+    init => {
+        Nav.notice-in-screen = true;
+    }
+    // A notice that is not one of this screen's own lines shows under the header.
+    property <string> other-notice: Nav.notice == ThemesState.share-status || Nav.notice == ThemesState.files-status || Nav.notice == ThemesState.status || Nav.notice == ThemesState.export-status ? "" : Nav.notice;
     // The controls column's width (from the frame, not the layout: no loop).
     property <length> controls-w: root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
     // Look cards a row.
@@ -386,6 +417,11 @@ export component ThemesScreen inherits ScreenFrame {
         }
     }
 
+    if root.other-notice != "": StatusLine {
+        text: root.other-notice;
+        warning: true;
+    }
+
     HorizontalLayout {
         padding-left: ThemesTokens.section-pad;
         padding-right: ThemesTokens.section-pad;
@@ -409,8 +445,8 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             // ----- Look -----
-            SectionHeader {
-                text: "Look";
+            Section {
+                title: "Look";
             }
 
             // As many cards a row as the column holds, so they never run
@@ -428,10 +464,8 @@ export component ThemesScreen inherits ScreenFrame {
                 }
             }
 
-            Label {
+            NoteRow {
                 text: "Each look keeps its own colours, settings and widgets. Switch back, and they come back.";
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
             }
 
             // ----- The look's own settings -----
@@ -439,8 +473,8 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - ThemesTokens.row-gap;
             }
 
-            if ThemesState.options.length > 0: SectionHeader {
-                text: ThemesState.shell-name + " settings";
+            if ThemesState.options.length > 0: Section {
+                title: ThemesState.shell-name + " settings";
             }
 
             for o in ThemesState.options: ChoiceRow {
@@ -461,8 +495,8 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - ThemesTokens.row-gap;
             }
 
-            SectionHeader {
-                text: "Colours";
+            Section {
+                title: "Colours";
             }
 
             VerticalLayout {
@@ -571,8 +605,8 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - ThemesTokens.row-gap;
             }
 
-            SectionHeader {
-                text: "Text size";
+            Section {
+                title: "Text size";
             }
 
             // In a row; one under the other with large text, so they fit the column.
@@ -624,14 +658,12 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
             }
 
-            SectionHeader {
-                text: "Share this look";
+            Section {
+                title: "Share this look";
             }
 
-            Label {
+            NoteRow {
                 text: "A theme code carries this look's colours and settings, never pictures. Type it on another TV, or save it to a file.";
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
             }
 
             HorizontalLayout {
@@ -740,8 +772,8 @@ export component ThemesScreen inherits ScreenFrame {
                 height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
             }
 
-            SectionHeader {
-                text: "Theme code files";
+            Section {
+                title: "Theme code files";
             }
 
             Label {
@@ -763,9 +795,8 @@ export component ThemesScreen inherits ScreenFrame {
                 warning: ThemesState.files-warning;
             }
 
-            if ThemesState.code-files.length == 0: Label {
+            if ThemesState.code-files.length == 0: NoteRow {
                 text: "There are no theme code files there yet.";
-                font-size: Tokens.font-size-body;
             }
 
             for f[i] in ThemesState.code-files: HorizontalLayout {

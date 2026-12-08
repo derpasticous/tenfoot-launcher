@@ -6,9 +6,7 @@
 // Focus ids: "voice-on", "voice-model", "voice-mic-<auto|0|1|...>",
 // "voice-buttons" (opens Buttons, where hold or tap is chosen).
 
-import { ChoiceData, ChoiceRow, ToggleRow } from "../../core/controls.slint";
-import { SettingsTokens } from "tokens.slint";
-import { SettingsButton, PanelTitle, Note, Strong } from "controls.slint";
+import { ChoiceData, ChoiceRow, ControlTokens, NoteRow, PushRow, Section, StatusLine, ToggleRow } from "../../core/controls.slint";
 
 export global VoiceSettings {
     in property <bool> enabled: true;
@@ -22,13 +20,11 @@ export global VoiceSettings {
 }
 
 export component VoiceView inherits VerticalLayout {
-    spacing: SettingsTokens.gap-xl;
+    spacing: ControlTokens.section-gap;
     alignment: start;
 
-    VerticalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        Note {
+    Section {
+        NoteRow {
             text: "Say what you want instead of typing it: the words go into the box you are typing in, or say “open” and an app name. Everything stays on this computer; nothing is sent over the internet.";
         }
 
@@ -39,35 +35,25 @@ export component VoiceView inherits VerticalLayout {
         }
     }
 
-    VerticalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        PanelTitle {
-            text: "Speech model";
-        }
-
-        Strong {
+    Section {
+        title: "Speech model";
+        StatusLine {
             text: VoiceSettings.model-line;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
+            waiting: VoiceSettings.model == "downloading";
+            warning: VoiceSettings.model == "failed";
         }
 
-        if VoiceSettings.model == "missing" || VoiceSettings.model == "failed": SettingsButton {
+        if VoiceSettings.model == "missing" || VoiceSettings.model == "failed": PushRow {
             fid: "voice-model";
             text: VoiceSettings.model-button;
             hint: "It comes from a fixed address and is checked before it is used.";
+            push: false;
         }
     }
 
-    VerticalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        PanelTitle {
-            text: "Microphone";
-        }
-
-        if VoiceSettings.microphones.length <= 1: Note {
+    Section {
+        title: "Microphone";
+        if VoiceSettings.microphones.length <= 1: NoteRow {
             text: "No microphone was found. Plug one in (a USB microphone or a remote with a microphone), then come back here.";
         }
         if VoiceSettings.microphones.length > 1: ChoiceRow {
@@ -77,23 +63,17 @@ export component VoiceView inherits VerticalLayout {
             value: VoiceSettings.microphone;
             stack: true;
         }
-        if VoiceSettings.microphone-line != "": Note {
+        StatusLine {
             text: VoiceSettings.microphone-line;
         }
     }
 
-    VerticalLayout {
-        spacing: SettingsTokens.gap-m;
-        alignment: start;
-        PanelTitle {
-            text: "The voice button";
-        }
-
-        SettingsButton {
+    Section {
+        title: "The voice button";
+        PushRow {
             fid: "voice-buttons";
             text: "Choose the voice button";
             hint: "On Buttons: which button starts listening, and whether you hold it or press it once";
-            wide: true;
         }
     }
 }

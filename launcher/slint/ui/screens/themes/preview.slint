@@ -804,7 +804,7 @@ component MiniMarquee inherits Rectangle {
         y: root.line - root.word / 2;
         width: 30 * r;
         height: root.word;
-        background: look.accent;
+        background: ThemesTokens.pv-marquee-band;
     }
 
     for row[i] in root.rows: Text {
@@ -817,7 +817,7 @@ component MiniMarquee inherits Rectangle {
         font-family: look.font-display;
         font-size: 3.2 * r * ts;
         font-weight: Tokens.font-weight-strong;
-        color: i == 0 ? look.on-accent : look.text;
+        color: i == 0 ? ThemesTokens.pv-marquee-ink : look.text;
         accessible-role: none;
     }
 

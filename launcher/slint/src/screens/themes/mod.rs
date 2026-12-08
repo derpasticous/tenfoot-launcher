@@ -189,7 +189,11 @@ impl Themes {
                         choices: ModelRc::new(VecModel::from(
                             o.choices
                                 .iter()
-                                .map(|(v, l)| ChoiceData { value: v.as_str().into(), label: l.as_str().into() })
+                                .map(|(v, l)| ChoiceData {
+                                    value: v.as_str().into(),
+                                    label: l.as_str().into(),
+                                    disabled: false,
+                                })
                                 .collect::<Vec<_>>(),
                         )),
                     })

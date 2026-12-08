@@ -25,6 +25,8 @@ export global SetupTokens {
     out property <length> choice-wide-width: 18 * Tokens.rem;
     out property <length> choice-gap: 0.3 * Tokens.rem;
     out property <length> pad-key-size: 5.4 * Tokens.rem;
+    // The pad's keys grow wider with the text, so "Delete" and "Clear" fit.
+    out property <length> pad-key-width: self.pad-key-size * max(1, Tokens.text-scale);
     out property <length> code-dot: 1.4 * Tokens.rem;
     out property <length> code-gap: 1 * Tokens.rem;
     out property <length> border: 0.15 * Tokens.rem;
@@ -33,6 +35,12 @@ export global SetupTokens {
     out property <length> preview-tile: 2.2 * Tokens.rem;
     out property <length> preview-gap: 0.4 * Tokens.rem;
     out property <length> preview-clock: 1.8 * Tokens.rem;
+    // A look's preview beside its words (2x text).
+    out property <length> preview-side: 16 * Tokens.rem;
+    // The step strip: one mark per step.
+    out property <length> strip-mark: 1.6 * Tokens.rem;
+    out property <length> strip-height: 0.3 * Tokens.rem;
+    out property <length> strip-gap: 0.3 * Tokens.rem;
     out property <length> text-measure: 52 * Tokens.rem;
     out property <length> text-side-min: 18 * Tokens.rem;
     out property <length> prompt-size: 2.6 * Tokens.rem * Tokens.text-scale;

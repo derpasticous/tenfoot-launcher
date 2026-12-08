@@ -81,7 +81,7 @@ pub fn show(ctx: &Ctx) {
     g.set_microphones(model(
         s.microphones
             .into_iter()
-            .map(|(value, label)| ChoiceData { value: value.into(), label: label.into() })
+            .map(|(value, label)| ChoiceData { value: value.into(), label: label.into(), disabled: false })
             .collect(),
     ));
     g.set_microphone(s.microphone.into());

@@ -218,19 +218,18 @@ impl AddApp {
             .shared
             .rows
             .iter()
-            .map(|r| ChoiceData { value: r.id.as_str().into(), label: r.title.as_str().into() })
+            .map(|r| ChoiceData { value: r.id.as_str().into(), label: r.title.as_str().into(), disabled: false })
             .collect();
         let row = self.row.clone().or_else(|| ctx.shared.rows.first().map(|r| r.id.clone())).unwrap_or_default();
         s.set_rows(model(rows));
         s.set_row(row.into());
         s.set_query(self.query.as_str().into());
-        let mut cats = vec![ChoiceData { value: "all".into(), label: "All".into() }];
-        cats.extend(
-            self.categories
-                .iter()
-                .enumerate()
-                .map(|(i, c)| ChoiceData { value: i.to_string().into(), label: c.into() }),
-        );
+        let mut cats = vec![ChoiceData { value: "all".into(), label: "All".into(), disabled: false }];
+        cats.extend(self.categories.iter().enumerate().map(|(i, c)| ChoiceData {
+            value: i.to_string().into(),
+            label: c.into(),
+            disabled: false,
+        }));
         s.set_categories(model(cats));
         s.set_category(self.category.map_or_else(|| "all".to_string(), |i| i.to_string()).into());
         let entries: Vec<LibEntry> = self.entries.iter().map(|e| self.library_entry(ctx, e)).collect();
@@ -268,6 +267,30 @@ impl AddApp {
         s.set_prog_args(self.prog_args.as_str().into());
         s.set_prog_name(self.prog_name.as_str().into());
         s.set_prog_kind(file_kind(&self.prog_path).into());
+        let (name, letters) = self.tile_preview();
+        s.set_tile_name(name.into());
+        s.set_tile_letters(letters.into());
+    }
+
+    /// The name and letters the new tile would get (the website or program
+    /// view's preview): the typed name, or the one taken from the address or file.
+    fn tile_preview(&self) -> (String, String) {
+        let typed = |n: &str| Some(catalog::tidy_name(n)).filter(|n| !n.is_empty());
+        let name = match self.view {
+            View::Website => typed(&self.web_name)
+                .or_else(|| catalog::normalise_url(&self.web_address).map(|u| catalog::name_from_url(&u))),
+            View::Program => {
+                let path = self.prog_path.trim().trim_matches('"');
+                typed(&self.prog_name).or_else(|| (!path.is_empty()).then(|| catalog::name_from_path(path)))
+            }
+            _ => None,
+        }
+        .unwrap_or_default();
+        let letters = match crate::data::monogram(&name) {
+            crate::data::TileIcon::Monogram(l) => l,
+            _ => String::new(),
+        };
+        (name, letters)
     }
 
     fn list_note(&self, installed_total: usize) -> String {

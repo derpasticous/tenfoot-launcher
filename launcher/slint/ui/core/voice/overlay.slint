@@ -72,7 +72,8 @@ export component VoiceOverlay inherits Rectangle {
     height: row.preferred-height;
     border-radius: Tokens.system-radius-card * Tokens.rem;
     border-width: VoiceTokens.border-width;
-    border-color: root.listening ? Tokens.system-color-selected : root.failed ? Tokens.system-color-warning : Tokens.system-color-text-muted;
+    // A quiet edge (the disc says it listens); the warning colour when it failed.
+    border-color: root.failed ? Tokens.system-color-warning : Tokens.system-color-text-muted;
     background: Tokens.system-color-surface-strong;
     accessible-role: text;
     accessible-label: root.line == "" ? root.title : root.title + " " + root.line;
@@ -109,7 +110,7 @@ export component VoiceOverlay inherits Rectangle {
             if root.line != "": Label {
                 text: root.line;
                 font-family: Tokens.font-body;
-                font-size: Tokens.font-size-label;
+                font-size: Tokens.font-size-body;
                 color: Tokens.system-color-text;
             }
         }

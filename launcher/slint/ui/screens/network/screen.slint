@@ -4,14 +4,16 @@
 // settings code when one is set). Rust (src/screens/network) holds the
 // state; this file only draws it.
 //
-// Views (NetworkState.view): "list", "code".
+// Views (NetworkState.view): "list", "code". A TV without Wi-Fi shows a card
+// instead of the list (`has-adapter` false).
 // Focus ids:
 //   list: "network-back", "network-scan", "network-row-<i>", "network-forget-<i>"
 //   code: "network-code-0" ... "network-code-9", "network-code-cancel", "network-code-delete"
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
-import { Label, ScreenFrame, Button, Paragraph, Heading } from "../../core/widgets.slint";
+import { Label, TopEdge } from "../../core/widgets.slint";
+import { Actions, CodeEntry, ConsoleFrame, ControlTokens, Glyph, NoteRow, PlainButton, Rails, Section, StateChip, StatusLine, TaskFrame } from "../../core/controls.slint";
 import { NetworkTokens } from "tokens.slint";
 
 export { NetworkTokens }
@@ -53,269 +55,230 @@ export global NetworkState {
     in property <string> code-message;
 }
 
-// A network in the list: signal bars, the name, a lock when it needs a password.
+// A network in the list: signal bars, the name, its state under it (the
+// connected one in the chosen grammar), a lock when it needs a password.
+// No surface of its own: the row card around it (and Forget) draws it.
 component NetworkRow inherits Focusable {
     in property <NetRow> net;
     label: net.label;
     radius: Tokens.radius-card;
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
+    HorizontalLayout {
+        padding-left: NetworkTokens.pad-x;
+        padding-right: NetworkTokens.pad-x;
+        padding-top: ControlTokens.row-pad-y;
+        padding-bottom: ControlTokens.row-pad-y;
+        spacing: NetworkTokens.gap;
+        Image {
+            width: NetworkTokens.row-icon;
+            height: NetworkTokens.row-icon;
+            y: (parent.height - self.height) / 2;
+            source: root.net.icon;
+            colorize: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Tokens.space-xs;
+            alignment: center;
+            Label {
+                text: root.net.ssid;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+            }
+
+            if !root.net.connected: Label {
+                text: root.net.detail;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+            if root.net.connected: HorizontalLayout {
+                alignment: start;
+                StateChip {
+                    text: root.net.detail;
+                }
+            }
+        }
+
+        if root.net.secure: Image {
+            width: NetworkTokens.lock-icon;
+            height: NetworkTokens.lock-icon;
+            y: (parent.height - self.height) / 2;
+            source: NetworkState.lock-icon;
+            colorize: Tokens.color-text-muted;
+        }
+    }
+}
+
+export component NetworkScreen inherits Rectangle {
+    background: Tokens.color-background;
+
+    // ----- The code before forgetting -----
+    if NetworkState.view == "code": TaskFrame {
+        eyebrow: "Network";
+        title: NetworkState.code-title;
+        warning: NetworkState.code-message != "";
+        CodeEntry {
+            fid-prefix: "network-code";
+            cancel-text: "Cancel";
+            typed: NetworkState.code-typed;
+            message: NetworkState.code-message;
+        }
+    }
+
+    // ----- No Wi-Fi: a card with the cable, what to do, Back -----
+    if NetworkState.view == "list" && !NetworkState.has-adapter: TaskFrame {
+        eyebrow: "Network";
+        title: NetworkState.headline;
         HorizontalLayout {
-            padding-left: NetworkTokens.pad-x;
-            padding-right: NetworkTokens.pad-x;
-            padding-top: NetworkTokens.pad-y;
-            padding-bottom: NetworkTokens.pad-y;
-            spacing: NetworkTokens.gap;
-            Image {
-                width: NetworkTokens.row-icon;
-                height: NetworkTokens.row-icon;
-                y: (parent.height - self.height) / 2;
-                source: root.net.icon;
-                colorize: Tokens.color-text;
+            spacing: Tokens.space-l;
+            VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                Glyph {
+                    kind: "cable";
+                    size: NetworkTokens.empty-glyph;
+                    ink: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text-muted;
+                }
             }
 
             VerticalLayout {
                 horizontal-stretch: 1;
-                spacing: Tokens.space-xs;
-                alignment: center;
-                Label {
-                    text: root.net.ssid;
-                    font-size: Tokens.font-size-label;
-                    font-weight: Tokens.font-weight-strong;
+                spacing: Tokens.space-m;
+                alignment: start;
+                StatusLine {
+                    text: NetworkState.subline;
+                    warning: NetworkState.status-warning;
                 }
 
                 Label {
-                    text: root.net.detail;
+                    text: "This TV has no Wi-Fi, so it can only connect with a network cable.";
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+
+                Label {
+                    text: "To use Wi-Fi, plug a USB Wi-Fi adapter into the computer, then open this screen again.";
                     font-size: Tokens.font-size-body;
                     color: Tokens.color-text-muted;
                 }
             }
+        }
 
-            if root.net.secure: Image {
-                width: NetworkTokens.lock-icon;
-                height: NetworkTokens.lock-icon;
-                y: (parent.height - self.height) / 2;
-                source: NetworkState.lock-icon;
-                colorize: Tokens.color-text-muted;
+        Actions {
+            PlainButton {
+                fid: "network-back";
+                text: "Back";
             }
-        }
-    }
-}
-
-// One key of the code pad.
-component CodeKey inherits Focusable {
-    in property <string> text;
-    in property <bool> word;
-    label: text;
-    radius: Tokens.radius-card;
-    width: NetworkTokens.key-cell;
-    Rectangle {
-        border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
-        HorizontalLayout {
-            padding: NetworkTokens.pad-y;
-            Label {
-                text: root.text;
-                wrap: no-wrap;
-                font-size: root.word ? Tokens.font-size-label : Tokens.font-size-title;
-                font-weight: Tokens.font-weight-strong;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-    }
-}
-
-export component NetworkScreen inherits ScreenFrame {
-    column-width: NetworkTokens.column;
-
-    HorizontalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Button {
-            fid: NetworkState.view == "code" ? "network-code-cancel" : "network-back";
-            text: NetworkState.view == "code" ? "Cancel" : "Back";
-        }
-
-        Heading {
-            text: "Network";
-            font-size: Tokens.font-size-display;
-            vertical-alignment: center;
         }
     }
 
     // ----- The list -----
-    if NetworkState.view == "list": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
+    if NetworkState.view == "list" && NetworkState.has-adapter: ConsoleFrame {
+        title: "Network";
+        back-fid: "network-back";
+        action-fid: "network-scan";
+        action-text: NetworkState.scanning ? "Scanning…" : "Scan again";
+        action-disabled: NetworkState.scanning;
+        rail: Rails.settings;
+        rail-title: "Settings";
+        rail-current: "network";
 
-        // The connection now.
-        Rectangle {
-            border-radius: Tokens.radius-card;
-            background: Tokens.color-surface;
-            accessible-role: text;
-            accessible-label: NetworkState.headline + ". " + NetworkState.subline;
-            HorizontalLayout {
-                padding-left: NetworkTokens.pad-x;
-                padding-right: NetworkTokens.pad-x;
-                padding-top: NetworkTokens.pad-y;
-                padding-bottom: NetworkTokens.pad-y;
-                spacing: NetworkTokens.gap;
-                Image {
-                    width: NetworkTokens.status-icon;
-                    height: NetworkTokens.status-icon;
-                    y: (parent.height - self.height) / 2;
-                    source: NetworkState.status-icon;
-                    colorize: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
-                    accessible-role: none;
-                }
-
-                VerticalLayout {
-                    spacing: Tokens.space-xs;
-                    alignment: center;
-                    Heading {
-                        text: NetworkState.headline;
-                        color: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
-                        accessible-role: none;
-                    }
-
-                    Paragraph {
-                        text: NetworkState.subline;
-                        color: Tokens.color-text-muted;
-                        accessible-role: none;
-                    }
-                }
-            }
-        }
-
-        if !NetworkState.has-adapter: Paragraph {
-            text: "This TV has no Wi-Fi, so it can only connect with a network cable.";
-            accessible-role: text;
-            accessible-label: self.text;
-        }
-
-        if NetworkState.has-adapter: HorizontalLayout {
-            spacing: Tokens.space-l;
-            alignment: start;
-            Heading {
-                text: "Wi-Fi networks";
-                vertical-alignment: center;
-            }
-
-            Button {
-                fid: "network-scan";
-                text: NetworkState.scanning ? "Scanning…" : "Scan again";
-            }
-        }
-
-        if NetworkState.message != "": Paragraph {
-            text: NetworkState.message;
-            font-weight: Tokens.font-weight-strong;
-            color: NetworkState.message-warning ? Tokens.color-warning : Tokens.color-text;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: polite;
-        }
-
-        if NetworkState.has-adapter && NetworkState.scanning && NetworkState.rows.length == 0: Paragraph {
-            text: "Looking for Wi-Fi networks…";
-            color: Tokens.color-text-muted;
-        }
-
-        if NetworkState.has-adapter && !NetworkState.scanning && NetworkState.rows.length == 0: Paragraph {
-            text: "No Wi-Fi networks found. Choose Scan again to look once more.";
-            color: Tokens.color-text-muted;
-        }
-
-        for row[i] in NetworkState.rows: HorizontalLayout {
-            spacing: Tokens.space-m;
-            NetworkRow {
-                fid: "network-row-" + i;
-                net: row;
-                horizontal-stretch: 1;
-            }
-
-            // Its own height, centred beside the row.
-            if row.known: VerticalLayout {
-                alignment: center;
-                Button {
-                    fid: "network-forget-" + i;
-                    text: "Forget";
-                    label: "Forget " + row.ssid;
-                }
-            }
-        }
-    }
-
-    // ----- The code before forgetting -----
-    if NetworkState.view == "code": VerticalLayout {
-        spacing: Tokens.space-l;
-        alignment: start;
-        Paragraph {
-            text: NetworkState.code-title;
-        }
-
-        HorizontalLayout {
-            spacing: NetworkTokens.gap;
-            alignment: start;
-            accessible-role: text;
-            accessible-label: NetworkState.code-typed + " of 4 numbers typed";
-            for i in 4: Rectangle {
-                width: NetworkTokens.code-box;
-                height: self.width;
+        Section {
+            // The connection now.
+            Rectangle {
                 border-radius: Tokens.radius-card;
-                border-width: NetworkTokens.code-border;
-                border-color: i < NetworkState.code-typed ? Tokens.color-text : Tokens.color-text-muted;
-                background: Tokens.color-surface-strong;
-                Text {
-                    text: i < NetworkState.code-typed ? "•" : "";
-                    font-family: Tokens.font-display;
-                    font-size: Tokens.font-size-display;
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                background: Tokens.color-surface;
+                accessible-role: text;
+                accessible-label: NetworkState.headline + ". " + NetworkState.subline;
+                HorizontalLayout {
+                    padding-left: NetworkTokens.pad-x;
+                    padding-right: NetworkTokens.pad-x;
+                    padding-top: NetworkTokens.pad-y;
+                    padding-bottom: NetworkTokens.pad-y;
+                    spacing: NetworkTokens.gap;
+                    Image {
+                        width: NetworkTokens.status-icon;
+                        height: NetworkTokens.status-icon;
+                        y: (parent.height - self.height) / 2;
+                        source: NetworkState.status-icon;
+                        colorize: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
+                        accessible-role: none;
+                    }
+
+                    VerticalLayout {
+                        spacing: Tokens.space-xs;
+                        alignment: center;
+                        Label {
+                            text: NetworkState.headline;
+                            font-family: Tokens.font-display;
+                            font-size: Tokens.font-size-title;
+                            font-weight: Tokens.font-weight-strong;
+                            color: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
+                            accessible-role: none;
+                        }
+
+                        Label {
+                            text: NetworkState.subline;
+                            font-size: Tokens.font-size-body;
+                            color: Tokens.color-text;
+                            accessible-role: none;
+                        }
+                    }
                 }
+
+                TopEdge {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                }
+            }
+
+            StatusLine {
+                text: NetworkState.message;
+                warning: NetworkState.message-warning;
             }
         }
 
-        if NetworkState.code-message != "": Paragraph {
-            text: NetworkState.code-message;
-            font-weight: Tokens.font-weight-strong;
-            color: Tokens.color-warning;
-            accessible-role: text;
-            accessible-label: self.text;
-            accessible-live-region: assertive;
-        }
-
-        VerticalLayout {
-            spacing: NetworkTokens.gap;
-            alignment: start;
-            for r in 3: HorizontalLayout {
-                spacing: NetworkTokens.gap;
-                alignment: start;
-                for c in 3: CodeKey {
-                    fid: "network-code-" + (r * 3 + c + 1);
-                    text: r * 3 + c + 1;
-                }
+        Section {
+            title: "Wi-Fi networks";
+            if NetworkState.scanning && NetworkState.rows.length == 0: StatusLine {
+                text: "Looking for Wi-Fi networks…";
+                waiting: true;
             }
-            HorizontalLayout {
-                spacing: NetworkTokens.gap;
-                alignment: start;
-                Rectangle {
-                    width: NetworkTokens.key-cell;
+            if !NetworkState.scanning && NetworkState.rows.length == 0: NoteRow {
+                text: "No Wi-Fi networks found. Choose Scan again to look once more.";
+            }
+            // Each network on a row card; a saved one has Forget inside it,
+            // on the right (its own button, said with the network's name).
+            for row[i] in NetworkState.rows: Rectangle {
+                border-radius: Tokens.radius-card;
+                background: Tokens.color-surface;
+                HorizontalLayout {
+                    NetworkRow {
+                        fid: "network-row-" + i;
+                        net: row;
+                        horizontal-stretch: 1;
+                    }
+
+                    if row.known: VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        padding-right: NetworkTokens.pad-y;
+                        PlainButton {
+                            fid: "network-forget-" + i;
+                            text: "Forget";
+                            label: "Forget " + row.ssid;
+                        }
+                    }
                 }
 
-                CodeKey {
-                    fid: "network-code-0";
-                    text: "0";
-                }
-
-                CodeKey {
-                    fid: "network-code-delete";
-                    text: "Delete";
-                    word: true;
+                TopEdge {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
                 }
             }
         }

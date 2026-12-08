@@ -339,6 +339,8 @@ impl Setup {
         state.set_view(id.into());
         state.set_step_id(id.into());
         state.set_count(format!("Tenfoot setup · Step {} of {}", progress::number_of(id), STEPS.len()).into());
+        state.set_step_number(i32::try_from(progress::number_of(id)).unwrap_or(0));
+        state.set_step_total(i32::try_from(STEPS.len()).unwrap_or(0));
         state.set_title(progress::title_of(id).into());
         state.set_footer(step.footer());
         state.set_show_next(step.can_next(&self.progress));
@@ -392,14 +394,17 @@ impl Setup {
         let top = body.absolute_position().y;
         let bottom = top + body.size().height;
         let room = ctx.ui.global::<crate::SetupTokens>().get_ring_room();
+        // At the bottom the continuation fade lies over the body: keep the
+        // item and its ring above it.
+        let below = room.max(ctx.ui.global::<crate::Tokens>().get_fade_height());
         let (y, h) = (item.rect.y, item.rect.height);
         let mut next = self.scroll;
-        if y + self.scroll + h <= bottom - room {
+        if y + self.scroll + h <= bottom - below {
             // It fits on the first page: show the page from the top, with the
             // step's introduction (it scrolls with the body).
             next = 0.0;
-        } else if y + h > bottom - room {
-            next += y + h - (bottom - room);
+        } else if y + h > bottom - below {
+            next += y + h - (bottom - below);
         } else if y < top + room {
             next -= top + room - y;
         }
@@ -415,6 +420,8 @@ impl Setup {
 fn clear(state: &SetupState) {
     let none: Vec<SetupLine> = Vec::new();
     state.set_count("".into());
+    state.set_step_number(0);
+    state.set_step_total(0);
     state.set_title("".into());
     state.set_intro(wiz::strings(&[]));
     state.set_footer(true);

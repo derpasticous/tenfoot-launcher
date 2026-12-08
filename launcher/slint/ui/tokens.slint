@@ -59,8 +59,10 @@ export global Tokens {
     in property <color> system-color-focus-inner: #101318;
     in property <color> system-color-scrim: #000000b3;
     in property <color> system-color-warning: #ffb4a8;
-    in property <color> system-color-selected: #d9dde3;
-    in property <color> system-color-on-selected: #14171c;
+    // Chosen on a system screen: a quiet raised grey with light text, never
+    // brighter than the focused item (redesign step 2; was #d9dde3/#14171c).
+    in property <color> system-color-selected: #3a4352;
+    in property <color> system-color-on-selected: #f2f4f8;
     // A system screen is on top (src/app.rs): every role below reads the
     // system palette. False on the home shells, which keep their skin.
     in property <bool> system: false;
@@ -207,6 +209,18 @@ export global Tokens {
     // The check mark on a chosen chip (a drawn path, ui/core/controls.slint).
     out property <length> check-size: 0.6 * font-size-label;
     out property <length> check-stroke: max(2px, 0.12 * font-size-label);
+
+    // ----- The system screens' layout (redesign §3.5, step 2) -----
+    // How far from the window's top and bottom edge the core keeps the
+    // focused item when it scrolls a frame (src/app.rs `keep_in_view`): room
+    // for the continuation cue, so the next row peeks under the fade.
+    out property <length> scroll-margin: space-xl + 1.2 * font-size-label;
+    // The continuation cue: a fade to the background at the bottom of a
+    // scrolling frame while more lies below (ui/core/art, a static image).
+    out property <length> fade-height: 2 * rem;
+    // Line glyphs (ui/core/controls.slint `Glyph`): drawn on a 24-unit grid.
+    out property <length> glyph-size: max(1.2 * rem, 0.9 * font-size-label);
+    out property <float> glyph-stroke-share: 0.08;
 
     // ----- Wallpaper (the skin's picture, src/skin.rs) -----
     in property <image> wallpaper;

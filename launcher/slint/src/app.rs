@@ -694,7 +694,8 @@ impl App {
         };
         let window = self.ui.window();
         let height = window.size().to_logical(window.scale_factor()).height;
-        let margin = self.ui.global::<Tokens>().get_space_xl();
+        // Room for the continuation cue: the next row peeks out of the fade.
+        let margin = self.ui.global::<Tokens>().get_scroll_margin();
         let focus = self.ui.global::<Focus>();
         let scroll = focus.get_scroll_y();
         let bottom = item.rect.y + item.rect.height;
@@ -1431,6 +1432,7 @@ impl App {
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             DaemonMessage::VoiceStatus { status } => self.shared.voice = Some(status.clone()),
+            DaemonMessage::UpdateStatus { status } => self.shared.update = Some(status.clone()),
             DaemonMessage::Voice { state } => self.voice_state(state),
             _ => {}
         }
