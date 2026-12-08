@@ -37,6 +37,7 @@ fn buttons() {
     a_button_that_does_something_else_asks_first();
     locked_keys_are_refused_and_listening_goes_on();
     nothing_pressed_changes_nothing();
+    the_countdown_ticks_only_while_listening();
     home_ends_a_capture();
     the_voice_button_hold_and_tap();
     reset_asks_first();
@@ -206,6 +207,29 @@ fn nothing_pressed_changes_nothing() {
     assert_eq!(test_mode(&app), Some(false));
     assert_eq!(focused(&app), row(Action::Stop));
     assert!(!sent_buttons(&app).iter().any(|r| matches!(r, ButtonsRequest::Set { .. })));
+}
+
+/// The capture card counts down once a second (a text update, redesign
+/// §3.6) and stops when the capture ends: nothing ticks on an idle screen.
+fn the_countdown_ticks_only_while_listening() {
+    let app = open();
+    let countdown = |app: &AppRc| app.borrow().ui().global::<ButtonsState>().get_countdown().to_string();
+    choose(&app, &row(Action::Stop));
+    assert_eq!(countdown(&app), "10");
+    for _ in 0..3 {
+        mock_elapsed_time(Duration::from_secs(1));
+        slint::platform::update_timers_and_animations();
+    }
+    assert_eq!(countdown(&app), "7");
+    // OK is recorded as a press while listening, so the capture ends by
+    // running out of time.
+    for _ in 0..8 {
+        mock_elapsed_time(Duration::from_secs(1));
+        slint::platform::update_timers_and_animations();
+    }
+    common::settle();
+    assert_eq!(view(&app), "list");
+    assert_eq!(countdown(&app), "", "the countdown stopped with the capture");
 }
 
 fn home_ends_a_capture() {

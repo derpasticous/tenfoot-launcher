@@ -13,6 +13,12 @@ Needs Pillow and numpy. Writes into launcher/slint/ui/core/art/:
                     the bottom. A frame stretches it over the bottom of its
                     scrolling area while more content lies below, so the next
                     row peeks out of it instead of being cut off.
+- fade-neutral-up.png  the same, upside down: the top of a list that has
+                    scrolled, so the row above peeks out too (Meadow's
+                    fly-out windows; a shell tints both to its own surface).
+- fade-neutral-left.png / fade-neutral-right.png  the same turned sideways,
+                    for a row that runs past its left or right edge (the
+                    Living Room's docks).
 
 The colour is read from launcher/slint/ui/tokens.slint
 (`system-color-background`), so the fade always matches the system palette.
@@ -52,8 +58,13 @@ def fade(rgb, w=8, h=96):
 
 def main():
     ART.mkdir(parents=True, exist_ok=True)
-    fade(token_colour("system-color-background")).save(ART / "fade-neutral.png", optimize=True)
-    print("wrote", ART / "fade-neutral.png")
+    down = fade(token_colour("system-color-background"))
+    down.save(ART / "fade-neutral.png", optimize=True)
+    down.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(ART / "fade-neutral-up.png", optimize=True)
+    # Solid at the edge the row runs past, clear towards the row.
+    down.transpose(Image.Transpose.ROTATE_90).save(ART / "fade-neutral-right.png", optimize=True)
+    down.transpose(Image.Transpose.ROTATE_270).save(ART / "fade-neutral-left.png", optimize=True)
+    print("wrote the four fades in", ART)
 
 
 if __name__ == "__main__":

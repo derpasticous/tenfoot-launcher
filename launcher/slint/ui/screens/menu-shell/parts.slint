@@ -163,7 +163,8 @@ export component ChipFace inherits Rectangle {
         padding-left: MenuShellTokens.chip-pad;
         padding-right: MenuShellTokens.chip-pad;
         spacing: Tokens.space-s;
-        Rectangle {
+        // No picture (the weather before it is checked): no empty square either.
+        if root.icon.width > 0: Rectangle {
             width: MenuShellTokens.chip-icon;
             height: MenuShellTokens.chip-icon;
             y: (parent.height - self.height) / 2;

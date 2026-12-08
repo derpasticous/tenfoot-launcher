@@ -365,8 +365,6 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     keeps Next, Skip, Go back on the left (moving Next to the right would change the spatial walk).
   - **Needs device test:** the rail and panes from the sofa at 1× and 2×, the fade's look on the TV,
     Updates against a real release, the Themes preview pinned while scrolling.
-
-  - **Not done then (steps 2–4):** layouts, scroll cues, shell art; step 3 below.
   - **Needs device test:** the new sizes and the 6 px ring from the sofa; Meadow's light look on the TV.
 - **Visual redesign, step 3 (the five home shells, placeholders, shell art) done** (prompt §3.7–§3.9):
   - **Living Room:** Dusk recomposed (quiet dark corner behind the clock, warm lamp light from the top
@@ -414,6 +412,62 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - **Needs device test:** smoothness on the Wyse software renderer of Marquee's card glide and stage
     fade, Reactor's orb lift, Living Room's lift fade and dock slide, Meadow's flyout fade; the printed
     room and cone pictures at 1080p on the TV; Meadow's gloss chrome and Dusk's lamp from the sofa.
+- **Visual redesign, step 4 (empty states, polish, the review set) done** (prompt §3.8, §5.4, §6):
+  - **Step 3's leftovers:** "Add a row" has its own drawn glyph (two rows of tiles and a plus; "add-row"
+    symbol). Living Room's launcher tiles (Settings, Wallpaper, Themes, Add a row) have plain faces, so
+    the lifted focused tile is the brightest. Meadow's fly-outs scroll so the next app peeks out of a fade
+    at the bottom (and the one above out of a fade at the top), never over the focused app. A chip
+    without a picture ("No weather yet") no longer keeps an empty square (Meadow's notification area,
+    Living Room). Marquee keeps two whole lines of cards on the stage for a row longer than one line (the
+    art gives up height, down to 0.2 of the card's width), so its last line never sits alone; the stage
+    also leaves room for the focused card's growth, so the ring is never clipped (it was 3 px at 2×).
+  - **Step 2's leftovers:** the Buttons capture card counts down in a large numeral (a once-a-second
+    timer that runs only while a capture waits, stopped with it; `tests/buttons.rs`
+    `the_countdown_ticks_only_while_listening`). The Living Room's notice uses the core notice's
+    grammar (a warning hairline, body text), not a ring-thick warning edge that read as focus.
+  - **Empty and placeholder states (§3.8), checked on every screen:** Add an app's empty search says
+    "Nothing found. Try a shorter name, or add it as a website." with one button, "Add it as a website"
+    (the searched words become the tile's name); an empty list of apps on this PC offers "Add a program
+    or shortcut". A new view, `add-app` `nothing`, shows it (and is in the contract test). Themes shows a
+    shell with no miniature (a shell pack) as its wallpaper and its name, not as a Living Room. The
+    others were already in place (monograms, the add tile, no apps, weather before online, no adapter,
+    code slots, waiting lines).
+  - **Continuation cues everywhere:** the console and task frames and the setup body now also fade at
+    the top once scrolled; Marquee's and Reactor's menu columns fade where words run off the screen;
+    Living Room docks fade at an end that runs past the dock (not on the side where the focused tile
+    stands at the edge). The pictures are `fade-neutral(-up,-left,-right).png` from
+    `scripts/make_system_art.py`, tinted to each shell's colour (`colorize`).
+  - **Accessibility review findings fixed:** Marquee's unfocused cards dimmed their names with the art
+    (6.0–6.4:1): only the art steps back now. Reactor's unfocused blades did the same (6.5:1): the face
+    is fainter instead and the words keep full strength. The Marquee 2× ring clipping and the cut
+    heading on setup's text-size step at 2× (top fade) above.
+  - **Motion and Lite:** every `animate` in the Slint UI is x, y or opacity, with `motion-focus` (150 ms)
+    or `motion-screen` (200 ms), off with reduced motion; growth is `focus-scale` (capped at 1.06).
+    Nothing runs while idle (the orb only moves with focus; the countdown only during a capture). Lite
+    keeps movement and fades and drops the shadow pictures: the owner's plan amendment ("in Lite mode
+    only movement and fades are animated") wins over the prompt's "movement stops".
+  - **Contrast, recomputed:** `palette_table` (launcher-core) already covered every §3.4 pair. New:
+    `ring_shows_on_every_tile_colour` (tenfoot-ui) checks the ring against every app colour, monogram
+    plate and Big & Clear's accent fill in every skin and on the system screens with each skin's accent
+    (the ring or the gap under it must differ from the tile by 3:1; weakest 3.29:1); the tile colours
+    are read from `ui/tokens.slint`, and the monogram test now reads them there too.
+  - **Pictures:** `tests/shots.rs system_screens` and `tests/shell_shots.rs` write 0.75×, 1×, 1.25× and
+    2×, full and Lite (shells: menu, app, and the second row's last app).
+  - **Install budget:** Slint embeds the pictures as their files (`include_bytes`), so the program grows
+    by their size: all shipped pictures are 0.50 MB (0.24 MB in the UI, 0.27 MB of theme wallpapers);
+    step 4 adds four fades of 0.16 KB each. The program files were 28.6 MB at Wave 4, so they stay under
+    30 MB (the rollback copies are the owner decision above).
+  - **Changed expectations:** none of the tests; the add-app library's empty note is new text.
+  - **Left:** setup's welcome and look steps keep their step-2 layout (actions on the left, kept for the
+    spatial walk; "Not chosen" cards); Themes at 2× keeps two columns and the preview scales with text;
+    Icons → colour says "Chosen" in words and some "Easy to read" swatches are 6.2–6.9:1; Settings →
+    Updates and Voice have loose paragraphs; Buttons' values wrap early; Big & Clear's line at 2× cuts its
+    edge tiles with chevrons as the only cue; Marquee at 2× (one column) shows no peek of the next card;
+    a row named with an emoji only draws the colour-emoji glyph dark (1.35:1); the Living Room disc still
+    shows beside the lower dock. All are noted for a later pass.
+  - **Needs device test:** the fades' colours over the real wallpapers (they are tinted flat colours),
+    the countdown's tick on the Wyse, Marquee's two-line stage and Meadow's fly-out scrolling from the
+    sofa, and the whole review set on the TV at 1× and 2×.
 - **Needs device test:** all of it.
 
 ### Wave 4 back end: the installer and the signed updater (7 December 2026)

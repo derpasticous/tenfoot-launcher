@@ -8,8 +8,10 @@
 // Focus ids:
 //   every view: "add-back"
 //   library:    "add-open-installed", "add-open-website", "add-open-program",
-//               "add-row-<row id>", "add-search", "add-cat-<all|0..>", "add-entry-<i>"
-//   installed:  "add-installed-filter", "add-installed-<i>"
+//               "add-row-<row id>", "add-search", "add-cat-<all|0..>", "add-entry-<i>",
+//               "add-nothing-website" (nothing found: add it as a website)
+//   installed:  "add-installed-filter", "add-installed-<i>",
+//               "add-nothing-program" (nothing found: add a program)
 //   website:    "add-web-address", "add-web-name", "add-web-mode-<full|app>", "add-web-add"
 //   program:    "add-prog-path", "add-prog-args", "add-prog-name", "add-prog-add"
 
@@ -51,6 +53,9 @@ export global AddAppState {
     in property <bool> message-warning;
     // A line under a list ("Looking for apps…", "No app matches …").
     in property <string> list-note;
+    // Nothing found (redesign §3.8): the one way on under the note,
+    // "website" or "program" ("" when the list has something).
+    in property <string> escape;
     in property <[LibEntry]> installed;
     in property <string> filter;
     in property <string> web-address;
@@ -282,6 +287,14 @@ export component AddAppScreen inherits ConsoleFrame {
             waiting: AddAppState.list-note == "Looking…";
         }
 
+        if AddAppState.escape == "website": HorizontalLayout {
+            alignment: start;
+            PlainButton {
+                fid: "add-nothing-website";
+                text: "Add it as a website";
+            }
+        }
+
         for e[i] in AddAppState.entries: EntryRow {
             fid: "add-entry-" + i;
             entry: e;
@@ -309,6 +322,14 @@ export component AddAppScreen inherits ConsoleFrame {
         StatusLine {
             text: AddAppState.list-note;
             waiting: AddAppState.list-note == "Looking for the apps on this PC…";
+        }
+
+        if AddAppState.escape == "program": HorizontalLayout {
+            alignment: start;
+            PlainButton {
+                fid: "add-nothing-program";
+                text: "Add a program or shortcut";
+            }
         }
 
         for e[i] in AddAppState.installed: EntryRow {

@@ -1,8 +1,8 @@
-//! Pictures of the five home shells for the visual redesign (step 3): each
-//! shell on its menu (or first tile) and on an app, with the sample rows at
-//! 0.75×, 1× and 2× text in full mode and at 1× in Lite mode, then the
-//! worst-case rows (no apps at all, forty apps, long names) at 1× and 2×.
-//! Ignored by default; pictures go to shots/slint/redesign-3/, or to
+//! Pictures of the five home shells for the visual redesign (steps 3 and 4):
+//! each shell on its menu (or first tile) and on an app, with the sample rows
+//! at 0.75×, 1×, 1.25× and 2× text in full and Lite mode, then the worst-case
+//! rows (no apps at all, forty apps, long names) at 1× and 2×.
+//! Ignored by default; pictures go to shots/slint/redesign-4/, or to
 //! `TENFOOT_SHOTS_DIR`. Driven from inside the program: nothing is sent to
 //! the desktop.
 //!
@@ -23,7 +23,7 @@ const SHELLS: [&str; 5] = ["living-room", "marquee", "meadow", "reactor", "big-c
 fn out_dir() -> PathBuf {
     let dir = std::env::var_os("TENFOOT_SHOTS_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/slint/redesign-3"));
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/slint/redesign-4"));
     std::fs::create_dir_all(&dir).expect("the pictures folder");
     dir
 }
@@ -69,14 +69,27 @@ fn shell_pictures() {
     common::init();
     let out = out_dir();
     let app = common::app();
-    let sample: [(&str, f64, bool); 4] =
-        [("0.75x", 0.75, false), ("1x", 1.0, false), ("2x", 2.0, false), ("1x-lite", 1.0, true)];
+    let sample: [(&str, f64, bool); 8] = [
+        ("0.75x", 0.75, false),
+        ("1x", 1.0, false),
+        ("1.25x", 1.25, false),
+        ("2x", 2.0, false),
+        ("0.75x-lite", 0.75, true),
+        ("1x-lite", 1.0, true),
+        ("1.25x-lite", 1.25, true),
+        ("2x-lite", 2.0, true),
+    ];
     for shell in SHELLS.into_iter().filter(|s| wanted(s)) {
         for (scale, text, lite) in sample {
             common::show(&app, shell, "", common::display(lite, text));
             save(&app, &out, &format!("{shell}-sample-{scale}-menu"));
             to_an_app(&app, shell);
             save(&app, &out, &format!("{shell}-sample-{scale}-app"));
+            // The last app of the second row: a long fly-out's scroll cues,
+            // the stage's last line, a dock slid to its end.
+            if common::focus(&app, "tile-1-3") {
+                save(&app, &out, &format!("{shell}-sample-{scale}-last"));
+            }
         }
     }
     // The worst cases (tests/random): no apps, forty apps, long names.

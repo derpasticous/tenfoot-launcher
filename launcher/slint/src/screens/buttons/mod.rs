@@ -51,6 +51,8 @@ pub const RELEASE_WAIT: Duration = Duration::from_millis(2_500);
 /// The `setupReply` id a capture timer wakes the screen with (never a real
 /// request: those count up from 1; the setup wizard uses `u64::MAX`).
 const WAKE: u64 = u64::MAX - 1;
+/// The `setupReply` id of the countdown's once-a-second tick.
+const TICK: u64 = u64::MAX - 2;
 /// Back handlers.
 const CAPTURE: &str = "capture";
 const CONFIRM: &str = "confirm";
@@ -93,6 +95,11 @@ struct Buttons {
     /// Bumped by every timer start; a timer that finds another round is stale.
     round: u64,
     fired: Rc<Cell<u64>>,
+    /// The capture card's countdown: seconds left, and the timer that ticks
+    /// it once a second. It runs only while a capture waits for a press
+    /// (nothing ticks on an idle screen: a text update, like the clock).
+    left: u64,
+    ticker: slint::Timer,
 }
 
 fn state<'a>(ctx: &'a Ctx) -> ButtonsState<'a> {
@@ -151,6 +158,7 @@ impl Buttons {
         let (message, warning) = self.message.clone().unwrap_or_default();
         s.set_message(message.into());
         s.set_message_warning(warning);
+        s.set_countdown("".into());
         if let Some(c) = &self.capture {
             let (title, text) = match (c.target, &c.pressed) {
                 (Target::Voice, None) => (
@@ -171,6 +179,8 @@ impl Buttons {
             s.set_capture_title(title.into());
             s.set_capture_text(text.into());
             s.set_capture_hint(c.hint.as_str().into());
+            let counting = c.pressed.is_none() && self.left > 0;
+            s.set_countdown(if counting { self.left.to_string().into() } else { "".into() });
         }
         if let Some(c) = &self.confirm {
             let (text, yes, no) = match c {
@@ -266,6 +276,26 @@ impl Buttons {
         });
     }
 
+    /// Starts the countdown from the full wait.
+    fn count_down(&mut self) {
+        self.left = LISTEN.as_secs();
+        self.ticker.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+            crate::app::deliver(DaemonMessage::SetupReply { id: TICK, ok: true, result: None, message: None });
+        });
+    }
+
+    fn tick(&mut self, ctx: &mut Ctx) {
+        if self.capture.as_ref().is_none_or(|c| c.pressed.is_some()) {
+            self.ticker.stop();
+            return;
+        }
+        self.left = self.left.saturating_sub(1);
+        if self.left == 0 {
+            self.ticker.stop();
+        }
+        self.refresh(ctx);
+    }
+
     fn start_capture(&mut self, ctx: &mut Ctx, target: Target) {
         self.message = None;
         self.confirm = None;
@@ -274,12 +304,15 @@ impl Buttons {
         ctx.capture_input(true);
         ctx.push_back(CAPTURE);
         self.arm(LISTEN);
+        self.count_down();
         self.refresh(ctx);
         ctx.focus_item("buttons-cancel");
     }
 
     /// The daemon leaves test mode and the keys act again.
     fn stop_capture(&mut self, ctx: &mut Ctx) {
+        self.ticker.stop();
+        self.left = 0;
         if self.capture.take().is_some() {
             ctx.setup(SetupRequest::InputTest { on: false });
             ctx.capture_input(false);
@@ -341,6 +374,7 @@ impl Buttons {
                     c.pressed = Some((device, press.button.clone()));
                     c.hint.clear();
                 }
+                self.ticker.stop();
                 self.arm(RELEASE_WAIT);
                 self.refresh(ctx);
             }
@@ -357,6 +391,7 @@ impl Buttons {
             c.hint = format!("{why} Press another button.");
         }
         self.arm(LISTEN);
+        self.count_down();
         self.refresh(ctx);
     }
 
@@ -440,6 +475,7 @@ fn mode_value(mode: VoiceMode) -> &'static str {
 
 impl Screen for Buttons {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        self.ticker.stop();
         *self = Buttons { fired: self.fired.clone(), round: self.round + 1, ..Buttons::default() };
         self.device = KEYBOARD.into();
         if ctx.shared.offline {
@@ -552,6 +588,7 @@ impl Screen for Buttons {
                 self.refresh(ctx);
             }
             DaemonMessage::SetupReply { id: WAKE, .. } => self.timer(ctx),
+            DaemonMessage::SetupReply { id: TICK, .. } => self.tick(ctx),
             DaemonMessage::SetupReply { id, ok: true, result: Some(result), .. }
                 if Some(*id) == self.devices_request =>
             {

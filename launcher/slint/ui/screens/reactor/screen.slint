@@ -27,6 +27,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
+import { ScrollFade, ScrollFadeUp } from "../../core/controls.slint";
 import { HomeData, TileData } from "../../core/data.slint";
 import { MenuShellState, AppPlate, ChipFace, LineText, ShellWidget, WidgetInk, Placeholder } from "../menu-shell/parts.slint";
 import { ReactorTokens } from "tokens.slint";
@@ -92,10 +93,11 @@ component Blade inherits Focusable {
     property <color> ink: on || lit ? Tokens.color-text : Tokens.color-text-muted;
     radius: Tokens.radius-card;
     Rectangle {
-        // Unfocused blades step back (visual redesign §3.3).
-        opacity: root.on ? 1 : Tokens.unfocused-opacity;
+        // Unfocused blades step back (visual redesign §3.3): a fainter face
+        // and muted words. Not the whole blade's opacity: that would take the
+        // words under 7:1.
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface.with-alpha(ReactorTokens.blade-alpha);
+        background: Tokens.color-surface.with-alpha(ReactorTokens.blade-alpha * (root.on ? 1 : Tokens.unfocused-opacity));
         HorizontalLayout {
             min-height: ReactorTokens.blade-min-height;
             padding-left: ReactorTokens.blade-pad;
@@ -344,7 +346,8 @@ export component ReactorScreen inherits Rectangle {
     }
 
     // The blades come first in the tree, so Home lands on the first row.
-    Rectangle {
+    blades-clip := Rectangle {
+        property <length> blades-y: root.line-y - self.y - root.active-mid;
         x: 0;
         y: root.chips-bottom + Tokens.space-m;
         width: root.panel-x - ReactorTokens.panel-gap / 2;
@@ -352,7 +355,7 @@ export component ReactorScreen inherits Rectangle {
         clip: true;
         Glide {
             to-x: root.blades-x;
-            to-y: root.line-y - parent.y - root.active-mid;
+            to-y: blades-clip.blades-y;
             duration: Tokens.motion-screen;
             width: ReactorTokens.blade-width;
             height: column.preferred-height;
@@ -406,6 +409,22 @@ export component ReactorScreen inherits Rectangle {
                     }
                 }
             }
+        }
+
+        // More blades above or below the screen: the continuation cues.
+        if blades-clip.blades-y < -Tokens.clip-tolerance: ScrollFadeUp {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: Tokens.fade-height;
+            colorize: Tokens.color-background;
+        }
+        if blades-clip.blades-y + column.preferred-height > blades-clip.height + Tokens.clip-tolerance: ScrollFade {
+            x: 0;
+            y: parent.height - self.height;
+            width: parent.width;
+            height: Tokens.fade-height;
+            colorize: Tokens.color-background;
         }
     }
 

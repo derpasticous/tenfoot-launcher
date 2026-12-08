@@ -31,6 +31,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
+import { ScrollFade, ScrollFadeUp } from "../../core/controls.slint";
 import { HomeData, RowData, TileData } from "../../core/data.slint";
 import { MenuShellState, AppPlate, ChipFace, StillOpen, ShellWidget, WidgetInk, Placeholder } from "../menu-shell/parts.slint";
 import { MeadowTokens } from "tokens.slint";
@@ -374,7 +375,16 @@ export component MeadowScreen inherits Rectangle {
         property <length> top: max(MeadowTokens.panel-top-min, min(aligned, max(root.bar-y - full-h, aligned - root.entry-h / 2)));
         property <length> box-h: min(full-h, root.bar-y - top);
         property <length> body-h: box-h - title-h - 2 * Tokens.hairline;
-        property <length> scroll: MenuShellState.active-col < 0 ? 0 : max(0, min(item-y, item-y + item-h + MeadowTokens.flyout-pad - body-h));
+        // The list scrolls so the focused app shows with the next one peeking
+        // out of the fade under it, and never past its end.
+        property <length> content-h: items.preferred-height + 2 * MeadowTokens.flyout-pad;
+        property <length> most: max(0, content-h - body-h);
+        property <length> scroll: MenuShellState.active-col < 0 ? 0 : min(most, max(0, min(item-y, item-y + item-h + MeadowTokens.flyout-pad + MeadowTokens.flyout-peek - body-h)));
+        // More above or below: the continuation cues (never over the focused app).
+        property <length> item-top: MeadowTokens.flyout-pad + item-y - scroll;
+        property <bool> list-focused: MenuShellState.active-col >= 0;
+        property <bool> more-below: content-h - scroll > body-h + Tokens.clip-tolerance && (!list-focused || item-top + item-h <= body-h - Tokens.fade-height);
+        property <bool> more-above: scroll > Tokens.clip-tolerance && item-top >= Tokens.fade-height;
         visible: self.shown;
         to-opacity: self.shown ? 1 : 0;
         duration: Tokens.motion-focus;
@@ -455,6 +465,21 @@ export component MeadowScreen inherits Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    if fly.more-above: ScrollFadeUp {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        height: Tokens.fade-height;
+                        colorize: Tokens.color-surface;
+                    }
+                    if fly.more-below: ScrollFade {
+                        x: 0;
+                        y: parent.height - self.height;
+                        width: parent.width;
+                        height: Tokens.fade-height;
+                        colorize: Tokens.color-surface;
                     }
                 }
             }

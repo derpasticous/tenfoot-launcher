@@ -28,6 +28,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label, TopEdge } from "../../core/widgets.slint";
+import { ScrollFade, ScrollFadeUp } from "../../core/controls.slint";
 import { HomeData, TileData } from "../../core/data.slint";
 import { MenuShellState, ChipFace, StillOpen, ShellWidget, WidgetInk, Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/parts.slint";
 import { MarqueeTokens } from "tokens.slint";
@@ -114,12 +115,13 @@ component StageCard inherits Focusable {
         }
 
         Rectangle {
-            // Unfocused cards step back (visual redesign §3.3).
-            opacity: root.on ? 1 : Tokens.unfocused-opacity;
             border-radius: Tokens.radius-card;
             background: root.add ? Tokens.color-surface : Tokens.color-surface-strong;
             clip: true;
             Rectangle {
+                // Unfocused cards' art steps back (visual redesign §3.3); the
+                // name keeps full strength so it stays at 7:1.
+                opacity: root.on ? 1 : Tokens.unfocused-opacity;
                 x: 0;
                 y: 0;
                 height: root.art-h;
@@ -302,7 +304,8 @@ export component MarqueeScreen inherits Rectangle {
     }
 
     // The menu. It comes first in the tree, so Home lands on the first row.
-    Rectangle {
+    menu-clip := Rectangle {
+        property <length> words-y: root.line-y - self.y - root.word-mid;
         x: 0;
         y: root.top-h;
         width: root.stage-x - MarqueeTokens.stage-gap / 2;
@@ -310,7 +313,7 @@ export component MarqueeScreen inherits Rectangle {
         clip: true;
         Glide {
             to-x: MarqueeTokens.menu-left;
-            to-y: root.line-y - parent.y - root.word-mid;
+            to-y: menu-clip.words-y;
             duration: Tokens.motion-screen;
             width: MarqueeTokens.menu-width;
             height: words.preferred-height;
@@ -364,22 +367,47 @@ export component MarqueeScreen inherits Rectangle {
                 }
             }
         }
+
+        // More words above or below the screen: the continuation cues.
+        if menu-clip.words-y < -Tokens.clip-tolerance: ScrollFadeUp {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: Tokens.fade-height;
+            colorize: Tokens.color-background;
+        }
+        if menu-clip.words-y + words.preferred-height > menu-clip.height + Tokens.clip-tolerance: ScrollFade {
+            x: 0;
+            y: parent.height - self.height;
+            width: parent.width;
+            height: Tokens.fade-height;
+            colorize: Tokens.color-background;
+        }
     }
 
     // The stage: the row's apps as cards, sliding in as the row comes onto the band.
     stage := Rectangle {
         property <int> columns: MenuShellState.empty || Tokens.text-scale >= 1.75 ? 1 : Tokens.large-text ? 2 : 3;
         property <length> room: MarqueeTokens.ring-room;
-        property <length> grid-w: self.width - 2 * room;
+        // Room for the focused card to grow inside the stage (the ring must
+        // never be clipped by the stage's edge, even with one wide column).
+        property <length> grid-w: (self.width - 2 * room) / Tokens.focus-scale;
         property <length> card-w: MenuShellState.empty ? min(MarqueeTokens.empty-card-width, grid-w) : (grid-w - (columns - 1) * MarqueeTokens.card-gap) / columns;
         property <length> caption-h: 2 * MarqueeTokens.card-pad + 2 * Tokens.font-size-label * Tokens.line-height;
         // The art gives up height first, so one whole card (ring included) always fits the stage.
-        property <length> art-h: max(0, min(card-w * MarqueeTokens.art-ratio, MarqueeTokens.art-max-height * Tokens.text-scale, self.height - 2 * room - caption-h));
+        property <length> view-h: self.height - 2 * room;
+        property <length> art-one: max(0, min(card-w * MarqueeTokens.art-ratio, MarqueeTokens.art-max-height * Tokens.text-scale, view-h - caption-h));
+        // A row with more than one line of cards keeps two whole lines on the
+        // stage where the art can stay a picture: scrolling to its last line
+        // then keeps the line before it on show (never a lone card).
+        property <bool> lines: MenuShellState.active-row >= 0 && MenuShellState.active-row < MenuShellState.rows.length && MenuShellState.rows[MenuShellState.active-row].tiles.length > columns;
+        property <length> art-two: (view-h - MarqueeTokens.card-gap) / 2 - caption-h - Tokens.clip-tolerance;
+        property <length> art-h: lines && columns > 1 && art-two >= card-w * MarqueeTokens.art-min-ratio ? min(art-one, art-two) : art-one;
         property <length> card-h: art-h + caption-h;
         property <length> pitch-x: card-w + MarqueeTokens.card-gap;
         property <length> pitch-y: card-h + MarqueeTokens.card-gap;
         property <int> fit: max(1, floor((self.height - 2 * room + MarqueeTokens.card-gap) / pitch-y));
-        property <length> grid-x: MenuShellState.empty ? (self.width - card-w) / 2 : room;
+        property <length> grid-x: MenuShellState.empty ? (self.width - card-w) / 2 : (self.width - grid-w) / 2;
         x: root.stage-x - room;
         y: root.top-h;
         width: root.stage-w + 2 * room;

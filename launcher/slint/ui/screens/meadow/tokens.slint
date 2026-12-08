@@ -72,6 +72,9 @@ export global MeadowTokens {
     out property <length> flyout-width: 30 * Tokens.rem * grow;
     out property <length> flyout-overlap: 0.4 * Tokens.rem;
     out property <length> flyout-pad: 0.7 * Tokens.rem;
+    // A long fly-out scrolls so the app after the focused one peeks out of
+    // the fade at the window's bottom (the continuation cue, redesign §3.5).
+    out property <length> flyout-peek: Tokens.fade-height + Tokens.space-s;
 
     out property <color> warning-on-blue: #ffd0c8;
     out property <color> running: #1f7a12;

@@ -15,6 +15,8 @@ import { ThemesTokens } from "tokens.slint";
 export struct PreviewLook {
     // A shell id: "living-room", "big-clear", "reactor", "meadow" or "marquee".
     shell: string,
+    // The skin's name (a shell with no miniature shows it on its wallpaper).
+    name: string,
     background: color,
     surface: color,
     surface-strong: color,
@@ -851,6 +853,45 @@ component MiniMarquee inherits Rectangle {
     }
 }
 
+// A shell with no miniature of its own (a shell pack): its wallpaper (or its
+// background) and its name, never a stand-in that looks like another shell
+// (redesign §3.8).
+component MiniFallback inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    background: look.background;
+    clip: true;
+    if look.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: look.live-wallpaper ? Tokens.wallpaper : look.wallpaper;
+        image-fit: cover;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(parent.width - 8 * r, name.preferred-width + 6 * r);
+        height: name.preferred-height + 3 * r;
+        border-radius: look.radius-card * r;
+        background: look.surface-strong;
+        name := Text {
+            width: parent.width - 6 * r;
+            text: root.look.name;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            font-family: root.look.font-display;
+            font-size: 4 * r * root.ts;
+            font-weight: Tokens.font-weight-strong;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+}
+
 // A small copy of a home screen, `r` = its rem.
 export component MiniHome inherits Rectangle {
     in property <PreviewLook> look;
@@ -892,14 +933,20 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    // Living Room, and any shell without a miniature of its own.
-    if look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee": MiniLivingRoom {
+    if look.shell == "living-room": MiniLivingRoom {
         width: parent.width;
         height: parent.height;
         look: root.look;
         r: root.r;
         user-scale: root.user-scale;
         rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "big-clear" && look.shell != "reactor" && look.shell != "meadow" && look.shell != "marquee": MiniFallback {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
     }
 }
 

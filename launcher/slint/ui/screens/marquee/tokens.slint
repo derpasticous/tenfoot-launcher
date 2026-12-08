@@ -45,6 +45,10 @@ export global MarqueeTokens {
     out property <length> card-pad: 0.9 * Tokens.rem;
     out property <length> art-max-height: 13 * Tokens.rem;
     out property <float> art-ratio: 0.5625;
+    // A row with more than one line of cards keeps two whole lines on the
+    // stage (the art gives up height for it, down to this share of the card's
+    // width), so the last line never sits alone on an empty stage.
+    out property <float> art-min-ratio: 0.2;
     out property <length> icon-size: 6 * Tokens.rem;
     out property <float> letters-share: 0.36;
     // Room around the cards for the ring, the growth and the shadow.

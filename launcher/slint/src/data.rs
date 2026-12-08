@@ -116,7 +116,7 @@ pub fn sample_rows() -> Vec<Row> {
             title: "Make it yours".into(),
             tiles: vec![
                 sample_action("add-app", "Add an app", "add", "addApp"),
-                sample_action("add-row", "Add a row", "add", "addRow"),
+                sample_action("add-row", "Add a row", "add-row", "addRow"),
                 sample_action("wallpaper", "Wallpaper", "picture", "wallpaper"),
                 sample_action("themes", "Themes", "themes", "themes"),
             ],

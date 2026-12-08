@@ -43,6 +43,8 @@ export global ButtonsState {
     in property <string> capture-title;
     in property <string> capture-text;
     in property <string> capture-hint;
+    // Seconds left before a capture gives up ("" when no countdown runs).
+    in property <string> countdown;
     // A question before a change.
     in property <string> confirm-text;
     in property <string> yes-text;
@@ -60,10 +62,32 @@ export component ButtonsScreen inherits Rectangle {
             VerticalLayout {
                 alignment: start;
                 horizontal-stretch: 0;
+                spacing: Tokens.space-m;
                 Glyph {
                     kind: "buttons";
                     size: ButtonsTokens.capture-glyph;
                     ink: Tokens.color-text-muted;
+                }
+
+                // The countdown: a numeral that ticks once a second while the
+                // card waits (a text update, nothing animates). The sentence
+                // beside it says the same for screen readers.
+                if ButtonsState.countdown != "": Text {
+                    text: ButtonsState.countdown;
+                    horizontal-alignment: center;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-display;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                    accessible-role: none;
+                }
+                if ButtonsState.countdown != "": Text {
+                    text: "seconds";
+                    horizontal-alignment: center;
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.font-size-micro;
+                    color: Tokens.color-text-muted;
+                    accessible-role: none;
                 }
             }
 
