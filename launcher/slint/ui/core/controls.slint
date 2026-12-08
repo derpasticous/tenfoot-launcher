@@ -65,6 +65,9 @@ export global ControlTokens {
     // under their labels too.
     out property <float> stack-above-scale: 1.5;
     out property <bool> stacked: Tokens.text-scale > stack-above-scale;
+    // An option's label (a row title someone typed can be long) wraps to at
+    // most this many lines, then ends in an ellipsis; the option says it all.
+    out property <int> option-max-lines: 3;
     out property <length> pad-x: Tokens.space-l * compact;
     out property <length> pad-y: Tokens.space-m * compact;
     out property <length> option-pad-y: Tokens.space-s * compact;
@@ -584,9 +587,13 @@ export component ChoiceOption inherits Focusable {
                 alignment: center;
                 CheckMark { }
             }
+            // Side by side only when every option fits on one line (the
+            // ChoiceRow decides); one under the other, a long name (a row
+            // title someone typed) wraps, and the option says it in full.
             Label {
                 text: root.text;
-                wrap: no-wrap;
+                max-lines: ControlTokens.option-max-lines;
+                full-text-elsewhere: true;
                 font-size: Tokens.font-size-label;
                 font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
                 color: root.chosen ? Tokens.color-on-selected : root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
@@ -604,10 +611,29 @@ export component ChoiceOption inherits Focusable {
     }
 }
 
+// A ChoiceOption's natural size on one line, for ChoiceRow's probes.
+component ChoiceProbe inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> chosen;
+    padding-left: ControlTokens.pad-x;
+    padding-right: ControlTokens.pad-x;
+    spacing: ControlTokens.gap-s;
+    if root.chosen: CheckMark { }
+    Text {
+        text: root.text;
+        font-size: Tokens.font-size-label;
+        font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+        accessible-role: none;
+    }
+}
+
 // A label over a few options (pick one), on a row's surface. `stack`: one
 // under the other (long option names, or large text in a narrow column).
-// `columns` > 0: in a grid of that many equal columns (more options than fit
-// on one line). `bare`: no row surface (the options sit on the page).
+// `columns` > 0: in a grid of at most that many columns (more options than
+// fit on one line). `bare`: no row surface (the options sit on the page).
+// Options are never squeezed: when they do not fit side by side (or in
+// `columns` columns) at their natural width, they wrap into as many columns
+// as the widest option allows, down to one under the other.
 export component ChoiceRow inherits Rectangle {
     in property <string> text;
     in property <string> hint;
@@ -617,12 +643,25 @@ export component ChoiceRow inherits Rectangle {
     in property <bool> stack;
     in property <int> columns: 0;
     in property <bool> bare;
-    property <bool> stacked: root.stack || ControlTokens.stacked;
+    property <length> pad-x: root.bare ? 0 : ControlTokens.pad-x;
+    // The room for the options; all of them on one line, and the widest one,
+    // at their natural width (the probes below).
+    property <length> room: root.width - 2 * root.pad-x;
+    property <bool> one-line-fits: in-line-probe.preferred-width <= root.room + Tokens.clip-tolerance;
+    property <int> fitting: max(1, floor((root.room + ControlTokens.gap-m) / (widest-probe.preferred-width + ControlTokens.gap-m)));
+    property <int> grid-columns: root.columns > 0 ? min(root.columns, root.fitting) : root.fitting;
+    property <bool> stacked: root.stack || ControlTokens.stacked || root.grid-columns <= 1;
+    property <bool> in-line: !root.stacked && root.columns <= 0 && root.one-line-fits;
     border-radius: Tokens.radius-card;
     background: root.bare ? transparent : Tokens.color-surface;
+    // The row's width never depends on how its options are arranged (that
+    // depends on the width): it asks for its options on one line and can be
+    // narrower (they wrap).
+    min-width: 2 * root.pad-x;
+    preferred-width: in-line-probe.preferred-width + 2 * root.pad-x;
     VerticalLayout {
-        padding-left: root.bare ? 0 : ControlTokens.pad-x;
-        padding-right: self.padding-left;
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
         padding-top: root.bare ? 0 : ControlTokens.row-pad-y;
         padding-bottom: self.padding-top;
         spacing: ControlTokens.gap-s;
@@ -638,18 +677,18 @@ export component ChoiceRow inherits Rectangle {
             font-size: Tokens.font-size-body;
             color: Tokens.color-text-muted;
         }
-        if !root.stacked && root.columns > 0: GridLayout {
+        if !root.stacked && !root.in-line: GridLayout {
             spacing: ControlTokens.gap-m;
             for c[i] in root.choices: ChoiceOption {
-                row: floor(i / root.columns);
-                col: mod(i, root.columns);
+                row: floor(i / root.grid-columns);
+                col: mod(i, root.grid-columns);
                 fid: root.fid-prefix + "-" + c.value;
                 text: c.label;
                 chosen: c.value == root.value;
                 disabled: c.disabled;
             }
         }
-        if !root.stacked && root.columns <= 0: HorizontalLayout {
+        if root.in-line: HorizontalLayout {
             spacing: ControlTokens.gap-m;
             alignment: start;
             for c in root.choices: ChoiceOption {
@@ -669,6 +708,31 @@ export component ChoiceRow inherits Rectangle {
                     chosen: c.value == root.value;
                     disabled: c.disabled;
                 }
+            }
+        }
+    }
+
+    // The options at their natural width (padding, check mark, one line of
+    // label), never drawn and outside the row's layout (placed at 0, 0):
+    // all of them side by side, and the widest one (one under the other).
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 0;
+        height: 0;
+        visible: false;
+        in-line-probe := HorizontalLayout {
+            spacing: ControlTokens.gap-m;
+            for c in root.choices: ChoiceProbe {
+                text: c.label;
+                chosen: c.value == root.value;
+            }
+        }
+
+        widest-probe := VerticalLayout {
+            for c in root.choices: ChoiceProbe {
+                text: c.label;
+                chosen: c.value == root.value;
             }
         }
     }

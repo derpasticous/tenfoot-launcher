@@ -154,6 +154,10 @@ export global Tokens {
     out property <length> hairline: max(1px, 0.05 * rem);
     // Rounding room for the clipped-text check (core/widgets.slint).
     out property <length> clip-tolerance: 1px;
+    // A name Label may break a word in the middle only in a line at least
+    // this many times its font size wide (about eight Latin letters): only a
+    // word too long for any tile breaks, never one squeezed by a neighbour.
+    out property <float> word-break-min-ems: 5;
     // The unit the focus walk reads positions in (logical pixels, as Rust sees them).
     out property <length> walk-unit: 1px;
 

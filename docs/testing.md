@@ -28,7 +28,7 @@ Times are this laptop's, debug build, one suite at a time.
 | Shell packs: pictures, timings | `launcher/slint/tests/pack_shots.rs`, `pack_bench.rs` | pictures of the packs next to the built-in shell; compile, first-frame and focus-move timings into `spikes/0.14-shell-packs/results/bench.txt` | `cargo test -p tenfoot-ui --features shell-packs --test pack_shots -- --ignored` (and `--release --test pack_bench -- --ignored --nocapture`) | ignored |
 | Screenshots | `launcher/slint/tests/shots.rs` | every view × full/Lite × 1×/1.5× into `shots/slint/` | `cargo test -p tenfoot-ui --test shots -- --ignored` | ignored |
 | End to end | `scripts/e2e-local.ps1` | the real release `launcherd`, `launcherctl` and `tenfoot.exe` on this PC in laptop-test mode: home, launch → app, Home → home with the app closed, tenfoot.exe killed → restarted, the app killed → home | `powershell -File scripts\e2e-local.ps1` | 5 min with the build, 10 s without (`-NoBuild`) |
-| Worst-case data | `launcher/slint/tests/worst_case.rs` | every view and home shell with every awkward name at once (40 characters, Arabic, Japanese, Chinese, Thai, Hindi, Vietnamese with combining marks, joined emoji), no apps and 200 apps: the contract's focus, reach, Home and clipped-text checks at 1× and 2×, full and Lite; no network; no daemon (every view keeps its focus, OK is not left on "Opening …"); the daemon crashing mid-launch. Results to a file | `cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture` | ignored |
+| Worst-case data | `launcher/slint/tests/worst_case.rs` | every view and home shell with every awkward name at once (40 characters, Arabic, Japanese, Chinese, Thai, Hindi, Vietnamese with combining marks, joined emoji), no apps and 200 apps: the contract's focus, reach, Home and clipped-text checks at 1× and 2×, full and Lite; no network; no daemon (every view keeps its focus, OK is not left on "Opening …"); the daemon crashing mid-launch. Results to a file. Its fast part, `awkward_names_fit` (the clipped-text check with every awkward name on every view, 1× and 2×, full and Lite), runs in the normal run | `cargo test -p tenfoot-ui --test worst_case -- --ignored --nocapture` | ignored (`awkward_names_fit`: ~40 s) |
 | Real window | `scripts/real-window.ps1` | the real release `launcherd` (laptop-test mode) and `tenfoot.exe` start a test app (`launcher/slint/examples/test_app.rs`) from a tile with `launcherctl inject`; Home through the daemon; read-only Win32 and UI Automation queries check that Tenfoot is in front with the focus on home's first item (an app that ends by itself: on its own tile). The window reports its state through `TENFOOT_TEST_STATE`. Results to a file | `powershell -File scripts
 eal-window.ps1 [-NoBuild]` | ~1 min without the build |
 | Accessibility tree | `scripts/a11y-tree.ps1` | read-only UI Automation over every view (`tenfoot --sample --tour`): every focusable item has a name, the focused item is reported (when Tenfoot is in front). A first pass before Narrator and NVDA. Results to a file | `powershell -File scripts11y-tree.ps1 [-NoBuild]` | ~4 min without the build |
@@ -100,7 +100,54 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
   read item positions mid-slide, and a header on its way out still took the focus. Screens now move
   containers with the core's `Glide` and fade them with `Fade` (`ui/core/focus.slint`); the walk
   measures items where those are heading. The stress test has no known differences left.
-- **Worst-case names are cut off on most screens** (`tests/worst_case.rs`, 8 December 2026; a
+- **Gone (fixed 8 December 2026): worst-case names cut off.** `worst_case` passes: 0 problems
+  (debug build on this laptop, 29 minutes: every awkward name 224 s, no apps 108 s, 200 apps
+  1 368 s, no network, no daemon and the crash mid-launch under 30 s each). What changed:
+  - *The decision (names people type).* A Label that shows a name (an app's name on a tile, a row
+    title, a ChoiceRow option) sets `full-text-elsewhere` and a `max-lines` (tiles 2, options 3):
+    it wraps to its lines and ends in an ellipsis, and a word wider than a whole line (the
+    34-letter one) breaks anywhere instead of being cut mid-glyph (Slint's word wrap falls back to
+    breaking inside a word). The full text stays reachable: the tile or option is a focusable
+    item that says the whole name to screen readers, and on Big & Clear the readout under the row
+    shows the focused name in full. Which Labels do this: the tile names on all five home shells,
+    Meadow's group titles (entry and fly-out caption), the Icons tile grid, and ChoiceOption.
+  - *The clipped-text check (`ui/core/widgets.slint`, `tests/common/checks.rs`) changed, stricter
+    in intent, no blanket exemption.* Every other Label keeps the old rule exactly. A
+    `full-text-elsewhere` Label with `max-lines` is accepted as shortened on purpose only if
+    (1) what it draws (its lines, ellipsis included) fits its height, else `clipped` as before;
+    (2) a word breaks in the middle only in a line at least `Tokens.word-break-min-ems` (5) times
+    its font size wide, about eight Latin letters, so a short name such as "Disney+" squeezed by a
+    neighbour is still `clipped`; and (3) new: every text it shortened is said in full by a
+    focusable item on the screen (an element with a focus id whose accessible label contains the
+    whole text, read from Slint's item tree as the walk reads it; hidden rows' tiles count, since
+    their Labels are measured too). The old rule failed these names outright; the new one also
+    fails a name that is shortened where nothing says it (checked: a Reactor tile saying only
+    "App" fails every shortened name on Reactor).
+  - *ChoiceRow* (`ui/core/controls.slint`) no longer squeezes: two hidden probes measure the
+    options side by side and the widest one at their natural width; when they do not fit on one
+    line (or in `columns` columns), the options wrap into as many columns of the widest option
+    as fit, down to one under the other, where a long option wraps (3 lines). The row asks for
+    its options on one line and may be narrower, so its width never depends on its arrangement.
+    Add app's "Put new apps in" now shows "Ab" and "Watch" whole beside the long titles.
+  - *Icons* tile grid: equal columns (the first row is full; a short last row keeps the columns
+    with empty slots), so a long name wraps to two lines instead of squeezing "Disney+" and
+    "Stremio".
+  - *Big & Clear* tile names: at most two lines (they had none).
+  - `worst_case.rs` `awkward_names_fit` (about 40 s, not ignored) runs the clipped-text check with
+    every awkward name on every view at 1× and 2×, full and Lite; the full suite stays ignored.
+  **Needs device test:** two-line names with an ellipsis and a broken long word, read from the
+  sofa at 1× and 2× (`shots/worst-case/`).
+  Left: with no categories from the daemon, Add app's category grid holds only "All", which its
+  one grid column stretches to the full width (as before this change).
+- **Some Chinese characters draw as nothing** (seen 8 December 2026 in the worst-case pictures,
+  `shots/worst-case/living-room-awkward-2x-long-word.png`). Steps: an app named
+  "爱奇艺国际版高清电视剧电影综艺动漫纪录片少儿频道全集合", any home shell. Expected: every character drawn
+  (or a fallback glyph). Actual: about half the characters (爱, 艺, 际, 电视剧 …) leave gaps and the
+  monogram is empty; the layout counts them, so no check fails. Likely glyphs missing from the fonts
+  the renderer has (the bundled fonts in the test backend). Not fixed; needs a look at font fallback
+  and a device test on Tiny10, which may have fewer fonts still.
+  The original finding, for the record:
+  **Worst-case names are cut off on most screens** (`tests/worst_case.rs`, 8 December 2026; a
   design decision for the visual system, which Impeccable owns). The suite puts every awkward name
   on the screens at once and runs the contract's clipped-text check (full and Lite, 1× and 2×).
   No apps: every screen passes. With the awkward names, 30 checks (a screen in one mode at one
@@ -121,8 +168,7 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
     titles (Japanese, Thai, the 55-character English one) squeeze their neighbours until even
     "Ab" and "Watch" are cut off (1×). The fix belongs in the shared `ChoiceRow`/`ChoiceOption`
     (`ui/core/controls.slint`): stack the choices, or let them wrap, when the labels are long.
-  The full list, per screen, is the suite's results file. Until these are settled, `worst_case`
-  fails with exactly these findings; the contract test (sample names) passes.
+  The full list, per screen, was the suite's results file.
 - **Frame time on the software renderer.** The stress test prints the time to render one
   1920×1080 frame during a burst (debug build on this laptop: about 300 ms; a release build is much
   faster). It is a number for the Wyse comparison, not a pass/fail here.

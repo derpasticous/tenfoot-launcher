@@ -611,9 +611,14 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
   no network, no daemon, the daemon crashing mid-launch. **Bug fixed:** OK on an app with the daemon
   gone left "Opening …" up for ever and blocked every button but Home; now a notice says why and the
   focus stays (regression test `races.rs` `ok_with_no_daemon_says_so`; the existing pipe-drop race
-  now presses OK before the window hears of the drop, the race it is named for). **Open, a design
-  decision:** long and unbreakable names are cut off on most home shells (and short ones squeezed
-  in Add app's row choices and on Icons at 2×); listed in `docs/testing.md`, Known findings. No apps,
+  now presses OK before the window hears of the drop, the race it is named for). **Names fixed
+  (8 December):** tile names, Meadow's group titles and ChoiceRow options wrap to their lines and
+  end in an ellipsis, and a word too long for any line breaks anywhere, only where a focusable item
+  says the whole text (the clipped-text check now verifies that; details and the exact rule change
+  in `docs/testing.md`, Known findings). ChoiceRow wraps its options into fewer columns instead of
+  squeezing them; the Icons tile grid has equal columns. `worst_case` passes; its clipped-text part
+  with every awkward name (`awkward_names_fit`, ~40 s) is in the normal run. **Needs device test:**
+  the shortened names from the sofa (`shots/worst-case/`). No apps,
   the crash mid-launch and every view without a daemon keep one focused item; the setup wizard's
   loading view now offers "Leave setup for now", so that known finding is gone and its test
   exemptions are removed (the random checks and `races.rs` now require an item there).

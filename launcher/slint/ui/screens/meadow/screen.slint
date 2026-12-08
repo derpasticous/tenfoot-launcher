@@ -115,6 +115,9 @@ component GroupEntry inherits Focusable {
                 alignment: center;
                 Label {
                     text: root.row-data.title;
+                    max-lines: 2;
+                    // The entry says the whole title (its label).
+                    full-text-elsewhere: true;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
                     color: root.ink;
@@ -184,6 +187,8 @@ component FlyItem inherits Focusable {
                 Label {
                     text: root.data.name;
                     max-lines: 2;
+                    // The entry says the whole name (its label).
+                    full-text-elsewhere: true;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
                     color: root.on ? MeadowTokens.on-blue : Tokens.color-text-muted;
@@ -424,6 +429,8 @@ export component MeadowScreen inherits Rectangle {
                             text: row.title;
                             wrap: no-wrap;
                             max-lines: 1;
+                            // The group's entry says the whole title.
+                            full-text-elsewhere: true;
                             font-size: Tokens.font-size-body;
                             font-weight: Tokens.font-weight-strong;
                             color: MeadowTokens.on-blue;

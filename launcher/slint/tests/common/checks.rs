@@ -4,9 +4,13 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashSet, VecDeque};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use i_slint_backend_testing::ElementHandle;
+use i_slint_core::accessibility::AccessibleStringProperty;
+use i_slint_core::item_tree::ItemRc;
+use i_slint_core::window::WindowInner;
 use launcher_core::protocol::{Action, UiMessage};
 use slint::ComponentHandle;
 use slint::platform::Key;
@@ -215,13 +219,22 @@ pub fn setup_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<Str
 }
 
 /// No Label is cut off at this text size (ui/core/widgets.slint reports it).
+///
+/// A name Label (`full-text-elsewhere`) may end in an ellipsis or break a
+/// word longer than a whole line; the Label still reports `clipped` if what
+/// it draws does not fit or a word breaks because it was squeezed. What it
+/// shortened must be said in full: one of the screen's focusable items has
+/// the whole text in its accessible label (`said_in_full`).
 pub fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failures: &mut Vec<String>) {
     let clipped = Rc::new(RefCell::new(Vec::<String>::new()));
+    let shortened = Rc::new(RefCell::new(Vec::<String>::new()));
     let ui = app.borrow().ui().clone_strong();
     let diagnostics = ui.global::<Diagnostics>();
     diagnostics.set_check_text(false);
     let sink = clipped.clone();
     diagnostics.on_clipped(move |text| sink.borrow_mut().push(text.to_string()));
+    let sink = shortened.clone();
+    diagnostics.on_shortened(move |text| sink.borrow_mut().push(text.to_string()));
     for (mode, lite) in super::MODES {
         super::show(app, screen, view, super::display(lite, scale));
         // The check turns on after the screen has its final size, so every
@@ -233,9 +246,39 @@ pub fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failur
         diagnostics.set_check_text(false);
         super::settle();
         let mut texts = std::mem::take(&mut *clipped.borrow_mut());
+        let mut short = std::mem::take(&mut *shortened.borrow_mut());
+        short.sort();
+        short.dedup();
+        texts.extend(
+            short
+                .into_iter()
+                .filter(|text| !said_in_full(app, text))
+                .map(|t| format!("{t} (shortened, not said in full)")),
+        );
         texts.dedup();
         if !texts.is_empty() {
             failures.push(format!("{} ({mode}, {scale}x): clipped text {texts:?}", super::label(screen, view)));
         }
     }
+}
+
+/// A focusable item on the screen (an element with a focus id, as the walk
+/// finds them, src/core/walk.rs) says `text` in full in its accessible label.
+/// Hidden items count: the check measures every Label, also those of a row
+/// that is not open now (Reactor, Meadow and Marquee show one row's apps),
+/// and such a tile says its name once its row opens. Read from Slint's item
+/// tree as the walk does: the testing crate's search skips items clipped out
+/// of view.
+pub fn said_in_full(app: &AppRc, text: &str) -> bool {
+    let a = app.borrow();
+    let root = ItemRc::new_root(WindowInner::from_pub(a.ui().window()).component());
+    root.visit_descendants(|item| {
+        let id = item.accessible_string_property(AccessibleStringProperty::Id).unwrap_or_default();
+        let label = item.accessible_string_property(AccessibleStringProperty::Label).unwrap_or_default();
+        if !id.is_empty() && label.contains(text) {
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    })
+    .is_some()
 }

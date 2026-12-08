@@ -1,7 +1,8 @@
 //! Pictures of the five home shells for the visual redesign (steps 3 and 4):
 //! each shell on its menu (or first tile) and on an app, with the sample rows
 //! at 0.75×, 1×, 1.25× and 2× text in full and Lite mode, then the worst-case
-//! rows (no apps at all, forty apps, long names) at 1× and 2×.
+//! rows (no apps at all, forty apps, long names, every awkward name at once)
+//! at 1× and 2×, and Add app and Icons with every awkward name.
 //! Ignored by default; pictures go to shots/slint/redesign-4/, or to
 //! `TENFOOT_SHOTS_DIR`. Driven from inside the program: nothing is sent to
 //! the desktop.
@@ -92,8 +93,9 @@ fn shell_pictures() {
             }
         }
     }
-    // The worst cases (tests/random): no apps, forty apps, long names.
-    for (set, name) in [(1, "no-apps"), (2, "forty"), (3, "long-names")] {
+    // The worst cases (tests/random): no apps, forty apps, long names, and
+    // every awkward name and row title at once.
+    for (set, name) in [(1, "no-apps"), (2, "forty"), (3, "long-names"), (random::WORST_NAMES, "awkward")] {
         let rig = random::Rig::new(set, Options::default());
         for shell in SHELLS.into_iter().filter(|s| wanted(s)) {
             for (scale, text) in [("1x", 1.0), ("2x", 2.0)] {
@@ -124,6 +126,18 @@ fn shell_pictures() {
                     save(&rig.app, &out, &format!("{shell}-{name}-{scale}-app"));
                 }
             }
+        }
+    }
+    // The system screens that show those names: Add app's row choices and
+    // the Icons tile grid, with every awkward name and row title.
+    let rig = random::Rig::new(random::WORST_NAMES, Options::default());
+    for (screen, view) in common::views().into_iter().filter(|(s, _)| *s == "add-app" || *s == "icons") {
+        if !wanted(screen) {
+            continue;
+        }
+        for (scale, text) in [("1x", 1.0), ("2x", 2.0)] {
+            common::show(&rig.app, screen, view, common::display(false, text));
+            save(&rig.app, &out, &format!("{}-awkward-{scale}", common::label(screen, view)));
         }
     }
 }
