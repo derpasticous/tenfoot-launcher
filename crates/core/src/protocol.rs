@@ -70,8 +70,9 @@ pub enum UiMessage {
     Autolaunch(AutolaunchRequest),
     /// Feature D.
     ShellMode(ShellModeRequest),
-    /// Prepare an update (Phase 2).
-    Update,
+    /// The updater (owner, 7 December 2026; "Windows updater, signed"):
+    /// check, install, go back, the automatic check. Answered by `updateStatus`.
+    Update(UpdateRequest),
     /// Leave TV mode for this session (admin menu only).
     ExitToDesktop,
     /// Feature A: the "Change icon" screen. Answered with `icons {reply}`.
@@ -457,6 +458,87 @@ pub enum DaemonMessage {
     VoiceStatus {
         status: VoiceStatus,
     },
+    // ----- Added on slint-rebuild (the updater, owner, 7 December 2026) -----
+    /// The updater: after `ready`, after every `update` request and at every
+    /// change (a check, the download every 5 %, installing, going back).
+    UpdateStatus {
+        status: UpdateStatus,
+    },
+}
+
+// ----- the updater (added on slint-rebuild, owner, 7 December 2026) ----------------
+
+/// `update {action}` from the UI or `launcherctl update`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum UpdateRequest {
+    /// Just answer with `updateStatus`.
+    Status,
+    /// Look at the latest release; a newer one is downloaded and checked
+    /// (signature, size, SHA-256) in the background, then `ready`.
+    Check,
+    /// Install the version that is `ready`: now if Tenfoot is at home with no
+    /// app open, else as soon as it is (`waiting`). Tenfoot restarts.
+    Install,
+    /// "Go back to the previous version" (the one kept on this TV).
+    Rollback,
+    /// The automatic check, at most once a day (off by default).
+    Settings { automatic: bool },
+}
+
+/// What the updater is doing (`updateStatus.state`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum UpdateState {
+    /// Nothing has been checked since Tenfoot started.
+    Idle,
+    Checking,
+    /// The latest release is not newer than this one.
+    UpToDate,
+    Downloading {
+        version: String,
+        percent: u8,
+    },
+    /// Downloaded and checked: `install` puts it in.
+    Ready {
+        version: String,
+    },
+    /// `install` was asked while an app was open: it runs back at home.
+    Waiting {
+        version: String,
+    },
+    /// The installer runs; Tenfoot closes and starts again.
+    Installing {
+        version: String,
+    },
+    /// Going back to `version` (asked, or after 3 failed starts).
+    RollingBack {
+        version: String,
+    },
+    /// A plain sentence ("No internet connection. Tenfoot tries again later.").
+    Failed {
+        message: String,
+    },
+}
+
+/// `updateStatus.status`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateStatus {
+    /// This Tenfoot's version (`x.y.z`).
+    pub current: String,
+    /// The version "Go back" would install, when one is kept on this TV.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
+    /// The automatic daily check (config.json `updates.automatic`).
+    pub automatic: bool,
+    /// Unix seconds of the last check, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_check: Option<u64>,
+    /// False in a build without the release key (a developer build): it
+    /// cannot check signatures, so it never updates.
+    pub can_update: bool,
+    pub state: UpdateState,
 }
 
 /// A field that is there, even as `null`, is `Some` (a missing one is `None`).
@@ -1309,6 +1391,10 @@ pub enum CtlRequest {
     ShellMode(ShellModeRequest),
     /// HDMI-CEC through a USB adapter (Wave 2b).
     Cec(CecRequest),
+    /// The updater (added on slint-rebuild): answered at once with `ok`, a
+    /// sentence and `update` (the status; `launcherctl update check` asks
+    /// `status` again until the check is over).
+    Update(UpdateRequest),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1329,6 +1415,9 @@ pub struct CtlResponse {
     pub message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<DaemonStatus>,
+    /// The answer to `update` (added on slint-rebuild).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<UpdateStatus>,
 }
 
 /// What `launcherctl status` prints and the verification skill reads.
@@ -1961,6 +2050,38 @@ mod tests {
         };
         assert_eq!(app.fullscreen, crate::apps::FullscreenMode::Off);
         assert!(app.keep_open && !app.start_hidden);
+    }
+
+    #[test]
+    fn update_wire_format() {
+        ui_cases(vec![
+            (UiMessage::Update(UpdateRequest::Check), r#"{"type":"update","action":"check"}"#),
+            (UiMessage::Update(UpdateRequest::Rollback), r#"{"type":"update","action":"rollback"}"#),
+            (
+                UiMessage::Update(UpdateRequest::Settings { automatic: true }),
+                r#"{"type":"update","action":"settings","automatic":true}"#,
+            ),
+        ]);
+        daemon_cases(vec![(
+            DaemonMessage::UpdateStatus {
+                status: UpdateStatus {
+                    current: "0.1.0".into(),
+                    previous: None,
+                    automatic: false,
+                    last_check: Some(5),
+                    can_update: true,
+                    state: UpdateState::Downloading { version: "0.2.0".into(), percent: 40 },
+                },
+            },
+            r#"{"type":"updateStatus","status":{"current":"0.1.0","automatic":false,"lastCheck":5,"canUpdate":true,"state":{"kind":"downloading","version":"0.2.0","percent":40}}}"#,
+        )]);
+        let req = CtlRequest::Update(UpdateRequest::Install);
+        assert_eq!(serde_json::to_string(&req).unwrap(), r#"{"type":"update","action":"install"}"#);
+        // An older daemon's answer has no `update`.
+        let r: CtlResponse = serde_json::from_str(r#"{"ok":true}"#).unwrap();
+        assert!(r.update.is_none());
+        // The old bare `update` (no action) is refused, not guessed.
+        assert!(serde_json::from_str::<UiMessage>(r#"{"type":"update"}"#).is_err());
     }
 
     #[test]

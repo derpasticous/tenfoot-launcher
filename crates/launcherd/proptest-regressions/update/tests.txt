@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc ab8e94de694cfeab9e4373f4c2dc2bafdcbd0051f256329ca6a883ae7737ddec # shrinks to m = Manifest { version: Version { major: 590, minor: 51, patch: 22618 }, file: "Tenfoot-Setup-590.51.22618.exe", size: 198963987, sha256: "f8f3892008449630c60d1489d502baf5199839da80a58888930aba9d0a899feb" }, flip = Index(13643149584260834095), bit = 4

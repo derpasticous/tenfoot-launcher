@@ -22,3 +22,6 @@ launcher/src-tauri/gen/
 
 spikes/0.13-slint-home/shots/
 spikes/0.14-shell-packs/shots/
+
+# Build tools fetched by installer/get-nsis.ps1 (checked, never committed)
+/.tools/

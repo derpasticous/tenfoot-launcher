@@ -22,6 +22,14 @@ path = "src/bin/launcherctl.rs"
 launcher-core = { path = "../core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# The updater (src/update): Ed25519 signatures in minisign's format, checked
+# with the public key built into launcherd (no dependencies of its own).
+minisign-verify = "0.3"
+# The updater's downloads and the installer's SHA-256. The same ureq and sha2
+# as launcher-core's weather and voice model (native TLS: the Windows
+# certificate store), so nothing new is built.
+ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
+sha2 = "0.11"
 
 [features]
 # Voice to text's recognizer, whisper.cpp (MIT), built in. Needs CMake and
@@ -68,6 +76,9 @@ windows-sys = { workspace = true, features = [
 # Random event sequences for the session, the watchdog and the run loop
 # (tests/props.rs, tests/stress.rs), seeded and shrunk to minimal cases.
 proptest = { version = "1", default-features = false, features = ["std"] }
+# Tests only: a throwaway key pair made at test time signs the fake releases
+# (the real release key is the owner's and never in the repository).
+minisign = "0.10"
 
 [lints]
 workspace = true

@@ -40,6 +40,7 @@ fn main() {
         keyboard: Some(std::sync::Arc::new(launcherd::platform::windows::keyboard::WinSystemKeyboard)),
         apps: Some(std::sync::Arc::new(launcherd::platform::windows::apps::WinAppScan::default())),
         microphones: Some(std::sync::Arc::new(launcherd::voice::microphone::CpalMicrophones)),
+        installer: Some(std::sync::Arc::new(launcherd::platform::windows::installer::WinInstaller)),
     };
     #[cfg(not(windows))]
     let hooks = launcherd::supervisor::Hooks::default();

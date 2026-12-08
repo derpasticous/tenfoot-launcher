@@ -55,7 +55,8 @@ export type UiMessage =
   | { type: "saveRows"; rows: RowsFile }
   | ({ type: "autolaunch" } & AutolaunchRequest)
   | ({ type: "shellMode" } & ShellModeRequest)
-  | { type: "update" }
+  | { type: "update"; action: "status" | "check" | "install" | "rollback" }
+  | { type: "update"; action: "settings"; automatic: boolean }
   | { type: "exitToDesktop" }
   /** Feature A; answered with `icons {reply}`. */
   | { type: "icons"; request: IconsRequest }

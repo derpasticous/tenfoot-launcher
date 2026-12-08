@@ -25,6 +25,7 @@
 //!   a background thread and comes back as `Incoming::JobDone`.
 
 mod requests;
+mod update;
 mod voice;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -183,6 +184,9 @@ pub struct Services {
     pub microphones: Arc<dyn crate::voice::Microphones>,
     pub recognizer: Arc<dyn crate::voice::Recognizer>,
     pub download: voice::DownloadFn,
+    /// The signed updater (added on slint-rebuild): the release source, the
+    /// installer runner, the key and the folders.
+    pub update: crate::update::UpdateServices,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -204,6 +208,7 @@ impl Default for Services {
             microphones: Arc::new(crate::voice::NoMicrophones),
             recognizer: Arc::new(crate::voice::NoRecognizer),
             download: Arc::new(voice::no_download),
+            update: crate::update::UpdateServices::default(),
         }
     }
 }
@@ -263,6 +268,8 @@ pub struct Daemon<D: Desktop> {
     catalog: Arc<launcher_core::catalog::Catalog>,
     /// Voice to text: listening, recognizing, the model download.
     voice: crate::voice::VoiceRun,
+    /// The updater: checks, the download, installing, going back.
+    update: update::UpdateRun,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -312,6 +319,7 @@ impl<D: Desktop> Daemon<D> {
             network: None,
             catalog: Arc::new(launcher_core::catalog::Catalog::builtin()),
             voice: crate::voice::VoiceRun::default(),
+            update: update::UpdateRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -328,6 +336,7 @@ impl<D: Desktop> Daemon<D> {
     pub fn set_services(&mut self, services: Services) {
         self.services = services;
         self.sync_input_context();
+        self.update_start();
     }
 
     /// Tells the input thread who is in front: the launcher at home, an app otherwise.
@@ -409,6 +418,7 @@ impl<D: Desktop> Daemon<D> {
             match effect {
                 Effect::RestartUi { after_ms, safe_theme } => self.schedule_ui(now, after_ms, safe_theme),
                 Effect::ThemeReset => {
+                    self.update_ui_failed_thrice();
                     self.log("the launcher screen failed three times in a row; starting it with the safe theme");
                     self.send(DaemonMessage::ThemeReset {
                         reason: "The launcher had trouble starting, so it is using the plain theme.".into(),
@@ -686,6 +696,7 @@ impl<D: Desktop> Daemon<D> {
     /// rest went to the app itself); Wave 2b turns Home on a `keepOpen` app
     /// into `HidePressed`.
     pub fn input(&mut self, action: Action, now: Millis) {
+        self.update_input(now);
         let at_home = *self.session.state() == State::Home;
         if at_home {
             self.send(DaemonMessage::Input { action });
@@ -764,6 +775,7 @@ impl<D: Desktop> Daemon<D> {
             }
             Incoming::JobDone(done) => self.job_done(done),
             Incoming::Voice(event) => self.voice_event(event),
+            Incoming::Update(event) => self.update_event(event, now),
         }
     }
 
@@ -791,6 +803,8 @@ impl<D: Desktop> Daemon<D> {
                 self.send(shells);
                 self.send_input_map();
                 self.send_voice_status(false);
+                self.update_ui_ready();
+                self.send_update_status();
                 if let Some(status) = self.network.clone() {
                     self.send(DaemonMessage::Network { status });
                 }
@@ -827,7 +841,7 @@ impl<D: Desktop> Daemon<D> {
                 self.forward(reply);
             }
             UiMessage::Eject { drive } => self.log(format!("eject {drive}: USB drives are not built yet")),
-            UiMessage::Update => self.log("updates are not built yet (Phase 2)"),
+            UiMessage::Update(request) => self.update_request_ui(request, now),
             UiMessage::ExitToDesktop => {
                 self.log("leaving TV mode for this session");
                 self.exit_requested = true;
@@ -985,10 +999,10 @@ impl<D: Desktop> Daemon<D> {
     }
 
     fn handle_ctl(&mut self, request: CtlRequest, now: Millis) -> CtlResponse {
-        let ok = |message: Option<String>| CtlResponse { ok: true, message, status: None };
-        let fail = |message: String| CtlResponse { ok: false, message: Some(message), status: None };
+        let ok = |message: Option<String>| CtlResponse { ok: true, message, status: None, update: None };
+        let fail = |message: String| CtlResponse { ok: false, message: Some(message), status: None, update: None };
         match request {
-            CtlRequest::Status => CtlResponse { ok: true, message: None, status: Some(self.status()) },
+            CtlRequest::Status => CtlResponse { ok: true, message: None, status: Some(self.status()), update: None },
             CtlRequest::Inject { action } => {
                 self.input(action, now);
                 ok(None)
@@ -1023,6 +1037,7 @@ impl<D: Desktop> Daemon<D> {
             CtlRequest::Cec(CecRequest::Status | CecRequest::On | CecRequest::Standby) => {
                 fail("HDMI-CEC is not built yet.".into())
             }
+            CtlRequest::Update(request) => self.update_request_ctl(request, now),
         }
     }
 
@@ -1031,8 +1046,8 @@ impl<D: Desktop> Daemon<D> {
         reply.messages.into_iter().for_each(|m| self.send(m));
         self.sync_session_config();
         match reply.error {
-            None => CtlResponse { ok: true, message: Some(text.join("\n")), status: None },
-            Some(e) => CtlResponse { ok: false, message: Some(e), status: None },
+            None => CtlResponse { ok: true, message: Some(text.join("\n")), status: None, update: None },
+            Some(e) => CtlResponse { ok: false, message: Some(e), status: None, update: None },
         }
     }
 
@@ -1121,6 +1136,7 @@ impl<D: Desktop> Daemon<D> {
             self.forward(reply);
         }
         self.self_test_step(now);
+        self.update_tick(now);
         let windows = self.desk.windows();
         let foreground = self.desk.foreground();
 
@@ -1390,6 +1406,8 @@ pub struct Hooks {
     pub apps: Option<Arc<dyn AppScan>>,
     /// The microphones (voice to text; added on slint-rebuild).
     pub microphones: Option<Arc<dyn crate::voice::Microphones>>,
+    /// Runs the updater's installer (added on slint-rebuild).
+    pub installer: Option<Arc<dyn crate::update::RunInstaller>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).
@@ -1469,7 +1487,12 @@ pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
     Ok((opts, missing))
 }
 
-pub const USAGE: &str = "Usage: launcherd [--check | --setup]\n\n  (no options)  run the TV launcher session\n  --setup       run it and open the setup wizard (the installer's last page)\n  --check       print what is missing and exit";
+pub const USAGE: &str = "Usage: launcherd [--check | --setup | --version]
+
+  (no options)  run the TV launcher session
+  --setup       run it and open the setup wizard (the installer's last page)
+  --check       print what is missing and exit
+  --version     print the version (x.y.z) and exit";
 
 /// Runs the daemon until the session ends. Returns the process exit code.
 pub fn run_daemon(args: Vec<String>) -> i32 {
@@ -1485,6 +1508,10 @@ pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
         Some(SETUP_FLAG) => {
             setup = true;
             false
+        }
+        Some("--version") => {
+            println!("{}", crate::update::Version::this_build());
+            return 0;
         }
         Some("--help" | "-h") => {
             println!("{USAGE}");
@@ -1572,6 +1599,9 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         microphones: hooks.microphones.unwrap_or_else(|| Arc::new(crate::voice::NoMicrophones)),
         recognizer: crate::voice::default_recognizer(),
         download: Arc::new(voice::download_model),
+        update: crate::update::UpdateServices::real(
+            hooks.installer.unwrap_or_else(|| Arc::new(crate::update::NoInstaller)),
+        ),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

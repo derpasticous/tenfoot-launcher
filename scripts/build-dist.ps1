@@ -1,6 +1,6 @@
 # Builds every Phase 0 spike on this Windows laptop and collects them in dist\,
 # ready to copy to the Wyse by USB stick or over the network, and stages
-# Tenfoot itself in dist	enfoot\ for the installer (installeruild.ps1).
+# Tenfoot itself in dist\tenfoot\ for the installer (installer\build.ps1).
 #
 #   npm run dist                      build and collect
 #   npm run dist -- -TestMedia        also make 1080p test videos for spike 0.11 (needs ffmpeg)
@@ -8,6 +8,10 @@
 #   npm run dist -- -SkipBuild        collect what is already built
 #   npm run dist -- -Voice            build launcherd with speech recognition (whisper.cpp; needs
 #                                     CMake and libclang named by CMAKE and LIBCLANG_PATH)
+#   npm run dist -- -TenfootOnly      only Tenfoot (tenfoot.exe, launcherd, launcherctl), no spikes
+#   npm run dist -- -Installer        also build the installer and its update manifest (installer\build.ps1)
+#   npm run dist -- -Release          a build to publish: refuses the placeholder release key
+#                                     (TENFOOT_RELEASE=1; docs/releasing.md); implies -Installer
 #
 # Layout of dist\:
 #   run-spike.cmd 0.5        one command to run any spike
@@ -19,7 +23,7 @@
 #   RESULTS-TEMPLATE.md      the sheet to fill in
 #   RUNBOOK.md               how to run Phase 0 on the Wyse
 #   tenfoot\                 the installer's stage folder (installer\README.md)
-param([switch]$TestMedia, [switch]$Zip, [switch]$SkipBuild, [switch]$Voice)
+param([switch]$TestMedia, [switch]$Zip, [switch]$SkipBuild, [switch]$Voice, [switch]$TenfootOnly, [switch]$Installer, [switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -47,20 +51,29 @@ function Invoke-Step([string]$Title, [scriptblock]$Block) {
     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "$Title failed (exit $LASTEXITCODE)" }
 }
 
+if ($Release) {
+    $Installer = $true
+    # launcherd's build.rs refuses the placeholder release key when this is set.
+    $env:TENFOOT_RELEASE = '1'
+}
+
 if (-not $SkipBuild) {
-    Invoke-Step 'Building the spike 0.1 page' { npm run --silent build:spike01-ui }
-    Invoke-Step 'Building the spike programs (release)' {
-        cargo build --release -p spike-home-screen -p spike-launch-return -p spike-background-input -p spike-usb
+    if (-not $TenfootOnly) {
+        Invoke-Step 'Building the spike 0.1 page' { npm run --silent build:spike01-ui }
+        Invoke-Step 'Building the spike programs (release)' {
+            cargo build --release -p spike-home-screen -p spike-launch-return -p spike-background-input -p spike-usb
+        }
     }
-    Invoke-Step 'Building the Tenfoot page' { npm run --silent build:ui }
-    Invoke-Step 'Building Tenfoot, launcherd and launcherctl (release)' {
-        if ($Voice) { cargo build --release -p tv-launcher -p launcherd --features launcherd/voice }
-        else { cargo build --release -p tv-launcher -p launcherd }
+    # The Slint UI (tenfoot.exe) replaced the Tauri one (Wave 4): no web page, no WebView2.
+    Invoke-Step 'Building Tenfoot (Slint), launcherd and launcherctl (release)' {
+        if ($Voice) { cargo build --release -p tenfoot-ui -p launcherd --features launcherd/voice }
+        else { cargo build --release -p tenfoot-ui -p launcherd }
     }
 }
 
 if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item -ItemType Directory -Path $dist | Out-Null
+if ($TenfootOnly) { $spikes = @() } else {
 Copy-Item -Recurse (Join-Path $root 'spikes\common\ps') (Join-Path $dist 'common')
 
 $runCmd = @'
@@ -109,6 +122,7 @@ Set-Content -Path (Join-Path $dist 'run-spike.cmd') -Value $dispatcher -Encoding
 Copy-Item (Join-Path $root 'docs\phase0-results.md') (Join-Path $dist 'RESULTS-TEMPLATE.md')
 Copy-Item (Join-Path $root 'docs\phase0-runbook.md') (Join-Path $dist 'RUNBOOK.md')
 New-Item -ItemType Directory -Path (Join-Path $dist 'results') | Out-Null
+}
 
 # Tenfoot's stage folder for the installer.
 $stage = Join-Path $dist 'tenfoot'
@@ -123,8 +137,15 @@ New-Item -ItemType Directory -Path (Join-Path $stage 'resources') | Out-Null
 Copy-Item -Recurse (Join-Path $root 'resources\icons') (Join-Path $stage 'resources\icons')
 # The app library's list (a copy is also built into the programs; this one can be updated in place).
 Copy-Item (Join-Path $root 'resources\catalog.json') (Join-Path $stage 'resources\catalog.json')
+# The bundled wallpapers (tenfoot.exe finds themes\default\wallpapers next to itself) and their licences.
+New-Item -ItemType Directory -Path (Join-Path $stage 'themes\default\wallpapers') | Out-Null
+Copy-Item (Join-Path $root 'themes\default\wallpapers\*.jpg') (Join-Path $stage 'themes\default\wallpapers')
+Copy-Item (Join-Path $root 'themes\default\LICENSES.md') (Join-Path $stage 'themes\default')
+# The fonts are built into tenfoot.exe; their licences ship next to it.
+New-Item -ItemType Directory -Path (Join-Path $stage 'licenses') | Out-Null
+Copy-Item (Join-Path $root 'launcher\slint\ui\fonts\OFL-*.txt') (Join-Path $stage 'licenses')
 
-if ($TestMedia) {
+if ($TestMedia -and -not $TenfootOnly) {
     $ffmpeg = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue
     if (-not $ffmpeg) {
         Write-Warning 'ffmpeg is not installed on this laptop, so no test videos were made. Put your own files in dist\spike-0.11\media.'
@@ -154,5 +175,10 @@ if ($Zip) {
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zipPath
     Write-Host "Zip: $zipPath"
+}
+if ($Installer) {
+    $installerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'installer\build.ps1'), '-Stage', $stage)
+    if ($Release) { $installerArgs += '-Release' }
+    Invoke-Step 'Building the installer' { & powershell.exe @installerArgs }
 }
 Write-Host "Done: $dist. Copy the whole folder to the Wyse and read RUNBOOK.md."

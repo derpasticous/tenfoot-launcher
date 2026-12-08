@@ -114,6 +114,15 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   `voice/<file>` in the config folder (`launcher_core::voice::MODEL`: a pinned URL, SHA-256 and size); it is
   never bundled and only ever downloaded on request, written as `.part` and renamed only after the size and
   hash match. Nothing downloaded is ever run.
+- *Added on slint-rebuild, owner's request (7 December 2026, the signed updater):* `config.json` **updates**
+  `{automatic (default false)}` (`launcher_core::config::UpdateSettings`): the check at most once a day.
+  The updater's own files are not in the config folder but in `%LOCALAPPDATA%\tv-launcher\updates\`
+  (`launcherd::update`): the downloaded installer (kept only when its size and SHA-256 are the signed
+  manifest's; deleted once the new version has started) and `state.json` `{lastCheck?, pending?: {from, to,
+  rollback}, skip?}` (`update::Record`): an installer run not yet confirmed, and the version Tenfoot went back
+  from (the automatic check leaves it alone). The installer keeps itself and the installer of the version it
+  replaced in `<install folder>\versions\Tenfoot-Setup-<x.y.z>.exe`; "go back" runs the newest one older
+  than the running version.
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -138,7 +147,8 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `saveApp {app}`, `deleteApp {appId}`, `saveRows {rows}` | the daemon is the only writer of config files |
 | `autolaunch {action: status / enable / disable / openSignInSettings}` | feature B |
 | `shellMode {action: status / selfCheck / enable / confirm / disable}` | feature D |
-| `update`, `exitToDesktop` | |
+| `exitToDesktop` | |
+| `update {action: status / check / install / rollback / settings{automatic}}` | *added on slint-rebuild, owner's request (7 December 2026, "Windows updater, signed"; replaces the bare `update`).* `check` fetches the signed manifest of `releases/latest` and downloads a newer installer in a background job; `install` runs it only at home with no app open (else `waiting` until then) and the daemon leaves; `rollback` runs the kept previous installer (at home, no app open); `settings` saves `updates.automatic`. Answered by `updateStatus`; a refusal is also a `notice` |
 | *Wave 2b:* `closeApp {appId}` | close for real, also an app kept in the background |
 | *Wave 2b:* `media {action: playPause / play / pause / next / previous / seek{ms} / stop}`, `audioLevels {on}` | |
 | *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
@@ -175,6 +185,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `voice {state: {kind: idle / listening{hold} / recognizing / heard{text} / failed{message}}}` | *added on slint-rebuild, owner's request (7 December 2026).* While `listening` the UI shows "Listening…" on every screen (the microphone is open only then). `heard.text` is what was said, as recognized; the UI decides what it does (a focused text field gets it, otherwise `launcher_core::voice::interpret`). `failed.message` is a plain sentence (no microphone, no model, voice off, nothing heard) |
 | `voiceStatus {status: {enabled, engine, model: missing / downloading{percent} / ready / failed{message}, modelMb, microphones: [{id, name, usb}], microphone?, listeningWith?}}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready`, after every `voice {action: status / settings / download}` and during a download (every 2 %). `engine: false`: this build has no recognizer (`launcherd` feature `voice`) |
 | `themeCodeFiles {folder, files, saved?}` | *added on slint-rebuild (7 December 2026).* The theme-code folder's files; `saved` names the file `exportFile` wrote |
+| `updateStatus {status: {current, previous?, automatic, lastCheck?, canUpdate, state: {kind: idle / checking / upToDate / downloading{version, percent} / ready{version} / waiting{version} / installing{version} / rollingBack{version} / failed{message}}}}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready`, after every `update` request and at every change (the download at most every 5 %). `previous`: the version "Go back" installs, when one is kept. `canUpdate: false`: a build without the release key (it never updates). `failed.message` is a plain sentence; a failed automatic check is only this status, no notice |
 
 **Setup requests** (`setup {id, request}`, `request.kind`; the `result` of `setupReply`):
 
@@ -215,7 +226,8 @@ jobs) on one `mpsc` channel to the run loop, which writes to the UI through `UiO
 The UI program is `tenfoot.exe` (`supervisor::UI_EXE`); `launcherd --setup` starts it with `--setup` (the
 wizard).
 
-`launcherctl` ↔ daemon: `CtlRequest` (`status`, `inject {action}`, `launch {appId}`, `reload {what}`,
+`launcherctl` ↔ daemon: `CtlRequest` (`status`, `inject {action}`, `launch {appId}`, `reload {what}`, *added on
+slint-rebuild:* `update {action}` (as above; `CtlResponse.update` carries the `UpdateStatus`),
 `autolaunch`, `shellMode`, *Wave 2b:* `cec {action: status / on / standby}`) → `CtlResponse {ok, message?,
 status?: DaemonStatus}`. `DaemonStatus` (state, foreground, running, background, uiFailures, safeTheme,
 autolaunch, shellMode, and *added on slint-rebuild, owner's request:* network) is what the verification skill reads.
@@ -306,6 +318,15 @@ scripted, and `windows/apps.rs` (`WinAppScan`) walks the Start menu and desktop 
 and lists Store apps with `Get-StartApps` (or `shell:AppsFolder`) in a hidden Windows PowerShell. Plugged in
 through `Hooks::apps` and `Services::apps`.
 
+*Added on slint-rebuild, owner's request (7 December 2026, the signed updater):* in `launcherd::update`,
+`Fetch` (a GET with a byte limit; `http::UreqFetch`: HTTPS only, the Windows certificate store; `fake::FakeRelease`
+serves a release from memory) and `RunInstaller` (`windows/installer.rs` `WinInstaller`: `<installer> /S /UPDATE
+/D=<install folder>`, detached; refuses in `TV_LAUNCHER_LAPTOP_TEST` and outside a `...\Tenfoot` folder;
+`fake::FakeInstaller` records). Plugged in through `Hooks::installer` and `Services::update`
+(`UpdateServices`: fetch, runner, the release key text, the repository, this version, the downloads and install
+folders, a Unix clock). The public key is `launcherd/src/update/release-key.pub`; `build.rs` refuses the
+placeholder when `TENFOOT_RELEASE=1`.
+
 *Added on slint-rebuild, owner's request (7 December 2026):* `SystemKeyboard` (show, hide; `Send + Sync`,
 called only off the run loop, errors are plain sentences). `NoSystemKeyboard` stands in by default (show
 fails with a sentence), `fake/keyboard.rs` (`FakeSystemKeyboard`) records every call, and
@@ -319,4 +340,7 @@ unsafe code; with `TV_LAUNCHER_LAPTOP_TEST` set it only logs). Plugged in throug
 status/inject/launch/weather/doctor) is one file with one owner, exposing `HELP` and `run(args)`. Commands
 that change config files (`theme`, `icons`, `apps`) tell a running daemon with `reload {what}`, which
 sends `configChanged` (and `skin`/`display`) to the UI. *Wave 2b:* `help set-token` and `cec`.
-*Added on slint-rebuild (7 December 2026):* `theme reset-shell <id>`.
+*Added on slint-rebuild (7 December 2026):* `theme reset-shell <id>`. *Added on slint-rebuild (the updater):*
+`update status | check | install | rollback | auto on|off` (through the daemon; `check` follows the check until it
+is over) and `update verify <folder> [--key <minisign.pub>]` (offline: a release folder's signature, size and
+SHA-256, before it is published).

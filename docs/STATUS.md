@@ -309,6 +309,80 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     platform verifier), and the overlay and Settings view at 1.5× and 2× on the TV.
 - **Needs device test:** all of it.
 
+### Wave 4 back end: the installer and the signed updater (7 December 2026)
+
+Specs: plan-amendments "Installer", "Updates from GitHub Releases", "Windows updater, signed", "Lightness
+budget". The Settings screen for updates is not built (a redesign of Settings runs in parallel); the protocol
+is ready for it.
+
+- **Installer** (`installer/`): NSIS 3.13, portable, fetched by `installer\get-nsis.ps1` into `.tools\`
+  (gitignored) and checked against a pinned SHA-256 (no install, no admin rights). Why NSIS: the owner's
+  plan names it, it builds per-user installers with a silent mode and a tiny stub, and it was already
+  written for the Tauri build. Rewritten for the Rust build: `tenfoot.exe` (Slint, fonts built in),
+  `launcherd.exe`, `launcherctl.exe`, the setup scripts, icons, the app library, the bundled wallpapers and
+  the font licences; no WebView2. Checks 64-bit Windows 10+ (stops) and Windows PowerShell (warns) with
+  `MISSING:` lines (also in `%TEMP%\Tenfoot-install.log` for silent installs). `/S /UPDATE` for the
+  updater (restarts Tenfoot at the end, also after a failure); keeps itself and the replaced version's
+  installer in `versions\`; uninstall as before (shell mode and autolaunch off first, safety net) plus the
+  updater's downloads, settings kept unless asked or `/PURGE`. `npm run dist -- -TenfootOnly [-Installer]
+  [-Release]` builds and stages only Tenfoot (`build-dist.ps1` now builds the Slint `tenfoot-ui`, not Tauri).
+  `installer\build.ps1` refuses a version other than launcherd's, `-Release` refuses the placeholder key,
+  and it writes the update manifest `dist\tenfoot-update.json`. `-TestBuild` makes a variant with no
+  registry, no shortcut and no other program stopped or started, for checks on a build PC.
+  - Sizes (this PC, software renderer, no voice): the installer is 8.6 MB (unsigned); the program files
+    are 28.6 MB (tenfoot.exe 17.5, launcherd 6.5, launcherctl 5.6). Installed it is 37.3 MB, because it
+    keeps a copy of its own installer for rollback, and about 46 MB after the first update (two kept
+    installers). That is over the 30 MB budget once the rollback copies count: **owner decision** (keep
+    one installer only, shrink launcherctl, or count the program files alone).
+  - Install/uninstall check on this PC: the `-TestBuild` installer, run silently into a temp folder:
+    install (exit 0, 37 files), updates 0.1.0 -> 0.1.1 -> 0.1.2 with `/S /UPDATE` (the `versions` folder
+    keeps the newest two), a rollback by running the kept 0.1.1 installer (version file back to 0.1.1),
+    then `Uninstall Tenfoot.exe /S` (exit 0, folder gone). The Tenfoot registry keys and the Start-menu
+    shortcut were absent before, during and after. The real (registry) build: **needs device test**.
+- **Updater** (`crates/launcherd/src/update/`, `supervisor/update.rs`; contracts §3, §4, §8, §9):
+  - Release files: `Tenfoot-Setup-<x.y.z>.exe`, `tenfoot-update.json` (`{schema: 1, version, file, size,
+    sha256}`, `file` must be exactly the installer's name) and `tenfoot-update.json.minisig` (Ed25519,
+    minisign's prehashed format; checked with `minisign-verify`, no other crypto). Read from
+    `github.com/<repo>/releases/latest/download/`; the installer from `releases/download/v<x.y.z>/`.
+  - The public key is `crates/launcherd/src/update/release-key.pub`: **a marked placeholder** until the
+    owner puts the real one in (`docs/releasing.md`). With it, `canUpdate` is false and nothing is fetched;
+    `TENFOOT_RELEASE=1` (`npm run dist -- -Release`) makes `build.rs` fail with a `MISSING:` line. No real
+    key was made; tests make a throwaway key pair at run time (`minisign` crate, dev only).
+  - The check is a background job (ureq, HTTPS only, Windows certificate store, byte limits on everything);
+    the download goes through a `.part` file, kept only with the manifest's size and SHA-256, otherwise
+    deleted. The installer is hashed again just before it runs. It runs only at home with no app open
+    (`waiting` until then; an automatic install also needs 10 minutes without a button press), silently
+    and detached, and the daemon leaves; the installer starts Tenfoot again. `TV_LAUNCHER_LAPTOP_TEST`
+    refuses to run any installer, and so does a launcherd that is not in a `...\Tenfoot` folder.
+  - Probation and rollback: `%LOCALAPPDATA%\tv-launcher\updates\state.json` remembers the install; the
+    first `ready` from the new UI confirms it (and the download is deleted); the session's third failed UI
+    start in a row (when it starts the safe theme) runs the kept previous installer, and the automatic check
+    then skips that version. `update {rollback}` does the same by hand.
+  - Automatic check: `config.json` `updates.automatic`, off by default, at most once a day, not in the
+    first 5 minutes after a start; a failed check is only a status and waits for the next day.
+  - Protocol: `update {action: status / check / install / rollback / settings{automatic}}` (replaces the
+    bare `update`), `updateStatus {status}`, `CtlRequest::Update` with `CtlResponse.update`; `launcherctl
+    update status | check | install | rollback | auto on|off | verify <folder> [--key]`; `launcherd --version`.
+  - Tests (no network, nothing installed): `launcherd` unit tests in `src/update/tests.rs` (bad signature,
+    other key, changed manifest, garbled signature, bad hash, wrong size both ways, interrupted download,
+    offline, newer/older/same, skipped version, reused download, strict manifests, kept versions, the
+    record; properties: version text and order, manifest round trip, any byte changed in a signed
+    manifest or its signature is refused, no panics on any input), `src/update/http.rs` (a local
+    127.0.0.1 server: whole body, a body that breaks off, over the limit, 404 vs no server, plain HTTP
+    refused) and `tests/update.rs` on the run loop (check then install and leave; up to date; bad
+    signature; bad hash; wrong size; interrupted then completed; no network without a notice; no install
+    while an app is open, then at home; a swapped installer is not run; a refused installer keeps Tenfoot
+    running; the daily check; the quiet time; confirmation; automatic rollback after 3 failed starts and
+    nothing without an update; rollback by hand and its refusals; an installer that did not take;
+    `launcherctl` answers and `update verify`; progress off the loop; a build without the key).
+  - **Not done:** the Settings screen ("Check for updates", progress, "Go back to the previous version",
+    the automatic switch): the messages are ready. A daemon that crashes itself after an update is not
+    rolled back (only failed UI starts count). Retiring `launcher/src-tauri` and `launcher/ui` (later).
+  - **Needs device test:** a real release end to end on the Wyse (check, download over Tiny10's TLS,
+    install, restart, confirmation), the installer outliving the daemon in shell mode and from the
+    autolaunch task (job objects), rollback after a deliberately broken UI, SmartScreen on an unsigned
+    installer, the update's restart from the remote's point of view (how long the screen is gone).
+
 ## Phase 1 (started 6 December 2026, alongside the Phase 0 trials)
 
 - **Wave 1 (foundation) done:** contracts frozen in `docs/contracts.md`: app registry with icon,
