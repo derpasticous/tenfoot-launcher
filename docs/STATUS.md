@@ -294,6 +294,25 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     Common misses: short app names heard as other words ("Kodi" → "code it", "Plex" → "Prx"), "go home"
     heard as "give him", and loops that keep only part of the phrase ("find find find"). The test fails
     below 50 % commands right (a guard against getting worse).
+  - **App names (8 December 2026):** the hint (whisper's prompt) now names each tile once (case aside),
+    in the home screen's row order (only apps that have a tile; every app without a `rows.json`), and
+    as many as fit in an estimated 192 tokens, whole names only. whisper.cpp keeps only the last 224
+    prompt tokens and silently drops the start, so a long list or long non-Latin names used to lose the
+    first tiles; before, the hint was the first 40 apps by id, with no limit on its length. The
+    estimate errs high (a token per UTF-8 byte outside ASCII). The matcher hears names better:
+    accents do not count ("pokemon" opens Pokémon TV, "musica" Música, "strassenfeger" Straßenfeger),
+    an English silent final "e" is dropped when comparing sounds ("code it" opens Kodi), and "search"
+    with words that sound like a tile's name (score ≥ 0.86) searches for the name as the tile spells it
+    ("search streamio" looks for Stremio; "search cartoon" stays as said). Names come only from the
+    user's tiles. Measured by replaying recognizer transcripts through the matcher
+    (`tests/voice/misheard.txt`, 56 lines: names heard right, misheard, in other languages, and
+    controls that must not open anything): **before 49 of 56 (87.5 %), after 54 of 56 (96.4 %)**; the
+    test fails below 95 %. Still missed: "Prx" for Plex and "give him" for "go home". The generated-
+    speech test above was not rerun (this PC has no voice build, model or voices); its 13-tile prompt
+    is the same as before, so only the matching changed.
+    - **Needs device test:** the new matching and the row-ordered hint with real voices and the
+      family's tiles on the Wyse; the sample test's numbers after this change on the voice build PC;
+      whether a hint near 192 tokens slows recognition on the Wyse.
   - Tests: matcher unit and property tests and `collapse_repeats` in `crates/core`; the endpointer,
     resampler, WAV reader and run loop with fake microphones and a fake recognizer
     (`launcherd/tests/voice.rs`); `launcher/slint/tests/voice.rs` (words into the keyboard, the Speak key,

@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use launcher_core::apps::RowsFile;
 use launcher_core::protocol::{DaemonMessage, ModelState, VoiceRequest, VoiceState, VoiceStatus};
 use launcher_core::voice::{MODEL, model_path, model_present, pick_microphone};
 
@@ -140,8 +141,10 @@ impl<D: Desktop> Daemon<D> {
                 self.voice_state(VoiceState::Recognizing);
                 let recognizer = self.services.recognizer.clone();
                 let model = model_path(&self.opts.paths, &MODEL);
-                let names: Vec<String> = self.apps.values().map(|a| a.name.clone()).collect();
-                let hint = voice::hint(&names);
+                let apps: Vec<(String, String)> = self.apps.values().map(|a| (a.id.clone(), a.name.clone())).collect();
+                // A missing or unreadable rows.json: every app has a tile.
+                let rows = launcher_core::config::read_json::<RowsFile>(&self.opts.paths.rows_file()).ok().flatten();
+                let hint = voice::hint(&hint_names(&apps, rows.as_ref()));
                 let work = move || {
                     let audio = voice::audio::for_recognizer(&recording);
                     recognizer.transcribe(&model, &audio, &hint)
@@ -269,3 +272,43 @@ pub fn no_download(_: &launcher_core::config::ConfigPaths, _: &mut dyn FnMut(u8)
 
 pub type DownloadFn =
     Arc<dyn Fn(&launcher_core::config::ConfigPaths, &mut dyn FnMut(u8)) -> Result<(), String> + Send + Sync>;
+
+/// The tiles' names for the recognizer's hint, as the home screen shows them:
+/// `apps` are (id, name); with rows, the apps in them in row order (an app in
+/// no row has no tile), else every app.
+pub fn hint_names(apps: &[(String, String)], rows: Option<&RowsFile>) -> Vec<String> {
+    let Some(rows) = rows else {
+        return apps.iter().map(|(_, name)| name.clone()).collect();
+    };
+    rows.rows
+        .iter()
+        .flat_map(|r| &r.apps)
+        .filter_map(|id| apps.iter().find(|(i, _)| i == id))
+        .map(|(_, name)| name.clone())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use launcher_core::apps::Row;
+
+    #[test]
+    fn the_hint_names_the_tiles_in_row_order() {
+        let apps: Vec<(String, String)> =
+            [("kodi", "Kodi"), ("plex", "Plex"), ("steam", "Steam"), ("twitch", "Twitch")]
+                .iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect();
+        assert_eq!(hint_names(&apps, None), vec!["Kodi", "Plex", "Steam", "Twitch"]);
+        let row = |id: &str, ids: &[&str]| Row {
+            id: id.into(),
+            title: id.into(),
+            apps: ids.iter().map(|s| s.to_string()).collect(),
+        };
+        let rows =
+            RowsFile { schema: 1, rows: vec![row("watch", &["twitch", "gone", "plex"]), row("games", &["steam"])] };
+        // Kodi is in no row, so it has no tile; "gone" has no app.
+        assert_eq!(hint_names(&apps, Some(&rows)), vec!["Twitch", "Plex", "Steam"]);
+    }
+}

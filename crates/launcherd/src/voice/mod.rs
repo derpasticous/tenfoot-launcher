@@ -354,15 +354,65 @@ pub struct VoiceRun {
     pub microphones: Option<(Vec<MicrophoneInfo>, Option<String>)>,
 }
 
+/// The most tokens the hint may take, by [`estimate_tokens`]. whisper.cpp keeps
+/// only the last `n_text_ctx / 2` (224) tokens of a prompt and silently drops
+/// the start, where the first tiles are; this leaves room for an estimate
+/// that is a little low.
+pub const HINT_TOKENS: usize = 192;
+const HINT_START: &str = "Open ";
+const HINT_NAMES_SEP: &str = ", ";
+const HINT_END: &str = ". Go home. Settings. Search for";
+
 /// A few words the recognizer is told to expect: the commands and the names
-/// of the tiles (whisper's "prompt").
+/// of the tiles (whisper's "prompt"), in the order given (the home screen's
+/// first), each once, as many as fit in [`HINT_TOKENS`]. A name that does not
+/// fit is left out whole.
 pub fn hint(app_names: &[String]) -> String {
-    let mut names: Vec<&str> = app_names.iter().map(String::as_str).take(40).collect();
-    names.dedup();
-    if names.is_empty() {
-        return "Open YouTube. Go home. Settings. Search for".into();
+    let mut seen = std::collections::HashSet::new();
+    let mut kept: Vec<&str> = Vec::new();
+    let mut cost = estimate_tokens(HINT_START) + estimate_tokens(HINT_END);
+    for name in app_names.iter().map(|n| n.trim()) {
+        if name.is_empty() || !seen.insert(name.to_lowercase()) {
+            continue;
+        }
+        let sep = if kept.is_empty() { 0 } else { estimate_tokens(HINT_NAMES_SEP) };
+        let more = sep + estimate_tokens(name);
+        if cost + more <= HINT_TOKENS {
+            cost += more;
+            kept.push(name);
+        }
     }
-    format!("Open {}. Go home. Settings. Search for", names.join(", "))
+    if kept.is_empty() {
+        return format!("{HINT_START}YouTube{HINT_END}");
+    }
+    format!("{HINT_START}{}{HINT_END}", kept.join(HINT_NAMES_SEP))
+}
+
+/// About how many of whisper's tokens `text` takes, erring high: a run of
+/// ASCII letters and digits one token and one more per three characters
+/// ("Jellyfin" 3); other ASCII punctuation one each; spaces nothing (they join
+/// the next token); any other character a token per UTF-8 byte (whisper's
+/// tokens are pieces of bytes, so never more).
+pub fn estimate_tokens(text: &str) -> usize {
+    let mut tokens = 0;
+    let mut run = 0;
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            run += 1;
+            continue;
+        }
+        if run > 0 {
+            tokens += 1 + run / 3;
+            run = 0;
+        }
+        if !c.is_ascii_whitespace() {
+            tokens += c.len_utf8();
+        }
+    }
+    if run > 0 {
+        tokens += 1 + run / 3;
+    }
+    tokens
 }
 
 // ----- Fakes for tests ---------------------------------------------------------
@@ -518,6 +568,50 @@ mod tests {
     fn the_hint_names_the_tiles() {
         assert_eq!(hint(&["YouTube".into(), "Plex".into()]), "Open YouTube, Plex. Go home. Settings. Search for");
         assert!(hint(&[]).starts_with("Open YouTube"));
+    }
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_hint_names_each_tile_once() {
+        let h = hint(&names(&["Plex", "Kodi", "plex", " ", "Kodi", "Twitch"]));
+        assert_eq!(h, "Open Plex, Kodi, Twitch. Go home. Settings. Search for");
+    }
+
+    #[test]
+    fn a_long_list_is_cut_to_the_prompt_limit_keeping_the_first_tiles() {
+        let many: Vec<String> = (0..300).map(|i| format!("Streaming Service Number {i}")).collect();
+        let h = hint(&many);
+        assert!(estimate_tokens(&h) <= HINT_TOKENS, "{} tokens: {h}", estimate_tokens(&h));
+        assert!(h.starts_with("Open Streaming Service Number 0, Streaming Service Number 1,"), "{h}");
+        assert!(h.ends_with(". Go home. Settings. Search for"), "{h}");
+        assert!(!h.contains("Number 299"));
+        // A name that would not fit is left out whole, never cut.
+        assert!(h.split(", ").all(|n| n.trim_start_matches("Open ").starts_with("Streaming Service Number ")));
+    }
+
+    #[test]
+    fn names_in_other_scripts_count_by_their_bytes() {
+        // Whisper's tokens are pieces of UTF-8 bytes: a name in Japanese or
+        // Greek costs at most a token per byte, so the estimate is that.
+        assert_eq!(estimate_tokens("テレビ"), "テレビ".len());
+        assert_eq!(estimate_tokens("Ελληνικά"), "Ελληνικά".len());
+        assert!(estimate_tokens("Jellyfin") >= 3);
+        let many: Vec<String> = (0..100).map(|i| format!("日本のテレビ番組 {i}")).collect();
+        let h = hint(&many);
+        assert!(estimate_tokens(&h) <= HINT_TOKENS && h.contains("日本のテレビ番組 0"), "{h}");
+        // One name too long for the prompt on its own: the plain hint.
+        let huge = vec!["名".repeat(200)];
+        assert_eq!(hint(&huge), hint(&[]));
+    }
+
+    #[test]
+    fn the_budget_is_under_whispers_prompt_limit() {
+        // whisper.cpp keeps only the last n_text_ctx / 2 = 224 prompt tokens
+        // and drops the start: the hint must fit with room for a wrong guess.
+        const _: () = assert!(HINT_TOKENS < 224);
     }
 
     #[test]
