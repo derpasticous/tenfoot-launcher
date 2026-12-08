@@ -22,6 +22,57 @@ pub fn symbol_fonts() -> &'static [&'static str] {
     &[]
 }
 
+/// A writing system and the system's fonts that draw it, best first.
+pub struct ScriptFonts {
+    /// ISO 15924 code, as fontique and HarfBuzz name scripts.
+    pub script: [u8; 4],
+    /// In words, for the `MISSING:` line.
+    pub name: &'static str,
+    pub families: &'static [&'static str],
+}
+
+/// The fonts each non-Latin script falls back to (`crate::fonts`), after the
+/// one the system itself picks; entries for the same script add up in order.
+/// All ship with Windows; a trimmed system (Tiny10) may lack some, and any one
+/// of an entry present is enough. Han lists the Chinese fonts first: the
+/// system's pick for Han without a language can be a Japanese font (Yu Gothic
+/// UI on an English Windows 11), which lacks simplified Chinese characters.
+pub fn script_fonts() -> &'static [ScriptFonts] {
+    #[cfg(windows)]
+    return WINDOWS_SCRIPT_FONTS;
+    #[cfg(not(windows))]
+    &[]
+}
+
+#[cfg(windows)]
+const WINDOWS_SCRIPT_FONTS: &[ScriptFonts] = &[
+    ScriptFonts { script: *b"Hani", name: "Chinese", families: &["Microsoft YaHei", "Microsoft JhengHei", "SimSun"] },
+    ScriptFonts { script: *b"Hani", name: "Japanese", families: &["Yu Gothic", "Meiryo", "MS Gothic"] },
+    ScriptFonts { script: *b"Hani", name: "Korean", families: &["Malgun Gothic"] },
+    ScriptFonts {
+        script: *b"Hira",
+        name: "Japanese",
+        families: &["Yu Gothic", "Meiryo", "MS Gothic", "Microsoft YaHei"],
+    },
+    ScriptFonts {
+        script: *b"Kana",
+        name: "Japanese",
+        families: &["Yu Gothic", "Meiryo", "MS Gothic", "Microsoft YaHei"],
+    },
+    ScriptFonts { script: *b"Hang", name: "Korean", families: &["Malgun Gothic", "Gulim"] },
+    ScriptFonts { script: *b"Thai", name: "Thai", families: &["Leelawadee UI", "Leelawadee", "Tahoma"] },
+    ScriptFonts { script: *b"Arab", name: "Arabic", families: &["Segoe UI", "Tahoma", "Arial"] },
+    ScriptFonts { script: *b"Hebr", name: "Hebrew", families: &["Segoe UI", "Tahoma", "Arial"] },
+    ScriptFonts { script: *b"Deva", name: "Hindi", families: &["Nirmala UI", "Mangal"] },
+    ScriptFonts { script: *b"Beng", name: "Bengali", families: &["Nirmala UI", "Vrinda"] },
+    ScriptFonts { script: *b"Taml", name: "Tamil", families: &["Nirmala UI", "Latha"] },
+    ScriptFonts { script: *b"Cyrl", name: "Cyrillic", families: &["Segoe UI", "Arial", "Tahoma"] },
+    ScriptFonts { script: *b"Grek", name: "Greek", families: &["Segoe UI", "Arial", "Tahoma"] },
+    ScriptFonts { script: *b"Armn", name: "Armenian", families: &["Segoe UI", "Sylfaen"] },
+    ScriptFonts { script: *b"Geor", name: "Georgian", families: &["Segoe UI", "Sylfaen"] },
+    ScriptFonts { script: *b"Ethi", name: "Amharic", families: &["Ebrima", "Nyala"] },
+];
+
 /// Hidden behind an app (plan §3.3): give memory back to the system: the
 /// room the heap keeps for freed blocks, then the working set.
 pub fn trim_memory() {
