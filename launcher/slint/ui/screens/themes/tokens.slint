@@ -32,6 +32,8 @@ export global ThemesTokens {
     out property <length> card-picture-height: self.card-width * 9 / 16 - 2 * self.card-pad;
     out property <length> card-pad: 0.65 * Tokens.rem;
     out property <length> tag-pad-x: 0.65 * Tokens.rem;
+    // At large text a card is a row: its picture takes this share of it.
+    out property <float> side-picture-share: 0.38;
 
     // ----- Colour editor (React: chips 2.4rem, swatches 3.6rem) -----
     out property <length> chip-size: 2 * Tokens.rem;
@@ -58,7 +60,6 @@ export global ThemesTokens {
 
     // Colours only the preview's copy of the home uses (from the shells' tokens).
     out property <color> pv-hairline: #ffffff2e;
-    out property <color> pv-tile-edge: #ffffff38;
     out property <color> pv-big-clear-edge: #8394b4;
     // The menu shells' miniatures: their white panels, and the glows' strength.
     out property <color> pv-paper: #ffffff;
@@ -68,8 +69,12 @@ export global ThemesTokens {
     out property <color> pv-marquee-ink: #1a1206;
     out property <float> pv-glow: 0.4;
     out property <float> pv-lift: 0.8;
-    out property <float> pv-badge-fill: 0.16;
-    out property <float> pv-badge-edge: 0.4;
+    // A monogram in miniature, as the shells draw it (menu-shell/placeholder):
+    // the app's colour faint over the strong surface, a hairline in the
+    // look's text colour, a corner fold this share of the badge.
+    out property <float> pv-monogram-tint: 0.18;
+    out property <float> pv-edge-alpha: 0.14;
+    out property <float> pv-fold-share: 0.12;
     out property <float> pv-scrim-top: 0.4;
     out property <float> pv-scrim-mid: 0.15;
     out property <float> pv-scrim-bottom: 0.35;

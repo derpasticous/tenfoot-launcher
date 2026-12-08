@@ -7,7 +7,9 @@ import { Focusable } from "../../core/focus.slint";
 import { ControlTokens, TextRow } from "../../core/controls.slint";
 import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
 import { SetupTokens } from "tokens.slint";
-import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupPreview, SetupState } from "state.slint";
+import { SetupAct, SetupLine, SetupRowData, SetupChoice, SetupState } from "state.slint";
+import { MiniHome, PreviewLook } from "../themes/preview.slint";
+import { ThemesState } from "../themes/screen.slint";
 
 // Plain words in a step (setup-text).
 export component BodyText inherits Label {
@@ -95,35 +97,22 @@ export component SetupButton inherits Focusable {
     }
 }
 
-// A shell's still preview: its clock and three tiles in its own colours.
+// A look's still preview: a small copy of its home screen, the same
+// miniature as the Themes cards (its wallpaper, colours and layout).
 export component Preview inherits Rectangle {
-    in property <SetupPreview> data;
-    height: SetupTokens.preview-height;
+    in property <PreviewLook> data;
+    height: self.width * SetupTokens.preview-aspect;
     border-radius: Tokens.radius-tile;
     background: data.background;
     clip: true;
-    VerticalLayout {
-        padding: SetupTokens.preview-pad;
-        alignment: space-between;
-        Text {
-            text: "12:30";
-            font-family: Tokens.font-display;
-            font-size: SetupTokens.preview-clock;
-            font-weight: Tokens.font-weight-strong;
-            color: root.data.text;
-            accessible-role: none;
-        }
-
-        HorizontalLayout {
-            spacing: SetupTokens.preview-gap;
-            alignment: start;
-            for i in 3: Rectangle {
-                width: SetupTokens.preview-tile;
-                height: SetupTokens.preview-tile;
-                border-radius: min(root.data.radius * Tokens.rem, SetupTokens.preview-tile / 2);
-                background: i == 0 ? root.data.accent : root.data.tile;
-            }
-        }
+    MiniHome {
+        width: parent.width;
+        height: parent.height;
+        look: root.data;
+        r: self.width / SetupTokens.preview-rems;
+        user-scale: 1;
+        rows: ThemesState.pv-rows;
+        line: ThemesState.pv-line;
     }
 }
 
@@ -182,8 +171,9 @@ export component ChoiceCard inherits Focusable {
                     font-size: Tokens.font-size-body;
                     color: Tokens.color-warning;
                 }
-                // Chosen: a chip in the chosen grammar (fill, check, words);
-                // otherwise the mark in quiet words.
+                // Chosen: a chip in the chosen grammar (fill, check, words).
+                // Not chosen draws nothing (absence says it; redesign §3.6);
+                // the card's spoken name still says it.
                 if root.choice.mark != "" && root.choice.pressed: HorizontalLayout {
                     alignment: start;
                     Rectangle {
@@ -208,11 +198,6 @@ export component ChoiceCard inherits Focusable {
                             }
                         }
                     }
-                }
-                if root.choice.mark != "" && !root.choice.pressed: Label {
-                    text: root.choice.mark;
-                    font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
                 }
             }
         }

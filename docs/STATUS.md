@@ -458,13 +458,40 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     step 4 adds four fades of 0.16 KB each. The program files were 28.6 MB at Wave 4, so they stay under
     30 MB (the rollback copies are the owner decision above).
   - **Changed expectations:** none of the tests; the add-app library's empty note is new text.
-  - **Left:** setup's welcome and look steps keep their step-2 layout (actions on the left, kept for the
-    spatial walk; "Not chosen" cards); Themes at 2× keeps two columns and the preview scales with text;
-    Icons → colour says "Chosen" in words and some "Easy to read" swatches are 6.2–6.9:1; Settings →
-    Updates and Voice have loose paragraphs; Buttons' values wrap early; Big & Clear's line at 2× cuts its
-    edge tiles with chevrons as the only cue; Marquee at 2× (one column) shows no peek of the next card;
-    a row named with an emoji only draws the colour-emoji glyph dark (1.35:1); the Living Room disc still
-    shows beside the lower dock. All are noted for a later pass.
+  - **Left after step 4, now fixed** (the leftovers pass, 8 December 2026; pictures in
+    `shots/redesign-5/`):
+    - *Emoji titles (blocking):* the software renderer draws colour-emoji glyphs in their own colours, so
+      a row named "🎵" drew Segoe UI Emoji's dark note (1.35:1 in Living Room). The app now puts Segoe
+      UI Symbol after Segoe UI in the system-UI font family (`src/fonts.rs`, Slint's
+      `unstable-fontique-012`), so emoji it has draw as monochrome text in the text colour (Living Room
+      18:1, Meadow 9.1:1, Reactor 7.5:1, Marquee 13:1). Without the font it prints a `MISSING:` line.
+      Monograms skip emoji ("🎬 Films" gives "F"). Regression test: `tests/emoji.rs`
+      `an_emoji_title_reads_at_seven_to_one` (every shell, ≥7:1). Emoji that Segoe UI Symbol lacks still
+      draw in colour.
+    - *Setup:* the page is centred and narrower; Next, Skip this step, Go back stand at the bottom
+      right in that order, so Down from the content still reaches Next first (the walk is unchanged;
+      `keyboard_choice_in_setup` now also checks that Down reaches Next). The look step shows the real
+      miniatures from Themes (`MiniHome`), and unchosen cards no longer say "Not chosen" (the spoken
+      label keeps it).
+    - *Themes:* one column at large text, each look a row with its picture beside the words and "In
+      use" under the name. The miniatures use the plain monogram grammar (strong surface, tinted badge,
+      corner fold) of `placeholder.slint`.
+    - *Icons → colour:* "Chosen" is a chip with a check mark; "Easy to read" now means ≥7:1, the
+      text floor ("Readable" from 4.5:1, test `easy_to_read_means_the_text_floor`).
+    - *Updates and Voice:* the version and status lines and the speech model's lines are in status
+      rows (`StatusRow`), not loose paragraphs.
+    - *Buttons:* a value preview gets 26 rem before it wraps (was 16).
+    - *Big & Clear at 2×:* the cut edge tiles fade into the background behind the chevrons.
+    - *Marquee at 2×:* the art gives up height so the next card peeks out of a fade at the bottom.
+    - *Living Room:* Dusk's warm disc rises from the top edge between the clock and the status chips,
+      clear of every panel at 1× and 2× (`make_wallpapers.py`).
+  - **Changed expectations (leftovers pass):** none of the tests changed; one assertion was added (setup
+    Down reaches Next). Intended moves: the setup footer's place and the page width, the look step's
+    pictures, the "Not chosen" text gone, Themes' 2× list.
+  - **Still left:** Themes' big preview at 2× scales its text with the setting (the weather wraps and
+    the tiles are cut at the bottom); emoji outside Segoe UI Symbol stay in colour; the Meadow and
+    Marquee miniatures show their unfocused names faintly (they copy the shells' muted names at
+    miniature size).
   - **Needs device test:** the fades' colours over the real wallpapers (they are tinted flat colours),
     the countdown's tick on the Wyse, Marquee's two-line stage and Meadow's fly-out scrolling from the
     sofa, and the whole review set on the TV at 1× and 2×.

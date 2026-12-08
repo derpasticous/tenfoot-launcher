@@ -5,15 +5,18 @@
 //! `display`), so the wizard itself becomes the live preview. The text size
 //! has its own step ("textSize"); `setLook` keeps the size in use.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use launcher_core::protocol::{SetupRequest, UiMessage};
-use launcher_core::theme::safe_skin;
+use launcher_core::theme::{default_skin, safe_skin};
+use slint::Image;
 
 use super::{Show, Step};
+use crate::SetupChoice;
 use crate::core::keyboard;
 use crate::screens::setup::progress::LookChoice;
 use crate::screens::setup::wiz::{Wiz, model, strings};
-use crate::skin::color;
-use crate::{SetupChoice, SetupPreview};
 
 /// The shells, in the order of the shell list (launcher_core::theme::shells).
 const SHELLS: [&str; 5] = ["living-room", "big-clear", "reactor", "meadow", "marquee"];
@@ -23,12 +26,22 @@ fn shell_name(id: &str) -> String {
 }
 
 /// `keyboard`: the choice just made, shown before the daemon confirms it.
+/// `pictures`: the looks' wallpapers, loaded once while the step is open.
 #[derive(Default)]
 pub struct Look {
     keyboard: Option<launcher_core::config::OnScreenKeyboard>,
+    pictures: RefCell<HashMap<String, Option<Image>>>,
 }
 
 impl Look {
+    fn picture(&self, reference: &str) -> Option<Image> {
+        self.pictures
+            .borrow_mut()
+            .entry(reference.to_string())
+            .or_insert_with(|| crate::screens::themes::load_wallpaper(reference))
+            .clone()
+    }
+
     /// The saved choice with the text size in use (the "textSize" step may
     /// have changed it since).
     fn current(w_progress: &crate::screens::setup::progress::Progress, text_scale: f64) -> LookChoice {
@@ -58,17 +71,20 @@ impl Step for Look {
     fn show(&self, s: &Show) {
         s.state.set_intro(strings(&["Choose how the home screen looks and how you type.".into()]));
         let look = Look::current(s.progress, s.shared.display.text_scale);
+        // The same miniatures as the Themes cards: each look's own colours,
+        // wallpaper and layout, over the rows on this TV.
+        crate::screens::themes::preview_tiles(s.ui, s.shared);
         let previews = SHELLS
             .iter()
             .map(|id| {
-                let skin = safe_skin(id);
-                SetupPreview {
-                    background: color(&skin.colors.background),
-                    tile: color(&skin.colors.surface_strong),
-                    text: color(&skin.colors.text),
-                    accent: color(&skin.colors.accent),
-                    radius: skin.radii.tile as f32,
-                }
+                let skin = s
+                    .shared
+                    .shell_skins
+                    .get(*id)
+                    .cloned()
+                    .or_else(|| default_skin(id))
+                    .unwrap_or_else(|| safe_skin(id));
+                crate::screens::themes::preview_look(s.ui, s.shared, &skin, |reference| self.picture(reference))
             })
             .collect();
         s.state.set_previews(model(previews));

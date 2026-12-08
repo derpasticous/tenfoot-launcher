@@ -32,10 +32,10 @@ use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
-use super::{Ctx, Screen, TextMode, TextRequest};
+use super::{Ctx, Screen, Shared, TextMode, TextRequest};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
-use crate::{ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
+use crate::{AppWindow, ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
 
 pub const VIEWS: &[&str] = &["", "colours", "share", "options", "files"];
 
@@ -231,7 +231,7 @@ impl Themes {
         if let Some(found) = self.pictures.get(reference) {
             return found.clone();
         }
-        let loaded = bundled_wallpaper(reference).and_then(|p| Image::load_from_path(&p).ok());
+        let loaded = load_wallpaper(reference);
         self.pictures.insert(reference.to_string(), loaded.clone());
         loaded
     }
@@ -322,41 +322,7 @@ impl Themes {
     }
 
     fn preview_look(&mut self, ctx: &Ctx, skin: &SkinV1) -> PreviewLook {
-        let c = &skin.colors;
-        let scrim = color(&c.scrim);
-        let tokens = ctx.ui.global::<Tokens>();
-        // The picture in use is already loaded: show it rather than a second copy.
-        let live = ctx.shared.look.as_ref().is_some_and(|l| l.skin.wallpaper.reference == skin.wallpaper.reference);
-        let (has_wallpaper, live_wallpaper, wallpaper) = if live && tokens.get_has_wallpaper() {
-            (true, true, Image::default())
-        } else {
-            match self.picture(&skin.wallpaper.reference) {
-                Some(img) => (true, false, img),
-                None => (false, false, Image::default()),
-            }
-        };
-        PreviewLook {
-            shell: skin.shell.as_str().into(),
-            name: skin.name.as_str().into(),
-            background: color(&c.background),
-            surface: color(&c.surface),
-            surface_strong: color(&c.surface_strong),
-            text: color(&c.text),
-            text_muted: color(&c.text_muted),
-            accent: color(&c.accent),
-            on_accent: color(&c.on_accent),
-            scrim: scrim.with_alpha(1.0),
-            scrim_strength: f32::from(scrim.alpha()) / 128.0,
-            font_body: skin.fonts.body.as_str().into(),
-            font_display: skin.fonts.display.as_str().into(),
-            text_scale: skin.text_scale as f32,
-            radius_tile: skin.radii.tile as f32,
-            radius_card: skin.radii.card as f32,
-            radius_dock: skin.radii.dock as f32,
-            has_wallpaper,
-            live_wallpaper,
-            wallpaper,
-        }
+        preview_look(ctx.ui, ctx.shared, skin, |reference| self.picture(reference))
     }
 
     fn save(&mut self, ctx: &mut Ctx) {
@@ -408,17 +374,71 @@ impl Themes {
 /// The tiles the previews show: the Living Room's rows without the Settings
 /// tile (its header has the Settings button), and Big and Clear's one line.
 fn show_tiles(ctx: &Ctx) {
+    preview_tiles(ctx.ui, ctx.shared);
+}
+
+/// `show_tiles` for the setup wizard's Look step, which draws the same miniatures.
+pub(crate) fn preview_tiles(ui: &AppWindow, shared: &Shared) {
     let settings = TileAction::Screen("settings".into());
-    let rows: Vec<Row> = ctx
-        .shared
+    let rows: Vec<Row> = shared
         .rows
         .iter()
         .map(|r| Row { tiles: r.tiles.iter().filter(|t| t.action != settings).cloned().collect(), ..r.clone() })
         .filter(|r| !r.tiles.is_empty())
         .collect();
-    let state = ctx.ui.global::<ThemesState>();
-    state.set_pv_rows(data::rows_model(ctx.ui, &rows));
-    state.set_pv_line(data::line_model(ctx.ui, &ctx.shared.rows));
+    let state = ui.global::<ThemesState>();
+    state.set_pv_rows(data::rows_model(ui, &rows));
+    state.set_pv_line(data::line_model(ui, &shared.rows));
+}
+
+/// A look as the miniatures draw it (the Themes cards and preview, and the
+/// setup wizard's Look step). `picture` loads a wallpaper by its reference.
+pub(crate) fn preview_look(
+    ui: &AppWindow,
+    shared: &Shared,
+    skin: &SkinV1,
+    picture: impl FnOnce(&str) -> Option<Image>,
+) -> PreviewLook {
+    let c = &skin.colors;
+    let scrim = color(&c.scrim);
+    let tokens = ui.global::<Tokens>();
+    // The picture in use is already loaded: show it rather than a second copy.
+    let live = shared.look.as_ref().is_some_and(|l| l.skin.wallpaper.reference == skin.wallpaper.reference);
+    let (has_wallpaper, live_wallpaper, wallpaper) = if live && tokens.get_has_wallpaper() {
+        (true, true, Image::default())
+    } else {
+        match picture(&skin.wallpaper.reference) {
+            Some(img) => (true, false, img),
+            None => (false, false, Image::default()),
+        }
+    };
+    PreviewLook {
+        shell: skin.shell.as_str().into(),
+        name: skin.name.as_str().into(),
+        background: color(&c.background),
+        surface: color(&c.surface),
+        surface_strong: color(&c.surface_strong),
+        text: color(&c.text),
+        text_muted: color(&c.text_muted),
+        accent: color(&c.accent),
+        on_accent: color(&c.on_accent),
+        scrim: scrim.with_alpha(1.0),
+        scrim_strength: f32::from(scrim.alpha()) / 128.0,
+        font_body: skin.fonts.body.as_str().into(),
+        font_display: skin.fonts.display.as_str().into(),
+        text_scale: skin.text_scale as f32,
+        radius_tile: skin.radii.tile as f32,
+        radius_card: skin.radii.card as f32,
+        radius_dock: skin.radii.dock as f32,
+        has_wallpaper,
+        live_wallpaper,
+        wallpaper,
+    }
+}
+
+/// A wallpaper by its reference (`bundled:<id>`), loaded, or None.
+pub(crate) fn load_wallpaper(reference: &str) -> Option<Image> {
+    bundled_wallpaper(reference).and_then(|p| Image::load_from_path(&p).ok())
 }
 
 /// `bundled:<id>` as a file of themes/default/wallpapers, if it is there.

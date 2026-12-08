@@ -40,6 +40,8 @@ slint = { version = "=1.19.1", default-features = false, features = [
     "compat-1-2",
     "backend-winit",
     "accessibility",
+    # crate::fonts: a monochrome symbol font before the colour emoji font.
+    "unstable-fontique-012",
     "image-default-formats",
 ] }
 # The focus core reads item rectangles and ids from the live element tree

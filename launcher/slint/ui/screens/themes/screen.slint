@@ -153,72 +153,124 @@ component ThemeButton inherits Focusable {
     }
 }
 
-// A look: its picture, its name (and "In use") and what it is like.
+// "In use": a chip in the chosen grammar.
+component InUseTag inherits Rectangle {
+    width: tag.preferred-width;
+    height: tag.preferred-height;
+    border-radius: Tokens.radius-control;
+    background: Tokens.color-selected;
+    tag := HorizontalLayout {
+        padding-left: ThemesTokens.tag-pad-x;
+        padding-right: ThemesTokens.tag-pad-x;
+        spacing: Tokens.space-xs;
+        VerticalLayout {
+            alignment: center;
+            CheckMark { }
+        }
+        Label {
+            text: "In use";
+            wrap: no-wrap;
+            font-size: Tokens.font-size-body;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-on-selected;
+        }
+    }
+}
+
+// A small copy of a look's home screen.
+component LookPicture inherits Rectangle {
+    in property <ShellCard> card;
+    border-radius: Tokens.radius-tile;
+    clip: true;
+    MiniHome {
+        width: parent.width;
+        height: parent.height;
+        look: root.card.look;
+        r: self.width / 96;
+        user-scale: 1;
+        rows: ThemesState.pv-rows;
+        line: ThemesState.pv-line;
+    }
+}
+
+// A look: its picture, its name (and "In use") and what it is like. With
+// `side-width` (large text) the card is a row of a one-column list, the
+// picture beside the words and "In use" under the name (redesign §3.5).
 component LookCard inherits Focusable {
     in property <ShellCard> card;
+    in property <length> side-width;
+    property <bool> side: root.side-width > 0;
     label: card.in-use ? card.name + ", in use. " + card.description : card.name + ". " + card.description;
     checkable: true;
     checked: card.in-use;
-    width: ThemesTokens.card-width;
+    width: root.side ? root.side-width : ThemesTokens.card-width;
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
         background: Tokens.color-surface-strong;
+        // One layout holds both forms, so the card takes the shown one's height.
         VerticalLayout {
-            padding: ThemesTokens.card-pad;
-            spacing: Tokens.space-xs;
-            alignment: start;
-            // A small copy of the look's home screen; "In use" sits on it.
-            Rectangle {
-                height: ThemesTokens.card-picture-height;
-                border-radius: Tokens.radius-tile;
-                clip: true;
-                MiniHome {
-                    width: parent.width;
-                    height: parent.height;
-                    look: card.look;
-                    r: self.width / 96;
-                    user-scale: 1;
-                    rows: ThemesState.pv-rows;
-                    line: ThemesState.pv-line;
-                }
-                if card.in-use: Rectangle {
-                    x: ThemesTokens.card-pad;
-                    y: ThemesTokens.card-pad;
-                    width: tag.preferred-width;
-                    height: tag.preferred-height;
-                    border-radius: Tokens.radius-control;
-                    background: Tokens.color-selected;
-                    tag := HorizontalLayout {
-                        padding-left: ThemesTokens.tag-pad-x;
-                        padding-right: ThemesTokens.tag-pad-x;
-                        spacing: Tokens.space-xs;
-                        VerticalLayout {
-                            alignment: center;
-                            CheckMark { }
-                        }
-                        Label {
-                            text: "In use";
-                            wrap: no-wrap;
-                            font-size: Tokens.font-size-body;
-                            font-weight: Tokens.font-weight-strong;
-                            color: Tokens.color-on-selected;
-                        }
+            if !root.side: VerticalLayout {
+                padding: ThemesTokens.card-pad;
+                spacing: Tokens.space-xs;
+                alignment: start;
+                // "In use" sits on the picture.
+                LookPicture {
+                    height: ThemesTokens.card-picture-height;
+                    card: root.card;
+                    if root.card.in-use: InUseTag {
+                        x: ThemesTokens.card-pad;
+                        y: ThemesTokens.card-pad;
                     }
                 }
-            }
 
-            Label {
-                text: card.name;
-                font-family: Tokens.font-display;
-                font-size: Tokens.font-size-label;
-                font-weight: Tokens.font-weight-strong;
-            }
+                Label {
+                    text: root.card.name;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-label;
+                    font-weight: Tokens.font-weight-strong;
+                }
 
-            Label {
-                text: card.description;
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
+                Label {
+                    text: root.card.description;
+                    font-size: Tokens.font-size-body;
+                    color: Tokens.color-text-muted;
+                }
+            }
+            if root.side: HorizontalLayout {
+                padding: ThemesTokens.card-pad;
+                spacing: Tokens.space-s;
+                VerticalLayout {
+                    alignment: start;
+                    horizontal-stretch: 0;
+                    LookPicture {
+                        width: root.side-width * ThemesTokens.side-picture-share;
+                        height: self.width * 9 / 16;
+                        card: root.card;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Tokens.space-xs;
+                    alignment: start;
+                    Label {
+                        text: root.card.name;
+                        font-family: Tokens.font-display;
+                        font-size: Tokens.font-size-label;
+                        font-weight: Tokens.font-weight-strong;
+                    }
+
+                    if root.card.in-use: HorizontalLayout {
+                        alignment: start;
+                        InUseTag { }
+                    }
+                    Label {
+                        text: root.card.description;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text-muted;
+                    }
+                }
             }
         }
     }
@@ -368,7 +420,8 @@ export component ThemesScreen inherits ScreenFrame {
     // The controls column's width (from the frame, not the layout: no loop).
     property <length> controls-w: root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
     // Look cards a row.
-    property <int> card-columns: max(1, floor((root.controls-w + ThemesTokens.row-gap) / (ThemesTokens.card-width + ThemesTokens.row-gap)));
+    // Look cards a row; at large text one, as a list (redesign §3.5).
+    property <int> card-columns: Tokens.large-text ? 1 : max(1, floor((root.controls-w + ThemesTokens.row-gap) / (ThemesTokens.card-width + ThemesTokens.row-gap)));
 
     // Paste and Copy use the text boxes' own clipboard functions; Rust asks
     // for them by bumping a number.
@@ -459,6 +512,7 @@ export component ThemesScreen inherits ScreenFrame {
                         row: floor(i / root.card-columns);
                         col: mod(i, root.card-columns);
                         fid: "themes-shell-" + s.id;
+                        side-width: Tokens.large-text ? root.controls-w : 0;
                         card: s;
                     }
                 }

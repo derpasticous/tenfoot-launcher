@@ -25,8 +25,9 @@ SHADOW_OUT = ROOT / "launcher" / "ui" / "src" / "shells" / "living-room" / "asse
 
 # Regions where white text sits straight on the wallpaper (x0, y0, x1, y1).
 # The shell adds a dark scrim at the top; these checks are without it.
-# The warm disc sits top right, mostly behind the weather card (as in the
-# owner's reference), so it never competes with the yellow focus ring.
+# Dusk's warm disc rises from the top edge between the clock and the status
+# chips, clear of every panel at any text size, so it never competes with
+# the yellow focus ring or shows beside a dock.
 TEXT_REGIONS = {"clock, date and status line": (60, 40, 740, 440)}
 MAX_TEXT_LUMINANCE = 0.12  # white on this is 7.0:1 even before the shell's scrim
 
@@ -84,8 +85,9 @@ def luminance(rgb):
 WALLPAPERS = {
     # Dusk, recomposed for the Living Room (visual redesign §3.7): a dark,
     # quiet upper left where the clock and the dock live, the blue mass behind
-    # the weather card, and the warm disc low on the right, where no chrome
-    # sits, so it never meets a panel edge or the focus ring. A faint lamp
+    # the weather card, and the warm disc half risen at the top edge between
+    # the clock and the status chips, where no chrome sits at any text size
+    # (low on the right it showed beside the lower dock). A faint lamp
     # lights the wall from the upper left (LAMPS below).
     "dusk": (
         "#0b0f22",
@@ -95,7 +97,7 @@ WALLPAPERS = {
             (1820, 380, 560, 560, "#24336a", "#324a86", 120),
             (180, 1200, 560, 420, "#1d2754", "#28356c", 90),
             (960, 1190, 470, 300, "#8e4e4c", "#6a363d", 30),
-            (1710, 1010, 165, 165, "#f0c27e", "#d98f5c", 45),
+            (1060, -40, 130, 130, "#f0c27e", "#d98f5c", 45),
         ],
     ),
     "meadow": (

@@ -185,10 +185,10 @@ fn app_tile(app: &AppEntry, icons_dir: &Path) -> Tile {
     Tile { id: app.id.clone(), name: app.name.clone(), icon, colors, action: TileAction::App, running: false }
 }
 
-/// "The Roku Channel" -> "TR"; "YouTube" -> "Y".
+/// "The Roku Channel" -> "TR"; "YouTube" -> "Y"; "🎬 Films" -> "F" (the
+/// same letters as adding an app: launcher-core's `monogram_letters`).
 pub fn monogram(name: &str) -> TileIcon {
-    let letters: String = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect();
-    TileIcon::Monogram(letters.to_uppercase())
+    TileIcon::Monogram(launcher_core::icons::monogram_letters(name))
 }
 
 /// White or near-black (the tile label tokens), whichever reads better.
@@ -432,6 +432,8 @@ mod tests {
     fn monograms_take_two_initials() {
         assert_eq!(monogram("The Roku Channel"), TileIcon::Monogram("TR".into()));
         assert_eq!(monogram("YouTube"), TileIcon::Monogram("Y".into()));
+        // An emoji is not a letter (it drew as a colour glyph on the plate).
+        assert_eq!(monogram("🎬 Films"), TileIcon::Monogram("F".into()));
     }
 
     #[test]

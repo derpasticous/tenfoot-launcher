@@ -150,6 +150,8 @@ pub fn link_changed(connected: bool) {
 impl App {
     /// Creates the app around a window and wires every callback.
     pub fn new(ui: AppWindow, options: Options, link: Box<dyn DaemonLink>, inbox: Inbox) -> AppRc {
+        // Emoji in names draw in the text colour (main.rs reports a missing font).
+        crate::fonts::prefer_monochrome_symbols();
         let paths = match &options.config_dir {
             Some(dir) => Some(ConfigPaths::new(dir)),
             None if options.offline => None,

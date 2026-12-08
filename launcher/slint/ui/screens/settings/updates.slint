@@ -9,7 +9,7 @@
 // "updates-auto".
 
 import { Tokens } from "../../tokens.slint";
-import { ControlTokens, NoteRow, PushRow, Section, StatusLine, ToggleRow } from "../../core/controls.slint";
+import { ControlTokens, NoteRow, PushRow, Section, StatusLine, StatusRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 
 export global UpdatesState {
@@ -60,22 +60,22 @@ export component UpdatesView inherits VerticalLayout {
 
     Section {
         title: "This TV";
-        StatusLine {
-            text: UpdatesState.known ? "Tenfoot " + UpdatesState.current : "";
-        }
+        // The version and what is happening, as one row (not loose lines).
+        StatusRow {
+            text: UpdatesState.known ? "Tenfoot " + UpdatesState.current : "Tenfoot";
+            StatusLine {
+                text: UpdatesState.line;
+                waiting: UpdatesState.waiting;
+                warning: UpdatesState.warning;
+                keep: true;
+            }
 
-        StatusLine {
-            text: UpdatesState.line;
-            waiting: UpdatesState.waiting;
-            warning: UpdatesState.warning;
-            keep: true;
-        }
-
-        if UpdatesState.percent >= 0: Progress {
-            percent: UpdatesState.percent;
-        }
-        if UpdatesState.last-check != "": StatusLine {
-            text: UpdatesState.last-check;
+            if UpdatesState.percent >= 0: Progress {
+                percent: UpdatesState.percent;
+            }
+            if UpdatesState.last-check != "": StatusLine {
+                text: UpdatesState.last-check;
+            }
         }
         if UpdatesState.can-update: PushRow {
             fid: "updates-check";

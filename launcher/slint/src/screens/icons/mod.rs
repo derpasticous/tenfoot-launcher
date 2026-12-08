@@ -33,6 +33,8 @@ const MAX_ZOOM: f64 = 4.0;
 const MOVE_STEP: f64 = 0.1;
 /// The smallest label contrast on a tile (CLAUDE.md rule 8).
 const LABEL_CONTRAST: f64 = 4.5;
+/// Text on its background (CLAUDE.md rule 8): "Easy to read" from here.
+const TEXT_CONTRAST: f64 = 7.0;
 
 /// The bundled set (resources/icons), built in so the picker needs no disk.
 /// Names and labels mirror launcher_core::icons::bundled::ICONS.
@@ -102,6 +104,22 @@ struct Swatch {
 impl Swatch {
     fn readable(&self) -> bool {
         self.ratio >= LABEL_CONTRAST
+    }
+
+    /// In words: "Easy to read" only at the text floor (7:1), "Readable" at
+    /// the label floor (4.5:1), otherwise "Hard to read" (CLAUDE.md rule 8).
+    fn verdict(&self) -> &'static str {
+        verdict(self.ratio)
+    }
+}
+
+fn verdict(ratio: f64) -> &'static str {
+    if ratio >= TEXT_CONTRAST {
+        "Easy to read"
+    } else if ratio >= LABEL_CONTRAST {
+        "Readable"
+    } else {
+        "Hard to read"
     }
 }
 
@@ -456,7 +474,7 @@ impl Icons {
             fg: auto.as_ref().map(|s| color(&s.foreground)).unwrap_or_default(),
             known: auto.is_some(),
             label: "Automatic".into(),
-            note: if matches!(chosen, Some(TileBackground::Auto)) { "Chosen" } else { "From the picture" }.into(),
+            note: "From the picture".into(),
             chosen: matches!(chosen, Some(TileBackground::Auto)),
         }];
         for s in &options {
@@ -466,8 +484,8 @@ impl Icons {
                 face: color(&s.background),
                 fg: color(&s.foreground),
                 known: true,
-                label: if s.readable() { "Easy to read" } else { "Hard to read" }.into(),
-                note: if is_chosen { "Chosen".into() } else { ratio_text(s.ratio).into() },
+                label: s.verdict().into(),
+                note: ratio_text(s.ratio).into(),
                 chosen: is_chosen,
             });
         }
@@ -478,7 +496,7 @@ impl Icons {
         let st = state(ctx);
         match &shown {
             Some(s) => {
-                let words = if s.readable() { "Easy to read" } else { "Hard to read: choose another colour" };
+                let words = if s.readable() { s.verdict() } else { "Hard to read: choose another colour" };
                 st.set_check(format!("{words} (contrast {})", ratio_text(s.ratio)).into());
                 st.set_check_problem(!s.readable());
             }
@@ -701,6 +719,14 @@ mod tests {
             assert_eq!(base64_decode(&encoded).as_deref(), Some(text.as_bytes()), "{encoded}");
         }
         assert_eq!(base64_decode("a$=="), None);
+    }
+
+    #[test]
+    fn easy_to_read_means_the_text_floor() {
+        assert_eq!(verdict(7.0), "Easy to read");
+        assert_eq!(verdict(6.99), "Readable");
+        assert_eq!(verdict(4.5), "Readable");
+        assert_eq!(verdict(4.49), "Hard to read");
     }
 
     #[test]

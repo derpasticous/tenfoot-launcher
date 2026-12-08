@@ -16,7 +16,7 @@ import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note } from "../settings/controls.slint";
-import { NoteRow, Section, StatusLine } from "../../core/controls.slint";
+import { NoteRow, Section, StateChip, StatusLine } from "../../core/controls.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
 
@@ -582,6 +582,13 @@ export component IconsScreen inherits SettingsFrame {
                             font-size: Tokens.font-size-body;
                             color: Tokens.color-text-muted;
                             horizontal-alignment: center;
+                        }
+
+                        // The colour in use: the chosen chip (fill, check, word).
+                        if s.chosen: Centre {
+                            StateChip {
+                                text: "Chosen";
+                            }
                         }
                     }
                 }

@@ -25,6 +25,7 @@ use crate::{SetupAct, SetupLine, SetupRowData};
 
 /// What `show` may read.
 pub struct Show<'a> {
+    pub ui: &'a crate::AppWindow,
     pub state: SetupState<'a>,
     pub progress: &'a Progress,
     pub shared: &'a Shared,
