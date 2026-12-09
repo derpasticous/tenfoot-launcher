@@ -98,7 +98,14 @@ fn cases() -> Vec<Case> {
             light: true,
             what: "dark tile, light skin",
         },
-        Case { name: "big-clear", screen: "big-clear", view: "", pick: first, light: false, what: "Big & Clear tile" },
+        Case {
+            name: "lavender",
+            screen: "lavender",
+            view: "",
+            pick: |i| by_id("tile-0-0")(i),
+            light: false,
+            what: "Lavender app",
+        },
         Case { name: "settings-list", screen: "settings", view: "list", pick: row, light: false, what: "settings row" },
         Case { name: "settings-code", screen: "settings", view: "code", pick: key, light: false, what: "code pad key" },
         Case {

@@ -222,7 +222,7 @@ fn sample_color(ui: &AppWindow, c: SampleColor) -> Color {
     }
 }
 
-fn tile_data(ui: &AppWindow, t: &Tile, group_start: bool) -> TileData {
+fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
     let tokens = ui.global::<Tokens>();
     let (face, fg) = match t.colors {
         TileColors::Own { face, fg } => (face, fg),
@@ -249,7 +249,7 @@ fn tile_data(ui: &AppWindow, t: &Tile, group_start: bool) -> TileData {
         face,
         fg,
         running: t.running,
-        group_start,
+        group_start: false,
     }
 }
 
@@ -263,7 +263,7 @@ pub fn rows_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<RowData> {
     let model: Vec<RowData> = rows
         .iter()
         .map(|r| {
-            let tiles: Vec<TileData> = r.tiles.iter().map(|t| tile_data(ui, t, false)).collect();
+            let tiles: Vec<TileData> = r.tiles.iter().map(|t| tile_data(ui, t)).collect();
             RowData {
                 id: r.id.as_str().into(),
                 title: r.title.as_str().into(),
@@ -272,15 +272,6 @@ pub fn rows_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<RowData> {
         })
         .collect();
     ModelRc::from(Rc::new(VecModel::from(model)))
-}
-
-/// Every tile of these rows on one line; the first tile of each row starts a group.
-pub fn line_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<TileData> {
-    let line: Vec<TileData> = rows
-        .iter()
-        .flat_map(|r| r.tiles.iter().enumerate().map(|(i, t)| tile_data(ui, t, i == 0)).collect::<Vec<_>>())
-        .collect();
-    ModelRc::from(Rc::new(VecModel::from(line)))
 }
 
 /// launcher/ui/src/core/data/sample.ts `sampleWeather` (34 °F, partly cloudy).
@@ -424,7 +415,7 @@ fn art_in(art: Option<&str>, art_dir: Option<&Path>) -> Option<Image> {
     let path = Path::new(art?);
     let dir = art_dir?;
     let inside = path.parent() == Some(dir)
-        && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))
+        && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg"))
         && path.components().all(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::Normal(_)));
     if !inside {
         return None;
@@ -467,21 +458,23 @@ mod tests {
     fn album_art_is_read_only_from_the_cache_folder() {
         let dir = std::env::temp_dir().join(format!("tenfoot-art-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("art-1.png");
-        // A 1 x 1 PNG.
+        let file = dir.join("art-1.jpg");
+        // A 1 x 1 PNG, made a JPEG as the daemon writes them.
         const PNG: [u8; 67] = [
             0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
             0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
             0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D,
             0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
         ];
-        std::fs::write(&file, PNG).unwrap();
-        let elsewhere = std::env::temp_dir().join("art-1.png");
+        std::fs::write(&file, launcherd::media::small_art(&PNG).expect("a JPEG")).unwrap();
+        let elsewhere = std::env::temp_dir().join("art-1.jpg");
         assert!(art_in(file.to_str(), Some(&dir)).is_some());
         assert!(art_in(file.to_str(), None).is_none(), "no config folder: no picture");
         assert!(art_in(elsewhere.to_str(), Some(&dir)).is_none());
-        assert!(art_in(dir.join("..").join("art-1.png").to_str(), Some(&dir)).is_none());
+        assert!(art_in(dir.join("..").join("art-1.jpg").to_str(), Some(&dir)).is_none());
         assert!(art_in(dir.join("art-1.txt").to_str(), Some(&dir)).is_none());
+        std::fs::copy(&file, dir.join("art-2.png")).unwrap();
+        assert!(art_in(dir.join("art-2.png").to_str(), Some(&dir)).is_none(), "only the daemon's own .jpg");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

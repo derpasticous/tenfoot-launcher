@@ -204,6 +204,9 @@ impl Screen for LivingRoom {
 mod states;
 
 #[cfg(test)]
+mod contrast;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

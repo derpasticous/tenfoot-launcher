@@ -17,7 +17,7 @@ import { ChoiceData, ChoiceRow, NoteRow, Section, StatusLine, StepperRow, TextBo
 import { Nav } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
-import { RowData, TileData } from "../../core/data.slint";
+import { RowData } from "../../core/data.slint";
 
 export { ThemesTokens, PreviewLook }
 
@@ -88,9 +88,8 @@ export global ThemesState {
     in property <PreviewLook> preview;
     in property <string> caption;
     // The tiles the previews show: the Living Room's rows (without the
-    // Settings tile) and Big and Clear's line.
+    // Settings tile).
     in property <[RowData]> pv-rows;
-    in property <[TileData]> pv-line;
     // The look in use, by name, and its own settings (they apply at once).
     in property <string> shell-name;
     in property <[ShellOptionRow]> options;
@@ -189,7 +188,6 @@ component LookPicture inherits Rectangle {
         r: self.width / 96;
         user-scale: 1;
         rows: ThemesState.pv-rows;
-        line: ThemesState.pv-line;
     }
 }
 
@@ -881,7 +879,6 @@ export component ThemesScreen inherits ScreenFrame {
                 look: ThemesState.preview;
                 caption: ThemesState.caption;
                 rows: ThemesState.pv-rows;
-                line: ThemesState.pv-line;
             }
         }
     }

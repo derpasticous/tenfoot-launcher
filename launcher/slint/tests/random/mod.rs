@@ -436,7 +436,7 @@ pub const KEYS: [Key; 9] = [
 ];
 
 /// Every built-in home shell (a skin message switches between them).
-pub const HOME_SHELLS: [&str; 7] = ["living-room", "big-clear", "reactor", "meadow", "marquee", "lavender", "one-row"];
+pub const HOME_SHELLS: [&str; 3] = ["living-room", "one-row", "lavender"];
 
 #[derive(Clone, Debug)]
 pub enum Op {

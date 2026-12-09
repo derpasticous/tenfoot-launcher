@@ -121,6 +121,7 @@ impl Lavender {
         });
         state.set_playing_title(playing.get_title());
         state.set_playing_artist(playing.get_artist());
+        state.set_playing_has_art(playing.get_has_art());
         state.set_playing_art(if playing.get_has_art() { playing.get_art() } else { slint::Image::default() });
         state.set_playing_paused(!playing.get_playing());
         // Windows gives no position here: no progress line.

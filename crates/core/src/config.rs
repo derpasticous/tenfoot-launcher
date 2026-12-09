@@ -445,8 +445,16 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 impl ConfigPaths {
+    /// The config, with a shell Tenfoot no longer has
+    /// (`theme::shells::REMOVED_SHELLS`) replaced by the default shell and its
+    /// own skin. The file itself changes at the next save.
     pub fn load_config(&self) -> io::Result<Config> {
-        Ok(read_json(&self.config_file())?.unwrap_or_default())
+        let mut config: Config = read_json(&self.config_file())?.unwrap_or_default();
+        if crate::theme::shells::is_removed_shell(&config.active_shell) {
+            config.active_shell = crate::theme::DEFAULT_SHELL.into();
+            config.active_skin = crate::theme::DEFAULT_SKIN.into();
+        }
+        Ok(config)
     }
 
     pub fn save_config(&self, config: &Config) -> io::Result<()> {
@@ -518,11 +526,11 @@ mod tests {
         let place = |w: &str, s: &str| WidgetPlacement { widget: w.into(), slot: s.into(), on: true };
         let dirty = HomeWidgets::from([
             ("Bad Shell".into(), vec![place("clock", "main")]),
-            ("big-clear".into(), vec![place("clock", "main"), place("clock", "side"), place("x/y", "main")]),
+            ("lavender".into(), vec![place("clock", "main"), place("clock", "side"), place("x/y", "main")]),
         ]);
         let clean = clean_home_widgets(dirty);
         assert_eq!(clean.len(), 1);
-        assert_eq!(clean["big-clear"], vec![place("clock", "main")]);
+        assert_eq!(clean["lavender"], vec![place("clock", "main")]);
     }
 
     /// Mutation testing (docs/testing/mutants.md): every file has its own
@@ -568,12 +576,12 @@ mod tests {
             pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
         };
         let dirty = ShellOptions::from([
-            ("reactor".into(), opt(&[("orb", "calm"), ("Bad Key", "x"), ("speed", "Fast!")])),
-            ("Bad Shell".into(), opt(&[("orb", "calm")])),
-            ("meadow".into(), opt(&[("x y", "z")])),
+            ("lavender".into(), opt(&[("name", "on"), ("Bad Key", "x"), ("speed", "Fast!")])),
+            ("Bad Shell".into(), opt(&[("name", "on")])),
+            ("one-row".into(), opt(&[("x y", "z")])),
         ]);
         let clean = clean_shell_options(dirty);
-        assert_eq!(clean, ShellOptions::from([("reactor".into(), opt(&[("orb", "calm")]))]));
+        assert_eq!(clean, ShellOptions::from([("lavender".into(), opt(&[("name", "on")]))]));
     }
 
     #[test]

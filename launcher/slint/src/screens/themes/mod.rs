@@ -59,10 +59,6 @@ const FILE: &str = "themes-file-";
 pub(crate) fn description(shell: &str) -> &'static str {
     match shell {
         "living-room" => "Your apps in a floating row over a calm picture, with the time and the weather.",
-        "big-clear" => "Very large tiles and text, strong contrast, and nothing moves.",
-        "reactor" => "A glowing orb and big green menu blades on a dark background, each row's apps beside them.",
-        "meadow" => "Green hills, a blue sky, a start panel with your rows, and each row's apps in a menu beside it.",
-        "marquee" => "Your rows as big words on a dark stage, their apps sliding out beside them in each app's colour.",
         "lavender" => {
             "Your apps as plain words in rows on deep purple, the one you are on written large over a city at dusk."
         }
@@ -376,7 +372,7 @@ impl Themes {
 }
 
 /// The tiles the previews show: the Living Room's rows without the Settings
-/// tile (its header has the Settings button), and Big and Clear's one line.
+/// tile (its header has the Settings button).
 fn show_tiles(ctx: &Ctx) {
     preview_tiles(ctx.ui, ctx.shared);
 }
@@ -392,7 +388,6 @@ pub(crate) fn preview_tiles(ui: &AppWindow, shared: &Shared) {
         .collect();
     let state = ui.global::<ThemesState>();
     state.set_pv_rows(data::rows_model(ui, &rows));
-    state.set_pv_line(data::line_model(ui, &shared.rows));
 }
 
 /// A look as the miniatures draw it (the Themes cards and preview, and the

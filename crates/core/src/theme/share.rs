@@ -16,7 +16,7 @@
 //!   the shell's `shell.json` to a value. The patch's field names are
 //!   shortened by [`SHORT_NAMES`] (`colors.accent` is `c.ac`); a name not in
 //!   that table is refused. A code with no changes is just
-//!   `{"s":"reactor"}`.
+//!   `{"s":"lavender"}`.
 //! - Base32 (no case, no padding; `O` reads as 0, `I` and `L` as 1) so a code
 //!   can be typed on the TV's keyboard without Shift. Spaces, line breaks and
 //!   dashes after the prefix are ignored.
@@ -41,7 +41,7 @@ use serde_json::{Map, Value};
 
 use super::code::{self, MAX_CODE_CHARS, MAX_JSON_BYTES, ThemeCodeError, pack_hint_ok, plain_error, split_version};
 use super::contrast::raise_contrast;
-use super::shells::{ShellInfo, find_shell, safe_skin, validate_skin};
+use super::shells::{DEFAULT_SHELL, ShellInfo, find_shell, is_removed_shell, safe_skin, validate_skin};
 use crate::skin::{SkinV1, WallpaperRef};
 
 /// The prefix of the codes this module writes.
@@ -55,6 +55,8 @@ const DEFLATE: u8 = 1;
 const GROUP: usize = 5;
 
 pub const CONTRAST_NOTE: &str = "This code makes text hard to read; Tenfoot raised the contrast.";
+pub const REMOVED_NOTE: &str =
+    "This code was made for a look Tenfoot no longer has, so it shows the Living Room's own look.";
 pub const PICTURE_NOTE: &str = "The picture in this code is on the other TV, so Tenfoot shows the look's own picture.";
 
 /// What a code shares: one shell's look.
@@ -75,7 +77,7 @@ pub struct ReadCode {
     pub notes: Vec<String>,
 }
 
-/// A saved skin's automatic name ("Reactor (my colours)", see the Themes screen).
+/// A saved skin's automatic name ("Lavender (my colours)", see the Themes screen).
 pub fn my_colours_name(shell_name: &str) -> String {
     format!("{shell_name} (my colours)").chars().take(40).collect()
 }
@@ -143,17 +145,30 @@ pub fn read_code(text: &str) -> Result<ReadCode, ThemeCodeError> {
     let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let (version, rest) = split_version(&compact)?;
     let look = match version {
-        1 => {
-            let payload = code::decode(&compact)?;
-            SharedLook { skin: payload.skin, options: BTreeMap::new(), pack_hint: payload.pack_hint }
-        }
-        VERSION => read_v2(rest)?,
+        1 => match code::decode_any(&compact)? {
+            code::Decoded::Payload(payload) => {
+                SharedLook { skin: payload.skin, options: BTreeMap::new(), pack_hint: payload.pack_hint }
+            }
+            code::Decoded::RemovedShell => return Ok(removed_shell_look()),
+        },
+        VERSION => match read_v2(rest)? {
+            Some(look) => look,
+            None => return Ok(removed_shell_look()),
+        },
         v => return Err(ThemeCodeError::NewerVersion(v)),
     };
     Ok(make_safe(look))
 }
 
-fn read_v2(rest: &str) -> Result<SharedLook, ThemeCodeError> {
+/// A code made for a shell Tenfoot no longer has (`shells::REMOVED_SHELLS`):
+/// the default shell's own look, and a note that says so.
+fn removed_shell_look() -> ReadCode {
+    let look = SharedLook { skin: safe_skin(DEFAULT_SHELL), options: BTreeMap::new(), pack_hint: None };
+    ReadCode { look, notes: vec![REMOVED_NOTE.to_string()] }
+}
+
+/// `None`: the code is for a shell Tenfoot no longer has.
+fn read_v2(rest: &str) -> Result<Option<SharedLook>, ThemeCodeError> {
     if rest.len() > MAX_CODE_CHARS {
         return Err(ThemeCodeError::TooLong);
     }
@@ -188,6 +203,9 @@ fn read_v2(rest: &str) -> Result<SharedLook, ThemeCodeError> {
         return Err(unknown_parts());
     }
     let shell_id = payload.get("s").and_then(Value::as_str).ok_or(ThemeCodeError::Damaged)?;
+    if is_removed_shell(shell_id) {
+        return Ok(None);
+    }
     let shell = find_shell(shell_id).ok_or_else(|| no_such_shell(shell_id))?;
 
     let mut skin_json = skin_value(&safe_skin(&shell.id));
@@ -225,7 +243,7 @@ fn read_v2(rest: &str) -> Result<SharedLook, ThemeCodeError> {
             return Err(ThemeCodeError::InvalidSkin(vec!["the theme pack name in this code is not allowed".into()]));
         }
     };
-    Ok(SharedLook { skin: named_for(skin, &shell), options, pack_hint })
+    Ok(Some(SharedLook { skin: named_for(skin, &shell), options, pack_hint }))
 }
 
 /// A shared look without a name of its own gets "<Shell> (shared)".
@@ -437,6 +455,15 @@ fn base32_decode(text: &str) -> Option<Vec<u8>> {
     (bits < 5 && buffer == 0).then_some(out)
 }
 
+/// A `TVL2-` code of any JSON, checksum and all (tests only).
+#[cfg(test)]
+pub(crate) fn test_code(json: &[u8]) -> String {
+    let mut bytes = vec![RAW];
+    bytes.extend_from_slice(json);
+    bytes.extend_from_slice(&crc32fast::hash(json).to_be_bytes());
+    format!("TVL2-{}", base32_encode(&bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,10 +477,7 @@ mod tests {
     }
 
     fn json_code(json: &[u8]) -> String {
-        let mut bytes = vec![RAW];
-        bytes.extend_from_slice(json);
-        bytes.extend_from_slice(&crc32fast::hash(json).to_be_bytes());
-        format!("TVL2-{}", base32_encode(&bytes))
+        test_code(json)
     }
 
     #[test]
@@ -471,9 +495,9 @@ mod tests {
     #[test]
     fn length_limits_are_exact() {
         // A pasted code wrapped in spaces up to exactly the limit still reads.
-        let code = encode_look(&look("reactor")).unwrap();
+        let code = encode_look(&look("lavender")).unwrap();
         let padded = format!("{code:<width$}", width = MAX_CODE_CHARS * 2);
-        assert_eq!(read_code(&padded).unwrap().look.skin.shell, "reactor");
+        assert_eq!(read_code(&padded).unwrap().look.skin.shell, "lavender");
         assert_eq!(read_code(&format!("{padded} ")), Err(ThemeCodeError::TooLong));
         // The part after the prefix: exactly the limit is read (and is damaged here), one more is too long.
         let longest = format!("TVL2-{}", "Z".repeat(MAX_CODE_CHARS));
@@ -518,7 +542,7 @@ mod tests {
 
     #[test]
     fn my_colours_names_fit_the_name_limit() {
-        assert_eq!(my_colours_name("Reactor"), "Reactor (my colours)");
+        assert_eq!(my_colours_name("Lavender"), "Lavender (my colours)");
         let long = my_colours_name(&"x".repeat(40));
         assert_eq!(long.chars().count(), 40);
         assert!(long.chars().all(|c| c == 'x'));
@@ -526,23 +550,23 @@ mod tests {
 
     #[test]
     fn one_colour_and_one_setting_stay_short() {
-        let mut l = look("reactor");
+        let mut l = look("lavender");
         l.skin.colors.accent = HexColor::parse("#ff8800").unwrap();
-        l.skin.name = my_colours_name("Reactor");
-        l.options.insert("glow".into(), "off".into());
+        l.skin.name = my_colours_name("Lavender");
+        l.options.insert("name".into(), "on".into());
         let code = encode_look(&l).unwrap();
         assert!(code.len() < 130, "{code} ({} characters)", code.len());
         let read = read_code(&code).unwrap();
         assert_eq!(read.look.skin.colors.accent, l.skin.colors.accent);
         assert_eq!(read.look.options, l.options);
-        assert_eq!(read.look.skin.name, "Reactor (shared)");
+        assert_eq!(read.look.skin.name, "Lavender (shared)");
     }
 
     #[test]
     fn typing_is_forgiving() {
-        let mut l = look("meadow");
+        let mut l = look("one-row");
         l.skin.name = "Grandma's blue".into();
-        l.skin.colors.accent = HexColor::parse("#1d4f9e").unwrap();
+        l.skin.colors.accent = HexColor::parse("#9cc4ff").unwrap();
         let code = encode_look(&l).unwrap();
         let read = |text: &str| read_code(text).map(|r| r.look);
         assert_eq!(read(&code.to_lowercase()), Ok(l.clone()));
@@ -572,7 +596,7 @@ mod tests {
 
     #[test]
     fn damage_is_caught() {
-        let mut l = look("marquee");
+        let mut l = look("lavender");
         l.skin.colors.accent = HexColor::parse("#33cc99").unwrap();
         let code = encode_look(&l).unwrap();
         assert_eq!(read_code(&code[..code.len() - 3]), Err(ThemeCodeError::Damaged));
@@ -582,7 +606,7 @@ mod tests {
         // Not an object, or valid JSON with a wrong checksum.
         assert_eq!(read_code(&json_code(b"[1,2]")), Err(ThemeCodeError::Damaged));
         let mut bytes = vec![RAW];
-        bytes.extend_from_slice(br#"{"s":"reactor"}"#);
+        bytes.extend_from_slice(br#"{"s":"lavender"}"#);
         bytes.extend_from_slice(&[0, 0, 0, 0]);
         assert_eq!(read_code(&format!("TVL2-{}", base32_encode(&bytes))), Err(ThemeCodeError::Damaged));
     }
@@ -592,36 +616,69 @@ mod tests {
         let refused =
             |json: &str| matches!(read_code(&json_code(json.as_bytes())), Err(ThemeCodeError::InvalidSkin(_)));
         assert!(refused(r#"{"s":"space-age"}"#));
-        assert!(refused(r#"{"s":"reactor","x":1}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"sparkles":true}}"#));
-        assert!(refused(r##"{"s":"reactor","p":{"c":{"gl":"#ffffff"}}}"##));
-        assert!(refused(r#"{"s":"reactor","p":{"shell":"meadow"}}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"version":2}}"#));
-        assert!(refused(r#"{"s":"reactor","p":[1]}"#));
-        assert!(refused(r#"{"s":"reactor","o":{"glow":"purple"}}"#));
-        assert!(refused(r#"{"s":"reactor","o":{"warp":"on"}}"#));
-        assert!(refused(r#"{"s":"reactor","o":["on"]}"#));
+        assert!(refused(r#"{"s":"lavender","x":1}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"sparkles":true}}"#));
+        assert!(refused(r##"{"s":"lavender","p":{"c":{"gl":"#ffffff"}}}"##));
+        assert!(refused(r#"{"s":"lavender","p":{"shell":"one-row"}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"version":2}}"#));
+        assert!(refused(r#"{"s":"lavender","p":[1]}"#));
+        assert!(refused(r#"{"s":"lavender","o":{"name":"purple"}}"#));
+        assert!(refused(r#"{"s":"lavender","o":{"warp":"on"}}"#));
+        assert!(refused(r#"{"s":"lavender","o":["on"]}"#));
         // Out of range.
-        assert!(refused(r#"{"s":"reactor","p":{"t":9}}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"m":{"fm":900}}}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"c":{"tx":"red"}}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"t":9}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"m":{"fm":900}}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"c":{"tx":"red"}}}"#));
         // Paths and addresses.
-        assert!(refused(r#"{"s":"reactor","p":{"w":{"rf":"user:../../secret.jpg"}}}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"w":{"rf":"https://example.com/a.jpg"}}}"#));
-        assert!(refused(r#"{"s":"reactor","h":"../evil.zip"}"#));
-        assert!(refused(r#"{"s":"reactor","p":{"f":{"b":"url(http://x)"}}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"w":{"rf":"user:../../secret.jpg"}}}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"w":{"rf":"https://example.com/a.jpg"}}}"#));
+        assert!(refused(r#"{"s":"lavender","h":"../evil.zip"}"#));
+        assert!(refused(r#"{"s":"lavender","p":{"f":{"b":"url(http://x)"}}}"#));
         // The message is plain.
-        let err = read_code(&json_code(br#"{"s":"reactor","p":{"t":9}}"#)).unwrap_err();
+        let err = read_code(&json_code(br#"{"s":"lavender","p":{"t":9}}"#)).unwrap_err();
         assert!(err.message().starts_with("This theme cannot be used"), "{}", err.message());
     }
 
     #[test]
     fn hard_to_read_colours_are_raised() {
-        let code = json_code(br##"{"s":"reactor","p":{"c":{"tx":"#0a200f"}}}"##);
+        let code = json_code(br##"{"s":"lavender","p":{"c":{"tx":"#0a200f"}}}"##);
         let read = read_code(&code).unwrap();
         assert_eq!(read.notes, vec![CONTRAST_NOTE.to_string()]);
         assert!(meets_floor(&read.look.skin.colors));
         assert_ne!(read.look.skin.colors.text.as_str(), "#0a200f");
+    }
+
+    /// Big & Clear, Reactor, Meadow and Marquee were removed (9 December
+    /// 2026): a code made for one of them, version 1 or 2, still reads, as
+    /// the Living Room's own look, and says so. Never an error.
+    #[test]
+    fn a_code_for_a_removed_look_reads_as_the_living_room() {
+        let v2: [&[u8]; 4] = [
+            br#"{"s":"reactor"}"#,
+            br#"{"s":"reactor","o":{"glow":"off"}}"#,
+            br##"{"s":"meadow","p":{"c":{"ac":"#5b2a86"}}}"##,
+            br#"{"s":"big-clear","p":{"t":1.5}}"#,
+        ];
+        let mut codes: Vec<String> = v2.iter().map(|json| json_code(json)).collect();
+        // Version 1: the whole skin, made for Reactor.
+        let mut skin = safe_skin("living-room");
+        skin.shell = "reactor".into();
+        skin.name = "Old reactor".into();
+        skin.shell_tokens.clear();
+        let json = serde_json::to_vec(&code::ThemeCodePayload { skin, pack_hint: None }).unwrap();
+        let mut e = DeflateEncoder::new(Vec::new(), Compression::best());
+        e.write_all(&json).unwrap();
+        codes.push(format!(
+            "TVL1-{}-{:08x}",
+            base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, e.finish().unwrap()),
+            crc32fast::hash(&json)
+        ));
+        for code in codes {
+            let read = read_code(&code).unwrap_or_else(|e| panic!("{code}: {e:?}"));
+            assert_eq!(read.look.skin, safe_skin(DEFAULT_SHELL), "{code}");
+            assert!(read.look.options.is_empty() && read.look.pack_hint.is_none());
+            assert_eq!(read.notes, vec![REMOVED_NOTE.to_string()]);
+        }
     }
 
     #[test]

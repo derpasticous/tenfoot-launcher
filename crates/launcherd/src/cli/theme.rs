@@ -55,8 +55,8 @@ mod tests {
         assert!(run_in(&paths, &args(&["import", "TVL3-abc-00000000"])).unwrap_err().contains("newer launcher"));
         assert!(run_in(&paths, &args(&["import", &code[..code.len() - 3]])).unwrap_err().contains("damaged"));
 
-        assert!(run_in(&paths, &args(&["shell", "big-clear"])).unwrap().contains("Big and Clear"));
-        assert_eq!(paths.load_config().unwrap().active_shell, "big-clear");
+        assert!(run_in(&paths, &args(&["shell", "lavender"])).unwrap().contains("Lavender"));
+        assert_eq!(paths.load_config().unwrap().active_shell, "lavender");
         assert!(run_in(&paths, &args(&["shell", "nope"])).is_err());
 
         assert!(run_in(&paths, &args(&["set", "living-room-shared"])).is_ok());

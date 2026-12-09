@@ -121,23 +121,23 @@ pub fn sample_voice() -> VoiceStatus {
 /// The theme code folder as offline mode shows it (no real path, no user name).
 pub const SAMPLE_CODES_FOLDER: &str = r"%APPDATA%\tv-launcher\theme-codes";
 
-/// Sample code files: a friend's Meadow, a code whose colours Tenfoot raises,
+/// Sample code files: a friend's Lavender, a code whose colours Tenfoot raises,
 /// and one that is not a code.
 pub fn sample_code_files() -> Vec<(String, String)> {
-    let mut meadow = theme::safe_skin("meadow");
-    meadow.name = "Grandma's meadow".into();
-    meadow.colors.accent = launcher_core::skin::HexColor::parse("#5b2a86").expect("a colour");
-    let options = BTreeMap::from([("hills".to_string(), "off".to_string())]);
+    let mut lavender = theme::safe_skin("lavender");
+    lavender.name = "Grandma's lavender".into();
+    lavender.colors.accent = launcher_core::skin::HexColor::parse("#f6c8e4").expect("a colour");
+    let options = BTreeMap::from([("name".to_string(), "on".to_string())]);
     let look = |skin, options| SharedLook { skin, options, pack_hint: None };
-    let good = share::encode_look(&look(meadow, options)).unwrap_or_default();
-    let mut grey = theme::safe_skin("marquee");
-    grey.name = "Dim stage".into();
+    let good = share::encode_look(&look(lavender, options)).unwrap_or_default();
+    let mut grey = theme::safe_skin("one-row");
+    grey.name = "Dim room".into();
     grey.colors.text = launcher_core::skin::HexColor::parse("#3a3a44").expect("a colour");
     // Text too dim to read: a code may carry it, the reader raises it.
     let dim = share::encode_look(&look(grey, BTreeMap::new())).unwrap_or_default();
     vec![
-        ("grandmas-meadow.txt".into(), good),
-        ("dim-stage.txt".into(), dim),
+        ("grandmas-lavender.txt".into(), good),
+        ("dim-room.txt".into(), dim),
         ("shopping-list.txt".into(), "Milk, eggs, bread".into()),
     ]
 }
@@ -687,12 +687,12 @@ mod tests {
         l.send(&UiMessage::Theme(ThemeRequest::Import { code: "nonsense".into() }));
         assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::ThemeError { .. })));
         inbox.borrow_mut().clear();
-        l.send(&UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
+        l.send(&UiMessage::Theme(ThemeRequest::Shell { shell: "lavender".into() }));
         assert!(
             inbox
                 .borrow()
                 .iter()
-                .any(|m| matches!(m, DaemonMessage::Skin { shell, skin: None, .. } if shell == "big-clear"))
+                .any(|m| matches!(m, DaemonMessage::Skin { shell, skin: None, .. } if shell == "lavender"))
         );
         assert!(matches!(inbox.borrow().back(), Some(DaemonMessage::ShellSettings { .. })));
     }

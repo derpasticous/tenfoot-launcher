@@ -551,14 +551,14 @@ fn text_fields_take_typing() {
     one_focus(&app, "in the address field");
 }
 
-/// Both home screens draw the launcher's notice themselves (Living Room above
-/// its first dock, Big & Clear in the weather's place): the core's overlay
-/// stays hidden, so the notice shows once.
+/// The Living Room and its one-row version draw the launcher's notice
+/// themselves (above the first dock): the core's overlay stays hidden, so the
+/// notice shows once.
 fn home_screens_draw_the_notice_once() {
     let replies = Replies::default();
     let app = offline(&replies);
     let ui = app.borrow().ui().clone_strong();
-    for shell in ["living-room", "big-clear"] {
+    for shell in ["living-room", "one-row"] {
         app.borrow_mut().set_home(shell);
         common::settle();
         receive(&app, DaemonMessage::Notice { message: "YouTube did not open.".into() });

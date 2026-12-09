@@ -265,8 +265,7 @@ pub fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failur
 /// A focusable item on the screen (an element with a focus id, as the walk
 /// finds them, src/core/walk.rs) says `text` in full in its accessible label.
 /// Hidden items count: the check measures every Label, also those of a row
-/// that is not open now (Reactor, Meadow and Marquee show one row's apps),
-/// and such a tile says its name once its row opens. Read from Slint's item
+/// scrolled out of view, and such a tile says its name once it is on show. Read from Slint's item
 /// tree as the walk does: the testing crate's search skips items clipped out
 /// of view.
 pub fn said_in_full(app: &AppRc, text: &str) -> bool {

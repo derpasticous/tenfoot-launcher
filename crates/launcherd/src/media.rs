@@ -13,7 +13,7 @@
 //! cannot be had does it look every [`POLL`], and then only while the home
 //! screen shows.
 //!
-//! The album art is written as a small PNG in `<config>/cache/now-playing/`,
+//! The album art is written as a small JPEG in `<config>/cache/now-playing/`,
 //! a new name for each track (the UI's picture cache keys on the path), and
 //! the old file is deleted.
 
@@ -34,6 +34,9 @@ pub const POLL: Duration = Duration::from_secs(5);
 pub const SETTLE: Duration = Duration::from_millis(150);
 /// The album art's longest side, in pixels.
 pub const ART_SIZE: u32 = 256;
+/// The album art's JPEG quality: a cover is a photo, and a JPEG of it is a
+/// fraction of a PNG's size on a small flash drive.
+pub const ART_QUALITY: u8 = 85;
 /// A thumbnail larger than this is not read.
 pub const MAX_ART_BYTES: usize = 8 << 20;
 
@@ -112,8 +115,8 @@ pub fn now_playing(s: &MediaSnapshot, art: Option<&Path>) -> Option<NowPlaying> 
     })
 }
 
-/// The album art as a PNG of at most [`ART_SIZE`] pixels; `None` when the
-/// bytes are not a picture.
+/// The album art as a JPEG of at most [`ART_SIZE`] pixels (see-through parts
+/// go black); `None` when the bytes are not a picture.
 pub fn small_art(bytes: &[u8]) -> Option<Vec<u8>> {
     if bytes.is_empty() || bytes.len() > MAX_ART_BYTES {
         return None;
@@ -124,9 +127,9 @@ pub fn small_art(bytes: &[u8]) -> Option<Vec<u8>> {
     } else {
         picture
     };
-    let mut out = std::io::Cursor::new(Vec::new());
-    picture.write_to(&mut out, image::ImageFormat::Png).ok()?;
-    Some(out.into_inner())
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, ART_QUALITY).encode_image(&picture.to_rgb8()).ok()?;
+    Some(out)
 }
 
 /// The worker's state and rules, without the thread (tests drive it directly).
@@ -265,11 +268,11 @@ impl Worker {
             return file.clone();
         }
         self.clear_art();
-        let file = self.sessions.thumbnail().as_deref().and_then(small_art).and_then(|png| {
+        let file = self.sessions.thumbnail().as_deref().and_then(small_art).and_then(|jpeg| {
             self.next_art += 1;
-            let path = self.art_dir.join(format!("art-{}.png", self.next_art));
+            let path = self.art_dir.join(format!("art-{}.jpg", self.next_art));
             std::fs::create_dir_all(&self.art_dir).ok()?;
-            match std::fs::write(&path, png) {
+            match std::fs::write(&path, jpeg) {
                 Ok(()) => Some(path),
                 Err(e) => {
                     self.log.push(format!("now playing: the album art was not saved ({e})"));
@@ -293,7 +296,8 @@ fn remove_art_files(dir: &Path) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with("art-") && name.ends_with(".png") {
+        // `.png`: the pictures of an older version.
+        if name.starts_with("art-") && (name.ends_with(".jpg") || name.ends_with(".png")) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -426,10 +430,38 @@ mod tests {
         assert!(shown.playing && shown.can_play_pause && shown.can_next && !shown.can_previous);
         let art = PathBuf::from(shown.art.expect("a picture"));
         assert!(art.starts_with(&dir));
-        let picture = image::open(&art).expect("a PNG");
+        assert_eq!(art.extension().and_then(|e| e.to_str()), Some("jpg"));
+        let bytes = std::fs::read(&art).expect("the file");
+        assert_eq!(image::guess_format(&bytes).ok(), Some(image::ImageFormat::Jpeg), "a JPEG, not a PNG");
+        let picture = image::load_from_memory(&bytes).expect("a JPEG");
         assert_eq!((picture.width(), picture.height()), (ART_SIZE, ART_SIZE / 2), "small, same shape");
         assert_eq!(w.poll_every(), None, "events: no poll");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A photo-like cover (every pixel different) stays small on the flash
+    /// drive: as a PNG it was about 157 KB a track.
+    #[test]
+    fn album_art_is_a_small_jpeg() {
+        // Soft shapes with a little grain, like a photo.
+        let cover = image::RgbImage::from_fn(600, 600, |x, y| {
+            let grain = ((x * 7919 + y * 104_729) % 13) as u8;
+            image::Rgb([(x / 3) as u8 + grain, (y / 3) as u8 + grain, ((x + y) / 5) as u8 + grain])
+        });
+        let mut png = std::io::Cursor::new(Vec::new());
+        cover.write_to(&mut png, image::ImageFormat::Png).expect("a picture");
+        let small = small_art(png.get_ref()).expect("a picture");
+        assert_eq!(image::guess_format(&small).ok(), Some(image::ImageFormat::Jpeg));
+        let mut as_png = std::io::Cursor::new(Vec::new());
+        image::load_from_memory(&small).unwrap().write_to(&mut as_png, image::ImageFormat::Png).unwrap();
+        assert!(small.len() * 3 < as_png.get_ref().len(), "{} bytes, {} as a PNG", small.len(), as_png.get_ref().len());
+        assert!(small.len() < 40_000, "{} bytes", small.len());
+        // A picture with see-through parts is still a picture.
+        let clear = image::RgbaImage::from_pixel(50, 50, image::Rgba([10, 200, 90, 0]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        clear.write_to(&mut png, image::ImageFormat::Png).expect("a picture");
+        assert!(small_art(png.get_ref()).is_some());
+        assert_eq!(small_art(b"not a picture"), None);
     }
 
     #[test]

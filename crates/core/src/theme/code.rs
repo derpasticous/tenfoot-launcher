@@ -16,7 +16,7 @@ use flate2::write::DeflateEncoder;
 pub use crate::skin::theme_code::{MAX_CODE_CHARS, MAX_JSON_BYTES, PREFIX, ThemeCodeError, ThemeCodePayload};
 use crate::skin::{SKIN_VERSION, SkinV1};
 
-use super::shells::validate_skin;
+use super::shells::{is_removed_shell, validate_skin};
 
 /// The format version in [`PREFIX`].
 const CODE_VERSION: u32 = 1;
@@ -43,9 +43,28 @@ pub fn encode(skin: &SkinV1, pack_hint: Option<&str>) -> Result<String, ThemeCod
     Ok(code)
 }
 
+/// What a good version 1 code holds.
+#[derive(Debug, PartialEq)]
+pub enum Decoded {
+    Payload(Box<ThemeCodePayload>),
+    /// A skin for a shell Tenfoot no longer has (`shells::REMOVED_SHELLS`).
+    RemovedShell,
+}
+
 /// Reads a pasted theme code. Spaces and line breaks (from wrapped text) are
 /// ignored; anything else wrong gives one [`ThemeCodeError`], never a panic.
+/// A code for a removed shell is refused here; [`decode_any`] tells it apart.
 pub fn decode(text: &str) -> Result<ThemeCodePayload, ThemeCodeError> {
+    match decode_any(text)? {
+        Decoded::Payload(payload) => Ok(*payload),
+        Decoded::RemovedShell => {
+            Err(ThemeCodeError::InvalidSkin(vec!["this code is for a look Tenfoot no longer has".into()]))
+        }
+    }
+}
+
+/// [`decode`], with a code for a removed shell as [`Decoded::RemovedShell`].
+pub fn decode_any(text: &str) -> Result<Decoded, ThemeCodeError> {
     // Fail fast on a pasted novel before doing any work on it.
     if text.len() > MAX_CODE_CHARS * 2 {
         return Err(ThemeCodeError::TooLong);
@@ -83,13 +102,16 @@ pub fn decode(text: &str) -> Result<ThemeCodePayload, ThemeCodeError> {
     {
         return Err(ThemeCodeError::NewerVersion(u32::try_from(v).unwrap_or(u32::MAX)));
     }
+    if value.pointer("/skin/shell").and_then(serde_json::Value::as_str).is_some_and(is_removed_shell) {
+        return Ok(Decoded::RemovedShell);
+    }
     let payload: ThemeCodePayload =
         serde_json::from_value(value).map_err(|e| ThemeCodeError::InvalidSkin(vec![plain_serde(&e)]))?;
     validate_skin(&payload.skin).map_err(ThemeCodeError::InvalidSkin)?;
     if let Some(hint) = &payload.pack_hint {
         check_pack_hint(hint).map_err(|p| ThemeCodeError::InvalidSkin(vec![p]))?;
     }
-    Ok(payload)
+    Ok(Decoded::Payload(Box::new(payload)))
 }
 
 /// `TVL<n>-` with `n` the format version 1; returns what follows it.

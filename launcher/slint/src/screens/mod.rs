@@ -8,13 +8,11 @@
 //! daemon, open or close a screen, focus an item, take Back for a sub-view).
 
 pub mod add_app;
-pub mod big_clear;
 pub mod buttons;
 pub mod icons;
 pub mod lavender;
 pub mod living_room;
 pub mod lock;
-pub mod menu_shell;
 pub mod network;
 pub mod now_playing;
 pub mod one_row;
@@ -49,10 +47,6 @@ pub struct ScreenDef {
 
 pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "living-room", home: true, views: HOME_WITH_CARD, make: living_room::make },
-    ScreenDef { id: "big-clear", home: true, views: &[""], make: big_clear::make },
-    ScreenDef { id: "reactor", home: true, views: &[""], make: menu_shell::reactor },
-    ScreenDef { id: "meadow", home: true, views: &[""], make: menu_shell::meadow },
-    ScreenDef { id: "marquee", home: true, views: &[""], make: menu_shell::marquee },
     ScreenDef { id: "lavender", home: true, views: HOME_WITH_CARD, make: lavender::make },
     ScreenDef { id: "one-row", home: true, views: HOME_WITH_CARD, make: one_row::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },

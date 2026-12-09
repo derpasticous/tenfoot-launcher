@@ -96,6 +96,10 @@ pub fn load_saved_skin(paths: &ConfigPaths, name: &str) -> Result<SkinV1, String
         Ok(None) => return Err(format!("there is no saved theme called \"{name}\"")),
         Err(e) => return Err(format!("the theme \"{name}\" cannot be read ({e})")),
     };
+    // Saved for a shell Tenfoot no longer has: the default shell's own skin.
+    if shells::is_removed_shell(&skin.shell) {
+        return Ok(safe_skin(DEFAULT_SHELL));
+    }
     validate_skin(&skin).map_err(|p| format!("the theme \"{name}\" cannot be used: {}", p.join("; ")))?;
     Ok(skin)
 }
@@ -408,7 +412,7 @@ mod tests {
             ("living-room", "garbage"),
             ("living-room", "missing"),
             ("x-shell", "default"),
-            ("big-clear", "../../etc"),
+            ("lavender", "../../etc"),
         ] {
             let config = Config { active_shell: shell.into(), active_skin: skin.into(), ..Config::default() };
             paths.save_config(&config).unwrap();
@@ -422,6 +426,42 @@ mod tests {
         fs::remove_dir_all(&paths.root).unwrap();
     }
 
+    /// Big & Clear, Reactor, Meadow and Marquee were removed (9 December
+    /// 2026). A config that still names one, a skin saved for one, or a
+    /// theme code made for one shows the Living Room's own look: no error,
+    /// no safe mode.
+    #[test]
+    fn a_removed_shell_falls_back_to_the_living_room() {
+        let paths = temp("removed");
+        let mut old = safe_skin(DEFAULT_SHELL);
+        old.shell = "reactor".into();
+        old.name = "Reactor blue".into();
+        old.shell_tokens.clear();
+        write_json(&skin_file(&paths, "reactor-blue"), &old).unwrap();
+        let config = Config { active_shell: "reactor".into(), active_skin: "reactor-blue".into(), ..Config::default() };
+        paths.save_config(&config).unwrap();
+        assert_eq!(paths.load_config().unwrap().active_shell, DEFAULT_SHELL);
+        let active = load_active_skin(&paths, false);
+        assert_eq!(active, ActiveSkin { skin: safe_skin(DEFAULT_SHELL), source: SkinSource::ShellDefault });
+        assert_eq!(load_active_skin(&paths, true).skin, safe_skin(DEFAULT_SHELL));
+
+        // The skin saved for Reactor, chosen again: the Living Room's own.
+        assert_eq!(load_saved_skin(&paths, "reactor-blue"), Ok(safe_skin(DEFAULT_SHELL)));
+        set_active_skin(&paths, "reactor-blue").unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin, safe_skin(DEFAULT_SHELL));
+        assert_eq!(paths.load_config().unwrap().active_shell, DEFAULT_SHELL);
+
+        // A theme code made for Reactor, with its glow setting.
+        let code = share::test_code(br#"{"s":"reactor","o":{"glow":"off"}}"#);
+        let (_, message) = import_code(&paths, &code).unwrap();
+        assert!(message.contains(share::REMOVED_NOTE), "{message}");
+        let config = paths.load_config().unwrap();
+        assert_eq!(config.active_shell, DEFAULT_SHELL);
+        assert!(!config.shell_options.contains_key("reactor"));
+        assert_eq!(load_active_skin(&paths, false).skin, safe_skin(DEFAULT_SHELL));
+        fs::remove_dir_all(&paths.root).unwrap();
+    }
+
     #[test]
     fn safe_mode_uses_the_active_shells_default() {
         let paths = temp("safe");
@@ -429,9 +469,9 @@ mod tests {
         set_active_skin(&paths, &name).unwrap();
         assert_eq!(load_active_skin(&paths, false).skin, blue());
         assert_eq!(load_active_skin(&paths, true).skin, safe_skin("living-room"));
-        set_shell(&paths, "big-clear").unwrap();
+        set_shell(&paths, "lavender").unwrap();
         let active = load_active_skin(&paths, true);
-        assert_eq!(active.skin, safe_skin("big-clear"));
+        assert_eq!(active.skin, safe_skin("lavender"));
         assert_eq!(active.source, SkinSource::Safe { reason: "safe theme mode".into() });
         fs::remove_dir_all(&paths.root).unwrap();
     }
@@ -454,8 +494,8 @@ mod tests {
         reset_skin(&paths).unwrap();
         assert_eq!(load_active_skin(&paths, false).source, SkinSource::ShellDefault);
 
-        set_shell(&paths, "big-clear").unwrap();
-        assert_eq!(load_active_skin(&paths, false).skin, safe_skin("big-clear"));
+        set_shell(&paths, "lavender").unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin, safe_skin("lavender"));
         assert!(set_shell(&paths, "windows-xp").unwrap_err().contains("living-room"));
         fs::remove_dir_all(&paths.root).unwrap();
     }
@@ -466,18 +506,18 @@ mod tests {
         let name = save_skin(&paths, &blue()).unwrap();
         set_active_skin(&paths, &name).unwrap();
         let mut config = paths.load_config().unwrap();
-        config.shell_options.insert("reactor".into(), [("glow".to_string(), "off".to_string())].into());
+        config.shell_options.insert("lavender".into(), [("name".to_string(), "on".to_string())].into());
         paths.save_config(&config).unwrap();
 
         // Away and back: the Living Room's colours come back.
-        set_shell(&paths, "reactor").unwrap();
-        assert_eq!(load_active_skin(&paths, false).skin, safe_skin("reactor"));
+        set_shell(&paths, "lavender").unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin, safe_skin("lavender"));
         set_shell(&paths, "living-room").unwrap();
         assert_eq!(load_active_skin(&paths, false).skin, blue());
 
         // A remembered skin that is gone or broken: the shell's own.
         fs::remove_file(skin_file(&paths, &name)).unwrap();
-        set_shell(&paths, "reactor").unwrap();
+        set_shell(&paths, "lavender").unwrap();
         set_shell(&paths, "living-room").unwrap();
         assert_eq!(load_active_skin(&paths, false).source, SkinSource::ShellDefault);
 
@@ -485,11 +525,11 @@ mod tests {
         let name = save_skin(&paths, &blue()).unwrap();
         set_active_skin(&paths, &name).unwrap();
         let mut config = paths.load_config().unwrap();
-        config.home_widgets.insert("reactor".into(), vec![]);
+        config.home_widgets.insert("lavender".into(), vec![]);
         paths.save_config(&config).unwrap();
-        assert!(reset_shell(&paths, "reactor").unwrap().starts_with("Reactor"));
+        assert!(reset_shell(&paths, "lavender").unwrap().starts_with("Lavender"));
         let config = paths.load_config().unwrap();
-        assert!(!config.shell_options.contains_key("reactor") && !config.home_widgets.contains_key("reactor"));
+        assert!(!config.shell_options.contains_key("lavender") && !config.home_widgets.contains_key("lavender"));
         assert_eq!(config.shell_skins.get("living-room"), Some(&name));
         reset_shell(&paths, "living-room").unwrap();
         assert_eq!(load_active_skin(&paths, false).source, SkinSource::ShellDefault);
@@ -501,13 +541,13 @@ mod tests {
     #[test]
     fn codes_carry_settings_and_go_through_files() {
         let paths = temp("code-files");
-        set_shell(&paths, "reactor").unwrap();
+        set_shell(&paths, "lavender").unwrap();
         let mut config = paths.load_config().unwrap();
-        config.shell_options.insert("reactor".into(), [("glow".to_string(), "off".to_string())].into());
+        config.shell_options.insert("lavender".into(), [("name".to_string(), "on".to_string())].into());
         paths.save_config(&config).unwrap();
         let (code, file) = export_code_file(&paths).unwrap();
         assert!(code.starts_with("TVL2-"));
-        assert_eq!(file, "reactor.txt");
+        assert_eq!(file, "lavender.txt");
         assert_eq!(code_files(&paths), vec![file.clone()]);
 
         // Somewhere else: the file brings the look and its setting.
@@ -519,8 +559,8 @@ mod tests {
         let (_, message) = import_code_file(&other, "from grandma.txt").unwrap();
         assert!(message.contains("is now in use"), "{message}");
         let config = other.load_config().unwrap();
-        assert_eq!(config.active_shell, "reactor");
-        assert_eq!(config.shell_options["reactor"]["glow"], "off");
+        assert_eq!(config.active_shell, "lavender");
+        assert_eq!(config.shell_options["lavender"]["name"], "on");
 
         // Never a path, never a big file.
         for bad in ["../config.json", "..\\x.txt", "C:\\x.txt", "a/b.txt", ".txt", "x.json"] {

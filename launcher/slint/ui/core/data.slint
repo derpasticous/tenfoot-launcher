@@ -15,7 +15,8 @@ export struct TileData {
     face: color,
     fg: color,
     running: bool,
-    // Big & Clear: the first tile of a new group gets extra room.
+    // Always false: the shell that grouped tiles on one line was removed;
+    // kept because shell packs read it (src/packs/bridge.rs).
     group-start: bool,
 }
 
@@ -57,7 +58,7 @@ export global Nav {
 export global HomeData {
     // Every row as the config folder (or the sample data) has it. Shells
     // filter it into their own State global (the Living Room leaves out the
-    // Settings tile, Big & Clear puts everything on one line).
+    // Settings tile).
     in property <[RowData]> rows;
     // "7:24", "PM", "Sunday, December 6"
     in property <string> time;

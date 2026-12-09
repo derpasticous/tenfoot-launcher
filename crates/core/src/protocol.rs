@@ -1093,7 +1093,7 @@ pub struct NowPlaying {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub album: Option<String>,
     /// The album art: a small picture the daemon wrote in
-    /// `<config>/cache/now-playing/`, a new file name for each track (the
+    /// `<config>/cache/now-playing/` (`art-<n>.jpg`), a new file name for each track (the
     /// old one is deleted). Absent when the app gives none. Added 9 December 2026.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<String>,
@@ -1600,15 +1600,15 @@ mod tests {
                 r#"{"type":"theme","action":"importFile","file":"a.txt"}"#,
             ),
             (
-                UiMessage::Theme(ThemeRequest::ResetShell { shell: "reactor".into() }),
-                r#"{"type":"theme","action":"resetShell","shell":"reactor"}"#,
+                UiMessage::Theme(ThemeRequest::ResetShell { shell: "lavender".into() }),
+                r#"{"type":"theme","action":"resetShell","shell":"lavender"}"#,
             ),
             (
                 UiMessage::ShellSettings {
-                    shell: "reactor".into(),
-                    options: BTreeMap::from([("glow".into(), "off".into())]),
+                    shell: "lavender".into(),
+                    options: BTreeMap::from([("name".into(), "on".into())]),
                 },
-                r#"{"type":"shellSettings","shell":"reactor","options":{"glow":"off"}}"#,
+                r#"{"type":"shellSettings","shell":"lavender","options":{"name":"on"}}"#,
             ),
             (
                 UiMessage::Theme(ThemeRequest::Import { code: "TVL1-x-0".into() }),
@@ -1640,10 +1640,10 @@ mod tests {
             ),
             (
                 DaemonMessage::ShellSettings {
-                    options: ShellOptions::from([("reactor".into(), BTreeMap::from([("glow".into(), "off".into())]))]),
+                    options: ShellOptions::from([("lavender".into(), BTreeMap::from([("name".into(), "on".into())]))]),
                     skins: BTreeMap::new(),
                 },
-                r#"{"type":"shellSettings","options":{"reactor":{"glow":"off"}},"skins":{}}"#,
+                r#"{"type":"shellSettings","options":{"lavender":{"name":"on"}},"skins":{}}"#,
             ),
             (
                 DaemonMessage::Display { text_scale: 1.5, reduce_motion: false, lite: true },
@@ -1801,14 +1801,14 @@ mod tests {
                         title: Some("Song".into()),
                         artist: Some("Band".into()),
                         album: Some("Album".into()),
-                        art: Some(r"C:\cfg\cache\now-playing\art-1.png".into()),
+                        art: Some(r"C:\cfg\cache\now-playing\art-1.jpg".into()),
                         playing: false,
                         can_play_pause: true,
                         can_next: true,
                         ..NowPlaying::default()
                     }),
                 },
-                r#"{"type":"nowPlaying","session":{"source":"Spotify.exe","title":"Song","artist":"Band","album":"Album","art":"C:\\cfg\\cache\\now-playing\\art-1.png","playing":false,"canPlayPause":true,"canNext":true,"canSeek":false}}"#,
+                r#"{"type":"nowPlaying","session":{"source":"Spotify.exe","title":"Song","artist":"Band","album":"Album","art":"C:\\cfg\\cache\\now-playing\\art-1.jpg","playing":false,"canPlayPause":true,"canNext":true,"canSeek":false}}"#,
             ),
             (DaemonMessage::Volume { level: 40, muted: false }, r#"{"type":"volume","level":40,"muted":false}"#),
             (

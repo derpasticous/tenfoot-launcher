@@ -14,8 +14,8 @@ Needs Pillow and numpy. Writes into launcher/slint/ui/core/art/:
                     scrolling area while more content lies below, so the next
                     row peeks out of it instead of being cut off.
 - fade-neutral-up.png  the same, upside down: the top of a list that has
-                    scrolled, so the row above peeks out too (Meadow's
-                    fly-out windows; a shell tints both to its own surface).
+                    scrolled, so the row above peeks out too (the setup
+                    wizard and Settings; a shell tints both to its own surface).
 - fade-neutral-left.png / fade-neutral-right.png  the same turned sideways,
                     for a row that runs past its left or right edge (the
                     Living Room's docks).
