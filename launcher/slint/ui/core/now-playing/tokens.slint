@@ -9,9 +9,10 @@ export global NowPlayingTokens {
     out property <length> width: 25 * Tokens.rem * min(Tokens.text-scale, 1.5);
     out property <length> pad: 1 * Tokens.rem;
     out property <length> gap: 1 * Tokens.rem;
-    // The album art, square, and the note drawn when there is none.
+    // The album art, square, and the note drawn when there is none (its share
+    // of the art's side).
     out property <length> art: 4.8 * Tokens.rem * min(Tokens.text-scale, 1.5);
-    out property <length> note: 0.5 * self.art;
+    out property <float> note-share: 0.5;
     // The player's buttons: round, with the glyph in the middle.
     out property <length> button: 3 * Tokens.rem * min(Tokens.text-scale, 1.5);
     out property <length> glyph: 0.5 * self.button;

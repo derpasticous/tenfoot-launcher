@@ -1,7 +1,9 @@
 """Make the README pictures in docs/images/ from the Slint screenshot test.
 
-1. Take the screenshots (software renderer, headless, demo rows):
-     cargo test -p tenfoot-ui --test readme_shots -- --ignored
+1. Take the screenshots (software renderer, headless, real apps of this PC
+   with the icons Tenfoot finds for them; see that test's header):
+     cargo test -p tenfoot-ui --test readme_shots readme_apps -- --ignored
+     cargo test -p tenfoot-ui --test readme_shots readme_pictures -- --ignored
    They land in shots/slint/readme/ (gitignored).
 2. Run:  python -I scripts/make_readme_images.py
    It writes compressed JPEGs and one collage of the home screens.
@@ -25,21 +27,20 @@ PICTURES = [
     ("hero.jpg", "living-room.png", 1600),
     ("one-row.jpg", "one-row.png", 1280),
     ("lavender.jpg", "lavender.png", 1280),
-    ("marquee.jpg", "marquee.png", 1280),
     ("settings.jpg", "settings.png", 1280),
     ("themes-colours.jpg", "themes-colours.png", 1280),
     ("theme-code.jpg", "themes-share.png", 1280),
     ("add-app.jpg", "add-app.png", 1280),
     ("setup.jpg", "setup-look.png", 1280),
     ("large-text.jpg", "living-room-2x.png", 1280),
+    ("now-playing.jpg", "now-playing.png", 1280),
 ]
 
-# The collage: the four home screens, the default one large.
+# The collage: the three home screens, the default one large.
 COLLAGE = [
     ("Living Room", "living-room.png"),
     ("Living Room, one row", "one-row.png"),
     ("Lavender", "lavender.png"),
-    ("Marquee", "marquee.png"),
 ]
 
 QUALITY = 85
@@ -75,13 +76,16 @@ def label_font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
 
 
 def collage() -> Image.Image:
-    """A large Living Room on the left, the other three in a column beside it."""
+    """A large Living Room on the left, the other two in a column beside it.
+
+    The column is as tall as the large picture with its label, so the edges
+    line up."""
     gap, pad, label_h = 16, 24, 40
-    small_w = 480
+    small_w = 640
     small_h = round(small_w * 9 / 16)
     cell_h = small_h + label_h
     grid_w = small_w
-    grid_h = cell_h * 3 + gap * 2
+    grid_h = cell_h * 2 + gap
     big_h = grid_h - label_h
     big_w = round(big_h * 16 / 9)
     width = pad * 2 + big_w + gap + grid_w

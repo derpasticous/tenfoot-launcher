@@ -26,7 +26,7 @@ use launcher_core::skin::HexColor;
 use launcher_core::theme::share::{self, CONTRAST_NOTE, SharedLook};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::AppRc;
-use tenfoot_ui::{LivingRoomState, MenuShellState, Nav, ThemesState};
+use tenfoot_ui::{LavenderState, LivingRoomState, Nav, ThemesState};
 
 #[test]
 fn theme_codes() {
@@ -96,13 +96,13 @@ fn settings_apply_at_once_and_each_look_keeps_its_own(app: &AppRc) {
     choose(app, "themes-save");
     let saved = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background();
 
-    // Away to Reactor: its own colours, its own setting.
-    choose(app, "themes-shell-reactor");
-    assert_eq!(app.borrow().home_screen(), "reactor");
-    assert_eq!(get(app, |s| s.get_shell_name()), "Reactor");
-    assert!(common::focus(app, "themes-opt-glow-on"));
-    choose(app, "themes-opt-glow-off");
-    assert!(!app.borrow().ui().global::<MenuShellState>().get_reactor_glow());
+    // Away to Lavender: its own colours, its own setting.
+    choose(app, "themes-shell-lavender");
+    assert_eq!(app.borrow().home_screen(), "lavender");
+    assert_eq!(get(app, |s| s.get_shell_name()), "Lavender");
+    assert!(common::focus(app, "themes-opt-name-off"));
+    choose(app, "themes-opt-name-on");
+    assert!(app.borrow().ui().global::<LavenderState>().get_show_name());
     assert_ne!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background(), saved);
 
     // And back: the Living Room's colour and setting come back.
@@ -124,11 +124,11 @@ fn reset_touches_one_look(app: &AppRc) {
         get(app, |s| s.get_status())
     );
     assert!(app.borrow().ui().global::<LivingRoomState>().get_row_names());
-    // Reactor keeps its glow off.
-    choose(app, "themes-shell-reactor");
-    assert!(!app.borrow().ui().global::<MenuShellState>().get_reactor_glow());
+    // Lavender keeps its name on.
+    choose(app, "themes-shell-lavender");
+    assert!(app.borrow().ui().global::<LavenderState>().get_show_name());
     choose(app, "themes-reset");
-    assert!(app.borrow().ui().global::<MenuShellState>().get_reactor_glow());
+    assert!(!app.borrow().ui().global::<LavenderState>().get_show_name());
     choose(app, "themes-shell-living-room");
 }
 
@@ -148,16 +148,16 @@ fn files_bring_looks_or_say_why_not(app: &AppRc) {
     themes(app, "files", 1.0);
     assert!(get(app, |s| s.get_codes_folder()).contains("theme-codes"));
 
-    let id = file_id(app, "grandmas-meadow.txt");
+    let id = file_id(app, "grandmas-lavender.txt");
     choose(app, &id);
-    assert_eq!(app.borrow().home_screen(), "meadow");
-    assert_eq!(get(app, |s| s.get_files_status()), "The theme \"Grandma's meadow\" is now in use.");
+    assert_eq!(app.borrow().home_screen(), "lavender");
+    assert_eq!(get(app, |s| s.get_files_status()), "The theme \"Grandma's lavender\" is now in use.");
     assert!(!get(app, |s| s.get_files_warning()));
-    assert!(!app.borrow().ui().global::<MenuShellState>().get_meadow_hills(), "its setting came with it");
+    assert!(app.borrow().ui().global::<LavenderState>().get_show_name(), "its setting came with it");
 
-    let id = file_id(app, "dim-stage.txt");
+    let id = file_id(app, "dim-room.txt");
     choose(app, &id);
-    assert_eq!(app.borrow().home_screen(), "marquee");
+    assert_eq!(app.borrow().home_screen(), "one-row");
     let said = get(app, |s| s.get_files_status()).to_string();
     assert!(said.contains(CONTRAST_NOTE), "{said}");
     assert!(get(app, |s| s.get_files_warning()));
@@ -172,7 +172,7 @@ fn files_bring_looks_or_say_why_not(app: &AppRc) {
     choose(app, &id);
     assert!(get(app, |s| s.get_files_status()).starts_with("This is not a theme code"));
     assert!(get(app, |s| s.get_files_warning()));
-    assert_eq!(app.borrow().home_screen(), "marquee", "nothing changed");
+    assert_eq!(app.borrow().home_screen(), "one-row", "nothing changed");
     choose(app, "themes-shell-living-room");
 }
 
@@ -198,7 +198,7 @@ fn typed_codes_are_checked(app: &AppRc) {
     assert_eq!(app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background(), before, "never applied");
 
     // A good one, typed in lower case without dashes.
-    let mut skin = launcher_core::theme::safe_skin("big-clear");
+    let mut skin = launcher_core::theme::safe_skin("lavender");
     skin.name = "Bright".into();
     skin.colors.accent = HexColor::parse("#ffe08a").unwrap();
     let code = share::encode_look(&SharedLook { skin, options: BTreeMap::new(), pack_hint: None }).unwrap();
@@ -206,13 +206,25 @@ fn typed_codes_are_checked(app: &AppRc) {
     get(app, |s| s.set_pasted(typed.as_str().into()));
     choose(app, "themes-import");
     assert_eq!(get(app, |s| s.get_share_status()), "The theme \"Bright\" is now in use.");
-    assert_eq!(app.borrow().home_screen(), "big-clear");
+    assert_eq!(app.borrow().home_screen(), "lavender");
+
+    // A code made for Reactor, removed on 9 December 2026: the Living Room's
+    // own look, and a sentence that says why.
+    get(app, |s| s.set_pasted(json_code(br#"{"s":"reactor","o":{"glow":"off"}}"#).as_str().into()));
+    choose(app, "themes-import");
+    let said = get(app, |s| s.get_share_status()).to_string();
+    assert!(said.contains(share::REMOVED_NOTE), "{said}");
+    assert_eq!(app.borrow().home_screen(), "living-room");
     choose(app, "themes-shell-living-room");
 }
 
 /// A code whose text is 9 times the size: refused.
 fn out_of_range() -> String {
-    let json = br#"{"s":"living-room","p":{"t":9}}"#;
+    json_code(br#"{"s":"living-room","p":{"t":9}}"#)
+}
+
+/// A `TVL2-` code of any JSON, with its checksum.
+fn json_code(json: &[u8]) -> String {
     let mut bytes = vec![0u8];
     bytes.extend_from_slice(json);
     bytes.extend_from_slice(&crc32(json).to_be_bytes());
@@ -295,10 +307,10 @@ fn pictures() {
         // Files: a good code, one Tenfoot corrects, and not a code.
         themes(&app, "files", text);
         save(&format!("files-{scale}"));
-        let id = file_id(&app, "grandmas-meadow.txt");
+        let id = file_id(&app, "grandmas-lavender.txt");
         choose(&app, &id);
         save(&format!("import-good-{scale}"));
-        let id = file_id(&app, "dim-stage.txt");
+        let id = file_id(&app, "dim-room.txt");
         choose(&app, &id);
         save(&format!("import-corrected-{scale}"));
         let id = file_id(&app, "shopping-list.txt");
@@ -315,11 +327,10 @@ fn pictures() {
     }
 
     // Each shell's setting on its home screen.
-    let shots: [(&str, &str, &str); 4] = [
+    let shots: [(&str, &str, &str); 3] = [
         ("living-room", "themes-opt-row-names-hide", "home-living-room-no-row-names"),
-        ("reactor", "themes-opt-glow-off", "home-reactor-no-glow"),
-        ("meadow", "themes-opt-hills-off", "home-meadow-no-hills"),
-        ("marquee", "themes-opt-light-accent", "home-marquee-accent-light"),
+        ("one-row", "themes-opt-row-names-hide", "home-one-row-no-row-names"),
+        ("lavender", "themes-opt-name-on", "home-lavender-name"),
     ];
     for (shell, option, name) in shots {
         themes(&app, "", 1.0);
@@ -329,10 +340,6 @@ fn pictures() {
         choose(&app, option);
         app.borrow_mut().action(Action::Home);
         common::settle();
-        if shell == "marquee" || shell == "reactor" {
-            // An app focused: the stage light and the orb's lean show.
-            app.borrow_mut().action(Action::Right);
-        }
         save(name);
     }
 }

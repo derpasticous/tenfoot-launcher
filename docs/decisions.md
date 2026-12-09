@@ -104,3 +104,7 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
 - **GitHub visibility:** the repository is public; the handoff asks for private. Changing visibility was
   refused by this session's permission check, so the owner switches it (Settings > General > Danger Zone, or
   `gh repo edit derpasticous/tenfoot-launcher --visibility private --accept-visibility-change-consequences`).
+
+## Later decisions
+
+- 9 Dec 2026: owner removed Big & Clear, Reactor, Meadow and Marquee; they remain in git history.

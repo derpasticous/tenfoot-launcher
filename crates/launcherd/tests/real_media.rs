@@ -36,7 +36,7 @@ fn reads_the_current_session() {
     let small = thumbnail.as_deref().and_then(small_art);
     let _ = writeln!(
         out,
-        "thumbnail: {:?} bytes, as a small PNG: {:?} bytes",
+        "thumbnail: {:?} bytes, as a small JPEG: {:?} bytes",
         thumbnail.as_ref().map(Vec::len),
         small.as_ref().map(Vec::len)
     );

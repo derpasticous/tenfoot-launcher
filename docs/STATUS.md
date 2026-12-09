@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Home screens now (9 December 2026, owner):** three: Living Room (default), Living Room one row and
+  Lavender. Big & Clear, Reactor, Meadow and Marquee were removed with their screens, art, tests and
+  Themes and setup miniatures (the React Big & Clear too); they remain in git history, and the entries
+  below that describe them are history. A config, saved skin or TVL1/TVL2 code that names one of them
+  shows the Living Room's own look (no error; the import says why). Album art for now playing is a
+  JPEG (quality 85) instead of a PNG; Lavender's banner shows the music note when there is no art.
+  **Needs device test:** the JPEG art on the Wyse.
+
 - **Wave 1 (foundation) done:** crate `launcher/slint` (package `tenfoot-ui`, binary `tenfoot.exe`,
   software renderer by default, `femtovg` as a feature; `--safe-theme` always uses software). It
   replaces `launcher/src-tauri` in the workspace; that folder stays until Wave 4.
@@ -676,7 +684,7 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - **Done:** the daemon reads the system's current media session through `MediaSessions`
   (`windows/media.rs`: `GlobalSystemMediaTransportControlsSessionManager` through WinRT, the `windows`
   crate, no PowerShell): app, title, artist, album, playing or paused, which buttons the app allows, and
-  the album art, written as one small PNG (at most 256 pixels) in `<config>/cache/now-playing/`, a new
+  the album art, written as one small JPEG (at most 256 pixels; a PNG until 9 December) in `<config>/cache/now-playing/`, a new
   file per track, the old one deleted. One worker thread (`launcherd::media`) owns it; the run loop only
   sends it commands, so the heartbeat never waits. It follows Windows' events (sessions, current session,
   media properties, playback info), reads once after a burst (150 ms), and sends `nowPlaying` only when

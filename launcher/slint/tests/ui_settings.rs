@@ -30,9 +30,7 @@ use slint::platform::Key;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::core::keyboard::{self, KeyAct};
-use tenfoot_ui::{
-    BigClearState, Keyboard, LivingRoomState, MenuShellState, OneRowState, SettingsState, SetupState, ThemesState,
-};
+use tenfoot_ui::{Keyboard, LivingRoomState, OneRowState, SettingsState, SetupState, ThemesState};
 
 #[test]
 fn ui_settings() {
@@ -344,19 +342,16 @@ fn slots(app: &AppRc, shell: &str) -> [String; 4] {
     } else if shell == "one-row" {
         let s = ui.global::<OneRowState>();
         [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
-    } else if shell == "big-clear" {
-        let s = ui.global::<BigClearState>();
-        [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
     } else {
-        let s = ui.global::<MenuShellState>();
-        [s.get_slot_main(), s.get_slot_under(), s.get_slot_chips(), s.get_slot_side()].map(|s| s.to_string())
+        panic!("{shell} has no Living Room slots")
     }
 }
 
 const DEFAULTS: [&str; 4] = ["clock", "date", "network", "weather"];
 
-/// Every built-in home shell with widget slots.
-const HOME_SHELLS: [&str; 6] = ["living-room", "big-clear", "reactor", "meadow", "marquee", "one-row"];
+/// Every built-in home shell with the Living Room's widget slots (Lavender
+/// has its own four places on its top line).
+const HOME_SHELLS: [&str; 2] = ["living-room", "one-row"];
 
 fn widget_defaults_are_the_old_home_screens() {
     let app = common::app();

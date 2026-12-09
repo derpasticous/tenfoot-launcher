@@ -17,8 +17,8 @@ use std::time::Duration;
 use i_slint_backend_testing::{ElementHandle, ElementQuery, mock_elapsed_time};
 use launcher_core::protocol::{ConfigFile, DaemonMessage, SessionState, UiMessage};
 use random::{Did, Rig};
+use slint::ComponentHandle;
 use slint::platform::Key;
-use slint::{ComponentHandle, Model};
 use tenfoot_ui::Nav;
 use tenfoot_ui::app::Options;
 use tenfoot_ui::core::input::KeyPress;
@@ -36,8 +36,7 @@ fn races() {
     the_pipe_drops_while_an_app_is_in_front();
     the_daemon_restarts_while_an_app_starts();
     config_changed_removes_the_focused_tile_and_its_row();
-    meadow_rows_rewritten_under_an_app_deep_in_its_fly_out();
-    reactor_settings_stays_on_show_when_rows_are_added();
+    lavender_rows_rewritten_under_an_app_deep_in_a_long_row();
     pointer_home_ends_a_button_capture();
     a_skin_change_mid_animation();
     text_size_changes_deep_in_settings();
@@ -304,48 +303,23 @@ fn config_changed_removes_the_focused_tile_and_its_row() {
     ok(&r, "with no apps at all");
 }
 
-/// Meadow, the focus deep in a long fly-out, and the rows rewritten (the soak
-/// found it after a reconnection): the fly-out's apps are made again, the
-/// focused one already focused, and the list must still scroll to it.
-fn meadow_rows_rewritten_under_an_app_deep_in_its_fly_out() {
+/// Lavender, the focus deep in a long row, and the rows rewritten (the soak
+/// found it after a reconnection on a shell since removed): the row's apps are
+/// made again, the focused one already focused, and the row must still scroll
+/// to it.
+fn lavender_rows_rewritten_under_an_app_deep_in_a_long_row() {
     let r = Rig::new(2, Options::default()); // forty apps in one row
-    r.model.borrow().say(DaemonMessage::Skin { shell: "meadow".into(), skin: None, safe: false });
+    r.model.borrow().say(DaemonMessage::Skin { shell: "lavender".into(), skin: None, safe: false });
     r.app.borrow_mut().pump();
     settle(&r);
     focus(&r, "tile-0-20");
-    ok(&r, "deep in Meadow's fly-out");
+    ok(&r, "deep in Lavender's long row");
     random::write_rows(&r.root, 2);
     r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
     r.app.borrow_mut().pump();
     settle(&r);
     assert_eq!(focused(&r), "tile-0-20");
     ok(&r, "after the rows were rewritten under it");
-    r.model.borrow().say(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
-    r.app.borrow_mut().pump();
-    settle(&r);
-}
-
-/// Reactor at 2x text, the focus on Settings under the rows, and the rows
-/// rewritten from three to eight (the soak found it): Settings must stay the
-/// entry on show, so the column scrolls to it, not to a row.
-fn reactor_settings_stays_on_show_when_rows_are_added() {
-    let r = Rig::new(4, Options::default()); // three rows
-    r.model.borrow().say(DaemonMessage::Skin { shell: "reactor".into(), skin: None, safe: false });
-    r.model.borrow().say(DaemonMessage::Display { text_scale: 2.0, reduce_motion: false, lite: true });
-    r.app.borrow_mut().pump();
-    settle(&r);
-    focus(&r, "reactor-settings");
-    ok(&r, "on Reactor's Settings");
-    random::write_rows(&r.root, random::MANY_APPS); // eight rows
-    r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
-    r.app.borrow_mut().pump();
-    settle(&r);
-    assert_eq!(focused(&r), "reactor-settings");
-    let ui = r.app.borrow().ui().clone_strong();
-    let state = ui.global::<tenfoot_ui::MenuShellState>();
-    assert_eq!(state.get_menu_index(), state.get_rows().row_count() as i32, "Settings is the entry on show");
-    ok(&r, "after rows were added above Reactor's Settings");
-    r.model.borrow().say(DaemonMessage::Display { text_scale: 1.0, reduce_motion: false, lite: false });
     r.model.borrow().say(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
     r.app.borrow_mut().pump();
     settle(&r);
@@ -376,14 +350,14 @@ fn pointer_home_ends_a_button_capture() {
 /// A skin (and shell) change arrives 50 ms into a focus move and a row slide.
 fn a_skin_change_mid_animation() {
     let r = Rig::new(2, Options::default()); // forty apps: the row slides
-    for shell in ["big-clear", "reactor", "meadow", "marquee", "living-room", "living-room"] {
+    for shell in ["one-row", "lavender", "living-room", "living-room"] {
         for _ in 0..6 {
             press(&r, Key::RightArrow);
         }
         press(&r, Key::DownArrow);
         mock_elapsed_time(Duration::from_millis(50));
         slint::platform::update_timers_and_animations();
-        r.model.borrow().say(DaemonMessage::Skin { shell: shell.into(), skin: None, safe: shell == "big-clear" });
+        r.model.borrow().say(DaemonMessage::Skin { shell: shell.into(), skin: None, safe: shell == "lavender" });
         r.app.borrow_mut().pump();
         settle(&r);
         ok(&r, &format!("after a skin change to {shell} mid-animation"));

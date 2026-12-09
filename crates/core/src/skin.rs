@@ -85,7 +85,7 @@ pub struct SkinV1 {
     /// Always 1 for this struct. A larger number fails with a clear message.
     pub version: u32,
     pub name: String,
-    /// The shell this skin was made for (`living-room`, `big-clear`, ...).
+    /// The shell this skin was made for (`living-room`, `one-row`, `lavender`).
     pub shell: String,
     pub colors: ColorRoles,
     pub fonts: Fonts,

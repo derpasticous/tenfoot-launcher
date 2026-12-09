@@ -20,10 +20,6 @@ import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
 import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
-import { BigClearScreen } from "screens/big-clear/screen.slint";
-import { ReactorScreen } from "screens/reactor/screen.slint";
-import { MeadowScreen } from "screens/meadow/screen.slint";
-import { MarqueeScreen } from "screens/marquee/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
 import { OneRowScreen } from "screens/one-row/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
@@ -41,11 +37,6 @@ export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, NowPlaying, Pack
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
-export { BigClearState, BigClearTokens } from "screens/big-clear/screen.slint";
-export { MenuShellState, MenuShellTokens } from "screens/menu-shell/parts.slint";
-export { ReactorTokens } from "screens/reactor/screen.slint";
-export { MeadowTokens } from "screens/meadow/screen.slint";
-export { MarqueeTokens } from "screens/marquee/screen.slint";
 export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
 export { OneRowState, OneRowTokens } from "screens/one-row/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState } from "screens/settings/screen.slint";
@@ -115,22 +106,6 @@ export component AppWindow inherits Window {
         }
 
         if Nav.screen == "living-room": LivingRoomScreen {
-            width: parent.width;
-            height: parent.height;
-        }
-        if Nav.screen == "big-clear": BigClearScreen {
-            width: parent.width;
-            height: parent.height;
-        }
-        if Nav.screen == "reactor": ReactorScreen {
-            width: parent.width;
-            height: parent.height;
-        }
-        if Nav.screen == "meadow": MeadowScreen {
-            width: parent.width;
-            height: parent.height;
-        }
-        if Nav.screen == "marquee": MarqueeScreen {
             width: parent.width;
             height: parent.height;
         }

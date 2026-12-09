@@ -1,5 +1,5 @@
-//! Pictures of the five home shells for the visual redesign (steps 3 and 4):
-//! each shell on its menu (or first tile) and on an app, with the sample rows
+//! Pictures of the home shells for the visual redesign (steps 3 and 4):
+//! each shell on its first tile and on an app, with the sample rows
 //! at 0.75×, 1×, 1.25× and 2× text in full and Lite mode, then the worst-case
 //! rows (no apps at all, forty apps, long names, every awkward name at once)
 //! at 1× and 2×, and Add app and Icons with every awkward name.
@@ -8,7 +8,7 @@
 //! the desktop.
 //!
 //!   cargo test -p tenfoot-ui --test shell_shots -- --ignored
-//!   TENFOOT_SHOTS_ONLY=marquee cargo test -p tenfoot-ui --test shell_shots -- --ignored
+//!   TENFOOT_SHOTS_ONLY=lavender cargo test -p tenfoot-ui --test shell_shots -- --ignored
 
 mod common;
 mod random;
@@ -19,7 +19,7 @@ use launcher_core::protocol::Action;
 use slint::ComponentHandle;
 use tenfoot_ui::app::{AppRc, Options};
 
-const SHELLS: [&str; 7] = ["living-room", "marquee", "meadow", "reactor", "big-clear", "lavender", "one-row"];
+const SHELLS: [&str; 3] = ["living-room", "one-row", "lavender"];
 
 fn out_dir() -> PathBuf {
     let dir = std::env::var_os("TENFOOT_SHOTS_DIR")
@@ -44,20 +44,9 @@ fn act(app: &AppRc, action: Action) {
     app.borrow_mut().refresh_focus(false);
 }
 
-/// From Home to "an app": into the second row's apps on the menu shells, the
-/// second tile elsewhere (the first tile of the second row on the Living Room).
-fn to_an_app(app: &AppRc, shell: &str) {
-    match shell {
-        "reactor" | "meadow" | "marquee" => {
-            act(app, Action::Down);
-            act(app, Action::Right);
-            act(app, Action::Down);
-        }
-        "living-room" => {
-            act(app, Action::Right);
-        }
-        _ => act(app, Action::Right),
-    }
+/// From Home to "an app": the second tile.
+fn to_an_app(app: &AppRc) {
+    act(app, Action::Right);
 }
 
 fn wanted(shell: &str) -> bool {
@@ -84,10 +73,9 @@ fn shell_pictures() {
         for (scale, text, lite) in sample {
             common::show(&app, shell, "", common::display(lite, text));
             save(&app, &out, &format!("{shell}-sample-{scale}-menu"));
-            to_an_app(&app, shell);
+            to_an_app(&app);
             save(&app, &out, &format!("{shell}-sample-{scale}-app"));
-            // The last app of the second row: a long fly-out's scroll cues,
-            // the stage's last line, a dock slid to its end.
+            // The last app of the second row: a dock slid to its end.
             if common::focus(&app, "tile-1-3") {
                 save(&app, &out, &format!("{shell}-sample-{scale}-last"));
             }
@@ -109,18 +97,11 @@ fn shell_pictures() {
                 act(&rig.app, Action::Home);
                 save(&rig.app, &out, &format!("{shell}-{name}-{scale}-menu"));
                 if set != 1 {
-                    to_an_app(&rig.app, shell);
+                    to_an_app(&rig.app);
                     // Deep into a long row: the far end and its "Add an app" tile.
                     if set == 2 {
                         for _ in 0..12 {
-                            act(
-                                &rig.app,
-                                if shell == "meadow" || shell == "marquee" || shell == "reactor" {
-                                    Action::Down
-                                } else {
-                                    Action::Right
-                                },
-                            );
+                            act(&rig.app, Action::Right);
                         }
                     }
                     save(&rig.app, &out, &format!("{shell}-{name}-{scale}-app"));

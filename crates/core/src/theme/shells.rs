@@ -14,6 +14,14 @@ use crate::skin::{AccentMode, ColorRoles, Fonts, HexColor, Motion, Radii, SkinV1
 /// The shell used when the configured one is unknown.
 pub const DEFAULT_SHELL: &str = "living-room";
 
+/// Shells Tenfoot once had (removed by the owner, 9 December 2026). A config,
+/// saved skin or theme code that names one shows the default shell's own look.
+pub const REMOVED_SHELLS: [&str; 4] = ["big-clear", "reactor", "meadow", "marquee"];
+
+pub fn is_removed_shell(id: &str) -> bool {
+    REMOVED_SHELLS.contains(&id)
+}
+
 struct Builtin {
     shell_json: &'static str,
     skin_json: &'static str,
@@ -26,31 +34,15 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/ui/src/shells/living-room/shell.json"),
         skin_json: include_str!("../../../../launcher/ui/src/shells/living-room/skin.json"),
     },
-    Builtin {
-        shell_json: include_str!("../../../../launcher/ui/src/shells/big-clear/shell.json"),
-        skin_json: include_str!("../../../../launcher/ui/src/shells/big-clear/skin.json"),
-    },
     // Shells built for the Slint UI only (no React version): their files
     // live with their screens in launcher/slint/ui/screens.
     Builtin {
-        shell_json: include_str!("../../../../launcher/slint/ui/screens/reactor/shell.json"),
-        skin_json: include_str!("../../../../launcher/slint/ui/screens/reactor/skin.json"),
-    },
-    Builtin {
-        shell_json: include_str!("../../../../launcher/slint/ui/screens/meadow/shell.json"),
-        skin_json: include_str!("../../../../launcher/slint/ui/screens/meadow/skin.json"),
-    },
-    Builtin {
-        shell_json: include_str!("../../../../launcher/slint/ui/screens/marquee/shell.json"),
-        skin_json: include_str!("../../../../launcher/slint/ui/screens/marquee/skin.json"),
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/one-row/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/one-row/skin.json"),
     },
     Builtin {
         shell_json: include_str!("../../../../launcher/slint/ui/screens/lavender/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/lavender/skin.json"),
-    },
-    Builtin {
-        shell_json: include_str!("../../../../launcher/slint/ui/screens/one-row/shell.json"),
-        skin_json: include_str!("../../../../launcher/slint/ui/screens/one-row/skin.json"),
     },
 ];
 
@@ -79,7 +71,7 @@ pub struct ShellInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct ShellOption {
     pub id: String,
-    /// The setting in plain words ("Glow behind the orb").
+    /// The setting in plain words ("Show the Tenfoot name").
     pub name: String,
     /// One line on what it does.
     #[serde(default)]
@@ -279,17 +271,28 @@ mod tests {
 
     #[test]
     fn options_resolve_to_defaults_and_refuse_strangers() {
-        let reactor = find_shell("reactor").unwrap();
-        let glow = reactor.option("glow").expect("Reactor offers the glow");
-        assert_eq!(reactor.resolve_options(None)["glow"], glow.default_value());
-        let stored = BTreeMap::from([("glow".to_string(), "off".to_string()), ("x".into(), "y".into())]);
-        assert_eq!(reactor.resolve_options(Some(&stored))["glow"], "off");
-        let bad = BTreeMap::from([("glow".to_string(), "purple".to_string())]);
-        assert_eq!(reactor.resolve_options(Some(&bad))["glow"], glow.default_value());
-        assert!(reactor.check_options(&bad).is_err());
-        assert!(reactor.check_options(&stored).is_err());
-        let default = BTreeMap::from([("glow".to_string(), glow.default_value().to_string())]);
-        assert_eq!(reactor.check_options(&default), Ok(BTreeMap::new()));
+        let lavender = find_shell("lavender").unwrap();
+        let name = lavender.option("name").expect("Lavender offers its name");
+        assert_eq!(lavender.resolve_options(None)["name"], name.default_value());
+        let stored = BTreeMap::from([("name".to_string(), "on".to_string()), ("x".into(), "y".into())]);
+        assert_eq!(lavender.resolve_options(Some(&stored))["name"], "on");
+        let bad = BTreeMap::from([("name".to_string(), "purple".to_string())]);
+        assert_eq!(lavender.resolve_options(Some(&bad))["name"], name.default_value());
+        assert!(lavender.check_options(&bad).is_err());
+        assert!(lavender.check_options(&stored).is_err());
+        let default = BTreeMap::from([("name".to_string(), name.default_value().to_string())]);
+        assert_eq!(lavender.check_options(&default), Ok(BTreeMap::new()));
+    }
+
+    #[test]
+    fn the_shells_are_the_three_that_stay() {
+        let ids: Vec<String> = shells().into_iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["living-room", "one-row", "lavender"]);
+        for gone in REMOVED_SHELLS {
+            assert!(!is_shell(gone) && is_removed_shell(gone), "{gone}");
+            assert_eq!(safe_skin(gone), safe_skin(DEFAULT_SHELL), "{gone}");
+        }
+        assert!(!is_removed_shell(DEFAULT_SHELL) && !is_removed_shell("space-age"));
     }
 
     #[test]

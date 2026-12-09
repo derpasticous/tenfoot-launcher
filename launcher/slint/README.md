@@ -255,42 +255,27 @@ for the current home shell: a toggle per widget and its place (a taken place say
 Settings rather than Themes because a change applies and is stored at once, like the other Settings
 rows, while Themes edits a draft that is saved as a whole.
 
-### The menu shells (Reactor, Meadow, Marquee)
+### The home shells
 
-Three more built-in home shells, each with its own layout, movement and pictures, sharing one idea:
-a menu of the rows (and Settings) with the focused row's apps beside it. They share
-`src/screens/menu_shell/` (focus ids, slots, what OK does) and `ui/screens/menu-shell/parts.slint`
-(the `MenuShellState` global, app plates, chips, widgets); each draws itself in
-`ui/screens/<id>/`. Their default skins (`shell.json`, `skin.json`) sit in the same folders and
-`launcher-core` lists them. Pictures are drawn once by `scripts/make_shell_art.py` (original art;
-glows are prepared images, never blur).
+Three built-in home shells: Living Room (the default, `ui/screens/living-room/`), Living Room one row
+(`ui/screens/one-row/`, the Living Room's parts with just the apps) and Lavender
+(`ui/screens/lavender/`, the apps as words in rows on deep purple). Their default skins (`shell.json`,
+`skin.json`) sit with their screens (the Living Room's in `launcher/ui/src/shells/living-room/`) and
+`launcher-core` lists them (`theme::shells`). Big & Clear, Reactor, Meadow and Marquee were removed on
+9 December 2026 (owner); a config, saved skin or theme code that names one shows the Living Room's own
+look.
 
-- **Reactor:** a lit plastic console: chunky blades with a top-lit gloss turn around a calm orb's
-  centre line (the orb lifts and brightens only when the focus enters the menu); the row on show
-  shifts out towards a panel of its apps; a readout clock in a hairline frame.
-- **Meadow:** an early-2000s desktop: a start panel window standing on a glossy blue taskbar (title
-  bar with the clock, groups on white, as tall as its rows); a group's apps open in a fly-out window
-  lined up with it; a green Settings pill and a pale notification area on the taskbar.
-- **Marquee:** a warm theatre: words at the title size glide through a fixed band, hairlines between
-  them; the row's apps are 16:9 cards on a spotlit stage; the clock and weather in a hairline
-  readout strip.
-
-Placeholders are shared (`ui/screens/menu-shell/placeholder.slint`, visual redesign §3.8): a monogram
+Placeholders are shared (`ui/core/placeholder/placeholder.slint`, visual redesign §3.8): a monogram
 is the app's colour, faint, over the strong surface with the letters in the text colour and a small
-corner fold; the first row ends in one quiet "Add an app" tile (`living_room::shown_rows`; Big & Clear
-ends its line with it); with no apps at all each shell shows its composed empty state.
-
-The entry whose apps are out steps a little towards them. Besides the cue, that keeps Left from an
-app on its own row: the core's geometry breaks ties between overlapping neighbours by distance.
-They are built in rather than shell packs: packs are an optional build feature, and their draft API
-has no sub-menu state or widget slots. `tests/menu_shells.rs` checks what is particular to them
-(and writes their pictures with `--ignored`).
+corner fold; the first row ends in one quiet "Add an app" tile (`living_room::shown_rows`); with no
+apps at all each shell shows its composed empty state. `src/screens/living_room/contrast.rs` checks the
+monogram letters and the focus ring on every tile colour in every built-in skin.
 
 ## Running
 
 ```
 cargo run -p tenfoot-ui -- --sample                 # sample tiles, no daemon, full screen
-TV_LAUNCHER_WINDOWED=1 cargo run -p tenfoot-ui -- --sample --shell big-clear --text 1.5 --lite
+TV_LAUNCHER_WINDOWED=1 cargo run -p tenfoot-ui -- --sample --shell lavender --text 1.5 --lite
 cargo run -p tenfoot-ui -- --setup                  # open the setup wizard first
 cargo run -p tenfoot-ui -- --safe-theme             # the plain built-in look
 cargo build -p tenfoot-ui --release --no-default-features --features femtovg   # GPU renderer

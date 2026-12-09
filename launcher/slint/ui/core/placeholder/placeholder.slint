@@ -9,8 +9,8 @@
 // - "N apps" never counts that tile.
 
 import { Tokens } from "../../tokens.slint";
-import { TileData, RowData } from "../../core/data.slint";
-import { MenuShellTokens } from "tokens.slint";
+import { TileData, RowData } from "../data.slint";
+import { PlaceholderTokens } from "tokens.slint";
 
 export global Placeholder {
     // The "Add an app" tiles: the one the shells add, the empty home's, the sample's.
@@ -28,7 +28,7 @@ export global Placeholder {
     // A monogram's face: the app's colour, faint, over the strong surface
     // (text on it stays at least 7:1 in every skin: launcher-core palette checks).
     public pure function monogram-face(t: TileData) -> color {
-        return t.face.with-alpha(MenuShellTokens.monogram-tint);
+        return t.face.with-alpha(PlaceholderTokens.monogram-tint);
     }
 }
 
@@ -36,8 +36,8 @@ export global Placeholder {
 // corner, in the muted text colour. Place it in the face's top right corner.
 export component CornerFold inherits Path {
     in property <color> ink: Tokens.color-text-muted;
-    width: MenuShellTokens.fold-size;
-    height: MenuShellTokens.fold-size;
+    width: PlaceholderTokens.fold-size;
+    height: PlaceholderTokens.fold-size;
     viewbox-width: 12;
     viewbox-height: 12;
     commands: "M 0 0 L 12 0 L 12 12 Z";
@@ -51,7 +51,7 @@ export component MonogramFace inherits Rectangle {
     in property <TileData> data;
     in property <length> letters-size;
     in property <length> radius;
-    in property <length> fold-inset: root.radius * MenuShellTokens.fold-inset-share;
+    in property <length> fold-inset: root.radius * PlaceholderTokens.fold-inset-share;
     border-radius: root.radius;
     background: Tokens.color-surface-strong;
     Rectangle {
@@ -81,14 +81,14 @@ export component MonogramFace inherits Rectangle {
 // The drawn plus of the "Add an app" tile.
 export component PlusGlyph inherits Path {
     in property <color> ink: Tokens.color-text-muted;
-    in property <length> size: MenuShellTokens.plus-size;
+    in property <length> size: PlaceholderTokens.plus-size;
     width: root.size;
     height: root.size;
     viewbox-width: 24;
     viewbox-height: 24;
     commands: "M 12 4 L 12 20 M 4 12 L 20 12";
     stroke: root.ink;
-    stroke-width: MenuShellTokens.plus-stroke;
+    stroke-width: PlaceholderTokens.plus-stroke;
     stroke-line-cap: round;
     fill: transparent;
     accessible-role: none;

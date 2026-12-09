@@ -605,9 +605,9 @@ fn theme_display_and_weather_requests() {
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::ThemeCode { code } if code.starts_with("TVL2-"))), "{m:?}");
     r.ui(UiMessage::Theme(ThemeRequest::Import { code: "TVL1-nonsense-00000000".into() }));
     assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })));
-    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "big-clear".into() }));
+    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "lavender".into() }));
     let m = r.drain();
-    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { shell, .. } if shell == "big-clear")), "{m:?}");
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { shell, .. } if shell == "lavender")), "{m:?}");
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Skin }));
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }), "activeShell changed: {m:?}");
 
@@ -634,9 +634,9 @@ fn shell_settings_reset_and_code_files() {
     let m = r.drain();
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::ShellSettings { options, .. } if options.is_empty())), "{m:?}");
 
-    // Reactor's glow off; an unknown option and a bad value are dropped.
-    let opts = BTreeMap::from([("glow".to_string(), "off".to_string()), ("warp".to_string(), "on".to_string())]);
-    r.ui(UiMessage::ShellSettings { shell: "reactor".into(), options: opts });
+    // Lavender's name on; an unknown option and a bad value are dropped.
+    let opts = BTreeMap::from([("name".to_string(), "on".to_string()), ("warp".to_string(), "on".to_string())]);
+    r.ui(UiMessage::ShellSettings { shell: "lavender".into(), options: opts });
     let m = r.drain();
     let stored = |m: &[DaemonMessage]| {
         m.iter().find_map(|x| match x {
@@ -645,11 +645,11 @@ fn shell_settings_reset_and_code_files() {
         })
     };
     let options = stored(&m).expect("answered");
-    assert_eq!(options["reactor"], BTreeMap::from([("glow".to_string(), "off".to_string())]));
+    assert_eq!(options["lavender"], BTreeMap::from([("name".to_string(), "on".to_string())]));
     r.ui(UiMessage::ShellSettings { shell: "nowhere".into(), options: BTreeMap::new() });
     r.drain();
 
-    // Living Room colours saved, away to Reactor and back: they come back.
+    // Living Room colours saved, away to Lavender and back: they come back.
     let mut skin = launcher_core::theme::safe_skin("living-room");
     skin.name = "Blue".into();
     skin.colors.accent = launcher_core::skin::HexColor::parse("#7fb2ff").unwrap();
@@ -661,7 +661,7 @@ fn shell_settings_reset_and_code_files() {
         ),
         "{m:?}"
     );
-    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "reactor".into() }));
+    r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "lavender".into() }));
     r.ui(UiMessage::Theme(ThemeRequest::Shell { shell: "living-room".into() }));
     let m = r.drain();
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::Skin { skin: Some(s), .. } if **s == skin)), "{m:?}");
@@ -679,8 +679,8 @@ fn shell_settings_reset_and_code_files() {
     r.ui(UiMessage::Theme(ThemeRequest::ImportFile { file: "blue.txt".into() }));
     assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::Skin { skin: Some(_), .. })));
 
-    // Reset Reactor: its glow goes, the Living Room keeps its colours.
-    r.ui(UiMessage::Theme(ThemeRequest::ResetShell { shell: "reactor".into() }));
+    // Reset Lavender: its name setting goes, the Living Room keeps its colours.
+    r.ui(UiMessage::Theme(ThemeRequest::ResetShell { shell: "lavender".into() }));
     let m = r.drain();
     assert!(stored(&m).expect("answered").is_empty(), "{m:?}");
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::UiSettings { .. })), "{m:?}");
@@ -748,7 +748,7 @@ fn ui_settings_and_the_system_keyboard() {
     assert_eq!(config.home_widgets["living-room"], lr);
     assert_eq!(config.code_asks, asks);
     // Another shell's widgets leave this one's alone.
-    let bc = HomeWidgets::from([("big-clear".to_string(), vec![place("date", "side", true)])]);
+    let bc = HomeWidgets::from([("lavender".to_string(), vec![place("date", "side", true)])]);
     r.ui(UiMessage::UiSettings {
         on_screen_keyboard: None,
         home_widgets: Some(bc),

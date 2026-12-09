@@ -83,9 +83,9 @@ fn themes_screen() {
         let real = app.borrow().ui().global::<Tokens>().get_color_background();
 
         // The other look, highlighted, plays in the preview.
-        reach(&app, "themes-shell-big-clear");
+        reach(&app, "themes-shell-lavender");
         shot(&app, &out, &format!("look-other-{label}"));
-        assert!(app.borrow().ui().global::<ThemesState>().get_caption().contains("Big and Clear"));
+        assert!(app.borrow().ui().global::<ThemesState>().get_caption().contains("Lavender"));
 
         // A colour change shows in the preview only, with warnings in words.
         choose(&app, "themes-role-text");

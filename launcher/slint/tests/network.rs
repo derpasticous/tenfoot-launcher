@@ -24,10 +24,7 @@ fn network() {
     let app = common::app();
     the_chip_follows_the_network_message(&app);
     ok_on_the_chip_opens_the_screen(&app, "living-room", "living-room-network");
-    ok_on_the_chip_opens_the_screen(&app, "big-clear", "big-clear-network");
-    for shell in ["reactor", "meadow", "marquee"] {
-        ok_on_the_chip_opens_the_screen(&app, shell, &format!("{shell}-network"));
-    }
+    ok_on_the_chip_opens_the_screen(&app, "one-row", "living-room-network");
     app.borrow_mut().set_home("living-room");
     common::settle();
     opening_scans_and_lists_strongest_first(&app);

@@ -1,0 +1,16 @@
+// Sizes of the placeholders every home shell draws the same way
+// (placeholder.slint, visual redesign §3.8). Each shell's own colours and
+// layout are in its own tokens.slint.
+
+import { Tokens } from "../../tokens.slint";
+
+export global PlaceholderTokens {
+    // A monogram's face is the app's colour at this strength over the strong
+    // surface (text on it keeps 7:1 in every built-in skin, white faces
+    // included), and its corner fold; the "Add an app" plus.
+    out property <float> monogram-tint: 0.18;
+    out property <length> fold-size: max(4px, 0.45 * Tokens.rem);
+    out property <float> fold-inset-share: 0.35;
+    out property <length> plus-size: 2.4 * Tokens.rem;
+    out property <length> plus-stroke: max(2px, 0.12 * Tokens.rem);
+}

@@ -44,7 +44,7 @@ in real browsers with one profile each, so logins stay put.
 
 ## Capabilities and Constraints
 
-- Home screen with shells (whole layouts: Living Room default, Big & Clear for accessibility; more later)
+- Home screen with shells (whole layouts: Living Room default, Living Room one row and Lavender)
   and skins (colours, fonts, sizes, wallpaper). Shells change the look, never the behaviour.
 - Input rule: remote, gamepad, mouse and touch work on every screen; one item is always focused; Home always
   goes home.

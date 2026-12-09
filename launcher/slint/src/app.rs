@@ -1438,8 +1438,7 @@ impl App {
                         self.go_home(false);
                     } else if let Some(bottom) = self.stack.first_mut() {
                         *bottom = home;
-                        // The new home is under another screen: it draws itself
-                        // now (the menu shells share one state).
+                        // The new home is under another screen: it draws itself now.
                         self.run_screen(home, |s, ctx| s.data_changed(ctx));
                     }
                 }

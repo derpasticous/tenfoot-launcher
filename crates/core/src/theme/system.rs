@@ -100,7 +100,7 @@ mod tests {
         let mut add = |what: &'static str, fg: &HexColor, on: &HexColor, floor: f64| {
             out.push(Pair { look: look.to_string(), what, ratio: fg.contrast(on), floor });
         };
-        // A light skin (Meadow) never sets text on its wallpaper: measured on
+        // A light skin never sets text on its wallpaper: measured on
         // its surfaces only. The background is still checked below at the
         // skin rules' own floor.
         if !light {

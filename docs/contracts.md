@@ -62,6 +62,13 @@ Each section names the code that is the source of truth; the tests named there p
   Import refuses unknown fields, out-of-range values, paths, URLs and damaged codes; colours under the floor
   (text 7:1, labels and on-accent 4.5:1, focus 3:1) are raised, not refused; a `user:` wallpaper becomes the
   shell's own.
+- *Changed 9 December 2026 (owner removed Big & Clear, Reactor, Meadow and Marquee; lead's note):* the
+  built-in shells are `living-room` (default), `one-row` and `lavender`. A removed shell id
+  (`big-clear`, `reactor`, `meadow`, `marquee`; `theme::shells::REMOVED_SHELLS`) is never an error: as
+  `activeShell` it reads as `living-room` with its own skin, a saved skin for one reads as the Living
+  Room's own skin, and a TVL1 or TVL2 code for one imports as the Living Room's own look with a note
+  ("This code was made for a look Tenfoot no longer has ..."). Any other unknown shell in a code is still
+  refused.
 - *Added on slint-rebuild:* `shell.json` **options** `[{id, name, hint, choices: [[value, label]…]}]`; the
   first choice is the default.
 - **Skin delivery:** the daemon sends `skin {shell, skin, safe}` after `ready` and after every theme change
@@ -139,9 +146,10 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   than the running version.
 - *Added 9 December 2026 (basic now playing, lead-approved):* `config.json` **showNowPlaying** (bool,
   default false): the home screens' now-playing card. While it is off the daemon does not watch the media
-  sessions at all. The album art lives in `<config>/cache/now-playing/art-<n>.png`
-  (`ConfigPaths::now_playing_dir`): one small PNG (at most 256 pixels) at a time, a new name for each
-  track, the old one deleted; the UI reads pictures only from there.
+  sessions at all. The album art lives in `<config>/cache/now-playing/art-<n>.jpg`
+  (`ConfigPaths::now_playing_dir`): one small JPEG (at most 256 pixels, quality 85) at a time, a new
+  name for each track, the old one deleted; the UI reads pictures only from there, and only `.jpg`.
+  *Changed 9 December 2026 (owner): JPEG instead of PNG (about 157 KB a track as a PNG).*
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 

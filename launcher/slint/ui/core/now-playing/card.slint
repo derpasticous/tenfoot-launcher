@@ -43,6 +43,25 @@ component PlayerButton inherits Focusable {
     }
 }
 
+// What stands for the album art when the app gives none: a music note on the
+// strong surface (the card's and Lavender's banner's). Fills its parent; the
+// note is `note-share` of its height.
+export component NoArt inherits Rectangle {
+    in property <float> note-share: NowPlayingTokens.note-share;
+    background: Tokens.color-surface-strong;
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: parent.height * root.note-share;
+        height: parent.height * root.note-share;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 9 4 L 20 2 L 20 16 A 3 3 0 1 1 18 13.2 L 18 6.4 L 11 7.6 L 11 18 A 3 3 0 1 1 9 15.2 Z";
+        fill: Tokens.color-text-muted;
+        accessible-role: none;
+    }
+}
+
 export component NowPlayingCard inherits Rectangle {
     width: NowPlayingTokens.width;
     height: row.preferred-height;
@@ -71,16 +90,9 @@ export component NowPlayingCard inherits Rectangle {
                 image-fit: cover;
                 accessible-role: none;
             }
-            if !NowPlaying.has-art: Path {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                width: NowPlayingTokens.note;
-                height: NowPlayingTokens.note;
-                viewbox-width: 24;
-                viewbox-height: 24;
-                commands: "M 9 4 L 20 2 L 20 16 A 3 3 0 1 1 18 13.2 L 18 6.4 L 11 7.6 L 11 18 A 3 3 0 1 1 9 15.2 Z";
-                fill: Tokens.color-text-muted;
-                accessible-role: none;
+            if !NowPlaying.has-art: NoArt {
+                width: parent.width;
+                height: parent.height;
             }
         }
 

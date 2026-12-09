@@ -4,4 +4,4 @@ The Tauri application (plan §9.1). `ui/` is the React front end: `src/core/` (fo
 the daemon link, the shared CSS), `src/shells/<id>/` (one folder per shell), `src/theme/` (tokens and
 skin application), `src/settings/`, `src/setup/` (first-run wizard). `src-tauri/` (window, IPC bridge,
 heartbeat) is added in Phase 1 Wave 2. Preview in a browser with `npm run dev:ui`
-(`?shell=big-clear&lite=1&text=1.5`). Contracts: `docs/contracts.md`.
+(`?shell=living-room&lite=1&text=1.5`). Contracts: `docs/contracts.md`.

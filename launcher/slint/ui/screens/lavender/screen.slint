@@ -29,6 +29,7 @@ import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, RowData } from "../../core/data.slint";
 import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
+import { NoArt } from "../../core/now-playing/card.slint";
 import { LavenderTokens } from "tokens.slint";
 
 export { LavenderTokens }
@@ -59,6 +60,8 @@ export global LavenderState {
     in property <string> playing-title;
     in property <string> playing-artist;
     in property <image> playing-art;
+    // False: the app gives no album art; a music note stands in for it.
+    in property <bool> playing-has-art;
     // 0 to 1; below 0 (what the daemon gives today) hides the progress line.
     in property <float> playing-progress;
     in property <bool> playing-paused;
@@ -448,12 +451,16 @@ component Banner inherits Rectangle {
         width: parent.height;
         height: parent.height;
         clip: true;
-        Image {
+        if LavenderState.playing-has-art: Image {
             width: parent.width;
             height: parent.height;
             source: LavenderState.playing-art;
             image-fit: cover;
             accessible-role: none;
+        }
+        if !LavenderState.playing-has-art: NoArt {
+            width: parent.width;
+            height: parent.height;
         }
     }
 

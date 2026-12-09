@@ -118,10 +118,10 @@ const PLACES: [Place; 12] = [
         screen: None,
         text_scale: 1.5,
     },
-    Place { name: Cow::Borrowed("big clear, many rows"), rows: 3, shell: "big-clear", screen: None, text_scale: 1.0 },
-    Place { name: Cow::Borrowed("reactor, forty apps"), rows: 2, shell: "reactor", screen: None, text_scale: 1.0 },
-    Place { name: Cow::Borrowed("meadow, long names"), rows: 3, shell: "meadow", screen: None, text_scale: 1.5 },
-    Place { name: Cow::Borrowed("marquee, forty apps"), rows: 2, shell: "marquee", screen: None, text_scale: 1.0 },
+    Place { name: Cow::Borrowed("one row, forty apps"), rows: 2, shell: "one-row", screen: None, text_scale: 1.0 },
+    Place { name: Cow::Borrowed("one row, long names"), rows: 3, shell: "one-row", screen: None, text_scale: 1.5 },
+    Place { name: Cow::Borrowed("lavender, forty apps"), rows: 2, shell: "lavender", screen: None, text_scale: 1.0 },
+    Place { name: Cow::Borrowed("lavender, long names"), rows: 3, shell: "lavender", screen: None, text_scale: 1.5 },
     Place {
         name: Cow::Borrowed("settings general, 1.5x"),
         rows: 0,
@@ -210,9 +210,7 @@ type Width = i32;
 
 /// Tiles are `tile-<row>-<column>`: in each row every tile but the focused one
 /// has the same size once the animations have finished. Growth always changes
-/// the width; in a list (Meadow, Marquee) a long name wraps to a second line at
-/// the largest text sizes, which changes only the height, so a tile whose
-/// width matches counts as at rest. Lavender's apps are plain words, each as
+/// the width, so a tile whose width matches counts as at rest. Lavender's apps are plain words, each as
 /// wide as its name, and never grow (its skin's focus scale is 1), so it has
 /// no common size to compare with.
 fn nothing_half_grown(rig: &Rig, shell: &str) -> Result<(), String> {
