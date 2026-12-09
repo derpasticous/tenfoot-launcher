@@ -956,3 +956,39 @@ at run time, safety-scanned) behind the `shell-packs` build feature (spike 0.14)
   counts), and add a Settings screen to install, switch and remove packs.
 - **Docs for theme authors** in the repository: the skin fields, the code format, the pack layout and an
   example theme repository people can copy.
+
+## Linux research answers (9 December 2026)
+
+Full report, package sizes and untested config sketches: `docs/research/linux-2026-12/`. What it changes
+(supersedes the Flatpak line in "Linux: gaps found after the December work"):
+- **Desktop program (A): AppImage first, plus a `.deb`.** Flathub only later, as a reduced build: its
+  policy rejects host-dependent apps case by case, and the sandbox blocks starting host programs and a
+  global Home key (no Global Shortcuts portal on wlroots desktops). Reading a remote that acts as a
+  keyboard needs the `input` group or a per-device udev rule on any form; the installer offers the
+  narrower udev rule.
+- **Licence:** the appliance image (B) is released under **GPLv3** (Slint's Royalty-free 2.0 excludes
+  embedded systems, and an image that boots into Tenfoot looks like one). The desktop program stays under
+  Royalty-free 2.0 with its attribution. State both in the repository before the first image.
+- **Compositor:** labwc built from a current release (0.20.x; Debian's 0.8.3 lacks `overrideInhibition`
+  and `ToggleShowDesktop`, so a full-screen game could block Home). Openbox stays the X11 fallback.
+  **cage is dropped** (one visible app only). gamescope only as an optional per-game wrapper on newer
+  GPUs (it needs Vulkan, which the Wyse's radeon driver lacks). Tenfoot needs a `--toggle` switch that a
+  second start sends to the running copy.
+- **Image builder:** debos, with packages pinned to a dated Debian snapshot; mkosi as the alternative;
+  not live-build. grub-btrfs is vendored (a version after CVE-2026-25828) with `inotify-tools`.
+- **Wyse GPU (HD 8330E):** ship the default `radeon` driver on Debian's 6.12 kernel; test `amdgpu` with
+  the backports kernel before moving (check HDMI audio). **Hardware video decoding is H.264 only** (no
+  VP9, AV1 or HEVC), so on the Wyse the browsers must be steered to H.264 streams, as on Windows.
+- **App discovery:** implement the Desktop Entry Specification (XDG data dirs, plus snapd's export
+  folder; `Hidden`, `NoDisplay`, `TryExec`, `OnlyShowIn`/`NotShowIn` against a `Tenfoot` desktop name;
+  hide `Terminal=true`), launch by parsing `Exec`, tested against `gio launch`.
+- **Base:** Debian 13 kept. Backports kernel and Mesa become a **per-machine choice at first run**
+  (recent hardware), not the default. Firmware: the 17-package default (about 492 MiB installed), not all
+  23 (1113 MiB); a no-Wi-Fi image for the Wyse ships the 10-package set (about 188 MiB). DKMS drivers are
+  optional only (Realtek USB Wi-Fi no longer needs them on 6.12). HDMI-CEC packages ship by default.
+  Controllers work with the stock kernel; xpadneo and xone are optional builds. NVIDIA: nouveau by
+  default, the proprietary driver offered on the driver screen. Convertibles: a small helper for
+  auto-rotation (`iio-sensor-proxy` plus `wlr-randr`).
+- **Next steps from the report:** licence statement; labwc 0.20.x Home-key test against a full-screen
+  game; on the Wyse with the stock kernel: HDMI audio, `vainfo` H.264, Steam or a browser opening a second
+  window; a debos recipe; an AppImage tested on GNOME and a wlroots desktop.

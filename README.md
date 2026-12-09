@@ -10,6 +10,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 [![Latest release](https://img.shields.io/github/v/release/derpasticous/tenfoot-launcher?label=release)](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2f6feb)](#install)
 [![Built with Rust and Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-b7410e)](#build-from-source)
+[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-3b7d4f)](#licence)
 [![Early release](https://img.shields.io/badge/status-early-orange)](ROADMAP.md)
 
 ### [Download Tenfoot for Windows](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
@@ -34,7 +35,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 - **Nothing to learn.** The same buttons do the same things on every screen and in every layout.
 - **Light on the hardware.** One native program, no web view, nothing moving when nothing changes. If it
   is smooth on a low-power thin client, it is smooth on almost anything.
-- **Yours to style.** Seven home screens, a colour editor, and looks you can share as a short code.
+- **Yours to style.** Four home screens, a colour editor, and looks you can share as a short code.
 
 ## Features
 
@@ -44,7 +45,7 @@ What is built today. What comes next is in the [roadmap](ROADMAP.md).
 
 | | |
 |---|---|
-| **Seven home screens** | Whole layouts, not recolours: Living Room (the default), Living Room one row, Lavender, Big & Clear, Reactor, Meadow and Marquee. Each has its own movement and original artwork. |
+| **Four home screens** | Whole layouts, not recolours: Living Room (the default), Living Room one row, Lavender and Marquee. Each has its own movement and original artwork. |
 | **A look per home screen** | Each layout keeps its own colours, settings and widgets. Switch back and they return. |
 | **Colour editor** | Change any colour with a live preview. Tenfoot warns when text gets hard to read. |
 | **Theme codes** | Share a look as a short text code (`TVL2-…`). Paste one in and Tenfoot checks it, and raises the contrast if it is too low. |
@@ -108,13 +109,12 @@ All pictures come from Tenfoot's own screenshot test at 1920×1080 with sample a
 ([`scripts/make_readme_images.py`](scripts/make_readme_images.py)). App names are text only: Tenfoot ships
 no brand logos.
 
-<img src="docs/images/home-screens.jpg" alt="The seven home screens side by side: Living Room, Living Room one row, Lavender, Big & Clear, Reactor, Meadow and Marquee." width="100%">
+<img src="docs/images/home-screens.jpg" alt="The four home screens: Living Room large, with Living Room one row, Lavender and Marquee beside it." width="100%">
 
 | | |
 |---|---|
 | <img src="docs/images/one-row.jpg" alt="Living Room, one row: the clock and weather above a single row of large tiles."> **Living Room, one row.** The same calm room with one big row of apps. | <img src="docs/images/lavender.jpg" alt="Lavender: a deep purple screen with the focused app's name written large and rows of app names as plain words."> **Lavender.** The focused app's name written large; rows as plain words. |
-| <img src="docs/images/big-clear.jpg" alt="Big & Clear: very large tiles and text in high contrast."> **Big & Clear.** Very large tiles and text, high contrast. | <img src="docs/images/reactor.jpg" alt="Reactor: menu blades around a glowing orb on a dark green background."> **Reactor.** Menu blades around a glowing orb, with an early-2000s console feel. |
-| <img src="docs/images/meadow.jpg" alt="Meadow: rolling hills under a blue sky with a glossy bar and a start panel."> **Meadow.** Rolling hills, a glossy bar and a start panel, with an early-2000s desktop feel. | <img src="docs/images/marquee.jpg" alt="Marquee: large words gliding through a band, with the row's apps beside them on a lit stage."> **Marquee.** Big words glide through a band; the stage takes the focused app's colour. |
+| <img src="docs/images/marquee.jpg" alt="Marquee: large words gliding through a band, with the row's apps beside them on a lit stage."> **Marquee.** Big words glide through a band; the stage takes the focused app's colour. | |
 | <img src="docs/images/themes-colours.jpg" alt="The colour editor: colour choices for the Living Room beside a live preview of the home screen."> **Colour editor.** Every colour with a live preview and contrast warnings. | <img src="docs/images/theme-code.jpg" alt="Share this look: buttons to show the theme code or save it to a file, beside a live preview."> **Theme codes.** Share a whole look as a short code. |
 | <img src="docs/images/add-app.jpg" alt="The app library: categories on the left and a list of common TV apps to add."> **App library.** Search common TV apps and add them in one press. | <img src="docs/images/settings.jpg" alt="The Settings screen with a list of sections."> **Settings.** One list, reachable with the remote alone. |
 | <img src="docs/images/setup.jpg" alt="The setup wizard's look step with miniatures of each home screen."> **Setup wizard.** Pick a look on the first start. | <img src="docs/images/large-text.jpg" alt="The Living Room home screen with text at twice the normal size."> **Large text at 2×.** The layout makes room; nothing is cut off. |
@@ -200,7 +200,7 @@ theme authors are on the [roadmap](ROADMAP.md#later).
 
 ## Licence
 
-Tenfoot is meant to be permissive open source that anyone may use, change and share, and it is never to
-become closed source. No licence file has been added yet, so until it is, the default copyright rules apply. The
+Tenfoot is free and open source, under your choice of the [MIT licence](LICENSE-MIT) or the
+[Apache licence 2.0](LICENSE-APACHE). Use it, change it and share it; keep the notice. The
 fonts and pictures carry their own open licences ([`themes/default/LICENSES.md`](themes/default/LICENSES.md)).
 Tenfoot uses [Slint](https://slint.dev) under its Royalty-free 2.0 licence.

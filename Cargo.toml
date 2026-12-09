@@ -23,7 +23,7 @@ members = [
 [workspace.package]
 edition = "2024"
 publish = false
-license = "UNLICENSED"
+license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 phase0-common = { path = "spikes/common" }

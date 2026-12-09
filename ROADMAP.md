@@ -14,7 +14,7 @@ device, a Dell Wyse 5020 thin client, with a real remote and controller. That te
 
 | Area | What is there |
 |---|---|
-| Home screens | Seven layouts: Living Room (default), Living Room one row, Lavender, Big & Clear, Reactor, Meadow, Marquee |
+| Home screens | Four layouts: Living Room (default), Living Room one row, Lavender, Marquee |
 | Looks | A colour editor with live preview and contrast warnings, a separate look per home screen, `TVL2-` theme codes to share a look as text, theme packs (zip), `pack.css` styling for named parts |
 | Input | Remote, gamepad, keyboard, mouse and touch on every screen; Home always goes home; a Buttons screen to remap any button |
 | Apps | Websites and web-app windows in real browsers (one profile per app), programs, shortcuts, Store apps; an app library of 41 common TV apps; apps found on the PC |
