@@ -1131,6 +1131,10 @@ Must fix, from the brother's first days with 0.1.2:
    (rules 2 and 3), so Alt+Tab to the desktop works and nobody's work is closed.
 2. **A "back to Tenfoot" key the person chooses** (any key or combination), set on the Buttons screen,
    working from anywhere in both modes, the desktop included.
+   **The owner's wish for the brother (later on 9 December):** keep Tenfoot and the open app in front
+   (refocus them as TV box does), **and** still reach the desktop on purpose: Alt+Tab or the chosen key
+   pauses the keeping-in-front until Home (or the key again) brings Tenfoot back. So TV box mode gets
+   this "pause" built in; it is not either/or.
 3. **Go to the desktop without quitting:** in 0.1.3 it closes Tenfoot (reopen from the Start menu); on
    Saturday it steps aside instead, and Home or the chosen key brings it back.
 4. **Browse** beside the program path in Add an app (the Windows Open window, programs and shortcuts).

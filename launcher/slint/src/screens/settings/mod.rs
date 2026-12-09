@@ -777,6 +777,7 @@ impl Settings {
                 ctx.send(UiMessage::Autolaunch(request));
             }
             "general-signin" => ctx.send(UiMessage::Autolaunch(AutolaunchRequest::OpenSignInSettings)),
+            "general-exit" => ctx.send(UiMessage::ExitToDesktop),
             "general-lite" => ctx.send(display(None, None, Some(!d.lite))),
             "general-motion" => ctx.send(display(None, Some(!d.reduce_motion), None)),
             "general-weather-find" => self.search(ctx),

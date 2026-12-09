@@ -144,6 +144,9 @@ pub struct Takeover {
     /// What the daemon last asked of the taskbar; `None` before the first call.
     taskbar_hidden: Option<bool>,
     exceptions: BTreeSet<String>,
+    /// TV-only mode: another window taking the screen from the app is undone. With the
+    /// Windows desktop there, the person may switch away (Alt+Tab) and is left alone.
+    keep_in_front: bool,
 }
 
 impl Default for Takeover {
@@ -162,7 +165,13 @@ impl Takeover {
             run: None,
             taskbar_hidden: None,
             exceptions: DEFAULT_EXCEPTIONS.iter().map(|e| e.to_string()).collect(),
+            keep_in_front: true,
         }
+    }
+
+    /// See [`Watchdog::set_keep_in_front`](crate::watchdog::Watchdog::set_keep_in_front).
+    pub fn set_keep_in_front(&mut self, keep: bool) {
+        self.keep_in_front = keep;
     }
 
     /// The daemon spawned `app`; `windows_before` is the window list just before.
@@ -435,7 +444,7 @@ impl Takeover {
         }
         let problem = if !Self::shape_ok(desk, run, t.id) {
             Some(Problem::Shape)
-        } else if !self.focus_ok(run, scene, t.id) {
+        } else if self.keep_in_front && !self.focus_ok(run, scene, t.id) {
             Some(Problem::Focus)
         } else {
             None
@@ -812,6 +821,21 @@ mod tests {
         }
         assert_eq!(w.restores(), 6);
         assert!(!w.gave_up_logged());
+    }
+
+    #[test]
+    fn with_the_desktop_switching_away_from_the_app_is_left_alone() {
+        let mut w = World::launch(FullscreenMode::Auto, AppKind::Program);
+        w.fs.set_keep_in_front(false);
+        w.open(5, w.pid, 800, 600);
+        w.run_to(2_000);
+        w.desk.open(40, 400, "notepad.exe");
+        w.run_to(6_000);
+        assert_eq!(w.desk.foreground, Some(40));
+        w.desk.foreground = None; // the desktop
+        w.run_to(10_000);
+        assert_eq!(w.desk.foreground, None);
+        assert_eq!(w.restores(), 0);
     }
 
     #[test]

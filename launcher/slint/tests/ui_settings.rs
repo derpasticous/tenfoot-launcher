@@ -43,6 +43,7 @@ fn ui_settings() {
     widget_defaults_are_the_old_home_screens();
     widgets_on_off_and_moved();
     now_playing_switch_and_card();
+    close_tenfoot_from_general();
 }
 
 // ----- Helpers -----
@@ -524,4 +525,16 @@ fn now_playing_switch_and_card() {
     assert_eq!(sent_now_playing(&app), vec![true, false]);
     assert!(!card().get_shown(), "off: the card goes");
     one_focus(&app, "after turning it off");
+}
+
+// ----- Close Tenfoot (Settings > General) -----
+
+fn close_tenfoot_from_general() {
+    let app = common::app();
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    focus(&app, "general-exit");
+    assert_eq!(focused(&app), "general-exit", "the Close Tenfoot button is reachable");
+    act(&app, Action::Ok);
+    assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::ExitToDesktop)), "OK asks the daemon to close Tenfoot");
 }

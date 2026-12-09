@@ -19,7 +19,8 @@ use launcherd::platform::{AppProcesses, FullscreenControl, WindowSystem};
 use launcherd::setup::FakeScripts;
 use launcherd::state::{CLOSE_GRACE, Millis, State};
 use launcherd::supervisor::{
-    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, SETUP_FLAG, Services, UI_KEY, UiCommand, run_loop,
+    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, SETUP_FLAG, Services, UI_KEY, UiCommand,
+    run_loop,
 };
 use launcherd::watchdog::WindowId;
 
@@ -68,15 +69,35 @@ fn website(id: &str, browser: BrowserChoice) -> AppEntry {
 
 impl Rig {
     fn new(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)]) -> Rig {
-        Rig::with_ui_args(name, apps, browsers, vec![])
+        Rig::build(name, apps, browsers, vec![], false)
     }
 
     fn with_ui_args(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)], ui_args: Vec<String>) -> Rig {
+        Rig::build(name, apps, browsers, ui_args, false)
+    }
+
+    /// TV-only mode on (config.json `shellMode`): Tenfoot keeps the screen.
+    fn tv_only(name: &str) -> Rig {
+        Rig::build(name, &[], &[], vec![], true)
+    }
+
+    fn build(
+        name: &str,
+        apps: &[AppEntry],
+        browsers: &[(BrowserKind, &str)],
+        ui_args: Vec<String>,
+        tv_only: bool,
+    ) -> Rig {
         let root = std::env::temp_dir().join(format!("tvl-runloop-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let paths = ConfigPaths::new(&root);
         for app in apps {
             paths.save_app(app).unwrap();
+        }
+        if tv_only {
+            let mut config = paths.load_config().unwrap();
+            config.shell_mode = true;
+            paths.save_config(&config).unwrap();
         }
         let opts = Options {
             paths,
@@ -454,11 +475,34 @@ fn input_goes_to_the_ui_only_at_home() {
 
 #[test]
 fn intruder_at_home_is_raised_over_then_closed() {
-    let mut r = Rig::new("intruder", &[], &[]);
+    let mut r = Rig::tv_only("intruder");
     r.d.desktop_mut().open(90, 900, "updater.exe").refuses_raise = false;
     r.d.desktop_mut().window_mut(UI_WIN).unwrap().refuses_raise = true;
     r.wait(3_000);
     assert!(r.calls().contains(&Call::Minimize(90)), "the ladder minimizes the intruder");
+}
+
+/// Settings > General > Close Tenfoot: the window ends, the taskbar is shown, the loop stops.
+#[test]
+fn close_tenfoot_ends_the_window_and_shows_the_taskbar() {
+    let mut r = Rig::new("exit", &[], &[]);
+    r.ui(UiMessage::ExitToDesktop);
+    assert!(r.d.exit_requested());
+    assert!(r.calls().contains(&Call::Kill(UI_KEY.into())), "{:?}", r.calls());
+    assert!(r.calls().contains(&Call::Taskbar(false)));
+}
+
+/// With the Windows desktop there (TV-only mode off), Alt+Tab to another program
+/// is left alone: nothing is raised over it, minimized or closed.
+#[test]
+fn with_the_desktop_another_window_at_home_is_left_alone() {
+    let mut r = Rig::new("alttab", &[], &[]);
+    r.d.desktop_mut().open(90, 900, "notepad.exe");
+    r.d.desktop_mut().foreground = Some(90);
+    r.wait(5_000);
+    let calls = r.calls();
+    assert!(!calls.contains(&Call::Minimize(90)) && !calls.contains(&Call::Close(90)), "{calls:?}");
+    assert_eq!(r.d.desktop().foreground, Some(90));
 }
 
 #[test]

@@ -14,7 +14,7 @@
 //            "widgets-place-<widget>-<slot>"
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
 //            "code-new", "code-remove"
-//   general: "settings-back", "general-autolaunch", "general-signin",
+//   general: "settings-back", "general-autolaunch", "general-signin", "general-exit",
 //            "general-text-<smaller|bigger>", "general-lite", "general-motion",
 //            "general-unit-<celsius|fahrenheit>", "general-weather-name",
 //            "general-weather-find", "general-weather-place-<i>",
@@ -344,6 +344,18 @@ export component SettingsScreen inherits Rectangle {
             SettingsButton {
                 fid: "general-signin";
                 text: "Open the Windows sign-in settings";
+            }
+        }
+
+        // Not in TV-only mode: there is no desktop to go to.
+        if root.view == "general" && SettingsState.shell != "on": Section {
+            title: "The Windows desktop";
+            NoteRow {
+                text: "You can switch to other programs with Alt+Tab at any time. To leave Tenfoot completely, close it here; open Tenfoot from the Start menu to come back.";
+            }
+            SettingsButton {
+                fid: "general-exit";
+                text: "Close Tenfoot and go to the desktop";
             }
         }
 

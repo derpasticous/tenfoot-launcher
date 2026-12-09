@@ -12,6 +12,15 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   JPEG (quality 85) instead of a PNG; Lavender's banner shows the music note when there is no art.
   **Needs device test:** the JPEG art on the Wyse.
 
+- **0.1.3 (9 December 2026, from the owner's brother's first days):** (1) `launcherd --setup` opens the
+  wizard on the first start only; a restarted window opens home (regression test
+  `setup_flag_reaches_only_the_first_ui_start`). (2) With TV-only mode off, other windows are left alone:
+  watchdog rules 2 and 3 and the fullscreen focus take-back run only in TV-only mode
+  (`set_keep_in_front`), so Alt+Tab to the desktop works and nothing of the person's is closed. (3)
+  Settings > General > "Close Tenfoot and go to the desktop" (`exitToDesktop` now ends the window and
+  shows the taskbar before the daemon stops; not shown in TV-only mode). **Needs device test:** Alt+Tab
+  away and back at home and during an app; Close Tenfoot, then reopen from the Start menu.
+
 - **Wave 1 (foundation) done:** crate `launcher/slint` (package `tenfoot-ui`, binary `tenfoot.exe`,
   software renderer by default, `femtovg` as a feature; `--safe-theme` always uses software). It
   replaces `launcher/src-tauri` in the workspace; that folder stays until Wave 4.

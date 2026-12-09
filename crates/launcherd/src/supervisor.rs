@@ -875,7 +875,13 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::Eject { drive } => self.log(format!("eject {drive}: USB drives are not built yet")),
             UiMessage::Update(request) => self.update_request_ui(request, now),
             UiMessage::ExitToDesktop => {
-                self.log("leaving TV mode for this session");
+                // Settings > General > Close Tenfoot: the window closes, the taskbar
+                // comes back and the daemon ends. Apps still open stay open.
+                self.log("closing Tenfoot for this session (the Start menu opens it again)");
+                self.desk.set_taskbar_hidden(false);
+                self.desk.kill_tree(UI_KEY);
+                self.ui = None;
+                self.ui_pending = None;
                 self.exit_requested = true;
             }
             UiMessage::Theme(request) => self.theme(request),
@@ -1244,7 +1250,11 @@ impl<D: Desktop> Daemon<D> {
 
         self.feed(Event::Tick, now);
 
-        // The watchdog.
+        // The watchdog. Other windows are pushed back only in TV-only mode; with the
+        // Windows desktop there, Alt+Tab to another program is the person's choice.
+        let keep_in_front = self.config.shell_mode;
+        self.watchdog.set_keep_in_front(keep_in_front);
+        self.takeover.set_keep_in_front(keep_in_front);
         let state = self.session.state().clone();
         let mut app_pids = BTreeSet::new();
         for app in apps_of(&state) {

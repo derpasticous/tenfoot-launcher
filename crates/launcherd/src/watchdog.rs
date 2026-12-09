@@ -106,6 +106,9 @@ pub struct Watchdog {
     minimized: BTreeSet<WindowId>,
     /// While a UI restart is scheduled, rules 1 and 6 do not report again.
     ui_restart_until: Millis,
+    /// Rules 2 and 3 run only when Tenfoot keeps the screen (TV-only mode). With the
+    /// Windows desktop there, the person may switch to other windows (Alt+Tab).
+    keep_in_front: bool,
 }
 
 impl Default for Watchdog {
@@ -122,7 +125,14 @@ impl Watchdog {
             intruder: None,
             minimized: BTreeSet::new(),
             ui_restart_until: 0,
+            keep_in_front: true,
         }
+    }
+
+    /// True in TV-only mode: other windows are pushed back (rules 2 and 3). False when
+    /// the Windows desktop is there: other windows are left alone.
+    pub fn set_keep_in_front(&mut self, keep: bool) {
+        self.keep_in_front = keep;
     }
 
     /// The daemon calls this when it schedules a UI (re)start, with the time
@@ -166,7 +176,7 @@ impl Watchdog {
         let fg_is_exception = fg.is_some_and(|w| self.is_exception(w));
 
         // Rule 2: no app running, so the UI must be in front.
-        if phase == Phase::Home && ui_pid.is_some() && !fg_is_ui && !fg_is_exception {
+        if self.keep_in_front && phase == Phase::Home && ui_pid.is_some() && !fg_is_ui && !fg_is_exception {
             let key = fg.map(|w| w.id);
             let attempts = self.raise_attempts.entry(key).or_insert(0);
             *attempts += 1;
@@ -187,8 +197,9 @@ impl Watchdog {
         }
 
         // Rule 3: an app runs, so only the UI or the app's tree may be in front.
-        let intruding =
-            phase == Phase::App && fg.is_some_and(|w| !fg_is_ui && !fg_is_exception && !snap.app_pids.contains(&w.pid));
+        let intruding = self.keep_in_front
+            && phase == Phase::App
+            && fg.is_some_and(|w| !fg_is_ui && !fg_is_exception && !snap.app_pids.contains(&w.pid));
         match (intruding, fg) {
             (true, Some(w)) => {
                 if self.minimized.contains(&w.id) {
@@ -318,6 +329,22 @@ mod tests {
         let out = w.check(&s, Phase::Home);
         assert_eq!(out[0], Action::Close(7));
         assert!(matches!(&out[1], Action::Log(m) if m.contains("updater.exe")));
+    }
+
+    #[test]
+    fn with_the_desktop_other_windows_are_left_alone() {
+        let mut w = Watchdog::default();
+        w.set_keep_in_front(false);
+        let home = with_front(home_snapshot(0), win(9, 900, "notepad.exe"));
+        for _ in 0..10 {
+            assert!(w.check(&home, Phase::Home).is_empty());
+        }
+        let app = with_front(app_snapshot(0), win(9, 900, "notepad.exe"));
+        let mut s = app.clone();
+        for t in 0..20 {
+            s.now = t * PERIOD;
+            assert!(w.check(&s, Phase::App).is_empty());
+        }
     }
 
     #[test]
