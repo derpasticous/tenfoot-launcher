@@ -133,6 +133,9 @@ pub enum UiMessage {
         home_widgets: Option<HomeWidgets>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         code_asks: Option<CodeAsks>,
+        /// "Show what's playing" (config.json `showNowPlaying`; added 9 December 2026).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        show_now_playing: Option<bool>,
     },
     /// The Buttons screen (`input.json`, `launcher_core::buttons`). Answered
     /// by `buttons` (and `inputMap` after a change).
@@ -430,6 +433,9 @@ pub enum DaemonMessage {
         /// What the settings code protects (a daemon without it: the defaults).
         #[serde(default)]
         code_asks: CodeAsks,
+        /// "Show what's playing" (added 9 December 2026; absent = off).
+        #[serde(default)]
+        show_now_playing: bool,
     },
     /// Answer to `installedApps`, sorted by name. `message`: a plain sentence
     /// when part of the list could not be read (Store apps on a Windows
@@ -1064,18 +1070,41 @@ pub enum MediaRequest {
     Stop,
 }
 
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 /// One media session (Windows media sessions, spike 0.12).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NowPlaying {
     /// The tile the session belongs to, when the daemon can tell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// The program that plays, as Windows names it (`Spotify.exe`, `Chrome`,
+    /// a Store app's ID). Added for basic now playing (9 December 2026).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artist: Option<String>,
+    /// Added for basic now playing (9 December 2026).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub album: Option<String>,
+    /// The album art: a small picture the daemon wrote in
+    /// `<config>/cache/now-playing/`, a new file name for each track (the
+    /// old one is deleted). Absent when the app gives none. Added 9 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
     pub playing: bool,
+    /// What the playing app allows (added 9 December 2026); absent = false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub can_play_pause: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub can_next: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub can_previous: bool,
     pub can_seek: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position_ms: Option<u64>,
@@ -1759,9 +1788,27 @@ mod tests {
                         can_seek: true,
                         position_ms: Some(1),
                         duration_ms: None,
+                        ..NowPlaying::default()
                     }),
                 },
                 r#"{"type":"nowPlaying","session":{"app":"vt","title":"T","playing":true,"canSeek":true,"positionMs":1}}"#,
+            ),
+            // Basic now playing (9 December 2026): the source, album, art and buttons.
+            (
+                DaemonMessage::NowPlaying {
+                    session: Some(NowPlaying {
+                        source: Some("Spotify.exe".into()),
+                        title: Some("Song".into()),
+                        artist: Some("Band".into()),
+                        album: Some("Album".into()),
+                        art: Some(r"C:\cfg\cache\now-playing\art-1.png".into()),
+                        playing: false,
+                        can_play_pause: true,
+                        can_next: true,
+                        ..NowPlaying::default()
+                    }),
+                },
+                r#"{"type":"nowPlaying","session":{"source":"Spotify.exe","title":"Song","artist":"Band","album":"Album","art":"C:\\cfg\\cache\\now-playing\\art-1.png","playing":false,"canPlayPause":true,"canNext":true,"canSeek":false}}"#,
             ),
             (DaemonMessage::Volume { level: 40, muted: false }, r#"{"type":"volume","level":40,"muted":false}"#),
             (
@@ -1811,6 +1858,7 @@ mod tests {
                     on_screen_keyboard: Some(OnScreenKeyboard::Off),
                     home_widgets: None,
                     code_asks: None,
+                    show_now_playing: None,
                 },
                 r#"{"type":"uiSettings","onScreenKeyboard":"off"}"#,
             ),
@@ -1819,6 +1867,7 @@ mod tests {
                     on_screen_keyboard: None,
                     home_widgets: Some(widgets.clone()),
                     code_asks: None,
+                    show_now_playing: None,
                 },
                 r#"{"type":"uiSettings","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
             ),
@@ -1827,6 +1876,7 @@ mod tests {
                     on_screen_keyboard: None,
                     home_widgets: None,
                     code_asks: Some(CodeAsks { look: false, on_startup: true, ..CodeAsks::default() }),
+                    show_now_playing: None,
                 },
                 r#"{"type":"uiSettings","codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":false,"onStartup":true}}"#,
             ),
@@ -1841,13 +1891,30 @@ mod tests {
                 on_screen_keyboard: OnScreenKeyboard::System,
                 home_widgets: widgets,
                 code_asks: CodeAsks::default(),
+                show_now_playing: false,
             },
-            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false}}"#,
+            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false},"showNowPlaying":false}"#,
         )]);
-        // A daemon from before the switches: the defaults.
+        // A daemon from before the switches: the defaults (and now playing off).
         let old: DaemonMessage =
             serde_json::from_str(r#"{"type":"uiSettings","onScreenKeyboard":"off","homeWidgets":{}}"#).unwrap();
         assert!(matches!(old, DaemonMessage::UiSettings { code_asks, .. } if code_asks == CodeAsks::default()));
+        assert!(matches!(old, DaemonMessage::UiSettings { show_now_playing: false, .. }));
+        // "Show what's playing" (9 December 2026).
+        ui_cases(vec![(
+            UiMessage::UiSettings {
+                on_screen_keyboard: None,
+                home_widgets: None,
+                code_asks: None,
+                show_now_playing: Some(true),
+            },
+            r#"{"type":"uiSettings","showNowPlaying":true}"#,
+        )]);
+        let on: DaemonMessage = serde_json::from_str(
+            r#"{"type":"uiSettings","onScreenKeyboard":"off","homeWidgets":{},"showNowPlaying":true}"#,
+        )
+        .unwrap();
+        assert!(matches!(on, DaemonMessage::UiSettings { show_now_playing: true, .. }));
     }
 
     #[test]

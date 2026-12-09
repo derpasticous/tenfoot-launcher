@@ -183,9 +183,9 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     CC0 city photo graded purple (73 KB); both credited in `themes/default/LICENSES.md`. The photo is
     graded so white text keeps 7.7:1 on its brightest pixel and ends before the first row (measured
     from the screenshots: top line 8.1:1 or more, hero name 7.7:1 or more).
-  - The now-playing banner (image 13) is laid out but never shown in the product: it appears only with
-    demo data in `tests/lavender.rs` (`lavender-DEMO-banner-*` pictures). Real media sessions are a
-    later phase (`docs/plan-amendments.md`).
+  - The now-playing banner (image 13) shows what plays since basic now playing (9 December 2026,
+    below), without the progress line; `tests/lavender.rs` still draws it with demo data
+    (`lavender-DEMO-banner-*` pictures).
   - `HomeData` gained `date-short` and `condition` (short date and lowercase weather word); the lead
     may want them in `docs/contracts.md`.
   - Tests: the contract and screenshot tests cover it through the registry; `shell_shots`, emoji and
@@ -670,6 +670,41 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - **Needs device test:** a real installed PWA (Chrome and Edge) launched from its tile, with the browser
   already open and closed: in front, full screen, Home closes only the app window. Not run live here: the
   owner forbids opening signed-in or work apps, and installing a test PWA needs clicks.
+
+### Basic now playing (9 December 2026)
+
+- **Done:** the daemon reads the system's current media session through `MediaSessions`
+  (`windows/media.rs`: `GlobalSystemMediaTransportControlsSessionManager` through WinRT, the `windows`
+  crate, no PowerShell): app, title, artist, album, playing or paused, which buttons the app allows, and
+  the album art, written as one small PNG (at most 256 pixels) in `<config>/cache/now-playing/`, a new
+  file per track, the old one deleted. One worker thread (`launcherd::media`) owns it; the run loop only
+  sends it commands, so the heartbeat never waits. It follows Windows' events (sessions, current session,
+  media properties, playback info), reads once after a burst (150 ms), and sends `nowPlaying` only when
+  what the card shows changed. Without events it looks every 5 s, only while home shows. While "Show
+  what's playing" is off nothing runs: no events, no reads, no picture (the art is deleted).
+- The UI: a now-playing card under the clock and date on the Living Room and One row homes (art or a note,
+  title, artist, one line each with an ellipsis, and only the buttons the app allows: previous,
+  play/pause, next; reached with the remote, Up from the rows), on the skin's surface with skin tokens
+  only. The rows do not move. Lavender's banner shows the same (no progress line: Windows' timeline is not
+  read). The setting is "Show what's playing" in Settings, Home screen widgets, off by default
+  (config.json `showNowPlaying`). There is no widgets step in the setup wizard, so it is only in Settings.
+  The buttons send the frozen `media {action}`; protocol additions in `docs/contracts.md`.
+- **Tested:** the worker's rules on the fake (off runs nothing, events, new track new picture, no change
+  no message, stopped hides, off unwatches and deletes, buttons only while on, the poll only at home
+  without events, bursts read once); the run loop (setting saved and passed on, buttons, resent after
+  `ready`, home and app); the UI (switch, card, buttons, Home from the card, card going away with the
+  focus on it, Lavender's banner); the shell contract test with the card at 1x, 1.5x, 2x and Lite
+  (views `now-playing` and `now-playing-long`: a long title in Japanese, English and an emoji, an artist
+  with Cyrillic).
+- **Run on the build laptop** (`crates/launcherd/tests/real_media.rs`, by hand, Spotify started for it
+  and closed after): the session read (Store app id, title, artist, album, paused, all four buttons
+  allowed), the thumbnail read (204 KB, made into a 157 KB PNG), 14 events while watching, and
+  play/pause accepted twice through the session; the state read 2 s after each still said paused, so
+  whether the toggle reached playback is not confirmed. Not run here: the daemon and the UI together
+  with a real session, and a browser video.
+- **Needs device test:** whether play/pause, next and previous really change what plays; the Wyse with Tiny10 (the WinRT media classes may be missing: the card then never
+  shows and the log says so), Spotify and a browser video there, the remote on the card's buttons, and the
+  cost of the worker while music plays.
 
 ### Testing additions (8 December 2026; plan-amendments "Testing additions")
 

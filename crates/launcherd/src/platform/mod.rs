@@ -11,8 +11,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use std::sync::Arc;
+
 use launcher_core::protocol::{
-    AutolaunchMethod, AutolaunchStatus, InstalledApp, NetworkStatus, ShellMethod, WifiNetwork,
+    AutolaunchMethod, AutolaunchStatus, InstalledApp, MediaRequest, NetworkStatus, ShellMethod, WifiNetwork,
 };
 
 use crate::watchdog::{Window, WindowId};
@@ -226,5 +228,73 @@ impl NetworkControl for NoNetworkControl {
     }
     fn disconnect(&self) -> Result<(), WifiError> {
         Err(WifiError::NoAdapter)
+    }
+}
+
+/// Whether the current media session plays (basic now playing, 9 December 2026).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PlaybackState {
+    Playing,
+    Paused,
+    /// Stopped, closed, opening or changing: nothing to show.
+    #[default]
+    Stopped,
+}
+
+/// The system's current media session, as read (basic now playing). Empty
+/// strings where the player gives nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MediaSnapshot {
+    /// The player: its app id (`Spotify.exe`, `Chrome`, a Store app's id).
+    pub source: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub state: PlaybackState,
+    pub can_play_pause: bool,
+    pub can_next: bool,
+    pub can_previous: bool,
+    pub can_seek: bool,
+}
+
+/// Called by the platform, on any thread, when the session, its track or its
+/// playback changed.
+pub type MediaChanged = Arc<dyn Fn() + Send + Sync>;
+
+/// The system's media sessions (basic now playing, added 9 December 2026).
+/// Windows: `GlobalSystemMediaTransportControlsSessionManager`; later on
+/// Linux, MPRIS. Called only from the now-playing worker thread
+/// (`crate::media`), never from the run loop: a call may take a moment.
+pub trait MediaSessions: Send + Sync {
+    /// Starts telling `changed` about changes; `Err` when the system gives no
+    /// events (the worker then looks every few seconds at home).
+    fn watch(&self, changed: MediaChanged) -> Result<(), String>;
+    /// Stops the events (the setting was turned off).
+    fn unwatch(&self);
+    /// The current session, `None` when nothing has one.
+    fn current(&self) -> Result<Option<MediaSnapshot>, String>;
+    /// The current track's picture as the player gave it (any format).
+    fn thumbnail(&self) -> Option<Vec<u8>>;
+    /// A player button; `Err` is a sentence for the log.
+    fn control(&self, request: MediaRequest) -> Result<(), String>;
+}
+
+/// Stands in where there are no media sessions (other platforms, tests):
+/// nothing ever plays.
+pub struct NoMediaSessions;
+
+impl MediaSessions for NoMediaSessions {
+    fn watch(&self, _: MediaChanged) -> Result<(), String> {
+        Ok(())
+    }
+    fn unwatch(&self) {}
+    fn current(&self) -> Result<Option<MediaSnapshot>, String> {
+        Ok(None)
+    }
+    fn thumbnail(&self) -> Option<Vec<u8>> {
+        None
+    }
+    fn control(&self, _: MediaRequest) -> Result<(), String> {
+        Err("no media sessions on this computer".into())
     }
 }

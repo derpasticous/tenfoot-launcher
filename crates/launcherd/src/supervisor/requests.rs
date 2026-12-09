@@ -19,6 +19,7 @@ use launcher_core::{admin, weather};
 
 use super::{Daemon, Desktop, SelfTest, State};
 use crate::ipc::JobDone;
+use crate::media::MediaCommand;
 use crate::state::Millis;
 
 /// Stands in for the network where an icon request never downloads.
@@ -195,9 +196,14 @@ impl<D: Desktop> Daemon<D> {
         keyboard: Option<OnScreenKeyboard>,
         widgets: Option<HomeWidgets>,
         code_asks: Option<admin::CodeAsks>,
+        show_now_playing: Option<bool>,
     ) {
         if let Some(keyboard) = keyboard {
             self.config.on_screen_keyboard = keyboard;
+        }
+        if let Some(show) = show_now_playing {
+            self.config.show_now_playing = show;
+            self.services.media.send(MediaCommand::Show(show));
         }
         if let Some(asks) = code_asks {
             self.config.code_asks = asks;
@@ -217,6 +223,7 @@ impl<D: Desktop> Daemon<D> {
             on_screen_keyboard: self.config.on_screen_keyboard,
             home_widgets: self.config.home_widgets.clone(),
             code_asks: self.config.code_asks,
+            show_now_playing: self.config.show_now_playing,
         }
     }
 

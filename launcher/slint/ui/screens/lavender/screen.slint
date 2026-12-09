@@ -11,10 +11,9 @@
 // a pale lavender fill with dark text (the skin's `selected` and
 // `on-selected`), a dark gap and the lavender ring the core draws around it.
 //
-// The now-playing banner (the owner's second picture) is built as a part and
-// shown only while LavenderState.playing-shown is true. Nothing sets it yet:
-// there is no now-playing source until Windows media sessions are built
-// (docs/plan-amendments.md). The screenshots show it with demo data only.
+// The now-playing banner (the owner's second picture) shows while
+// LavenderState.playing-shown is true: "Show what's playing" is on and
+// something plays (src/screens/lavender/mod.rs copies the NowPlaying global).
 //
 // Widgets in slots (src/core/widgets.rs): four places on the top line, right
 // to left "last" (the time), "third" (the weather), "second" (the date) and
@@ -54,12 +53,13 @@ export global LavenderState {
     // The lowercase "tenfoot" top left (Themes, "Show the Tenfoot name"; off
     // by default).
     in property <bool> show-name: false;
-    // The now-playing banner. Never set in the product yet (no source).
+    // The now-playing banner (basic now playing, Windows media sessions).
     in property <bool> playing-shown: false;
     in property <string> playing-source;
     in property <string> playing-title;
     in property <string> playing-artist;
     in property <image> playing-art;
+    // 0 to 1; below 0 (what the daemon gives today) hides the progress line.
     in property <float> playing-progress;
     in property <bool> playing-paused;
     // The photo behind the top right (a small bundled JPEG; THIRD-PARTY in
@@ -495,7 +495,7 @@ component Banner inherits Rectangle {
     }
 
     // The progress: the part played dark, the rest faint.
-    Rectangle {
+    if LavenderState.playing-progress >= 0: Rectangle {
         x: root.text-x;
         y: LavenderTokens.progress-y;
         width: min(LavenderTokens.progress-width, controls.x - self.x - LavenderTokens.control-gap);
@@ -520,7 +520,8 @@ component Banner inherits Rectangle {
 
         PlayerButton {
             fid: "lavender-player-pause";
-            label: LavenderState.playing-paused ? "Play" : "Pause";
+            // The whole title for screen readers (the banner shortens a long one).
+            label: (LavenderState.playing-paused ? "Play" : "Pause") + ". Now playing: " + LavenderState.playing-title + (LavenderState.playing-artist == "" ? "" : " by " + LavenderState.playing-artist);
             commands: LavenderState.playing-paused ? "M 6 3 L 20 12 L 6 21 Z" : "M 5 3 L 10 3 L 10 21 L 5 21 Z M 14 3 L 19 3 L 19 21 L 14 21 Z";
         }
 

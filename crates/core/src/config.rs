@@ -80,6 +80,10 @@ pub struct Config {
     pub voice: crate::voice::VoiceSettings,
     /// The updater (owner, 7 December 2026): the automatic daily check.
     pub updates: UpdateSettings,
+    /// "Show what's playing" (basic now playing, 9 December 2026): the home
+    /// screens' now-playing card. Off by default; while off the daemon does
+    /// not watch the media sessions at all.
+    pub show_now_playing: bool,
 }
 
 /// Shell id -> option id -> value (config.json `shellOptions`).
@@ -303,6 +307,7 @@ impl Default for Config {
             code_asks: CodeAsks::default(),
             voice: crate::voice::VoiceSettings::default(),
             updates: UpdateSettings::default(),
+            show_now_playing: false,
         }
     }
 }
@@ -391,6 +396,11 @@ impl ConfigPaths {
     }
     pub fn logs_dir(&self) -> PathBuf {
         self.root.join("logs")
+    }
+    /// Basic now playing: the daemon's small album-art pictures (one at a
+    /// time; the UI reads only pictures from here).
+    pub fn now_playing_dir(&self) -> PathBuf {
+        self.root.join("cache").join("now-playing")
     }
     /// The daemon's session record (`{schema, firstUse, shellTrial}`).
     pub fn session_file(&self) -> PathBuf {
@@ -581,11 +591,14 @@ mod tests {
         let old = r#"{"schema":1,"adminCodeHash":"sha256:00:11","textScale":1.5,"onScreenKeyboard":"off"}"#;
         let c: Config = serde_json::from_str(old).unwrap();
         assert_eq!(c.code_asks, CodeAsks::default());
+        assert!(!c.show_now_playing, "now playing is off until someone turns it on");
         assert_eq!(c.text_scale, 1.5, "an old size keeps its value");
         assert_eq!(snap_text_scale(c.text_scale), 1.5);
         assert_eq!(snap_text_scale(1.25), 1.25);
         let some: Config = serde_json::from_str(r#"{"codeAsks":{"onStartup":true,"look":false}}"#).unwrap();
         assert_eq!(some.code_asks, CodeAsks { on_startup: true, look: false, ..CodeAsks::default() });
+        let on: Config = serde_json::from_str(r#"{"showNowPlaying":true}"#).unwrap();
+        assert!(on.show_now_playing);
     }
 
     #[test]
@@ -629,10 +642,11 @@ mod tests {
 
         /// The UI settings survive a config.json round trip.
         #[test]
-        fn config_round_trip(settings: bool, apps: bool, wifi: bool, look: bool, startup: bool, i in 0usize..8) {
+        fn config_round_trip(settings: bool, apps: bool, wifi: bool, look: bool, startup: bool, i in 0usize..8, playing: bool) {
             let c = Config {
                 code_asks: CodeAsks { settings, adding_apps: apps, wifi_changes: wifi, look, on_startup: startup },
                 text_scale: TEXT_SCALES[i],
+                show_now_playing: playing,
                 ..Config::default()
             };
             let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();

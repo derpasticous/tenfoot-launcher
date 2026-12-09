@@ -14,7 +14,7 @@ import "fonts/inter-tight-700.ttf";
 
 import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
-import { Nav, HomeData } from "core/data.slint";
+import { Nav, HomeData, NowPlaying } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
@@ -37,7 +37,7 @@ import { LockScreen } from "screens/lock/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, PackStyle, Keyboard, KeyData, PackHostData, Voice }
+export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, NowPlaying, PackStyle, Keyboard, KeyData, PackHostData, Voice }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";

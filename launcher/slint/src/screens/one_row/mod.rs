@@ -4,8 +4,9 @@
 //! header pieces and the tiles are the Living Room's.
 //!
 //! Focus ids: [`SETTINGS`], [`NETWORK`] (the network widget, shared with the
-//! Living Room) and "tile-<row>-<col>" (rows as shown: apps only, empty rows
-//! left out).
+//! Living Room), "tile-<row>-<col>" (rows as shown: apps only, empty rows
+//! left out) and, while something plays, the now-playing card's buttons
+//! (`now_playing`). Views: "" and, offline only, the card with sample data.
 //!
 //! Back on top after Settings, the app library or an app, the focus returns
 //! to the app it was on, if that app is still there (`return_focus`); Home
@@ -15,7 +16,7 @@ use launcher_core::protocol::Action;
 use slint::ComponentHandle;
 
 use super::living_room::{self, fallback_rows};
-use super::{Ctx, Screen};
+use super::{Ctx, Screen, now_playing};
 use crate::OneRowState;
 use crate::core::widgets::Layout;
 use crate::data::{Row, TileAction, rows_model};
@@ -85,7 +86,8 @@ impl OneRow {
 }
 
 impl Screen for OneRow {
-    fn enter(&mut self, ctx: &mut Ctx, _view: &str) {
+    fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        now_playing::enter(ctx, view);
         self.show(ctx);
         self.last_app = None;
         let state = ctx.ui.global::<OneRowState>();
@@ -110,7 +112,7 @@ impl Screen for OneRow {
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
         let state = ctx.ui.global::<OneRowState>();
-        if item == SETTINGS || item == NETWORK {
+        if item == SETTINGS || item == NETWORK || now_playing::is_button(item) {
             state.set_active_row(-1);
         } else if let Some((r, c)) = tile_position(item) {
             state.set_active_row(r as i32);
@@ -139,6 +141,9 @@ impl Screen for OneRow {
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
+        if now_playing::select(ctx, item) {
+            return;
+        }
         match item {
             SETTINGS => return ctx.open("settings", ""),
             NETWORK => return ctx.open("network", ""),

@@ -91,3 +91,24 @@ export global HomeData {
     in property <image> usb-icon;
     in property <image> warning-icon;
 }
+
+// What plays now (the daemon's `nowPlaying`, Windows media sessions). Filled
+// by src/data.rs `show_now_playing`; `shown` is false while the setting "Show
+// what's playing" is off or nothing plays.
+export global NowPlaying {
+    in property <bool> shown;
+    // The player by name ("Spotify"), for Lavender's banner.
+    in property <string> source;
+    in property <string> title;
+    in property <string> artist;
+    // The title and artist as one sentence for screen readers ("Song by Artist").
+    in property <string> spoken;
+    in property <bool> has-art;
+    in property <image> art;
+    // Playing (the button pauses) or paused (it plays).
+    in property <bool> playing;
+    // What the playing app allows; a button shows only when it does something.
+    in property <bool> can-play-pause;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+}

@@ -30,6 +30,9 @@ minisign-verify = "0.3"
 # certificate store), so nothing new is built.
 ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 sha2 = "0.11"
+# Now playing: the album art made small (a PNG of at most 256 pixels) for the
+# home screen. Decoders only for what players give.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "ico", "bmp"] }
 
 [features]
 # Voice to text's recognizer, whisper.cpp (MIT), built in. Needs CMake and
@@ -42,6 +45,8 @@ version = "0.16"
 optional = true
 
 [target.'cfg(windows)'.dependencies]
+# Now playing: Windows' media sessions (WinRT, GlobalSystemMediaTransportControls).
+windows = { version = "0.62", features = ["Media_Control", "Foundation", "Storage_Streams"] }
 # The microphone (WASAPI), opened only while someone talks (voice to text).
 cpal = "0.18"
 windows-sys = { workspace = true, features = [

@@ -7,8 +7,10 @@
 //! (`uiSettings`); a shell that is not stored shows its defaults, which draw
 //! the home screen exactly as before.
 //!
-//! Only widgets with data today: no new data sources. "Now playing" waits for
-//! the daemon's media sessions (Wave 2b); there is no "last opened" data yet.
+//! Only widgets with data today: no new data sources. Now playing is not a
+//! slot widget: it has its own switch ("Show what's playing", config.json
+//! `showNowPlaying`) and its own place on the homes that show it
+//! (`screens::now_playing`). There is no "last opened" data yet.
 
 use launcher_core::config::WidgetPlacement;
 

@@ -1,0 +1,134 @@
+// The now-playing card (Windows media sessions through the daemon; plan
+// amendments "Now playing"). Shared by the home screens that show it (the
+// Living Room and its one-row variant): the album art, the title, the artist
+// and the player's buttons, on the skin's surface colour like the weather
+// card, so the text keeps the skin's checked contrast whatever the art or the
+// wallpaper is.
+//
+// Shown only while NowPlaying.shown (the setting "Show what's playing" is on
+// and something plays or is paused). Only the buttons the playing app allows
+// are there, so every button does something.
+//
+// Focus ids: "now-playing-previous", "now-playing-play-pause",
+// "now-playing-next" (src/screens/now_playing.rs sends `media`).
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../focus.slint";
+import { Label } from "../widgets.slint";
+import { NowPlaying } from "../data.slint";
+import { NowPlayingTokens } from "tokens.slint";
+
+export { NowPlayingTokens }
+
+// One round button with a glyph (24 x 24 view box).
+component PlayerButton inherits Focusable {
+    in property <string> commands;
+    radius: NowPlayingTokens.button / 2;
+    width: NowPlayingTokens.button;
+    height: NowPlayingTokens.button;
+    Rectangle {
+        border-radius: root.radius;
+        background: Tokens.color-surface-strong;
+        Path {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: NowPlayingTokens.glyph;
+            height: NowPlayingTokens.glyph;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.commands;
+            fill: Tokens.color-text;
+            accessible-role: none;
+        }
+    }
+}
+
+export component NowPlayingCard inherits Rectangle {
+    width: NowPlayingTokens.width;
+    height: row.preferred-height;
+    border-radius: Tokens.radius-card;
+    border-width: Tokens.hairline;
+    border-color: Tokens.color-hairline;
+    background: Tokens.color-surface;
+
+    row := HorizontalLayout {
+        padding: NowPlayingTokens.pad;
+        spacing: NowPlayingTokens.gap;
+        alignment: start;
+
+        // The album art; a note on the strong surface when the app gives none.
+        Rectangle {
+            width: NowPlayingTokens.art;
+            height: NowPlayingTokens.art;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tokens.radius-tile;
+            clip: true;
+            background: Tokens.color-surface-strong;
+            if NowPlaying.has-art: Image {
+                width: parent.width;
+                height: parent.height;
+                source: NowPlaying.art;
+                image-fit: cover;
+                accessible-role: none;
+            }
+            if !NowPlaying.has-art: Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: NowPlayingTokens.note;
+                height: NowPlayingTokens.note;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 9 4 L 20 2 L 20 16 A 3 3 0 1 1 18 13.2 L 18 6.4 L 11 7.6 L 11 18 A 3 3 0 1 1 9 15.2 Z";
+                fill: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: Tokens.space-s;
+            horizontal-stretch: 1;
+            // One line each: a long title or artist ends in an ellipsis; the
+            // play button says the whole text to a screen reader.
+            Label {
+                text: NowPlaying.title;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-body;
+                font-weight: Tokens.font-weight-strong;
+                wrap: no-wrap;
+                max-lines: 1;
+                full-text-elsewhere: NowPlaying.can-play-pause;
+            }
+
+            if NowPlaying.artist != "": Label {
+                text: NowPlaying.artist;
+                font-size: Tokens.font-size-label;
+                wrap: no-wrap;
+                max-lines: 1;
+                full-text-elsewhere: NowPlaying.can-play-pause;
+            }
+
+            HorizontalLayout {
+                spacing: NowPlayingTokens.button-gap;
+                alignment: start;
+                if NowPlaying.can-previous: PlayerButton {
+                    fid: "now-playing-previous";
+                    label: "Previous track";
+                    commands: "M 4 3 L 7 3 L 7 21 L 4 21 Z M 21 3 L 21 21 L 9 12 Z";
+                }
+
+                if NowPlaying.can-play-pause: PlayerButton {
+                    fid: "now-playing-play-pause";
+                    label: (NowPlaying.playing ? "Pause" : "Play") + ". Now playing: " + NowPlaying.spoken;
+                    commands: NowPlaying.playing ? "M 5 3 L 10 3 L 10 21 L 5 21 Z M 14 3 L 19 3 L 19 21 L 14 21 Z" : "M 6 3 L 20 12 L 6 21 Z";
+                }
+
+                if NowPlaying.can-next: PlayerButton {
+                    fid: "now-playing-next";
+                    label: "Next track";
+                    commands: "M 3 3 L 15 12 L 3 21 Z M 17 3 L 20 3 L 20 21 L 17 21 Z";
+                }
+            }
+        }
+    }
+}

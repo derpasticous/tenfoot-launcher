@@ -12,6 +12,9 @@
 //!   place; a real keyboard types into a focused field with any value.
 //! - Widgets: on, off and moved in Settings, sent to the daemon and drawn in
 //!   the home screen's slots; the defaults are the home screens of before.
+//! - "Show what's playing": off by default, turned on and off in the widgets
+//!   view; the daemon's `nowPlaying` then shows the card on the Living Room
+//!   and One row homes (and Lavender's banner), whose buttons send `media`.
 //!
 //! Input is driven from inside the program; nothing reaches the desktop, and
 //! the Windows keyboard is never shown (the offline link only records it).
@@ -21,7 +24,7 @@
 mod common;
 
 use launcher_core::config::{OnScreenKeyboard, WidgetPlacement};
-use launcher_core::protocol::{Action, UiMessage};
+use launcher_core::protocol::{Action, DaemonMessage, MediaRequest, NowPlaying, UiMessage};
 use slint::ComponentHandle;
 use slint::platform::Key;
 use tenfoot_ui::app::AppRc;
@@ -41,6 +44,7 @@ fn ui_settings() {
     back_on_with_the_remote_only();
     widget_defaults_are_the_old_home_screens();
     widgets_on_off_and_moved();
+    now_playing_switch_and_card();
 }
 
 // ----- Helpers -----
@@ -424,4 +428,105 @@ fn widgets_on_off_and_moved() {
         assert_eq!(slots(&app, shell), DEFAULTS.map(String::from), "{shell}: back as it was");
         one_focus(&app, &format!("after the widgets of {shell}"));
     }
+}
+
+// ----- Now playing -----
+
+fn sent_now_playing(app: &AppRc) -> Vec<bool> {
+    sent(app)
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::UiSettings { show_now_playing, .. } => show_now_playing,
+            _ => None,
+        })
+        .collect()
+}
+
+fn media(app: &AppRc) -> Vec<MediaRequest> {
+    sent(app)
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::Media(r) => Some(r),
+            _ => None,
+        })
+        .collect()
+}
+
+fn now_playing_switch_and_card() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    let card = || ui.global::<tenfoot_ui::NowPlaying>();
+    let song = NowPlaying {
+        title: Some("Stillwater Tides".into()),
+        artist: Some("The Harbour Lights".into()),
+        playing: true,
+        can_play_pause: true,
+        can_next: true,
+        ..NowPlaying::default()
+    };
+
+    // Off by default: what plays is not shown.
+    app.borrow_mut().set_home("living-room");
+    common::settle();
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(song.clone()) });
+    common::settle();
+    assert!(!card().get_shown(), "off by default");
+
+    // On in Settings, Home screen widgets.
+    app.borrow_mut().show_view("settings", "widgets");
+    common::settle();
+    assert!(!ui.global::<SettingsState>().get_show_now_playing());
+    choose(&app, "widgets-now-playing");
+    assert_eq!(sent_now_playing(&app), vec![true]);
+    assert!(ui.global::<SettingsState>().get_show_now_playing(), "the switch shows on");
+    one_focus(&app, "after the switch");
+
+    for shell in ["living-room", "one-row"] {
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        app.borrow_mut().show_view(shell, "");
+        common::settle();
+        assert!(card().get_shown(), "{shell}: the card shows");
+        assert_eq!(card().get_title(), "Stillwater Tides");
+        assert_eq!(card().get_spoken(), "Stillwater Tides by The Harbour Lights");
+        assert!(card().get_playing());
+        assert!(!card().get_can_previous(), "only the buttons the app allows");
+        assert!(!common::focus(&app, "now-playing-previous"), "{shell}: no Previous button");
+        let before = media(&app).len();
+        choose(&app, "now-playing-play-pause");
+        choose(&app, "now-playing-next");
+        assert_eq!(media(&app)[before..], [MediaRequest::PlayPause, MediaRequest::Next], "{shell}");
+        // Home from the card goes to the first app, as on every screen.
+        act(&app, Action::Home);
+        assert!(focused(&app).starts_with("tile-"), "{shell}: Home went to {}", focused(&app));
+        // Nothing plays any more: the card goes and the focus stays on screen.
+        choose(&app, "now-playing-next");
+        app.borrow_mut().receive(DaemonMessage::NowPlaying { session: None });
+        common::settle();
+        assert!(!card().get_shown(), "{shell}: nothing plays");
+        one_focus(&app, &format!("{shell}: after the card went"));
+        app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(song.clone()) });
+        common::settle();
+    }
+
+    // Lavender's banner follows the same card.
+    app.borrow_mut().set_home("lavender");
+    common::settle();
+    let lavender = ui.global::<tenfoot_ui::LavenderState>();
+    assert!(lavender.get_playing_shown());
+    assert_eq!(lavender.get_playing_title(), "Stillwater Tides");
+    assert!(lavender.get_playing_progress() < 0.0, "no position: no progress line");
+    let before = media(&app).len();
+    choose(&app, "lavender-player-pause");
+    assert_eq!(media(&app)[before..], [MediaRequest::PlayPause]);
+
+    // Off again: the card goes.
+    app.borrow_mut().set_home("living-room");
+    common::settle();
+    app.borrow_mut().show_view("settings", "widgets");
+    common::settle();
+    choose(&app, "widgets-now-playing");
+    assert_eq!(sent_now_playing(&app), vec![true, false]);
+    assert!(!card().get_shown(), "off: the card goes");
+    one_focus(&app, "after turning it off");
 }

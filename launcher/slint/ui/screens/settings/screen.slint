@@ -10,7 +10,8 @@
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
 //            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
 //            "settings-widgets", "settings-voice", "settings-setup", "settings-close"
-//   widgets: "settings-back", "widgets-on-<widget>", "widgets-place-<widget>-<slot>"
+//   widgets: "settings-back", "widgets-now-playing", "widgets-on-<widget>",
+//            "widgets-place-<widget>-<slot>"
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
 //            "code-new", "code-remove"
 //   general: "settings-back", "general-autolaunch", "general-signin",
@@ -118,6 +119,8 @@ export global SettingsState {
     in property <string> widgets-note;
     in property <[WidgetData]> widgets;
     in property <string> widgets-status;
+    // "Show what's playing" (config.json `showNowPlaying`; off by default).
+    in property <bool> show-now-playing;
 
     out property <[ChoiceData]> units: [{ value: "celsius", label: "°C" }, { value: "fahrenheit", label: "°F" }];
     out property <[ChoiceData]> fullscreen-modes: [
@@ -481,6 +484,18 @@ export component SettingsScreen inherits Rectangle {
 
             StatusLine {
                 text: SettingsState.widgets-status;
+            }
+        }
+
+        // Now playing (Windows media sessions): one switch for every home
+        // screen that has the card, so it stays out of the slot lists.
+        if root.view == "widgets": Section {
+            title: "What's playing";
+            ToggleRow {
+                fid: "widgets-now-playing";
+                text: "Show what's playing";
+                hint: "The song or video playing on this computer, with its buttons, on the home screen.";
+                on: SettingsState.show-now-playing;
             }
         }
 

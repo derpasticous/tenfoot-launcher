@@ -62,7 +62,12 @@ impl CodeAsksStep {
         };
         *switch = !*switch;
         self.asks = Some(a);
-        w.send(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: None, code_asks: Some(a) });
+        w.send(UiMessage::UiSettings {
+            on_screen_keyboard: None,
+            home_widgets: None,
+            code_asks: Some(a),
+            show_now_playing: None,
+        });
     }
 }
 

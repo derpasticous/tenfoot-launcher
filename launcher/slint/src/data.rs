@@ -10,7 +10,7 @@ use std::rc::Rc;
 use chrono::Local;
 use launcher_core::apps::{AppEntry, IconRef, TileBackground};
 use launcher_core::config::ConfigPaths;
-use launcher_core::protocol::{ConnectionKind, NetworkStatus, signal_bars};
+use launcher_core::protocol::{ConnectionKind, NetworkStatus, NowPlaying, signal_bars};
 use launcher_core::skin::HexColor;
 use launcher_core::weather::{UiWeather, WeatherKind};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
@@ -418,9 +418,72 @@ pub fn show_network(ui: &AppWindow, status: Option<&NetworkStatus>) {
     home.set_online(status.is_none_or(|s| s.internet));
 }
 
+/// The album art the daemon wrote, if it is a picture in `art_dir` (the
+/// daemon's `<config>/cache/now-playing/`): a path from anywhere else is not read.
+fn art_in(art: Option<&str>, art_dir: Option<&Path>) -> Option<Image> {
+    let path = Path::new(art?);
+    let dir = art_dir?;
+    let inside = path.parent() == Some(dir)
+        && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png"))
+        && path.components().all(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::Normal(_)));
+    if !inside {
+        return None;
+    }
+    Image::load_from_path(path).ok()
+}
+
+/// The now-playing card (the daemon's `nowPlaying`): `None` hides it.
+/// `art_dir` is where the daemon keeps the album art.
+pub fn show_now_playing(ui: &AppWindow, session: Option<&NowPlaying>, art_dir: Option<&Path>) {
+    let g = ui.global::<crate::NowPlaying>();
+    let Some(s) = session else {
+        g.set_shown(false);
+        g.set_has_art(false);
+        g.set_art(Image::default());
+        return;
+    };
+    let title = s.title.clone().unwrap_or_default();
+    let artist = s.artist.clone().unwrap_or_default();
+    let spoken = if artist.is_empty() { title.clone() } else { format!("{title} by {artist}") };
+    let art = art_in(s.art.as_deref(), art_dir);
+    g.set_source(crate::screens::now_playing::source_name(s.source.as_deref().unwrap_or("")).into());
+    g.set_title(title.into());
+    g.set_artist(artist.into());
+    g.set_spoken(spoken.into());
+    g.set_has_art(art.is_some());
+    g.set_art(art.unwrap_or_default());
+    g.set_playing(s.playing);
+    g.set_can_play_pause(s.can_play_pause);
+    g.set_can_next(s.can_next);
+    g.set_can_previous(s.can_previous);
+    g.set_shown(true);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn album_art_is_read_only_from_the_cache_folder() {
+        let dir = std::env::temp_dir().join(format!("tenfoot-art-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("art-1.png");
+        // A 1 x 1 PNG.
+        const PNG: [u8; 67] = [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+            0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+            0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D,
+            0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        std::fs::write(&file, PNG).unwrap();
+        let elsewhere = std::env::temp_dir().join("art-1.png");
+        assert!(art_in(file.to_str(), Some(&dir)).is_some());
+        assert!(art_in(file.to_str(), None).is_none(), "no config folder: no picture");
+        assert!(art_in(elsewhere.to_str(), Some(&dir)).is_none());
+        assert!(art_in(dir.join("..").join("art-1.png").to_str(), Some(&dir)).is_none());
+        assert!(art_in(dir.join("art-1.txt").to_str(), Some(&dir)).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn settings_is_always_on_the_first_row() {

@@ -7,15 +7,16 @@
 //!
 //! Focus ids: "tile-<row>-<col>" (rows as shown: no Settings or "Add an app"
 //! tile, empty rows left out), [`ADD_APP`], [`SETTINGS`], [`NETWORK`] and the
-//! now-playing banner's [`PLAYER`] buttons. The banner shows only while a
-//! now-playing source exists; there is none yet (Windows media sessions are a
-//! later feature, docs/plan-amendments.md), so it never shows in the product.
+//! now-playing banner's [`PLAYER`] buttons. The banner shows what plays
+//! (the daemon's `nowPlaying`, through the `NowPlaying` global) while "Show
+//! what's playing" is on and something plays; its buttons send `media`.
+//! Views: "" and, offline only, the banner with sample data (`now_playing::VIEWS`).
 
-use launcher_core::protocol::Action;
+use launcher_core::protocol::{Action, MediaRequest, UiMessage};
 use slint::ComponentHandle;
 
 use super::living_room::{add_app_tile, is_add_app_tile};
-use super::{Ctx, Screen};
+use super::{Ctx, Screen, now_playing};
 use crate::LavenderState;
 use crate::core::walk;
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
@@ -109,6 +110,21 @@ impl Lavender {
         state.set_slot_last(layout.in_slot("last").into());
         // The shell's own setting (shell.json `options`, chosen in Themes).
         state.set_show_name(ctx.shared.shell_option("lavender", "name") == "on");
+        // The banner: what plays (the core keeps the NowPlaying global).
+        let playing = ctx.ui.global::<crate::NowPlaying>();
+        state.set_playing_shown(playing.get_shown());
+        let source = playing.get_source();
+        state.set_playing_source(if source.is_empty() {
+            "Now playing".into()
+        } else {
+            format!("Now playing on {source}").into()
+        });
+        state.set_playing_title(playing.get_title());
+        state.set_playing_artist(playing.get_artist());
+        state.set_playing_art(if playing.get_has_art() { playing.get_art() } else { slint::Image::default() });
+        state.set_playing_paused(!playing.get_playing());
+        // Windows gives no position here: no progress line.
+        state.set_playing_progress(-1.0);
         // The rows may have changed under the focus: the big name follows.
         let focused = ctx.ui.global::<crate::Focus>().get_focused();
         self.point_at(ctx, target(&focused));
@@ -138,7 +154,8 @@ impl Lavender {
 }
 
 impl Screen for Lavender {
-    fn enter(&mut self, ctx: &mut Ctx, _view: &str) {
+    fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        now_playing::enter(ctx, view);
         self.show(ctx);
         let first = if self.rows.is_empty() { Target::AddApp } else { Target::Tile(0, 0) };
         self.point_at(ctx, first);
@@ -208,8 +225,14 @@ impl Screen for Lavender {
             Target::AddApp => ctx.open_tile(&add_app_tile(ADD_APP)),
             Target::Settings => ctx.open("settings", ""),
             Target::Network => ctx.open("network", ""),
-            // Only reachable while the banner shows, which needs a now-playing source.
-            Target::Player => ctx.notice("Playback controls are not built yet."),
+            Target::Player => {
+                let request = match PLAYER.iter().position(|p| *p == item) {
+                    Some(0) => MediaRequest::Previous,
+                    Some(1) => MediaRequest::PlayPause,
+                    _ => MediaRequest::Next,
+                };
+                ctx.send(UiMessage::Media(request));
+            }
             Target::Other => {}
         }
     }

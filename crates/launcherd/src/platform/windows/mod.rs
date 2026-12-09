@@ -6,6 +6,7 @@ pub mod apps;
 pub mod fullscreen;
 pub mod installer;
 pub mod keyboard;
+pub mod media;
 pub mod network;
 pub mod process;
 pub mod processes;

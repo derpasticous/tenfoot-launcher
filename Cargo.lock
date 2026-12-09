@@ -3926,6 +3926,7 @@ name = "launcherd"
 version = "0.1.1"
 dependencies = [
  "cpal",
+ "image",
  "launcher-core",
  "minisign",
  "minisign-verify",
@@ -3935,6 +3936,7 @@ dependencies = [
  "sha2 0.11.3",
  "ureq",
  "whisper-rs",
+ "windows",
  "windows-sys 0.101.0",
 ]
 
