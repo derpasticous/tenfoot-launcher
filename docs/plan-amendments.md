@@ -933,3 +933,26 @@ The owner wants moving wallpapers later, for example rain falling on the "Rainy 
 - **Measured on the Wyse first:** idle CPU and memory with the live wallpaper on must stay within the
   home screen's budget; otherwise the feature ships as "for stronger PCs" in Settings.
 - Wallpaper packs carry their own licence file; only art Tenfoot may ship.
+
+## Sharing themes from GitHub and editing them by hand (owner, 8 December 2026)
+
+The owner wants people to share themes the way they share code: someone posts a theme (code, pack or
+shell pack) in a GitHub repository, and anyone can paste or import it and then adjust parts of it by hand.
+Already built: `TVL2-` theme codes (copy, paste, save to and load from `<config>/theme-codes`), the colour
+editor with live preview, the theme pack zip format (`theme::pack`), and shell packs (`.slint` layouts loaded
+at run time, safety-scanned) behind the `shell-packs` build feature (spike 0.14). Still to do:
+- **Import from a link:** paste a GitHub repository, release or raw link (or scan a QR code shown on a
+  phone); Tenfoot downloads the code or pack over HTTPS, shows what it changes and who made it, and
+  applies it only after OK. Same strict checks as a pasted code; size limits; never runs anything.
+- **Edit by hand:** an advanced view listing every skin value (colours, fonts, sizes, radius, wallpaper,
+  shell settings) with live preview, plus "open the theme folder" for editing `skin.json` on a PC; a
+  broken edit falls back to safe theme mode, never a broken screen.
+- **CSS:** kept, as a safe subset. A pack may carry `pack.css` (`launcher/slint/src/style.rs`): named parts
+  only (tiles, dock, header, clock, weather card, chips), colours, gradients, borders, radius, bundled
+  fonts, sizes, padding, gap, opacity and prepared-picture shadows; never layout and never the focus ring.
+  The old web UI's free-form `theme.css` does not apply to the Slint build. Still to do: an editor for
+  it and a part list wide enough for every shell (today it covers Living Room's parts).
+- **Shell packs for everyone:** turn the feature on by default once its scan is complete (bounded `for`
+  counts), and add a Settings screen to install, switch and remove packs.
+- **Docs for theme authors** in the repository: the skin fields, the code format, the pack layout and an
+  example theme repository people can copy.
