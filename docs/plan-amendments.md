@@ -997,3 +997,9 @@ Full report, package sizes and untested config sketches: `docs/research/linux-20
 - **Next steps from the report:** licence statement; labwc 0.20.x Home-key test against a full-screen
   game; on the Wyse with the stock kernel: HDMI audio, `vainfo` H.264, Steam or a browser opening a second
   window; a debos recipe; an AppImage tested on GNOME and a wlroots desktop.
+
+## Renaming apps and rows (owner, 9 December 2026)
+
+Not in v0.1.2. Planned for the Saturday 12 December build: a "Rename" choice on a tile and a row,
+typed with Tenfoot's own on-screen keyboard, as the first piece of the Projectivy-style row and app
+management (move, rename, hide, remove). Custom icons already exist (Icons screen).
