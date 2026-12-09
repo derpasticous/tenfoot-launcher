@@ -19,6 +19,24 @@ it is retired. What's done and what's left: `docs/STATUS.md`.
 | `scripts/` | `check.mjs` (all checks), `check_tokens.py`, `shots.mjs` (picture check), `build-dist.ps1` |
 | `docs/` | Results template, runbook, decisions, plan amendments |
 
+## If something goes wrong
+
+Tenfoot keeps a small record on the PC so a problem can be looked at later. Nothing is ever sent
+anywhere by Tenfoot.
+
+| File (in `%APPDATA%\tv-launcher\logs\`) | What it holds |
+|---|---|
+| `launcherd.log` | What the background service did: apps started and closed, apps that failed to start or had to be ended, theme fallbacks, and crashes, with times. Program paths can include the Windows user name. Kept under 1 MB. |
+| `launcherd.old.log` | The previous `launcherd.log`, once it grew past 1 MB. |
+| `tenfoot.log` | Written only when the Tenfoot screen itself crashes: the error and where it happened. |
+
+Not stored: passwords, browsing history, what you watched, or anything inside the browser profiles.
+
+To open the folder, press Windows + R, type `%APPDATA%\tv-launcher\logs` and press Enter. To report a
+problem, open an issue on this project's GitHub page and attach those files. If the screen keeps
+crashing, Tenfoot switches to a simple safe theme after three failures in a row. A one-step "Make a
+problem report" in Settings and in the Start menu is planned (`docs/plan-amendments.md`).
+
 ## Commands (on the Windows laptop)
 
 ```

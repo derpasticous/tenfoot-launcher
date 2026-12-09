@@ -885,3 +885,37 @@ Features built since the Linux notes above were written that each need a Linux a
   self-test above.
 - **Licence:** the "embedded" question for Slint (noted above) must be settled before the first public
   image.
+
+## Problem reports and crash reporting (owner, 8 December 2026)
+
+People need a way to send the owner what went wrong, without hunting for hidden folders, and without
+popping up anything that would worry an older viewer.
+
+**Make a problem report** (Settings → Help, remote only):
+- Bundles `logs\launcherd.log` (+ `.old`), `logs\tenfoot.log`, the daemon's last 500 events, the Tenfoot and
+  Windows versions, the hardware summary and the settings, **with private details removed**: Windows
+  username in paths, Wi-Fi and other passwords, the weather town and coordinates, browser profile contents
+  (never included).
+- Shows a plain list of what is inside before saving. Saves one small zip to the Desktop, or to a USB stick
+  if one is plugged in. Shows a short link and a QR code to open a GitHub issue where the zip is attached.
+- Nothing is ever uploaded by Tenfoot; sending is always the person's choice (no server to run).
+
+**After a crash: quiet, never a pop-up:**
+- Only Tenfoot's own crashes count: a panic record, or the daemon seeing the screen die. A power cut, a
+  Windows crash or a forced shutdown leaves no panic record and is ignored, so nothing appears after them.
+- On the next start, Tenfoot makes the report automatically in the background and keeps the latest one.
+- The home screen shows one small, calm line for that session only: "Tenfoot closed unexpectedly last time.
+  A report is ready in Settings → Help." It never takes the focus, never blocks anything, and disappears
+  on its own. The same crash is never mentioned twice.
+- Setting "Tell me after a crash": on (the quiet line) or off.
+
+**When it keeps crashing** (Settings can't be reached):
+- After three failures in a row the daemon already starts the safe theme; that screen gains "Make a problem
+  report" as a focusable button.
+- The automatic report is already saved, so it exists even if no screen works at all.
+- Outside the TV screen: a Start-menu entry "Tenfoot problem report" (added by the installer) and
+  `launcherctl report`, both making the same zip on the Desktop.
+
+**README section "If something goes wrong":** where the files are (`%APPDATA%\tv-launcher\logs\`, the
+reports folder), what each stores and what is never stored, how to make a report from the Start menu or
+the command line when the TV screen won't work, and where to send it. Linux paths added when Linux ships.
