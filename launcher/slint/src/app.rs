@@ -504,8 +504,12 @@ impl App {
             let top = self.top();
             let mut to = None;
             self.run_screen(top, |s, ctx| to = s.arrow(ctx, &from, action));
+            // The screen keeps the focus where it is (the end of a row).
+            if to.as_deref() == Some(from.as_str()) {
+                self.pump();
+                return;
+            }
             if let Some(to) = to
-                && to != from
                 && self.core.focus(&to)
             {
                 self.focus_moved();
@@ -861,7 +865,26 @@ impl App {
         let top = self.top();
         self.reset_scroll();
         self.show_screen(top);
-        self.refresh_focus(true);
+        // A home screen may ask for the item it had (`Screen::return_focus`).
+        let back_to = self.return_focus(top);
+        self.refresh_focus(back_to.is_none());
+        if let Some(id) = back_to {
+            let moved = self.core.focus(&id) || self.core.focus_first();
+            if moved {
+                self.focus_moved();
+            }
+        }
+    }
+
+    /// The item a home screen asks to come back to (`Screen::return_focus`);
+    /// `None` for every other screen.
+    fn return_focus(&mut self, screen: &'static str) -> Option<String> {
+        if !screens::find(screen).is_some_and(|d| d.home) {
+            return None;
+        }
+        let mut back = None;
+        self.run_screen(screen, |s, ctx| back = s.return_focus(ctx));
+        back
     }
 
     /// Home: every screen closes, the home screen's first item takes the
@@ -1151,6 +1174,13 @@ impl App {
         &self.keyboard
     }
 
+    /// Replaces the rows, as reloading the apps does (tests and pictures).
+    pub fn set_rows_for_test(&mut self, rows: Vec<data::Row>) {
+        self.shared.rows = rows;
+        data::show_rows(&self.ui, &self.shared.rows);
+        self.for_all_screens(|s, ctx| s.data_changed(ctx));
+    }
+
     /// Asks for text as the screen on top would (tests).
     pub fn request_text_for_test(&mut self, request: TextRequest) {
         let top = self.top();
@@ -1218,6 +1248,7 @@ impl App {
         }
         let home = screens::find(launched.screen).is_some_and(|d| d.home);
         let target = if launched.back_to_item || !home { launched.item } else { None };
+        let target = if home { target.or_else(|| self.return_focus(launched.screen)) } else { target };
         let moved = match target {
             Some(id) => self.core.focus(&id),
             None => self.core.focus_first(),

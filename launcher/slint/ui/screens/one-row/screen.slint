@@ -1,0 +1,329 @@
+// Living Room, one row (the owner's images 15 and 16, 8 December 2026): the
+// Living Room's clock, date, weather card, Settings and wallpaper, and the
+// family's rows without a panel around them: each row's name, then its apps,
+// all one size, straight on the wallpaper. Only apps: no Settings tile, no
+// "Add an app" tile and no "Make it yours" row (one "Add an app" tile shows
+// only while there are no apps at all, so something can take the focus).
+// A row wider than the screen slides sideways only as far as the focused
+// tile needs. Down brings the next row up while the header steps back, as on
+// the Living Room.
+//
+// The header pieces and the tiles are the Living Room's own
+// (../living-room/screen.slint); the sizes that differ are in tokens.slint.
+//
+// Focus ids: "one-row-settings", "living-room-network" (the
+// network widget) and "tile-<row>-<col>". src/screens/one_row/
+// turns the focused id into OneRowState.active-row/col.
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable, Glide, Fade } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, Nav, RowData } from "../../core/data.slint";
+import { PackStyle, PartStyle } from "../../core/pack.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { LineText, ChipFace, Widget, TileSlot } from "../living-room/screen.slint";
+import { OneRowTokens } from "tokens.slint";
+
+export { OneRowTokens }
+
+export global OneRowState {
+    // The rows as shown: apps only, empty rows left out.
+    in property <[RowData]> rows;
+    // -1 = the header (Settings), 0.. = a row.
+    in property <int> active-row: 0;
+    in property <int> active-col: 0;
+    // The widget in each header slot ("" = empty): clock, date, weather, network.
+    in property <string> slot-main: "clock";
+    in property <string> slot-under: "date";
+    in property <string> slot-chips: "network";
+    in property <string> slot-side: "weather";
+    // The shell's own setting "Row names" (shell.json `options`, chosen in Themes).
+    in property <bool> row-names: true;
+    // No apps at all: the one row holds the "Add an app" tile and one line of help.
+    in property <bool> empty;
+}
+
+// One row: its name, then its apps. No panel: the clip reaches the screen's
+// edges, so a row wider than the screen runs off it, and the focused tile's
+// growth and shadow spill above and below.
+component Shelf {
+    in property <RowData> row-data;
+    in property <int> row-index;
+    in property <bool> is-active;
+    in property <int> active-col;
+    property <length> tile-w: OneRowTokens.tile-width;
+    property <length> pitch: tile-w + OneRowTokens.tile-gap;
+    property <length> title-h: OneRowState.row-names ? title.preferred-height + OneRowTokens.name-gap : 0;
+    property <length> strip-w: strip.preferred-width;
+    property <length> slide: 0;
+    height: title-h + strip.preferred-height;
+
+    // Slides only as far as the focused tile needs to be wholly in the row's width.
+    function fit() {
+        let most = max(0, strip-w - self.width);
+        if is-active {
+            let left = active-col * pitch;
+            let right = left + tile-w;
+            if right - slide > self.width {
+                slide = min(right - self.width, most);
+            } else if left < slide {
+                slide = left;
+            }
+        }
+        slide = min(slide, most);
+    }
+    changed active-col => {
+        fit();
+    }
+    changed is-active => {
+        fit();
+    }
+    changed width => {
+        fit();
+    }
+    changed strip-w => {
+        fit();
+    }
+
+    title := LineText {
+        x: 0;
+        y: 0;
+        visible: OneRowState.row-names;
+        text: row-data.title;
+        font-family: Tokens.font-display;
+        font-size: Tokens.font-size-display;
+        font-weight: Tokens.font-weight-strong;
+        color: Tokens.color-text;
+    }
+
+    // No apps at all: one line of help beside the "Add an app" tile.
+    if OneRowState.empty: Label {
+        x: root.tile-w + Tokens.space-l;
+        y: title-h + (strip.preferred-height - self.height) / 2;
+        width: min(OneRowTokens.empty-max-width, root.width - self.x);
+        height: self.preferred-height;
+        text: "Add your first app and it will show up here.";
+        font-size: Tokens.font-size-body;
+        color: Tokens.color-text;
+    }
+
+    Rectangle {
+        x: -OneRowTokens.inset;
+        y: title-h - OneRowTokens.spill;
+        width: root.width + 2 * OneRowTokens.inset;
+        height: strip.preferred-height + 2 * OneRowTokens.spill;
+        clip: true;
+        Glide {
+            to-x: OneRowTokens.inset - slide;
+            to-y: OneRowTokens.spill;
+            width: strip.preferred-width;
+            height: strip.preferred-height;
+            strip := HorizontalLayout {
+                spacing: OneRowTokens.tile-gap;
+                alignment: start;
+                for t[i] in row-data.tiles: TileSlot {
+                    width: root.tile-w;
+                    fid: "tile-" + root.row-index + "-" + i;
+                    data: t;
+                    label-size: OneRowTokens.label-size;
+                    label-weight: OneRowTokens.label-weight;
+                    rest-height: OneRowTokens.tile-height;
+                    lead: OneRowTokens.lead;
+                }
+            }
+        }
+    }
+}
+
+export component OneRowScreen inherits Rectangle {
+    property <PartStyle> hcss: PackStyle.header;
+    property <length> inset: OneRowTokens.inset;
+    // The header keeps the rows at rows-top, or pushes them down when large text needs room.
+    property <length> header-pad: Tokens.large-text ? Tokens.space-l : LivingRoomTokens.row-gap;
+    property <length> header-h: max(clock-col.preferred-height, right-col.preferred-height);
+    property <length> column-top: max(OneRowTokens.rows-top, LivingRoomTokens.edge-top + header-h + header-pad);
+    // The focused row takes the first one's place (the Living Room's rule).
+    // If it still does not fit (very large text), the rows slide on until its
+    // bottom is on screen.
+    property <length> active-y;
+    property <length> active-h;
+    property <length> margin: OneRowTokens.row-gap / 2;
+    property <length> overflow: OneRowState.active-row < 0 ? 0 : max(0, column-top + active-h + margin - self.height);
+    property <length> shift: (OneRowState.active-row < 0 ? 0 : active-y) + overflow;
+    // The header steps back while a lower row, or an oversized first row, needs its space.
+    property <bool> fitted: overflow > 0 && column-top - overflow < LivingRoomTokens.edge-top + header-h + margin;
+    property <bool> browsing: OneRowState.active-row > 0 || fitted;
+    background: Tokens.color-background;
+    // The notice sits above the first row here, so the core's overlay stays hidden.
+    init => {
+        Nav.notice-in-screen = true;
+    }
+    if Tokens.has-wallpaper: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.wallpaper;
+        image-fit: cover;
+    }
+    // The Living Room's two scrims, in the skin's scrim colour.
+    Rectangle {
+        background: @linear-gradient(180deg, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-top * Tokens.scrim-strength) 0%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-mid * Tokens.scrim-strength) 32%, Tokens.scrim-color.with-alpha(0) 48%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-bottom * Tokens.scrim-strength) 100%);
+    }
+
+    Image {
+        x: 0;
+        y: 0;
+        width: parent.width * LivingRoomTokens.scrim-corner-width;
+        height: parent.height * LivingRoomTokens.scrim-corner-height;
+        source: Tokens.scrim-corner;
+        image-fit: fill;
+        colorize: Tokens.scrim-color;
+        opacity: min(1, Tokens.scrim-strength);
+    }
+
+    // The rows come first in the tree, so Home lands on the first app.
+    Glide {
+        to-x: inset;
+        to-y: column-top - shift;
+        duration: Tokens.motion-screen;
+        width: parent.width - 2 * inset;
+        height: column.preferred-height;
+        column := VerticalLayout {
+            spacing: OneRowTokens.row-gap;
+            alignment: start;
+            for rd[r] in OneRowState.rows: Shelf {
+                row-data: rd;
+                row-index: r;
+                is-active: r == OneRowState.active-row;
+                active-col: OneRowState.active-col;
+                function report() {
+                    if self.is-active {
+                        root.active-y = self.y;
+                        root.active-h = self.height;
+                    }
+                }
+                init => {
+                    report();
+                }
+                changed is-active => {
+                    report();
+                }
+                changed y => {
+                    report();
+                }
+                changed height => {
+                    report();
+                }
+            }
+        }
+    }
+
+    header := Fade {
+        x: LivingRoomTokens.edge;
+        y: LivingRoomTokens.edge-top;
+        width: parent.width - 2 * LivingRoomTokens.edge;
+        height: header-h;
+        to-opacity: (browsing ? 0 : 1) * (hcss.set-opacity ? hcss.opacity : 1);
+        clock-col := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 0;
+            if OneRowState.slot-main != "": Widget {
+                widget: OneRowState.slot-main;
+                large: true;
+            }
+            if OneRowState.slot-main != "" && OneRowState.slot-under != "": Rectangle {
+                height: Tokens.space-m;
+            }
+            if OneRowState.slot-under != "": Widget {
+                widget: OneRowState.slot-under;
+            }
+        }
+
+        // Top right: the status chips and Settings, then the side slot (the weather card).
+        right-col := VerticalLayout {
+            x: parent.width - self.width;
+            y: 0;
+            width: self.preferred-width;
+            height: self.preferred-height;
+            spacing: Tokens.space-m;
+            alignment: start;
+            HorizontalLayout {
+                spacing: Tokens.space-m;
+                alignment: end;
+                if HomeData.usb: ChipFace {
+                    icon: HomeData.usb-icon;
+                    text: "USB stick plugged in";
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+
+                if OneRowState.slot-chips != "": Widget {
+                    widget: OneRowState.slot-chips;
+                    right: true;
+                }
+                Focusable {
+                    fid: "one-row-settings";
+                    label: "Settings";
+                    radius: chip.border-radius;
+                    chip := ChipFace {
+                        icon: HomeData.gear-icon;
+                        text: "Settings";
+                    }
+                }
+            }
+
+            if OneRowState.slot-side != "": Widget {
+                widget: OneRowState.slot-side;
+                large: true;
+                right: true;
+            }
+        }
+    }
+
+    // A message from the launcher ("YouTube did not open."), just above the
+    // first row (the Living Room's notice). Always there, empty when quiet,
+    // so screen readers announce new text; it fades in.
+    notice := Rectangle {
+        property <bool> open: Nav.notice != "";
+        width: min(LivingRoomTokens.notice-max-width, notice-row.preferred-width);
+        height: notice-row.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: column-top - self.height - Tokens.space-m;
+        border-radius: Tokens.radius-card;
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-warning;
+        background: Tokens.color-surface-strong;
+        opacity: self.open ? 1 : 0;
+        animate opacity {
+            duration: Tokens.motion-screen;
+            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        accessible-role: text;
+        accessible-label: Nav.notice;
+        accessible-live-region: polite;
+        notice-row := HorizontalLayout {
+            padding-top: Tokens.space-m;
+            padding-bottom: Tokens.space-m;
+            padding-left: Tokens.space-l;
+            padding-right: Tokens.space-l;
+            spacing: Tokens.space-m;
+            Image {
+                width: LivingRoomTokens.notice-icon;
+                height: LivingRoomTokens.notice-icon;
+                y: (parent.height - self.height) / 2;
+                source: HomeData.warning-icon;
+                colorize: Tokens.color-warning;
+            }
+
+            Label {
+                text: Nav.notice;
+                vertical-alignment: center;
+                font-size: Tokens.font-size-body;
+                font-weight: Tokens.font-weight-strong;
+            }
+        }
+    }
+}

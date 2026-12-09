@@ -1,0 +1,13 @@
+{
+  "id": "one-row",
+  "name": "Living Room, one row",
+  "tokens": ["weatherWidth", "hairline", "sun", "rain", "running"],
+  "options": [
+    {
+      "id": "row-names",
+      "name": "Row names",
+      "hint": "The name above each row of apps.",
+      "choices": [["show", "Shown"], ["hide", "Hidden"]]
+    }
+  ]
+}

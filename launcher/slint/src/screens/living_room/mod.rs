@@ -70,7 +70,7 @@ pub(crate) fn is_add_app_tile(t: &Tile) -> bool {
 }
 
 /// Shown when there are no rows yet, so one item is always focusable (Home.tsx `FALLBACK_ROWS`).
-fn fallback_rows() -> Vec<Row> {
+pub(crate) fn fallback_rows() -> Vec<Row> {
     vec![Row { id: EMPTY_ROW.into(), title: "Your apps".into(), tiles: vec![add_app_tile("living-room-add-app")] }]
 }
 
