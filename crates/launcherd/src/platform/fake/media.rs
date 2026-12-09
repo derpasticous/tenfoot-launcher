@@ -1,0 +1,109 @@
+//! Fake media sessions for tests (basic now playing, 9 December 2026): a
+//! scripted session, a scripted picture, every call recorded. Tests never
+//! read or control the real Windows media sessions.
+
+use std::sync::Mutex;
+
+use launcher_core::protocol::MediaRequest;
+
+use crate::platform::{MediaChanged, MediaSessions, MediaSnapshot};
+
+#[derive(Default)]
+struct Inner {
+    session: Option<MediaSnapshot>,
+    thumbnail: Option<Vec<u8>>,
+    changed: Option<MediaChanged>,
+    controls: Vec<MediaRequest>,
+    watches: usize,
+    unwatches: usize,
+    reads: usize,
+    thumbnail_reads: usize,
+}
+
+#[derive(Default)]
+pub struct FakeMediaSessions {
+    inner: Mutex<Inner>,
+    /// `watch` fails with this sentence (no events: the caller polls).
+    pub no_events: Option<String>,
+}
+
+impl FakeMediaSessions {
+    fn with<T>(&self, f: impl FnOnce(&mut Inner) -> T) -> T {
+        let mut guard = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        f(&mut guard)
+    }
+
+    /// What plays now; does not tell the watcher (see [`FakeMediaSessions::change`]).
+    pub fn set(&self, session: Option<MediaSnapshot>, thumbnail: Option<Vec<u8>>) {
+        self.with(|i| {
+            i.session = session;
+            i.thumbnail = thumbnail;
+        });
+    }
+
+    /// What plays now, and Windows says so (the events a real session raises).
+    pub fn change(&self, session: Option<MediaSnapshot>, thumbnail: Option<Vec<u8>>) {
+        self.set(session, thumbnail);
+        let changed = self.with(|i| i.changed.clone());
+        if let Some(changed) = changed {
+            changed();
+        }
+    }
+
+    pub fn controls(&self) -> Vec<MediaRequest> {
+        self.with(|i| i.controls.clone())
+    }
+
+    pub fn watching(&self) -> bool {
+        self.with(|i| i.changed.is_some())
+    }
+
+    /// (watch, unwatch, current, thumbnail) calls so far.
+    pub fn counts(&self) -> (usize, usize, usize, usize) {
+        self.with(|i| (i.watches, i.unwatches, i.reads, i.thumbnail_reads))
+    }
+}
+
+impl MediaSessions for FakeMediaSessions {
+    fn watch(&self, changed: MediaChanged) -> Result<(), String> {
+        self.with(|i| i.watches += 1);
+        if let Some(why) = &self.no_events {
+            return Err(why.clone());
+        }
+        self.with(|i| i.changed = Some(changed));
+        Ok(())
+    }
+
+    fn unwatch(&self) {
+        self.with(|i| {
+            i.unwatches += 1;
+            i.changed = None;
+        });
+    }
+
+    fn current(&self) -> Result<Option<MediaSnapshot>, String> {
+        Ok(self.with(|i| {
+            i.reads += 1;
+            i.session.clone()
+        }))
+    }
+
+    fn thumbnail(&self) -> Option<Vec<u8>> {
+        self.with(|i| {
+            i.thumbnail_reads += 1;
+            i.thumbnail.clone()
+        })
+    }
+
+    fn control(&self, request: MediaRequest) -> Result<(), String> {
+        self.with(|i| i.controls.push(request));
+        Ok(())
+    }
+}
+
+impl FakeMediaSessions {
+    /// A system that gives no events: `watch` fails with `why`.
+    pub fn without_events(why: &str) -> FakeMediaSessions {
+        FakeMediaSessions { no_events: Some(why.into()), ..FakeMediaSessions::default() }
+    }
+}

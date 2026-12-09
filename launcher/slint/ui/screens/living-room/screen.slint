@@ -22,7 +22,8 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { HomeData, Nav, TileData, RowData, DayData } from "../../core/data.slint";
+import { HomeData, Nav, TileData, RowData, DayData, NowPlaying } from "../../core/data.slint";
+import { NowPlayingCard } from "../../core/now-playing/card.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "tokens.slint";
 import { Placeholder, MonogramFace, PlusGlyph } from "../menu-shell/placeholder.slint";
@@ -899,6 +900,12 @@ export component LivingRoomScreen inherits Rectangle {
             if LivingRoomState.slot-under != "": Widget {
                 widget: LivingRoomState.slot-under;
             }
+            // What plays now, under the clock and the date: the room left
+            // there above the first dock, so the rows do not move at 1x.
+            if NowPlaying.shown && (LivingRoomState.slot-main != "" || LivingRoomState.slot-under != ""): Rectangle {
+                height: Tokens.space-l;
+            }
+            if NowPlaying.shown: NowPlayingCard { }
         }
 
         // Top right: the status chips and Settings, then the side slot (the weather card).

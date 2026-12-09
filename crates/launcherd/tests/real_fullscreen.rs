@@ -160,7 +160,9 @@ fn browser_target(kind: BrowserKind, exe: &Path, mode: WindowMode, profiles: &Pa
         screen: (1920, 1080),
     };
     let b = backend(kind);
-    let _ = std::fs::create_dir_all(b.profile_dir(&launch));
+    if let Some(dir) = b.profile_dir(&launch) {
+        let _ = std::fs::create_dir_all(dir);
+    }
     Target {
         name: id.clone(),
         program: exe.to_path_buf(),

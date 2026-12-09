@@ -8,7 +8,7 @@
 use launcher_core::apps::{AppEntry, Launch, RowsFile, WindowMode};
 use launcher_core::catalog::{self, Catalog, Found};
 use launcher_core::config::{ConfigPaths, read_json};
-use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp};
+use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp, InstalledKind};
 
 use crate::platform::AppScan;
 use crate::supervisor::save_rows;
@@ -19,7 +19,9 @@ pub fn tidy(apps: Vec<InstalledApp>) -> Vec<InstalledApp> {
     let mut seen = std::collections::BTreeSet::new();
     let mut kept: Vec<InstalledApp> = apps
         .into_iter()
-        .filter(|a| !catalog::is_helper_shortcut(&a.name) && !a.name.trim().is_empty())
+        // Help links and uninstallers are shortcuts; a Store app is always an app.
+        .filter(|a| a.kind == InstalledKind::StoreApp || !catalog::is_helper_shortcut(&a.name))
+        .filter(|a| !a.name.trim().is_empty())
         .filter(|a| seen.insert(a.name.to_lowercase()))
         .collect();
     kept.sort_by_key(|a| a.name.to_lowercase());
@@ -67,7 +69,7 @@ pub fn search(catalog: &Catalog, scan: &dyn AppScan, query: &str, category: Opti
 /// of `row_id` (the first row when absent or unknown). Without a `rows.json`
 /// every app shows already, so none is written. Returns the ID used.
 pub fn add_app_files(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) -> Result<String, String> {
-    let mut app = website_from_url_file(app.clone());
+    let mut app = web_app_from_lnk_file(website_from_url_file(app.clone()));
     app.id = catalog::unique_id(&app.id, |id| paths.app_file(id).exists());
     app.validate().map_err(|p| p.join("; "))?;
     let rows = match read_json::<RowsFile>(&paths.rows_file()) {
@@ -106,6 +108,24 @@ pub fn web_address(text: &str) -> Option<String> {
 
 /// A `.url` shortcut to a website becomes a full-screen website tile with its
 /// own browser profile (rule 2), instead of a tab in whatever browser runs.
+/// A `.lnk` that starts an installed web app (PWA) becomes a web-app tile
+/// in the person's own browser profile, where the app is installed (their
+/// choice, unlike website tiles, which keep separate profiles).
+fn web_app_from_lnk_file(app: AppEntry) -> AppEntry {
+    let Launch::Shortcut { path } = &app.launch else { return app };
+    if !path.to_ascii_lowercase().ends_with(".lnk") {
+        return app;
+    }
+    let found = std::fs::read(path)
+        .ok()
+        .and_then(|bytes| launcher_core::shortcut::parse_lnk(&bytes))
+        .and_then(|link| launcher_core::shortcut::installed_web_app(&link));
+    match found {
+        Some(web) => AppEntry { launch: catalog::installed_web_app_tile(&app.name, &web).launch, ..app },
+        None => app,
+    }
+}
+
 fn website_from_url_file(app: AppEntry) -> AppEntry {
     let Launch::Shortcut { path } = &app.launch else { return app };
     if !path.to_ascii_lowercase().ends_with(".url") {
@@ -177,7 +197,6 @@ pub fn install(catalog: &Catalog, entry_id: &str) -> DaemonMessage {
 mod tests {
     use super::*;
     use crate::platform::fake::apps::FakeAppScan;
-    use launcher_core::protocol::InstalledKind;
 
     fn shortcut(name: &str) -> InstalledApp {
         InstalledApp { name: name.into(), kind: InstalledKind::Shortcut, target: format!(r"C:\Start\{name}.lnk") }
@@ -295,6 +314,49 @@ mod tests {
         assert!(matches!(add_app(&paths, &steam, None).0, DaemonMessage::AppAdded { ok: true, .. }));
         let saved: AppEntry = read_json(&paths.app_file("game")).unwrap().unwrap();
         assert!(matches!(&saved.launch, Launch::Shortcut { .. }), "a non-web .url stays a shortcut");
+        let _ = std::fs::remove_dir_all(&paths.root);
+    }
+
+    #[test]
+    fn store_apps_are_never_taken_for_help_links() {
+        let store = InstalledApp {
+            name: "Get Help".into(),
+            kind: InstalledKind::StoreApp,
+            target: "Microsoft.GetHelp_8wekyb3d8bbwe!App".into(),
+        };
+        let list = tidy(vec![store, shortcut("Example Help")]);
+        let names: Vec<&str> = list.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Get Help"], "a help shortcut goes, a Store app stays");
+    }
+
+    #[test]
+    fn an_installed_pwa_shortcut_becomes_a_web_app_in_the_users_profile() {
+        let paths = temp_paths("pwa");
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/tests/data/shortcuts");
+        let pwa = paths.root.join("Music.lnk");
+        std::fs::copy(fixtures.join("chrome-pwa.lnk"), &pwa).expect("a fixture");
+        let plain = paths.root.join("Chrome.lnk");
+        std::fs::copy(fixtures.join("chrome-plain.lnk"), &plain).expect("a fixture");
+
+        let music = catalog::program_app("Music", pwa.to_str().unwrap(), Vec::new());
+        assert!(matches!(add_app(&paths, &music, None).0, DaemonMessage::AppAdded { ok: true, .. }));
+        let saved: AppEntry = read_json(&paths.app_file("music")).unwrap().unwrap();
+        assert_eq!(
+            saved.launch,
+            Launch::Website {
+                url: String::new(),
+                browser: launcher_core::apps::BrowserChoice::Chrome,
+                window_mode: WindowMode::App,
+                user_agent: launcher_core::apps::UserAgent::Default,
+                profile: launcher_core::apps::ProfileMode::UserProfile("Default".into()),
+                installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+            }
+        );
+
+        let chrome = catalog::program_app("Chrome", plain.to_str().unwrap(), Vec::new());
+        assert!(matches!(add_app(&paths, &chrome, None).0, DaemonMessage::AppAdded { ok: true, .. }));
+        let saved: AppEntry = read_json(&paths.app_file("chrome")).unwrap().unwrap();
+        assert!(matches!(&saved.launch, Launch::Shortcut { .. }), "a browser shortcut without an app stays a shortcut");
         let _ = std::fs::remove_dir_all(&paths.root);
     }
 }

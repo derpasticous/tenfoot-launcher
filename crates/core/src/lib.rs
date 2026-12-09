@@ -12,6 +12,7 @@ pub mod catalog;
 pub mod config;
 pub mod icons;
 pub mod protocol;
+pub mod shortcut;
 pub mod skin;
 pub mod theme;
 pub mod voice;

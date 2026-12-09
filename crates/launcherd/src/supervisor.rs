@@ -34,20 +34,22 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use launcher_core::apps::{AppEntry, BrowserChoice, Launch, RowsFile};
+use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend};
 use launcher_core::config::{Config, ConfigPaths, write_json};
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
-    DaemonMessage, DaemonStatus, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus, UiMessage,
+    DaemonMessage, DaemonStatus, NowPlaying, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus,
+    UiMessage,
 };
 
 use crate::fullscreen::{self, AppKind, Scene, Takeover};
 use crate::input::{Context as InputContext, InputShared};
 use crate::ipc::{Incoming, JobDone, UiOutbox};
+use crate::media::{MediaCommand, MediaLink};
 use crate::platform::{
-    AppProcesses, AppScan, FullscreenControl, NetworkControl, NoAppScan, NoNetworkControl, NoSystemKeyboard,
-    SystemFacts, SystemKeyboard, WindowSystem,
+    AppProcesses, AppScan, FullscreenControl, MediaSessions, NetworkControl, NoAppScan, NoNetworkControl,
+    NoSystemKeyboard, SystemFacts, SystemKeyboard, WindowSystem,
 };
 use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
@@ -187,6 +189,9 @@ pub struct Services {
     /// The signed updater (added on slint-rebuild): the release source, the
     /// installer runner, the key and the folders.
     pub update: crate::update::UpdateServices,
+    /// Basic now playing (9 December 2026): the media worker's commands.
+    /// The default goes nowhere (tests, a platform without media sessions).
+    pub media: MediaLink,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -209,6 +214,7 @@ impl Default for Services {
             recognizer: Arc::new(crate::voice::NoRecognizer),
             download: Arc::new(voice::no_download),
             update: crate::update::UpdateServices::default(),
+            media: MediaLink::default(),
         }
     }
 }
@@ -270,6 +276,8 @@ pub struct Daemon<D: Desktop> {
     voice: crate::voice::VoiceRun,
     /// The updater: checks, the download, installing, going back.
     update: update::UpdateRun,
+    /// What the media worker last said plays (sent again to a new UI).
+    now_playing: Option<NowPlaying>,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -320,6 +328,7 @@ impl<D: Desktop> Daemon<D> {
             catalog: Arc::new(launcher_core::catalog::Catalog::builtin()),
             voice: crate::voice::VoiceRun::default(),
             update: update::UpdateRun::default(),
+            now_playing: None,
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -335,14 +344,18 @@ impl<D: Desktop> Daemon<D> {
     /// job channel (`run_with_desktop` does this; tests may use fakes).
     pub fn set_services(&mut self, services: Services) {
         self.services = services;
+        self.services.media.send(MediaCommand::Show(self.config.show_now_playing));
         self.sync_input_context();
         self.update_start();
     }
 
-    /// Tells the input thread who is in front: the launcher at home, an app otherwise.
+    /// Tells the input thread and the media worker who is in front: the
+    /// launcher at home, an app otherwise.
     fn sync_input_context(&self) {
-        let ctx = if *self.session.state() == State::Home { InputContext::Home } else { InputContext::App };
+        let home = *self.session.state() == State::Home;
+        let ctx = if home { InputContext::Home } else { InputContext::App };
         self.services.input.set_context(ctx);
+        self.services.media.send(MediaCommand::AtHome(home));
     }
 
     pub fn desktop(&self) -> &D {
@@ -392,9 +405,14 @@ impl<D: Desktop> Daemon<D> {
 
     /// Re-reads `config.json` and the app files. Broken files are logged, never fatal.
     pub fn reload(&mut self) {
+        let showed = self.config.show_now_playing;
         match self.opts.paths.load_config() {
             Ok(c) => self.config = c,
             Err(e) => self.log(format!("config.json could not be read, using defaults: {e}")),
+        }
+        // A hand-edited config.json may have turned now playing on or off.
+        if self.config.show_now_playing != showed {
+            self.services.media.send(MediaCommand::Show(self.config.show_now_playing));
         }
         match self.opts.paths.load_apps() {
             Ok((apps, broken)) => {
@@ -585,7 +603,16 @@ impl<D: Desktop> Daemon<D> {
     fn command_for(&mut self, app: &AppEntry) -> Result<(PathBuf, Vec<String>, Option<PathBuf>), String> {
         match &app.launch {
             Launch::Website { url, browser, window_mode, user_agent, profile, installed_app_id } => {
-                let (kind, exe) = self.pick_browser(*browser)?;
+                let (kind, exe) = match (profile, installed_browser(*browser)) {
+                    // An installed web app lives in one browser: no other stands in.
+                    (ProfileMode::UserProfile(_), Some(kind)) => match self.opts.browsers.get(&kind) {
+                        Some(path) => (kind, path.clone()),
+                        None => {
+                            return Err(format!("This web app needs {}, which is not installed.", browser_name(kind)));
+                        }
+                    },
+                    _ => self.pick_browser(*browser)?,
+                };
                 let monitor = self.desk.tv_monitor();
                 let screen = (monitor.width.max(640) as u32, monitor.height.max(480) as u32);
                 let launch = WebLaunch {
@@ -799,6 +826,9 @@ impl<D: Desktop> Daemon<D> {
                 self.send(display);
                 let settings = self.ui_settings_message();
                 self.send(settings);
+                if let Some(session) = self.now_playing.clone() {
+                    self.send(DaemonMessage::NowPlaying { session: Some(session) });
+                }
                 let shells = self.shell_settings_message();
                 self.send(shells);
                 self.send_input_map();
@@ -852,7 +882,9 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::Display { text_scale, reduce_motion, lite } => self.display(text_scale, reduce_motion, lite),
             UiMessage::Weather(request) => self.weather(request),
             UiMessage::CloseApp { app_id } => self.close_app(&app_id, now),
-            UiMessage::Media(_) => self.notice("Playback controls are not built yet."),
+            // The now-playing card's buttons; the worker ignores them while
+            // "Show what's playing" is off.
+            UiMessage::Media(request) => self.services.media.send(MediaCommand::Control(request)),
             UiMessage::AudioLevels { on } => {
                 if on {
                     self.notice("The music picture is not built yet.");
@@ -886,8 +918,8 @@ impl<D: Desktop> Daemon<D> {
                     ..JobDone::default()
                 });
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
-                self.ui_settings(on_screen_keyboard, home_widgets, code_asks)
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing } => {
+                self.ui_settings(on_screen_keyboard, home_widgets, code_asks, show_now_playing)
             }
             UiMessage::ShellSettings { shell, options } => self.shell_settings(&shell, &options),
             UiMessage::Buttons(request) => {
@@ -1087,6 +1119,9 @@ impl<D: Desktop> Daemon<D> {
                 }
                 self.log(format!("network: {}", describe_network(status)));
                 self.network = Some(status.clone());
+            }
+            if let DaemonMessage::NowPlaying { session } = &m {
+                self.now_playing.clone_from(session);
             }
             self.send(m);
         }
@@ -1412,6 +1447,8 @@ pub struct Hooks {
     pub microphones: Option<Arc<dyn crate::voice::Microphones>>,
     /// Runs the updater's installer (added on slint-rebuild).
     pub installer: Option<Arc<dyn crate::update::RunInstaller>>,
+    /// The system's media sessions (basic now playing, 9 December 2026).
+    pub media: Option<Arc<dyn MediaSessions>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).
@@ -1425,6 +1462,27 @@ fn describe_network(status: &launcher_core::protocol::NetworkStatus) -> String {
     let internet = if status.internet { "internet" } else { "no internet" };
     let adapter = if status.wifi_adapter { "" } else { ", no Wi-Fi adapter" };
     format!("{kind}, {internet}{adapter}")
+}
+
+/// The browser a tile names (`None` for `auto`).
+fn installed_browser(choice: BrowserChoice) -> Option<BrowserKind> {
+    match choice {
+        BrowserChoice::Auto => None,
+        BrowserChoice::Edge => Some(BrowserKind::Edge),
+        BrowserChoice::Chrome => Some(BrowserKind::Chrome),
+        BrowserChoice::Brave => Some(BrowserKind::Brave),
+        BrowserChoice::Firefox => Some(BrowserKind::Firefox),
+    }
+}
+
+/// A browser's name as people know it.
+fn browser_name(kind: BrowserKind) -> &'static str {
+    match kind {
+        BrowserKind::Edge => "Microsoft Edge",
+        BrowserKind::Chrome => "Google Chrome",
+        BrowserKind::Brave => "Brave",
+        BrowserKind::Firefox => "Firefox",
+    }
 }
 
 /// `MISSING: <what>  How to fix: <how>` (CLAUDE.md).
@@ -1586,6 +1644,11 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         start(incoming_tx.clone(), input.clone());
     }
     let handler = hooks.session.unwrap_or_else(|| Box::new(NoSession));
+    // The worker waits idle until "Show what's playing" is turned on.
+    let media = hooks
+        .media
+        .map(|sessions| crate::media::start(sessions, opts.paths.now_playing_dir(), incoming_tx.clone()))
+        .unwrap_or_default();
     let clock = RealClock::new();
     let mut daemon = Daemon::new(desk, opts, outbox, handler, clock.now());
     let wifi: Arc<dyn NetworkControl> = hooks.network.unwrap_or_else(|| Arc::new(NoNetworkControl));
@@ -1606,6 +1669,7 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
         update: crate::update::UpdateServices::real(
             hooks.installer.unwrap_or_else(|| Arc::new(crate::update::NoInstaller)),
         ),
+        media,
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

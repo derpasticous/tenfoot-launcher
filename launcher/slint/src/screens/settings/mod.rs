@@ -56,6 +56,8 @@ const DAY_SECS: u64 = 24 * 60 * 60;
 const FULLSCREEN_MODES: [&str; 4] = ["auto", "sendF11", "maximiseOnly", "off"];
 const GENERAL: &str = "general";
 const WIDGETS_VIEW: &str = "widgets";
+/// "Show what's playing" in the widgets view (config.json `showNowPlaying`).
+pub const NOW_PLAYING: &str = "widgets-now-playing";
 /// The settings code's section (what asks for it, changing and removing it).
 const CODE_ASKS: &str = "code-asks";
 /// The Back handler of the code view when it was opened from inside Settings.
@@ -339,7 +341,12 @@ impl Settings {
         };
         *switch = !*switch;
         self.asks = Some(a);
-        ctx.send(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: None, code_asks: Some(a) });
+        ctx.send(UiMessage::UiSettings {
+            on_screen_keyboard: None,
+            home_widgets: None,
+            code_asks: Some(a),
+            show_now_playing: None,
+        });
         self.show_code_asks(ctx);
     }
 
@@ -448,7 +455,12 @@ impl Settings {
     fn choose_keyboard(&self, ctx: &mut Ctx, value: &str) {
         if let Some(choice) = keyboard::from_value(value) {
             state(ctx).set_keyboard(value.into());
-            ctx.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None, code_asks: None });
+            ctx.send(UiMessage::UiSettings {
+                on_screen_keyboard: Some(choice),
+                home_widgets: None,
+                code_asks: None,
+                show_now_playing: None,
+            });
         }
     }
 
@@ -540,6 +552,7 @@ impl Settings {
             .collect();
         s.set_widgets(model(widgets));
         s.set_widgets_status(self.widgets_status.as_str().into());
+        s.set_show_now_playing(ctx.shared.show_now_playing);
     }
 
     /// Turns a widget on or off, or moves it, and tells the daemon.
@@ -553,6 +566,7 @@ impl Settings {
                     on_screen_keyboard: None,
                     home_widgets: Some(widgets),
                     code_asks: None,
+                    show_now_playing: None,
                 });
             }
             Err(why) => self.widgets_status = why,
@@ -561,6 +575,20 @@ impl Settings {
     }
 
     fn widgets_select(&mut self, ctx: &mut Ctx, item: &str) {
+        if item == NOW_PLAYING {
+            let on = !ctx.shared.show_now_playing;
+            self.widgets_status = format!("What's playing: {}.", if on { "on" } else { "off" });
+            ctx.send(UiMessage::UiSettings {
+                on_screen_keyboard: None,
+                home_widgets: None,
+                code_asks: None,
+                show_now_playing: Some(on),
+            });
+            // The switch turns at once; the daemon's `uiSettings` confirms it.
+            state(ctx).set_show_now_playing(on);
+            state(ctx).set_widgets_status(self.widgets_status.as_str().into());
+            return;
+        }
         if let Some(widget) = item.strip_prefix("widgets-on-") {
             let Some(on) = Self::layout(ctx).and_then(|l| l.get(widget).map(|p| !p.on)) else { return };
             let name = crate::core::widgets::widget_name(widget);

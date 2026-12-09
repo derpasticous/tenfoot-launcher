@@ -11,7 +11,7 @@ Each section names the code that is the source of truth; the tests named there p
 - One JSON file per tile, `apps/<id>.json` in the config folder; camelCase keys; unknown keys ignored;
   `schema: 1`. IDs: `a-z`, `0-9`, `-`, 1–40 characters (also the profile folder name).
 - `launch.kind`: `website` (url, browser `auto|edge|chrome|brave|firefox`, windowMode `app|fullscreen|kiosk`,
-  userAgent `default|television|{custom}`, profile `separate|{shared}`, optional `installedAppId`),
+  userAgent `default|television|{custom}`, profile `separate|{shared}|{userProfile}`, optional `installedAppId`),
   `program` (command, args, workingDir), `shortcut` (`.lnk`/`.url` path), `storeApp` (appUserModelId).
 - **Icons (feature A):** `icon.custom` is the owner's choice (`{from: bundled, name}` or
   `{from: cached, file}`) and always wins. `icon.resolved` is the automatic result
@@ -21,6 +21,14 @@ Each section names the code that is the source of truth; the tests named there p
   *Decision:* a theme pack's icon pack replaces automatic icons, never the owner's own choice.
 - `tile.background`: `{mode: auto}` (icon's dominant colour, contrast-adjusted) or `{mode: color, color}`.
   `tile.size`: `normal|large`.
+- *Added 9 December 2026 (installed PWAs, lead-approved):* profile `{userProfile: "<folder>"}` is the
+  person's own browser profile by its folder name (`Default`, `Profile 1`; no path), where an installed web
+  app lives. "Add an app" sets it, with `installedAppId` and `windowMode: app`, from a `.lnk` whose target
+  is `chrome_proxy.exe`/`msedge_proxy.exe`/`brave_proxy.exe` (or the browser) with `--app-id=<id>`
+  (`launcher_core::shortcut`). `url` may then be empty. It starts the tile's browser (never another one)
+  with `--profile-directory=<folder> --app-id=<id>` and no `--user-data-dir`, user agent or window size; its
+  window is matched like a shortcut's (new since the launch), and Home closes that window, never the
+  person's running browser. Website tiles keep their separate profiles (rule 2).
 - **Fullscreen (feature C):** `fullscreen`: `auto` (default) | `sendF11` | `maximiseOnly` | `off`.
 - `rows.json`: `{schema, rows: [{id, title, apps: [appId…]}]}`; missing file = one row "Watch" with every app.
 - **Lifecycle (Wave 2b):** `keepOpen` (bool, default false: Home hides the app instead of closing it) and
@@ -129,6 +137,11 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   from (the automatic check leaves it alone). The installer keeps itself and the installer of the version it
   replaced in `<install folder>\versions\Tenfoot-Setup-<x.y.z>.exe`; "go back" runs the newest one older
   than the running version.
+- *Added 9 December 2026 (basic now playing, lead-approved):* `config.json` **showNowPlaying** (bool,
+  default false): the home screens' now-playing card. While it is off the daemon does not watch the media
+  sessions at all. The album art lives in `<config>/cache/now-playing/art-<n>.png`
+  (`ConfigPaths::now_playing_dir`): one small PNG (at most 256 pixels) at a time, a new name for each
+  track, the old one deleted; the UI reads pictures only from there.
 - `adminCodeHash` is `sha256:<salt hex>:<hex sha256(salt bytes + code)>` (`crates/core/src/admin.rs`);
   codes are exactly 4 digits.
 
@@ -156,13 +169,13 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `exitToDesktop` | |
 | `update {action: status / check / install / rollback / settings{automatic}}` | *added on slint-rebuild, owner's request (7 December 2026, "Windows updater, signed"; replaces the bare `update`).* `check` fetches the signed manifest of `releases/latest` and downloads a newer installer in a background job; `install` runs it only at home with no app open (else `waiting` until then) and the daemon leaves; `rollback` runs the kept previous installer (at home, no app open); `settings` saves `updates.automatic`. Answered by `updateStatus`; a refusal is also a `notice` |
 | *Wave 2b:* `closeApp {appId}` | close for real, also an app kept in the background |
-| *Wave 2b:* `media {action: playPause / play / pause / next / previous / seek{ms} / stop}`, `audioLevels {on}` | |
+| *Wave 2b:* `media {action: playPause / play / pause / next / previous / seek{ms} / stop}`, `audioLevels {on}` | *`media` built 9 December 2026 (basic now playing):* the now-playing card's buttons send `playPause`, `next` and `previous` to the current media session; ignored while `showNowPlaying` is off; `seek` is refused (logged). No answer: the next `nowPlaying` shows the result |
 | *Wave 2b:* `radio {action: search{query?, country?, tag?} / play{stationUuid} / stop / favourite{stationUuid, on}}` | Radio Browser |
 | *Wave 2b:* `catalog {action: categories / search{query, category?} / add{entryId, rowId} / install{entryId}}` | the app finder. *Built on slint-rebuild (the app library):* the list is `resources/catalog.json` (`launcher_core::catalog`: `{schema: 1, categories: [name], entries: [CatalogEntry]}`, an entry's `category` is one of the names); `search` runs as a job (it may list Store apps once), `add` writes the tile at once, `install` always fails ("Tenfoot does not install apps yet") |
 | `installedApps` | *added on slint-rebuild (the app library).* Lists the shortcuts and Store apps already on this PC, read only, as a job; answered by `installedApps` |
 | `addApp {app, rowId?}` | *added on slint-rebuild (the app library).* A new tile: the daemon picks a free ID from `app.id` (an existing app is never overwritten; `news-2`) and puts it at the end of `rowId` (the first row when absent or unknown); answered by `appAdded` and `configChanged {what: apps}` |
 | *Wave 2b:* `callForHelp {note?}` | answered by `helpSent {url}` or `helpFailed {message}` |
-| `uiSettings {onScreenKeyboard?, homeWidgets?, codeAsks?}` | *added on slint-rebuild, owner's request (7 December 2026); `codeAsks` the same day.* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
+| `uiSettings {onScreenKeyboard?, homeWidgets?, codeAsks?, showNowPlaying?}` | *added on slint-rebuild, owner's request (7 December 2026); `codeAsks` the same day; `showNowPlaying` 9 December 2026 (lead-approved).* Only the fields given change; `homeWidgets` replaces the lists of the shells it names. Saved to `config.json`, answered by `uiSettings` (and `configChanged {what: config}`) |
 | `buttons {action: get / set{device, button, to} / reset{device?} / voiceMode{mode}}` | *added on slint-rebuild, owner's request (7 December 2026).* The Buttons screen. `device`: `keyboard`, `xinput-<n>` or `xinput` (every controller); `button`: a `rawPress` button text; `to`: an action or `null` (off). Refusals follow `InputFile::assign`. Answered by `buttons`, and `inputMap` when the keys the UI must leave alone changed |
 | `voice {action: status / start / stop / cancel / download / settings{enabled?, microphone?}}` | *added on slint-rebuild, owner's request (7 December 2026, voice to text).* The daemon owns the microphone (rule 1). `start` opens it (tap mode: it closes after a pause, 6 s of nothing or 15 s; it never stays open otherwise), `stop` closes it and recognizes what was said, `cancel` closes it and drops the sound. `settings`: `microphone: ""` is automatic. Answered by `voice {state}` and `voiceStatus`. The voice button (`input {action: voice / voiceEnd}`) does the same on Home without the UI asking; `voiceEnd` stops in hold mode |
 | `systemKeyboard {show}` | *added on slint-rebuild, owner's request (7 December 2026).* The `system` keyboard choice: show (or hide) the Windows touch keyboard while a field takes text. Runs as a background job through `SystemKeyboard`; a failure is a `notice` |
@@ -179,14 +192,14 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `display {textScale, reduceMotion, lite}` | after `ready` and after every change |
 | `weatherPlaces {places: [{name, region?, country, latitude, longitude}]}` | |
 | `setupReply {id, ok, result?, message?}`, `setupEvent {event}` | `result` is present (maybe `null`) when `ok`; `message` otherwise |
-| *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | |
+| *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | *`nowPlaying` built 9 December 2026 (basic now playing, lead-approved additions):* the session gained `source?` (the player's app id, `Spotify.exe`), `album?`, `art?` (the album art's path in `<config>/cache/now-playing/`) and `canPlayPause`, `canNext`, `canPrevious` (absent = false). Sent only while `showNowPlaying` is on, when what the card shows changed, and again after `ready`; `null` when nothing plays (stopped, closed, no title) and when the setting is turned off |
 | *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | *Added on slint-rebuild:* `results` also carries `installed` (the Windows-app entries found on this PC; absent = none). `CatalogEntry` gained optional `paths` (usual install paths with `%VARIABLES%`, first existing one used), `args`, `storeApp` (an application user model ID), `fullscreen` and `keywords` |
-| `installedApps {apps: [{name, kind: shortcut / storeApp, target}], message?}` | *added on slint-rebuild.* Sorted by name, one per name, uninstallers and help links left out; `target` is the `.lnk`/`.url` path or the AUMID; `message` when part of the list could not be read |
+| `installedApps {apps: [{name, kind: shortcut / storeApp, target}], message?}` | *added on slint-rebuild.* Sorted by name, one per name, uninstallers and help links left out (shortcuts only, by name: `catalog::is_helper_shortcut`; Store apps are never left out, 9 December 2026); `target` is the `.lnk`/`.url` path or the AUMID; `message` when part of the list could not be read |
 | `appAdded {ok, appId?, message}` | *added on slint-rebuild.* The answer to `addApp`; `message` is a plain sentence ("News is on the home screen now.") |
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |
 | `buttons {file, ok, message?}` | *added on slint-rebuild, owner's request (7 December 2026).* The answer to every `buttons` request: `file` is `input.json` as it now is (the defaults, with `message`, when the file could not be used); `ok: false` with `message` when a change was refused or not saved |
-| `uiSettings {onScreenKeyboard, homeWidgets, codeAsks}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready` and after every `uiSettings` change; always every field (`codeAsks` missing from an older daemon: the defaults) |
+| `uiSettings {onScreenKeyboard, homeWidgets, codeAsks, showNowPlaying}` | *added on slint-rebuild, owner's request (7 December 2026); `showNowPlaying` 9 December 2026.* After `ready` and after every `uiSettings` change; always every field (`codeAsks` or `showNowPlaying` missing from an older daemon: the defaults) |
 | `shellSettings {options, skins}` | *added on slint-rebuild (7 December 2026).* After `ready` and after every theme change |
 | `voice {state: {kind: idle / listening{hold} / recognizing / heard{text} / failed{message}}}` | *added on slint-rebuild, owner's request (7 December 2026).* While `listening` the UI shows "Listening…" on every screen (the microphone is open only then). `heard.text` is what was said, as recognized; the UI decides what it does (a focused text field gets it, otherwise `launcher_core::voice::interpret`). `failed.message` is a plain sentence (no microphone, no model, voice off, nothing heard) |
 | `voiceStatus {status: {enabled, engine, model: missing / downloading{percent} / ready / failed{message}, modelMb, microphones: [{id, name, usb}], microphone?, listeningWith?}}` | *added on slint-rebuild, owner's request (7 December 2026).* After `ready`, after every `voice {action: status / settings / download}` and during a download (every 2 %). `engine: false`: this build has no recognizer (`launcherd` feature `voice`) |
@@ -339,6 +352,16 @@ fails with a sentence), `fake/keyboard.rs` (`FakeSystemKeyboard`) records every 
 `windows/keyboard.rs` (`WinSystemKeyboard`) starts `TabTip.exe`, or `osk.exe` when it is missing (no
 unsafe code; with `TV_LAUNCHER_LAPTOP_TEST` set it only logs). Plugged in through `Hooks::keyboard` and
 `Services::keyboard`.
+
+*Added 9 December 2026 (basic now playing, lead-approved):* `MediaSessions` (`watch(changed)` (`Err` when
+the system gives no events), `unwatch`, `current() -> Option<MediaSnapshot>`, `thumbnail()`,
+`control(MediaRequest)`; `Send + Sync`, called only from the now-playing worker thread, never the run
+loop). `MediaSnapshot {source, title, artist, album, state: playing / paused / stopped, canPlayPause,
+canNext, canPrevious, canSeek}`; `MediaChanged` is the callback the platform calls on any change.
+`NoMediaSessions` stands in by default (nothing plays), `fake/media.rs` (`FakeMediaSessions`) is scripted,
+and `windows/media.rs` (`WinMediaSessions`) uses `GlobalSystemMediaTransportControlsSessionManager`
+through WinRT (the `windows` crate). The worker (`launcherd::media`) is plugged in through
+`Hooks::media` and reached through `Services::media` (`MediaLink`: `show`, `atHome`, `control`).
 
 ## 9. `launcherctl`: `crates/launcherd/src/cli/`
 

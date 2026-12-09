@@ -11,6 +11,7 @@ pub mod input;
 pub mod ipc;
 pub mod jellyfin;
 pub mod library;
+pub mod media;
 pub mod network;
 pub mod platform;
 pub mod session;

@@ -87,6 +87,7 @@ fn switches(app: &AppRc, asks: CodeAsks) {
         on_screen_keyboard: OnScreenKeyboard::Tenfoot,
         home_widgets: Default::default(),
         code_asks: asks,
+        show_now_playing: false,
     });
     common::settle();
 }

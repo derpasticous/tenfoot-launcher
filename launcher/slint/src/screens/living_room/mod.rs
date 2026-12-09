@@ -1,14 +1,17 @@
 //! The Living Room home (launcher/ui/src/shells/living-room/Home.tsx). Owns
 //! ui/screens/living-room/ and this folder.
 //!
-//! Focus ids: "living-room-network", "living-room-settings" and
-//! "tile-<row>-<col>" (rows as shown:
-//! without the Settings tile, empty rows left out).
+//! Focus ids: "living-room-network", "living-room-settings",
+//! "tile-<row>-<col>" (rows as shown: without the Settings tile, empty rows
+//! left out) and, while something plays, the now-playing card's buttons
+//! under the clock (`now_playing`).
+//!
+//! Views: "" and, offline only, the card with sample data (`now_playing::VIEWS`).
 
 use launcher_core::weather::UiWeather;
 use slint::{Color, ComponentHandle};
 
-use super::{Ctx, Screen};
+use super::{Ctx, Screen, now_playing};
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model};
 use crate::skin::{Look, token_color, token_rem};
@@ -136,7 +139,8 @@ impl LivingRoom {
 }
 
 impl Screen for LivingRoom {
-    fn enter(&mut self, ctx: &mut Ctx, _view: &str) {
+    fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        now_playing::enter(ctx, view);
         self.show(ctx);
         let state = ctx.ui.global::<LivingRoomState>();
         state.set_active_row(0);
@@ -149,7 +153,7 @@ impl Screen for LivingRoom {
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
         let state = ctx.ui.global::<LivingRoomState>();
-        if item == SETTINGS || item == NETWORK {
+        if item == SETTINGS || item == NETWORK || now_playing::is_button(item) {
             state.set_active_row(-1);
         } else if let Some((r, c)) = tile_position(item) {
             state.set_active_row(r as i32);
@@ -158,6 +162,9 @@ impl Screen for LivingRoom {
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
+        if now_playing::select(ctx, item) {
+            return;
+        }
         match item {
             SETTINGS => return ctx.open("settings", ""),
             NETWORK => return ctx.open("network", ""),

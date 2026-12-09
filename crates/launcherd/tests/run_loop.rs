@@ -708,6 +708,7 @@ fn ui_settings_and_the_system_keyboard() {
         on_screen_keyboard: OnScreenKeyboard::Tenfoot,
         home_widgets: HomeWidgets::new(),
         code_asks: CodeAsks::default(),
+        show_now_playing: false,
     };
     assert!(m.contains(&default), "ready carries the settings: {m:?}");
 
@@ -715,16 +716,31 @@ fn ui_settings_and_the_system_keyboard() {
         on_screen_keyboard: Some(OnScreenKeyboard::Off),
         home_widgets: None,
         code_asks: None,
+        show_now_playing: None,
     });
     let place = |w: &str, s: &str, on| WidgetPlacement { widget: w.into(), slot: s.into(), on };
     let lr = vec![place("clock", "card", true), place("weather", "main", false)];
     let widgets = HomeWidgets::from([("living-room".to_string(), lr.clone())]);
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(widgets.clone()), code_asks: None });
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: Some(widgets.clone()),
+        code_asks: None,
+        show_now_playing: None,
+    });
     let asks = CodeAsks { wifi_changes: false, on_startup: true, ..CodeAsks::default() };
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: None, code_asks: Some(asks) });
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: None,
+        code_asks: Some(asks),
+        show_now_playing: None,
+    });
     let m = r.drain();
-    let want =
-        DaemonMessage::UiSettings { on_screen_keyboard: OnScreenKeyboard::Off, home_widgets: widgets, code_asks: asks };
+    let want = DaemonMessage::UiSettings {
+        on_screen_keyboard: OnScreenKeyboard::Off,
+        home_widgets: widgets,
+        code_asks: asks,
+        show_now_playing: false,
+    };
     assert!(m.contains(&want), "{m:?}");
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
@@ -733,7 +749,12 @@ fn ui_settings_and_the_system_keyboard() {
     assert_eq!(config.code_asks, asks);
     // Another shell's widgets leave this one's alone.
     let bc = HomeWidgets::from([("big-clear".to_string(), vec![place("date", "side", true)])]);
-    r.ui(UiMessage::UiSettings { on_screen_keyboard: None, home_widgets: Some(bc), code_asks: None });
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: Some(bc),
+        code_asks: None,
+        show_now_playing: None,
+    });
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert_eq!(config.home_widgets.len(), 2);
     r.drain();
@@ -905,4 +926,128 @@ fn input_admin_menu_close_app_and_the_wave_2b_stubs() {
     assert!(!cec.ok && cec.message.unwrap().contains("not built yet"));
     let status = r.ctl(CtlRequest::Status).status.unwrap();
     assert!(status.background.is_empty());
+}
+
+fn installed_pwa(id: &str) -> AppEntry {
+    AppEntry {
+        launch: Launch::Website {
+            url: String::new(),
+            browser: BrowserChoice::Chrome,
+            window_mode: WindowMode::App,
+            user_agent: UserAgent::Default,
+            profile: ProfileMode::UserProfile("Default".into()),
+            installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+        },
+        ..program(id, FullscreenMode::Auto)
+    }
+}
+
+/// An installed web app (PWA) opens in the person's own browser profile. When
+/// that browser already runs, the started process hands over and ends; the
+/// app's window comes from the running browser, outside the tree. Home closes
+/// that window only: the person's browser is not ended.
+#[test]
+fn an_installed_web_app_hands_over_to_a_running_browser_and_home_closes_only_its_window() {
+    let mut r = Rig::new(
+        "pwa",
+        &[installed_pwa("music")],
+        &[(BrowserKind::Chrome, r"C:\Chrome\chrome.exe"), (BrowserKind::Edge, r"C:\Edge\msedge.exe")],
+    );
+    // The person's own browser, open before the launch.
+    r.d.desktop_mut().open_sized(80, 8_000, "chrome.exe", 1000, 700);
+    r.wait(500);
+    r.ctl(CtlRequest::Launch { app_id: "music".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Chrome\chrome.exe"));
+    assert!(s.args.iter().any(|a| a == "--profile-directory=Default"), "{:?}", s.args);
+    assert!(s.args.iter().any(|a| a == "--app-id=abcdefghijklmnopabcdefghijklmnop"));
+    assert!(!s.args.iter().any(|a| a.starts_with("--user-data-dir=")), "never a Tenfoot profile: {:?}", s.args);
+    r.d.desktop_mut().end_tree("music", 0);
+    r.wait(1_000);
+    assert!(matches!(r.d.state(), State::Launching { .. }), "a hand-over is not an exit: {:?}", r.d.state());
+    r.d.desktop_mut().open_sized(81, 8_000, "chrome.exe", 1200, 800);
+    r.wait(500);
+    assert_eq!(*r.d.state(), State::App { apps: vec!["music".into()] });
+    assert_eq!(r.d.takeover().target(), Some(("music", 81)));
+    r.ctl(CtlRequest::Inject { action: Action::Home });
+    assert!(r.calls().contains(&Call::Close(81)));
+    assert!(!r.calls().contains(&Call::Close(80)), "the person's own browser window stays");
+    r.wait(1_000);
+    assert_eq!(*r.d.state(), State::Home);
+}
+
+/// The web app is installed in one browser only: another browser never stands in.
+#[test]
+fn an_installed_web_app_whose_browser_is_missing_fails_plainly() {
+    let mut r = Rig::new("pwa-missing", &[installed_pwa("music")], &[(BrowserKind::Edge, r"C:\Edge\msedge.exe")]);
+    r.ui(UiMessage::Launch { app_id: "music".into() });
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.d.desktop().spawned.iter().all(|s| s.app != "music"), "Edge did not stand in");
+    let m = r.drain();
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::LaunchFailed { message, .. } if message.contains("Chrome"))),
+        "{m:?}"
+    );
+}
+
+/// Basic now playing (9 December 2026): the setting reaches the media worker
+/// and config.json, the card's buttons go to the worker, what it says plays
+/// reaches the UI (again after a restart), and it hears whether home shows.
+#[test]
+fn now_playing_follows_the_setting_and_home() {
+    use launcher_core::protocol::{MediaRequest, NowPlaying};
+    use launcherd::ipc::JobDone;
+    use launcherd::media::{MediaCommand, MediaLink};
+
+    let mut r = Rig::new("nowplaying", &[program("game", FullscreenMode::Auto)], &[]);
+    let (media, commands) = MediaLink::for_test();
+    r.d.set_services(Services { media, ..Services::default() });
+    let got = |rx: &Receiver<MediaCommand>| rx.try_iter().collect::<Vec<_>>();
+    assert_eq!(got(&commands), vec![MediaCommand::Show(false), MediaCommand::AtHome(true)], "off by default");
+
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: None,
+        code_asks: None,
+        show_now_playing: Some(true),
+    });
+    assert_eq!(got(&commands), vec![MediaCommand::Show(true)]);
+    assert!(ConfigPaths::new(&r.root).load_config().unwrap().show_now_playing, "saved");
+    let m = r.drain();
+    assert!(m.iter().any(|m| matches!(m, DaemonMessage::UiSettings { show_now_playing: true, .. })), "{m:?}");
+
+    // The card's buttons.
+    r.ui(UiMessage::Media(MediaRequest::Next));
+    assert_eq!(got(&commands), vec![MediaCommand::Control(MediaRequest::Next)]);
+    assert!(r.drain().is_empty(), "no 'not built yet' notice any more");
+
+    // The worker's answer reaches the UI, and a restarted UI hears it again.
+    let song = NowPlaying { title: Some("Song".into()), playing: true, ..NowPlaying::default() };
+    let message = DaemonMessage::NowPlaying { session: Some(song) };
+    r.d.handle(Incoming::JobDone(JobDone { messages: vec![message.clone()], ..JobDone::default() }), r.now);
+    assert_eq!(r.drain(), vec![message.clone()]);
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    assert!(r.drain().contains(&message), "sent again after ready");
+
+    // An app in front, then home again.
+    r.ui(UiMessage::Launch { app_id: "game".into() });
+    assert_eq!(got(&commands), vec![MediaCommand::AtHome(false)]);
+    assert!(r.ctl(CtlRequest::Inject { action: Action::Home }).ok);
+    r.wait(CLOSE_GRACE + 1_000);
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(got(&commands).ends_with(&[MediaCommand::AtHome(true)]));
+
+    // Off: the worker hears it; once it says nothing plays, a new UI hears nothing.
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: None,
+        code_asks: None,
+        show_now_playing: Some(false),
+    });
+    assert_eq!(got(&commands), vec![MediaCommand::Show(false)]);
+    let none = DaemonMessage::NowPlaying { session: None };
+    r.d.handle(Incoming::JobDone(JobDone { messages: vec![none], ..JobDone::default() }), r.now);
+    r.drain();
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    assert!(!r.drain().iter().any(|m| matches!(m, DaemonMessage::NowPlaying { .. })));
 }

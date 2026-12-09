@@ -63,7 +63,12 @@ impl Step for Look {
                 Look::save(w, LookChoice { shell: shell.into(), ..look });
             }
         } else if let Some(choice) = item.strip_prefix("keyboard-").and_then(keyboard::from_value) {
-            w.send(UiMessage::UiSettings { on_screen_keyboard: Some(choice), home_widgets: None, code_asks: None });
+            w.send(UiMessage::UiSettings {
+                on_screen_keyboard: Some(choice),
+                home_widgets: None,
+                code_asks: None,
+                show_now_playing: None,
+            });
             self.keyboard = Some(choice);
         }
     }

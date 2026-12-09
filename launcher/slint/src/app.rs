@@ -380,6 +380,14 @@ impl App {
         data::show_weather(&self.ui, self.shared.weather.as_ref(), &ink);
     }
 
+    /// The now-playing card: what the daemon last said plays, while "Show
+    /// what's playing" is on (the daemon also stops sending when it is off).
+    fn show_now_playing(&self) {
+        let session = self.shared.now_playing.as_ref().filter(|_| self.shared.show_now_playing);
+        let art_dir = self.paths.as_ref().map(ConfigPaths::now_playing_dir);
+        data::show_now_playing(&self.ui, session, art_dir.as_deref());
+    }
+
     fn set_look(&mut self, look: Look) {
         for note in skin::apply(&self.ui, &look, self.assets.as_deref()) {
             println!("{note}");
@@ -1465,10 +1473,12 @@ impl App {
                 self.shared.network = Some(status.clone());
                 data::show_network(&self.ui, Some(status));
             }
-            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks } => {
+            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing } => {
                 self.shared.keyboard = *on_screen_keyboard;
                 self.shared.home_widgets = home_widgets.clone();
                 self.shared.code_asks = *code_asks;
+                self.shared.show_now_playing = *show_now_playing;
+                self.show_now_playing();
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
                 // config.json could not be read at the start: the daemon's word decides.
                 self.lock_at_startup();
@@ -1476,6 +1486,11 @@ impl App {
             DaemonMessage::ShellSettings { options, skins } => {
                 self.shared.shell_options = options.clone();
                 self.shared.shell_skins = skins.clone();
+                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+            }
+            DaemonMessage::NowPlaying { session } => {
+                self.shared.now_playing.clone_from(session);
+                self.show_now_playing();
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             DaemonMessage::VoiceStatus { status } => self.shared.voice = Some(status.clone()),
@@ -1617,6 +1632,11 @@ impl App {
         self.go_home(false);
         if screens::find(screen).is_some_and(|d| !d.home) {
             self.open(screen, view);
+        } else if !view.is_empty() && self.home_id() == screen {
+            // A home screen's own view (the now-playing card's samples).
+            let home = self.home_id();
+            self.run_screen(home, |s, ctx| s.enter(ctx, view));
+            self.refresh_focus(true);
         }
         // The answers to what the screen sent on opening (a network scan), as
         // the next turn of the event loop would handle them.

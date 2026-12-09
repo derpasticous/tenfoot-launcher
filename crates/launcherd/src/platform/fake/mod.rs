@@ -8,6 +8,7 @@
 
 pub mod apps;
 pub mod keyboard;
+pub mod media;
 pub mod network;
 pub mod session;
 pub mod windows;

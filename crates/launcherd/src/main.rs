@@ -41,6 +41,7 @@ fn main() {
         apps: Some(std::sync::Arc::new(launcherd::platform::windows::apps::WinAppScan::default())),
         microphones: Some(std::sync::Arc::new(launcherd::voice::microphone::CpalMicrophones)),
         installer: Some(std::sync::Arc::new(launcherd::platform::windows::installer::WinInstaller)),
+        media: Some(std::sync::Arc::new(launcherd::platform::windows::media::WinMediaSessions::new())),
     };
     #[cfg(not(windows))]
     let hooks = launcherd::supervisor::Hooks::default();

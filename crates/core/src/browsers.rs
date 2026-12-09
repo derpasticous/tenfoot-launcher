@@ -58,12 +58,15 @@ pub struct WebLaunch<'a> {
 pub trait BrowserBackend {
     fn kind(&self) -> BrowserKind;
     /// The profile folder for this app; one per app unless shared (plan §4.3).
-    fn profile_dir(&self, launch: &WebLaunch<'_>) -> PathBuf {
+    /// `None` for the person's own profile (`ProfileMode::UserProfile`),
+    /// which lives in the browser's own data folder.
+    fn profile_dir(&self, launch: &WebLaunch<'_>) -> Option<PathBuf> {
         let name = match launch.profile {
             ProfileMode::Separate => launch.app_id,
             ProfileMode::Shared(name) => name.as_str(),
+            ProfileMode::UserProfile(_) => return None,
         };
-        launch.profiles_root.join(format!("{name}-{}", kind_name(self.kind())))
+        Some(launch.profiles_root.join(format!("{name}-{}", kind_name(self.kind()))))
     }
     /// The arguments after the browser's executable.
     fn args(&self, launch: &WebLaunch<'_>) -> Vec<String>;
@@ -87,6 +90,22 @@ impl BrowserBackend for Chromium {
     }
 
     fn args(&self, l: &WebLaunch<'_>) -> Vec<String> {
+        let fullscreen = l.window_mode == WindowMode::Fullscreen
+            || (l.window_mode == WindowMode::App && l.fullscreen == FullscreenMode::Auto);
+        // The person's own profile, where an installed web app lives: only
+        // what opens the app. A user agent or window size would change the
+        // person's whole browser when it is not running yet.
+        if let ProfileMode::UserProfile(dir) = l.profile {
+            let mut a = vec![format!("--profile-directory={dir}")];
+            match l.installed_app_id {
+                Some(app) => a.push(format!("--app-id={app}")),
+                None => a.push(format!("--app={}", l.url)),
+            }
+            if fullscreen {
+                a.push("--start-fullscreen".into());
+            }
+            return a;
+        }
         let mut a = Vec::new();
         match (l.window_mode, l.installed_app_id) {
             (WindowMode::Kiosk, _) => a.push("--kiosk".into()),
@@ -96,14 +115,14 @@ impl BrowserBackend for Chromium {
         if l.window_mode == WindowMode::Kiosk {
             a.push(l.url.to_string());
         }
-        a.push(format!("--user-data-dir={}", self.profile_dir(l).display()));
+        if let Some(dir) = self.profile_dir(l) {
+            a.push(format!("--user-data-dir={}", dir.display()));
+        }
         a.push("--no-first-run".into());
         a.push("--no-default-browser-check".into());
         a.push(format!("--window-size={},{}", l.screen.0, l.screen.1));
         a.push("--window-position=0,0".into());
         // Feature C, Auto: browsers start fullscreen themselves.
-        let fullscreen = l.window_mode == WindowMode::Fullscreen
-            || (l.window_mode == WindowMode::App && l.fullscreen == FullscreenMode::Auto);
         if fullscreen {
             a.push("--start-fullscreen".into());
         }
@@ -125,7 +144,11 @@ impl BrowserBackend for Firefox {
     }
 
     fn args(&self, l: &WebLaunch<'_>) -> Vec<String> {
-        let mut a = vec!["-profile".to_string(), self.profile_dir(l).display().to_string()];
+        let mut a = Vec::new();
+        if let Some(dir) = self.profile_dir(l) {
+            a.push("-profile".to_string());
+            a.push(dir.display().to_string());
+        }
         if l.window_mode == WindowMode::Kiosk
             || l.window_mode == WindowMode::Fullscreen
             || l.fullscreen == FullscreenMode::Auto
@@ -202,5 +225,28 @@ mod tests {
         let ff = backend(BrowserKind::Firefox).args(&l);
         assert_eq!(ff[0], "-profile");
         assert!(ff.contains(&"--kiosk".to_string()));
+    }
+
+    /// An installed web app runs in the person's own profile, where it is
+    /// installed: no Tenfoot profile folder, nothing that changes the whole
+    /// browser (user agent, window size).
+    #[test]
+    fn an_installed_web_app_opens_in_the_users_own_profile() {
+        let root = Path::new("P");
+        let ua = UserAgent::Television;
+        let profile = ProfileMode::UserProfile("Profile 1".into());
+        let mut l = launch(&ua, &profile, root);
+        l.window_mode = WindowMode::App;
+        l.url = "";
+        l.installed_app_id = Some("abcdefghijklmnopabcdefghijklmnop");
+        let chrome = Chromium(BrowserKind::Chrome);
+        let args = chrome.args(&l);
+        assert_eq!(
+            args,
+            ["--profile-directory=Profile 1", "--app-id=abcdefghijklmnopabcdefghijklmnop", "--start-fullscreen"]
+        );
+        assert_eq!(chrome.profile_dir(&l), None, "no folder of Tenfoot's");
+        l.fullscreen = FullscreenMode::Off;
+        assert!(!chrome.args(&l).contains(&"--start-fullscreen".to_string()));
     }
 }

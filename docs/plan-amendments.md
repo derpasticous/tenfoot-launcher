@@ -845,6 +845,11 @@ banner's layout (`launcher/slint/ui/screens/lavender/screen.slint`, `Banner`), s
 `LavenderState.playing-shown` is true; nothing sets it until this feature is built, and its screenshot
 uses demo data only. Builds on spike 0.12 and section 5 ("Now playing") above.
 
+*Basic now playing built 9 December 2026* (`docs/STATUS.md`): title, artist, art and
+play/pause/previous/next on the Living Room and One row homes and Lavender's banner, off by default
+("Show what's playing"). Still open from this entry: the progress line (Windows' timeline is not read
+yet) and the Guide's Spotify row.
+
 ## Linux: gaps found after the December work (8 December 2026)
 
 Features built since the Linux notes above were written that each need a Linux answer. Not built now

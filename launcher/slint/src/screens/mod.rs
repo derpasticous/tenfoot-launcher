@@ -16,6 +16,7 @@ pub mod living_room;
 pub mod lock;
 pub mod menu_shell;
 pub mod network;
+pub mod now_playing;
 pub mod one_row;
 #[cfg(feature = "shell-packs")]
 pub mod pack;
@@ -47,13 +48,13 @@ pub struct ScreenDef {
 }
 
 pub const REGISTRY: &[ScreenDef] = &[
-    ScreenDef { id: "living-room", home: true, views: &[""], make: living_room::make },
+    ScreenDef { id: "living-room", home: true, views: HOME_WITH_CARD, make: living_room::make },
     ScreenDef { id: "big-clear", home: true, views: &[""], make: big_clear::make },
     ScreenDef { id: "reactor", home: true, views: &[""], make: menu_shell::reactor },
     ScreenDef { id: "meadow", home: true, views: &[""], make: menu_shell::meadow },
     ScreenDef { id: "marquee", home: true, views: &[""], make: menu_shell::marquee },
-    ScreenDef { id: "lavender", home: true, views: &[""], make: lavender::make },
-    ScreenDef { id: "one-row", home: true, views: &[""], make: one_row::make },
+    ScreenDef { id: "lavender", home: true, views: HOME_WITH_CARD, make: lavender::make },
+    ScreenDef { id: "one-row", home: true, views: HOME_WITH_CARD, make: one_row::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },
@@ -67,6 +68,10 @@ pub const REGISTRY: &[ScreenDef] = &[
     #[cfg(feature = "shell-packs")]
     ScreenDef { id: "pack", home: true, views: &[], make: pack::make },
 ];
+
+/// The views of a home screen with the now-playing card: the start, then the
+/// card with sample data (offline only; `now_playing::VIEWS`).
+const HOME_WITH_CARD: &[&str] = &["", now_playing::VIEWS[0], now_playing::VIEWS[1]];
 
 /// What `Screen::text` receives for Backspace in a text field.
 pub const BACKSPACE: &str = "\u{8}";
@@ -117,6 +122,10 @@ pub struct Shared {
     pub voice_search: std::cell::RefCell<Option<String>>,
     /// The updater: the daemon's last `updateStatus` (`None` before the first).
     pub update: Option<launcher_core::protocol::UpdateStatus>,
+    /// config.json's `showNowPlaying` (the daemon's `uiSettings`).
+    pub show_now_playing: bool,
+    /// The daemon's last `nowPlaying` (`None`: nothing plays).
+    pub now_playing: Option<launcher_core::protocol::NowPlaying>,
 }
 
 /// The code in offline mode (`--sample`, tests, screenshots), as the React

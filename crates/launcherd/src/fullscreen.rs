@@ -28,7 +28,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use launcher_core::apps::{FullscreenMode, Launch};
+use launcher_core::apps::{FullscreenMode, Launch, ProfileMode};
 
 use crate::platform::{FullscreenControl, Rect, WindowSystem};
 use crate::state::{Millis, State};
@@ -67,6 +67,9 @@ pub enum AppKind {
 impl AppKind {
     pub fn of(launch: &Launch) -> AppKind {
         match launch {
+            // An installed web app in the person's own profile: their browser
+            // may already run and take it over (a window outside the tree).
+            Launch::Website { profile: ProfileMode::UserProfile(_), .. } => AppKind::OutsideTree,
             Launch::Website { .. } => AppKind::Browser,
             Launch::Program { .. } => AppKind::Program,
             Launch::Shortcut { .. } | Launch::StoreApp { .. } => AppKind::OutsideTree,
@@ -495,6 +498,24 @@ mod tests {
 
     const UI_PID: u32 = 10;
     const UI_WIN: WindowId = 1;
+
+    /// An installed web app in the person's own browser profile hands over to
+    /// a browser that may already run: its window is matched by being new, and
+    /// Home closes only that window, never the person's browser.
+    #[test]
+    fn a_web_app_in_the_users_own_profile_is_matched_like_a_shortcut() {
+        use launcher_core::apps::{BrowserChoice, UserAgent, WindowMode};
+        let web = |profile| Launch::Website {
+            url: String::new(),
+            browser: BrowserChoice::Chrome,
+            window_mode: WindowMode::App,
+            user_agent: UserAgent::Default,
+            profile,
+            installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+        };
+        assert_eq!(AppKind::of(&web(ProfileMode::UserProfile("Default".into()))), AppKind::OutsideTree);
+        assert_eq!(AppKind::of(&web(ProfileMode::Separate)), AppKind::Browser);
+    }
 
     struct World {
         desk: FakeDesktop,
