@@ -34,7 +34,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use launcher_core::apps::{AppEntry, BrowserChoice, Launch, RowsFile};
+use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend};
 use launcher_core::config::{Config, ConfigPaths, write_json};
 use launcher_core::protocol::{
@@ -585,7 +585,16 @@ impl<D: Desktop> Daemon<D> {
     fn command_for(&mut self, app: &AppEntry) -> Result<(PathBuf, Vec<String>, Option<PathBuf>), String> {
         match &app.launch {
             Launch::Website { url, browser, window_mode, user_agent, profile, installed_app_id } => {
-                let (kind, exe) = self.pick_browser(*browser)?;
+                let (kind, exe) = match (profile, installed_browser(*browser)) {
+                    // An installed web app lives in one browser: no other stands in.
+                    (ProfileMode::UserProfile(_), Some(kind)) => match self.opts.browsers.get(&kind) {
+                        Some(path) => (kind, path.clone()),
+                        None => {
+                            return Err(format!("This web app needs {}, which is not installed.", browser_name(kind)));
+                        }
+                    },
+                    _ => self.pick_browser(*browser)?,
+                };
                 let monitor = self.desk.tv_monitor();
                 let screen = (monitor.width.max(640) as u32, monitor.height.max(480) as u32);
                 let launch = WebLaunch {
@@ -1425,6 +1434,27 @@ fn describe_network(status: &launcher_core::protocol::NetworkStatus) -> String {
     let internet = if status.internet { "internet" } else { "no internet" };
     let adapter = if status.wifi_adapter { "" } else { ", no Wi-Fi adapter" };
     format!("{kind}, {internet}{adapter}")
+}
+
+/// The browser a tile names (`None` for `auto`).
+fn installed_browser(choice: BrowserChoice) -> Option<BrowserKind> {
+    match choice {
+        BrowserChoice::Auto => None,
+        BrowserChoice::Edge => Some(BrowserKind::Edge),
+        BrowserChoice::Chrome => Some(BrowserKind::Chrome),
+        BrowserChoice::Brave => Some(BrowserKind::Brave),
+        BrowserChoice::Firefox => Some(BrowserKind::Firefox),
+    }
+}
+
+/// A browser's name as people know it.
+fn browser_name(kind: BrowserKind) -> &'static str {
+    match kind {
+        BrowserKind::Edge => "Microsoft Edge",
+        BrowserKind::Chrome => "Google Chrome",
+        BrowserKind::Brave => "Brave",
+        BrowserKind::Firefox => "Firefox",
+    }
 }
 
 /// `MISSING: <what>  How to fix: <how>` (CLAUDE.md).

@@ -906,3 +906,65 @@ fn input_admin_menu_close_app_and_the_wave_2b_stubs() {
     let status = r.ctl(CtlRequest::Status).status.unwrap();
     assert!(status.background.is_empty());
 }
+
+fn installed_pwa(id: &str) -> AppEntry {
+    AppEntry {
+        launch: Launch::Website {
+            url: String::new(),
+            browser: BrowserChoice::Chrome,
+            window_mode: WindowMode::App,
+            user_agent: UserAgent::Default,
+            profile: ProfileMode::UserProfile("Default".into()),
+            installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+        },
+        ..program(id, FullscreenMode::Auto)
+    }
+}
+
+/// An installed web app (PWA) opens in the person's own browser profile. When
+/// that browser already runs, the started process hands over and ends; the
+/// app's window comes from the running browser, outside the tree. Home closes
+/// that window only: the person's browser is not ended.
+#[test]
+fn an_installed_web_app_hands_over_to_a_running_browser_and_home_closes_only_its_window() {
+    let mut r = Rig::new(
+        "pwa",
+        &[installed_pwa("music")],
+        &[(BrowserKind::Chrome, r"C:\Chrome\chrome.exe"), (BrowserKind::Edge, r"C:\Edge\msedge.exe")],
+    );
+    // The person's own browser, open before the launch.
+    r.d.desktop_mut().open_sized(80, 8_000, "chrome.exe", 1000, 700);
+    r.wait(500);
+    r.ctl(CtlRequest::Launch { app_id: "music".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Chrome\chrome.exe"));
+    assert!(s.args.iter().any(|a| a == "--profile-directory=Default"), "{:?}", s.args);
+    assert!(s.args.iter().any(|a| a == "--app-id=abcdefghijklmnopabcdefghijklmnop"));
+    assert!(!s.args.iter().any(|a| a.starts_with("--user-data-dir=")), "never a Tenfoot profile: {:?}", s.args);
+    r.d.desktop_mut().end_tree("music", 0);
+    r.wait(1_000);
+    assert!(matches!(r.d.state(), State::Launching { .. }), "a hand-over is not an exit: {:?}", r.d.state());
+    r.d.desktop_mut().open_sized(81, 8_000, "chrome.exe", 1200, 800);
+    r.wait(500);
+    assert_eq!(*r.d.state(), State::App { apps: vec!["music".into()] });
+    assert_eq!(r.d.takeover().target(), Some(("music", 81)));
+    r.ctl(CtlRequest::Inject { action: Action::Home });
+    assert!(r.calls().contains(&Call::Close(81)));
+    assert!(!r.calls().contains(&Call::Close(80)), "the person's own browser window stays");
+    r.wait(1_000);
+    assert_eq!(*r.d.state(), State::Home);
+}
+
+/// The web app is installed in one browser only: another browser never stands in.
+#[test]
+fn an_installed_web_app_whose_browser_is_missing_fails_plainly() {
+    let mut r = Rig::new("pwa-missing", &[installed_pwa("music")], &[(BrowserKind::Edge, r"C:\Edge\msedge.exe")]);
+    r.ui(UiMessage::Launch { app_id: "music".into() });
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.d.desktop().spawned.iter().all(|s| s.app != "music"), "Edge did not stand in");
+    let m = r.drain();
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::LaunchFailed { message, .. } if message.contains("Chrome"))),
+        "{m:?}"
+    );
+}

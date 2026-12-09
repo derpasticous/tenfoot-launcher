@@ -11,7 +11,7 @@ Each section names the code that is the source of truth; the tests named there p
 - One JSON file per tile, `apps/<id>.json` in the config folder; camelCase keys; unknown keys ignored;
   `schema: 1`. IDs: `a-z`, `0-9`, `-`, 1–40 characters (also the profile folder name).
 - `launch.kind`: `website` (url, browser `auto|edge|chrome|brave|firefox`, windowMode `app|fullscreen|kiosk`,
-  userAgent `default|television|{custom}`, profile `separate|{shared}`, optional `installedAppId`),
+  userAgent `default|television|{custom}`, profile `separate|{shared}|{userProfile}`, optional `installedAppId`),
   `program` (command, args, workingDir), `shortcut` (`.lnk`/`.url` path), `storeApp` (appUserModelId).
 - **Icons (feature A):** `icon.custom` is the owner's choice (`{from: bundled, name}` or
   `{from: cached, file}`) and always wins. `icon.resolved` is the automatic result
@@ -21,6 +21,14 @@ Each section names the code that is the source of truth; the tests named there p
   *Decision:* a theme pack's icon pack replaces automatic icons, never the owner's own choice.
 - `tile.background`: `{mode: auto}` (icon's dominant colour, contrast-adjusted) or `{mode: color, color}`.
   `tile.size`: `normal|large`.
+- *Added 9 December 2026 (installed PWAs, lead-approved):* profile `{userProfile: "<folder>"}` is the
+  person's own browser profile by its folder name (`Default`, `Profile 1`; no path), where an installed web
+  app lives. "Add an app" sets it, with `installedAppId` and `windowMode: app`, from a `.lnk` whose target
+  is `chrome_proxy.exe`/`msedge_proxy.exe`/`brave_proxy.exe` (or the browser) with `--app-id=<id>`
+  (`launcher_core::shortcut`). `url` may then be empty. It starts the tile's browser (never another one)
+  with `--profile-directory=<folder> --app-id=<id>` and no `--user-data-dir`, user agent or window size; its
+  window is matched like a shortcut's (new since the launch), and Home closes that window, never the
+  person's running browser. Website tiles keep their separate profiles (rule 2).
 - **Fullscreen (feature C):** `fullscreen`: `auto` (default) | `sendF11` | `maximiseOnly` | `off`.
 - `rows.json`: `{schema, rows: [{id, title, apps: [appId…]}]}`; missing file = one row "Watch" with every app.
 - **Lifecycle (Wave 2b):** `keepOpen` (bool, default false: Home hides the app instead of closing it) and
@@ -181,7 +189,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `setupReply {id, ok, result?, message?}`, `setupEvent {event}` | `result` is present (maybe `null`) when `ok`; `message` otherwise |
 | *Wave 2b:* `nowPlaying {session: {app?, title?, artist?, playing, canSeek, positionMs?, durationMs?} or null}`, `volume {level 0–100, muted}`, `audioLevels {bands: 16 × 0–255}` (≤ 30/s, only while asked) | |
 | *Wave 2b:* `radio {reply: results{stations} / state{station, playing} / failed{message}}`, `catalog {reply: categories / results{entries} / progress{entryId, stage, message} / done{entryId, appId?} / failed}`, `helpSent {url}`, `helpFailed {message}` | *Added on slint-rebuild:* `results` also carries `installed` (the Windows-app entries found on this PC; absent = none). `CatalogEntry` gained optional `paths` (usual install paths with `%VARIABLES%`, first existing one used), `args`, `storeApp` (an application user model ID), `fullscreen` and `keywords` |
-| `installedApps {apps: [{name, kind: shortcut / storeApp, target}], message?}` | *added on slint-rebuild.* Sorted by name, one per name, uninstallers and help links left out; `target` is the `.lnk`/`.url` path or the AUMID; `message` when part of the list could not be read |
+| `installedApps {apps: [{name, kind: shortcut / storeApp, target}], message?}` | *added on slint-rebuild.* Sorted by name, one per name, uninstallers and help links left out (shortcuts only, by name: `catalog::is_helper_shortcut`; Store apps are never left out, 9 December 2026); `target` is the `.lnk`/`.url` path or the AUMID; `message` when part of the list could not be read |
 | `appAdded {ok, appId?, message}` | *added on slint-rebuild.* The answer to `addApp`; `message` is a plain sentence ("News is on the home screen now.") |
 | `network {status: {kind: wired / wifi / none, internet, ssid?, signal? 0–100, wifiAdapter}}` | *added on slint-rebuild, owner's request.* After `ready` (once the daemon has looked) and whenever it changes; the watcher reads it every 5 s, so at most one change in 5 s. `signal_bars()` turns the signal into 0–4 bars |
 | `wifiNetworks {networks: [{ssid, signal, secure, known, connected}]}`, `wifiResult {ok, message}` | *added on slint-rebuild, owner's request.* One entry per name, strongest first; `message` is a plain sentence ("Connected to Home-5G.", "The password is not right. Try again.") |

@@ -249,23 +249,46 @@ fn capitalise(word: &str) -> String {
 }
 
 /// Start-menu shortcuts that are not apps (uninstallers, help pages ...).
+///
+/// Words that only ever name a helper hide a shortcut wherever they are
+/// ("Uninstall Example", "Example Manual"). Words real apps also use
+/// ("Website Builder", "SupportAssist") hide it only as its last word
+/// ("Example Help", "Help and Support", "Visit the Example website"); a
+/// bracketed note at the end ("(English)") is skipped.
 pub fn is_helper_shortcut(name: &str) -> bool {
-    const HELPERS: [&str; 12] = [
-        "uninstall",
+    /// Anywhere, as whole words (or the start of "uninstall...").
+    const ALWAYS: [&str; 11] = [
         "readme",
         "read me",
-        "help",
         "manual",
+        "user guide",
         "documentation",
         "license",
         "licence",
         "release notes",
         "changelog",
-        "website",
-        "support",
+        "faq",
+        "online help",
     ];
+    /// Only as the last word.
+    const LAST: [&str; 6] = ["help", "website", "web site", "support", "home page", "homepage"];
     let lower = name.to_lowercase();
-    HELPERS.iter().any(|h| lower.contains(h))
+    if lower.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with("uninstall")) {
+        return true;
+    }
+    let mut words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let spaced = format!(" {} ", words.join(" "));
+    if ALWAYS.iter().any(|h| spaced.contains(&format!(" {h} "))) {
+        return true;
+    }
+    // "Example Help (English)": leave the bracketed note out.
+    if let Some(open) = lower.rfind('(')
+        && lower.trim_end().ends_with(')')
+    {
+        words = lower[..open].split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    }
+    let tail = format!(" {}", words.join(" "));
+    LAST.iter().any(|h| tail.ends_with(&format!(" {h}")))
 }
 
 // ----- %VARIABLES% and program options ------------------------------------------------
@@ -410,6 +433,19 @@ pub fn website_app(name: &str, url: &str, window_mode: WindowMode) -> AppEntry {
         user_agent: UserAgent::Default,
         profile: ProfileMode::Separate,
         installed_app_id: None,
+    };
+    tile(name, name, launch, FullscreenMode::Auto)
+}
+
+/// An installed web app (PWA) in the person's own browser profile.
+pub fn installed_web_app_tile(name: &str, found: &crate::shortcut::InstalledWebApp) -> AppEntry {
+    let launch = Launch::Website {
+        url: String::new(),
+        browser: found.browser,
+        window_mode: WindowMode::App,
+        user_agent: UserAgent::Default,
+        profile: ProfileMode::UserProfile(found.profile_directory.clone()),
+        installed_app_id: Some(found.app_id.clone()),
     };
     tile(name, name, launch, FullscreenMode::Auto)
 }
@@ -607,6 +643,70 @@ mod tests {
         assert_eq!(name_from_path(r#""C:\Games\My Game.exe""#), "My Game");
         assert!(is_helper_shortcut("Uninstall Example"));
         assert!(!is_helper_shortcut("Example Player"));
+    }
+
+    #[test]
+    fn helper_links_are_hidden_but_apps_with_those_words_are_not() {
+        for helper in [
+            "Uninstall Example",
+            "Example Uninstaller",
+            "Example Help",
+            "Example Website",
+            "Example Web Site",
+            "Example Support",
+            "Help and Support",
+            "Example Online Help",
+            "Visit the Example website",
+            "Example Help (English)",
+            "Example Home Page",
+            "Read Me",
+            "README",
+            "Example Manual",
+            "Example User Guide",
+            "Example Documentation",
+            "License",
+            "Release Notes",
+            "Changelog",
+            "Example FAQ",
+        ] {
+            assert!(is_helper_shortcut(helper), "{helper} is a helper");
+        }
+        for app in [
+            "Website Builder",
+            "SupportAssist",
+            "Support Assistant",
+            "Helpdesk Remote",
+            "Help Viewer Pro",
+            "Example Player",
+            "Supportive Games",
+            "Websites Offline",
+            "Mahjong Helper",
+        ] {
+            assert!(!is_helper_shortcut(app), "{app} is an app");
+        }
+    }
+
+    #[test]
+    fn an_installed_web_app_becomes_a_tile_in_the_users_profile() {
+        let found = crate::shortcut::InstalledWebApp {
+            browser: BrowserChoice::Edge,
+            profile_directory: "Profile 1".into(),
+            app_id: "abcdefghijklmnopabcdefghijklmnop".into(),
+        };
+        let app = installed_web_app_tile("Music", &found);
+        assert_eq!(app.id, "music");
+        assert_eq!(
+            app.launch,
+            Launch::Website {
+                url: String::new(),
+                browser: BrowserChoice::Edge,
+                window_mode: WindowMode::App,
+                user_agent: UserAgent::Default,
+                profile: ProfileMode::UserProfile("Profile 1".into()),
+                installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+            }
+        );
+        assert_eq!(app.validate(), Ok(()));
     }
 
     #[test]

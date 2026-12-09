@@ -122,6 +122,11 @@ pub enum ProfileMode {
     Separate,
     /// Shares the named profile folder with other apps (one browser instance).
     Shared(String),
+    /// The person's own browser profile, by its folder name in the browser's
+    /// data folder (`Default`, `Profile 1`): where an installed web app (PWA)
+    /// lives. Only "Add an app" sets it, from the web app's own shortcut; the
+    /// person chose that browser and profile when they installed the app.
+    UserProfile(String),
 }
 
 /// Feature C, per app.
@@ -275,14 +280,25 @@ impl AppEntry {
             problems.push(format!("the name must have 1 to {MAX_NAME_CHARS} characters"));
         }
         match &self.launch {
-            Launch::Website { url, profile, .. } => {
-                if !(url.starts_with("https://") || url.starts_with("http://")) {
+            Launch::Website { url, profile, installed_app_id, .. } => {
+                // An installed web app starts from its ID; it needs no address.
+                let address_needed = !(url.is_empty() && installed_app_id.is_some());
+                if address_needed && !(url.starts_with("https://") || url.starts_with("http://")) {
                     problems.push("a website address must start with https:// or http://".into());
                 }
-                if let ProfileMode::Shared(name) = profile
-                    && !is_valid_id(name)
+                match profile {
+                    ProfileMode::Shared(name) if !is_valid_id(name) => {
+                        problems.push(format!("shared profile name \"{name}\" is not valid"));
+                    }
+                    ProfileMode::UserProfile(name) if !crate::shortcut::is_profile_directory(name) => {
+                        problems.push(format!("browser profile name \"{name}\" is not valid"));
+                    }
+                    _ => {}
+                }
+                if let Some(id) = installed_app_id
+                    && !crate::shortcut::is_app_id(id)
                 {
-                    problems.push(format!("shared profile name \"{name}\" is not valid"));
+                    problems.push(format!("installed web app ID \"{id}\" is not valid"));
                 }
             }
             Launch::Program { command, .. } => {
@@ -420,6 +436,41 @@ mod tests {
         };
         let problems = app.validate().unwrap_err();
         assert_eq!(problems.len(), 4, "{problems:?}");
+    }
+
+    fn installed_pwa(profile: &str, app_id: Option<&str>, url: &str) -> AppEntry {
+        AppEntry {
+            launch: Launch::Website {
+                url: url.into(),
+                browser: BrowserChoice::Chrome,
+                window_mode: WindowMode::App,
+                user_agent: UserAgent::Default,
+                profile: ProfileMode::UserProfile(profile.into()),
+                installed_app_id: app_id.map(str::to_string),
+            },
+            ..website()
+        }
+    }
+
+    #[test]
+    fn an_installed_web_app_in_the_users_profile_round_trips_and_needs_no_address() {
+        let app = installed_pwa("Profile 1", Some("abcdefghijklmnopabcdefghijklmnop"), "");
+        let text = serde_json::to_string(&app).unwrap();
+        assert!(text.contains(r#""profile":{"userProfile":"Profile 1"}"#), "{text}");
+        assert!(text.contains(r#""installedAppId":"abcdefghijklmnopabcdefghijklmnop""#), "{text}");
+        assert_eq!(serde_json::from_str::<AppEntry>(&text).unwrap(), app);
+        app_is_valid(&app);
+    }
+
+    #[test]
+    fn an_installed_web_app_is_checked() {
+        let id = "abcdefghijklmnopabcdefghijklmnop";
+        assert_eq!(installed_pwa("Default", None, "").validate().unwrap_err().len(), 1, "no address and no app ID");
+        assert_eq!(installed_pwa("..", Some(id), "").validate().unwrap_err().len(), 1, "a profile name that is a path");
+        assert_eq!(installed_pwa(r"a\b", Some(id), "").validate().unwrap_err().len(), 1);
+        assert_eq!(installed_pwa("", Some(id), "").validate().unwrap_err().len(), 1);
+        assert_eq!(installed_pwa("Default", Some("../x"), "").validate().unwrap_err().len(), 1, "not an app ID");
+        app_is_valid(&installed_pwa("Default", None, "https://music.example/"));
     }
 
     #[test]

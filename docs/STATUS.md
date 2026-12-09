@@ -652,6 +652,25 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
     autolaunch task (job objects), rollback after a deliberately broken UI, SmartScreen on an unsigned
     installer, the update's restart from the remote's point of view (how long the screen is gone).
 
+### Installed PWAs in "Add an app" (9 December 2026)
+
+- **Done:** "Add an app" recognises an installed web app's Start-menu shortcut (target
+  `chrome_proxy.exe`, `msedge_proxy.exe`, `brave_proxy.exe` or the browser, with `--app-id=<id>` and
+  optionally `--profile-directory=<p>`) and saves it as a web-app tile in the person's own browser profile
+  (`profile: {userProfile}`, `installedAppId`; the real-app test's finding that `--app-id` was never set and
+  always ran in Tenfoot's empty profile). The `.lnk` is read in pure Rust (`launcher_core::shortcut`, no
+  COM); fixtures made by Windows' own shortcut writer, with the machine's data stripped, are in
+  `crates/core/tests/data/shortcuts/`. The launch hands over to a running browser like a shortcut, Home
+  closes only the app's window, and another browser never stands in. "Add an app" no longer hides apps whose
+  names merely contain "website", "support" or "help" (Website Builder, SupportAssist): those words hide a
+  shortcut only as its last word ("Example Help", "Help and Support"), and Store apps are never hidden.
+- **Tested:** unit and property tests on the parser (fixtures, any bytes, damaged files), the tile, the
+  arguments, the run loop with a running browser (hand-over, Home closes window 81 only, not the browser's
+  own window) and with the browser missing.
+- **Needs device test:** a real installed PWA (Chrome and Edge) launched from its tile, with the browser
+  already open and closed: in front, full screen, Home closes only the app window. Not run live here: the
+  owner forbids opening signed-in or work apps, and installing a test PWA needs clicks.
+
 ### Testing additions (8 December 2026; plan-amendments "Testing additions")
 
 Each one writes its results to a file, so the same scripts run on the Wyse. Details in
