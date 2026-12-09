@@ -2,7 +2,7 @@
 
 # Tenfoot
 
-**A TV home screen for any Windows PC, even a small, old one.**
+**A TV home screen for any PC, from a small old one to a gaming desktop. Windows now, Linux next.**
 
 Big tiles, the time and the weather, your streaming sites and programs, and a Home button that always
 brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open source, for anyone.
@@ -22,9 +22,10 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 
 </div>
 
-> **Early days.** Tenfoot 0.1.1 is the first public release. It is built for a low-power thin client,
-> the Dell Wyse 5020, and nothing is called working until it has run there with a real remote and
-> controller. That test is still to come: everything below has been run on development PCs only.
+> **Early days.** Tenfoot is in its first public releases. It is made for any PC under a TV, from an old
+> e-waste machine to a gaming desktop. A low-power thin client (a Dell Wyse 5020) is the test machine:
+> if Tenfoot runs well on something that small, it runs well on almost anything. Nothing is called working until it has run there with a real
+> remote and controller. That test is still to come: everything below has been run on development PCs only.
 > See [known limits](#known-limits) and the [roadmap](ROADMAP.md).
 
 ## Why Tenfoot
@@ -94,7 +95,7 @@ Accessibility is a rule here, not a setting. A screen does not ship until it pas
 | **Lite mode** | Keeps only simple movement and fades and drops the shadow pictures. Movement can also be switched off. |
 | **Screen readers** | The focused item is passed to Windows' accessibility tree. Narrator and NVDA still need a real test. |
 
-### Built for low-power PCs
+### Light enough for low-power PCs
 
 | | |
 |---|---|
@@ -145,9 +146,11 @@ release signature.
 - Store apps such as Calculator, web `.url` shortcuts and keeping an app in front need testing on a real
   screen ([test results](docs/testing/app-launch-results-2026-12-08.md)).
 - A second launch while an app is open is refused rather than switching to it.
-- Web apps installed in a browser (installed PWAs) don't open correctly yet; add the site as a website
-  tile instead.
-- Windows only for now. Linux is [planned](ROADMAP.md#later).
+- Web apps installed in a browser (installed PWAs) now open in that browser's own profile, but haven't
+  been tried on a real screen yet. If one misbehaves, add the site as a website tile instead.
+- Windows only for now. Linux is [planned](ROADMAP.md#later): you'll be able to install Tenfoot on the Linux
+  you already have, or use the Tenfoot OS, a ready-made system for a dedicated TV box. Both will run on PCs
+  and on the Raspberry Pi.
 - Screen readers (Narrator, NVDA) are wired up but not yet tried.
 
 ## If something goes wrong

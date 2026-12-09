@@ -1003,3 +1003,28 @@ Full report, package sizes and untested config sketches: `docs/research/linux-20
 Not in v0.1.2. Planned for the Saturday 12 December build: a "Rename" choice on a tile and a row,
 typed with Tenfoot's own on-screen keyboard, as the first piece of the Projectivy-style row and app
 management (move, rename, hide, remove). Custom icons already exist (Icons screen).
+
+## Who Tenfoot is for, and games (owner, 9 December 2026)
+
+- **Any machine, low or high powered.** Tenfoot is not built for the Wyse. The Wyse 5020 is the low-end
+  test machine: if it runs well there, it runs well almost anywhere. The same Tenfoot is meant for old
+  e-waste PCs and thin clients, and for gaming desktops under a TV. Public text says "the low-power test
+  machine", never "built for the Wyse". No Wyse-only paths, sizes or names in the product.
+- **Later: better game integration.** Ideas to weigh, not yet planned:
+  - RetroArch (cores and playlists as tiles);
+  - native PC games: Steam, GOG, Epic and others found and shown as tiles;
+  - working with a game launcher such as Playnite (Windows) or Heroic (Linux, and Windows), or Tenfoot
+    becoming its own game library.
+
+  The choice between using an existing launcher and building our own is open. It needs research first:
+  each launcher's library format and API, how it launches games, and licences.
+- **Two ways to get Tenfoot on Linux.** (1) Install the Tenfoot app on any existing Linux
+  (Debian, Ubuntu, Fedora, Arch, Raspberry Pi OS and others): AppImage and `.deb` first, then Flathub,
+  as the research decided. (2) The Tenfoot OS image, a ready-made Debian system for a machine used only as
+  a TV box. The app is the same in both; the OS is one way in, not the only one. So the app must not
+  depend on anything only the Tenfoot OS provides (labwc, its config, its services). When those are
+  missing, it works within the person's own desktop, as it does on Windows.
+- **Linux runs on a Raspberry Pi too.** The Linux version (the app and the Debian-based Tenfoot OS) is
+  meant for low-power PCs, gaming desktops **and the Raspberry Pi (ARM64)**. So Linux code must not assume
+  x86-64: build and test for ARM64 as well (no x86-only dependencies, AVX or similar), and the image
+  builder needs a Pi image alongside the PC one.
