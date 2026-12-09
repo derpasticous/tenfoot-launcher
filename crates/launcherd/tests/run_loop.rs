@@ -19,7 +19,7 @@ use launcherd::platform::{AppProcesses, FullscreenControl, WindowSystem};
 use launcherd::setup::FakeScripts;
 use launcherd::state::{CLOSE_GRACE, Millis, State};
 use launcherd::supervisor::{
-    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, Services, UI_KEY, UiCommand, run_loop,
+    Clock, Daemon, FORCE_HOME_AFTER, NoSession, Options, SAFE_THEME_FLAG, SETUP_FLAG, Services, UI_KEY, UiCommand, run_loop,
 };
 use launcherd::watchdog::WindowId;
 
@@ -68,6 +68,10 @@ fn website(id: &str, browser: BrowserChoice) -> AppEntry {
 
 impl Rig {
     fn new(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)]) -> Rig {
+        Rig::with_ui_args(name, apps, browsers, vec![])
+    }
+
+    fn with_ui_args(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)], ui_args: Vec<String>) -> Rig {
         let root = std::env::temp_dir().join(format!("tvl-runloop-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let paths = ConfigPaths::new(&root);
@@ -77,7 +81,7 @@ impl Rig {
         let opts = Options {
             paths,
             profiles_root: root.join("profiles"),
-            ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
+            ui: UiCommand { program: "tenfoot.exe".into(), args: ui_args },
             browsers: browsers.iter().map(|(k, p)| (*k, PathBuf::from(p))).collect::<HashMap<_, _>>(),
             echo_log: false,
         };
@@ -368,6 +372,24 @@ fn a_store_app_that_hands_over_and_never_shows_a_window_times_out() {
         m.iter().any(|x| matches!(x, DaemonMessage::LaunchFailed { message, .. } if message.contains("did not open"))),
         "{m:?}"
     );
+}
+
+/// `launcherd --setup` (the installer's last page) opens the wizard once. A restarted window
+/// (closed by hand, or crashed) must open home, not the wizard again.
+#[test]
+fn setup_flag_reaches_only_the_first_ui_start() {
+    let mut r = Rig::with_ui_args("setuponce", &[], &[], vec![SETUP_FLAG.into()]);
+    let first = r.d.desktop().spawned.first().unwrap();
+    assert_eq!(first.app, UI_KEY);
+    assert!(first.args.iter().any(|a| a == SETUP_FLAG), "first start opens setup");
+
+    r.d.desktop_mut().end_tree(UI_KEY, 1);
+    r.wait(500);
+    r.wait(1_000);
+    let last = r.d.desktop().spawned.last().unwrap();
+    assert_eq!(last.app, UI_KEY);
+    assert_eq!(r.d.desktop().spawned.iter().filter(|s| s.app == UI_KEY).count(), 2, "restarted once");
+    assert!(!last.args.iter().any(|a| a == SETUP_FLAG), "a restart opens home: {:?}", last.args);
 }
 
 #[test]

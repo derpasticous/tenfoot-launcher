@@ -1028,3 +1028,115 @@ management (move, rename, hide, remove). Custom icons already exist (Icons scree
   meant for low-power PCs, gaming desktops **and the Raspberry Pi (ARM64)**. So Linux code must not assume
   x86-64: build and test for ARM64 as well (no x86-only dependencies, AVX or similar), and the image
   builder needs a Pi image alongside the PC one.
+- **A reference for games: Sofa** (github.com/AGregDev/sofa, MIT, Rust, Windows and Linux; seen
+  9 December 2026, about two weeks old). It is a controller-first console home for gaming PCs. MIT is
+  compatible with our MIT/Apache-2.0, so code may be reused if its copyright and licence notice are
+  kept. Worth reading when the games work starts:
+  - `crates/vdf`: a small parser for Valve's `.vdf`/`.acf` files (Steam's library folders and app
+    manifests), tested on 172 recorded cases;
+  - `crates/steam`: turning off Steam's "Guide button focuses Steam" in each account's `localconfig.vdf`.
+    For us this would be opt-in and done by the daemon only, after asking;
+  - ideas: Steam art and play time on tiles, switching to a game that is already running, a quick menu
+    (sound output, volume, sleep timer), the Linux AppImage that installs per user.
+  Take the parts and ideas, not its look.
+- **Another reference: MPC-HC TV** (github.com/fshometheater/mpc-hc-tv, GPL-3.0, C++; seen 9 December
+  2026). A media player with a remote-friendly overlay, not a launcher: something Tenfoot could offer as
+  a tile for local video files. GPL, so ideas only, no code in the app (the GPLv3 OS image may ship it
+  as its own program). Ideas: a control bar driven by arrows, OK and Back; subtitle and audio track
+  lists with language and flags; "Ends at" time; smooth seeking.
+- **Another reference: CouchHUD** (github.com/kewe87/CouchHUD, C# and WebView2, Windows; seen 9 December
+  2026). A controller-first console library for gaming PCs. **Licence: PolyForm Noncommercial, which is
+  not open source and not compatible with ours: ideas only, never its code or art.** Ideas:
+  - one game library from Steam, Epic, GOG, Ubisoft Connect and Xbox/Game Pass, with art for non-Steam
+    games;
+  - a Guide-button menu over any game: volume per app, audio output, Bluetooth, power; hold to go back;
+  - the phone as a remote;
+  - an "app or shell" choice in setup (shell = instead of the desktop, with a service doing admin work);
+  - parental controls; skins and plugins from a signed catalogue;
+  - checksums plus a signature for every release download, explained in the README.
+- **Another reference: Efxlve Launcher** (github.com/efxlve/efxlve_launcher, GPL-3.0, Rust with Tauri
+  and TypeScript; Windows, Linux, macOS; seen 9 December 2026). A full game launcher: Epic, GOG,
+  Amazon, itch.io, Steam, Xbox, EA, Ubisoft, Battle.net and Riot in one library, with downloads, cloud
+  saves, achievements, an in-game overlay and a couch mode. It is the kind of launcher Tenfoot could
+  **work with** rather than rebuild: offer it (or Playnite, Heroic) as a tile, and later show its games
+  if it offers a way to list and start them (no deep links or CLI found on a first look). GPL, so no code
+  in the app. It uses `legendary` (Epic) and `gogdl` (GOG), both GPL command-line tools, the same ones
+  Heroic uses: a sign of how much work a store library is.
+- **Another reference: Cornerplay** (github.com/raulgbh-ctrl/cornerplay, MIT, Python and Qt/QML; Linux
+  first, Windows too; seen 9 December 2026). A game library for Steam, Epic, GOG, Amazon, Battle.net,
+  Xbox/Game Pass and Humble, with a SteamOS-style TV mode and Proton set up automatically on Linux.
+  MIT, so its store code could be ported to Rust with its notice kept, but it is Python on top of
+  `legendary`, `gogdl` and `nile` (all GPL tools run as separate programs). Like Efxlve, the case for
+  working with a launcher rather than rebuilding store sign-ins. Ideas: an installer that lists what the
+  PC still needs and asks once; "the game you played last" up front; Proton chosen for each game.
+- **Closest projects found on GitHub (search, 9 December 2026).** None is the same as Tenfoot. Those
+  worth watching:
+  - **Flex Launcher** (complexlogic/flex-launcher, C, Unlicense, about 560 stars): an established,
+    lightweight HTPC launcher for Windows and Linux, configured by a file. It is the closest older
+    project. Public domain, so anything may be reused.
+  - **Strange Media** (dirkstrange/pilauncher, GPL-3.0): turns a Raspberry Pi into a streaming box with
+    one Chromium kiosk window per service, each with its own profile and login, the same approach as
+    ours. It also adds Android apps through Waydroid, an idea for the Tenfoot OS.
+  - **TV Launcher** (Darkvinx88/TvLauncher, Python, MIT, about 94 stars): Windows and Linux. Ideas: a
+    gamepad mouse mode with an on-screen keyboard for apps with no TV interface; art from SteamGridDB.
+  - **SOFA King** (hylianux/sofa-king, GPL-3.0, Linux): streaming, Jellyfin/Plex and live TV, with
+    search across services and "where is this streaming".
+  - **Omarchy TV** (joetheshmoe/omarchy-tv, MIT, Linux, only on Omarchy): each app in its own container,
+    so Close really closes it; a phone remote; voice.
+  - Smaller: webTV (a web page as a launcher), Couch Launcher by lcorb10 (Electron, Chrome with an
+    injected keyboard), Canapey (Rust and Tauri).
+  - Android TV, webOS and Tizen have many ad-free launchers (Projectivy's space), but none for PCs.
+
+## Using the Windows desktop alongside Tenfoot (owner, 9 December 2026)
+
+The owner's brother switched (Alt+Tab) to another program on the desktop, and Tenfoot kept coming
+back. This is watchdog rule 2: at home, a window in front of Tenfoot is pushed back three times
+(about 1.5 s), then sent a polite close (WM_CLOSE). During an app, rule 3 minimises any other window
+after 2 s, and closes it if it returns. There is no shortcut out today: `exitToDesktop` exists in the
+protocol, but no screen sends it. Only Task Manager (Ctrl+Alt+Delete) is left alone.
+
+Asked for: a choice, in Setup and in Settings, between
+- **TV box:** today's behaviour; Tenfoot stays in front (what the owner first wanted);
+- **Shared PC:** switching to another window is allowed. Tenfoot never closes or minimises a window it
+  did not start, and Home (or the Tenfoot window) brings it back.
+
+Plus a **"Go to the desktop"** choice that works in both modes: Tenfoot steps aside until Home is
+pressed. Never closing other programs in Shared PC mode also removes the risk of closing someone's
+work. The default for new installs is to be decided (Shared PC is the safer guess for a family PC).
+
+## Finding a program without typing its path (owner, 9 December 2026)
+
+Add an app > Program asks for a typed path to an `.exe`, `.lnk` or `.url`. The owner asks for a
+**Browse** button beside it. There is no file browser inside Tenfoot yet (the remote-friendly one is
+Phase 2, with USB files and mpv). Proposal: first, Browse opens the standard Windows "Open" dialog
+(mouse and keyboard; it belongs to Tenfoot's own process, so the watchdog leaves it alone), filtered
+to programs and shortcuts, starting in Program Files. Later, Tenfoot's own remote-friendly file browser
+replaces it when Phase 2 builds one. "Apps found on the PC" already lists installed programs, so
+Browse is for the ones it misses.
+
+**Owner's decisions (9 December 2026), for v0.1.3 today:** the setup fix, the TV box / Shared PC
+choice (**Shared PC is the default** for new installs; existing installs are asked once), "Go to the
+desktop", and Browse all ship in 0.1.3. Also: **a "back to Tenfoot" key that the person chooses**
+(any key or combination, set in Settings, Buttons screen), which works from anywhere in both modes,
+including from the desktop in Shared PC mode.
+
+**Change (owner, later on 9 December):** to save usage, 0.1.3 ships only the setup fix and "Go to the
+desktop". Everything else moves to Saturday (below).
+
+## Saturday 12 December build: the list (owner: "please please please")
+
+Must fix, from the brother's first days with 0.1.2:
+1. **TV box / Shared PC choice** in Setup and Settings, Shared PC the default; existing installs asked
+   once. In Shared PC mode the watchdog never closes or minimises a window Tenfoot did not start
+   (rules 2 and 3), so Alt+Tab to the desktop works and nobody's work is closed.
+2. **A "back to Tenfoot" key the person chooses** (any key or combination), set on the Buttons screen,
+   working from anywhere in both modes, the desktop included.
+3. **Go to the desktop without quitting:** in 0.1.3 it closes Tenfoot (reopen from the Start menu); on
+   Saturday it steps aside instead, and Home or the chosen key brings it back.
+4. **Browse** beside the program path in Add an app (the Windows Open window, programs and shortcuts).
+
+Planned before:
+5. **Renaming apps and rows** from the remote (the first piece of Projectivy-style management).
+
+Commit with it: the related-projects notes (Sofa, MPC-HC TV, CouchHUD, Efxlve, Cornerplay, the GitHub
+search) are already in this file.

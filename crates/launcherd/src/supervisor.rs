@@ -535,6 +535,8 @@ impl<D: Desktop> Daemon<D> {
         let program = self.opts.ui.program.clone();
         match self.desk.spawn(UI_KEY, &program, &args, None) {
             Ok(pid) => {
+                // `--setup` opens the wizard once; a restarted window opens home.
+                self.opts.ui.args.retain(|a| a != SETUP_FLAG);
                 self.safe_theme = safe_theme;
                 self.ui = Some(UiRun { pid, started_at: now });
             }
