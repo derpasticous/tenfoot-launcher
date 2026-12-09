@@ -27,8 +27,8 @@ The owner decided: if Slint works on the Dell Wyse 5020, it replaces the current
 1. **Wyse test:** `spikes/0.13-slint-home/wyse/` (focus movement on the software and OpenGL renderers).
    The owner runs it on the Wyse.
 2. **Licence:** Slint's answer on whether a boot-straight-into-Tenfoot appliance (Debian/Pi) counts as
-   "embedded" under Royalty-free 2.0. Tenfoot stays permissive (anyone may do anything with it; never
-   closed source). Until then: Royalty-free 2.0 with an "Uses Slint" line on the About screen.
+   "embedded" under Royalty-free 2.0. *Settled 9 December 2026:* Tenfoot is GPL-3.0-or-later
+   (docs/decisions.md) and uses Slint under GPLv3, which covers the appliance too.
 3. **Screen readers:** the tiles reachable by Narrator/NVDA (`accessible-delegate-focus`).
 
 The rebuild can start before the gate; it just isn't merged until the gate passes.

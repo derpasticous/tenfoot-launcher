@@ -108,3 +108,10 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
 ## Later decisions
 
 - 9 Dec 2026: owner removed Big & Clear, Reactor, Meadow and Marquee; they remain in git history.
+- 9 Dec 2026: **licence changed to GPL-3.0-or-later** (was MIT or Apache-2.0). Owner: "I just want it to be
+  open source but no one can claim it's theirs and then sell the code as their own project or just take it
+  and run." GPL keeps every shared or sold copy open source with its notices and a note of changes; Slint
+  is used under GPLv3, which also covers the Tenfoot OS image (Royalty-free 2.0 excludes embedded). Up to
+  0.1.3 stay MIT/Apache for those copies. All dependencies were checked as GPL-3.0 compatible (MIT, Apache,
+  BSD, ISC, Zlib, Unicode, NCSA, CDLA-Permissive-2.0; fonts are OFL, shipped alongside). New code reused
+  from MIT projects (e.g. Sofa) keeps its MIT notice.

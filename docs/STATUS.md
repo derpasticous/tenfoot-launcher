@@ -43,8 +43,8 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     Slint's software renderer ignores transforms, so focus growth moves the tile's edges instead.
   - **Settings** (code gate, list, General), **Icons** (every view), **Themes** (looks, colour editor
     with live preview and contrast warnings, theme codes), **setup wizard** (nine steps and the step
-    list; the same `setup` requests, progress saved and resumed). The About line says Tenfoot uses
-    Slint (Royalty-free 2.0).
+    list; the same `setup` requests, progress saved and resumed). The About line gives Tenfoot's licence
+    (GPL-3.0-or-later since 9 December 2026) and says it uses Slint (under GPLv3).
   - **Owner's Wyse notes fixed:** the Win key is Home while the launcher is in front (the daemon's hook
     is now on at home and in setup); a new app gets a place in `rows.json` (it never appeared once
     `rows.json` existed, in React too); "Opening…" covers the screen from the click in the skin's

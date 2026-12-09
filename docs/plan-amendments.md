@@ -972,8 +972,9 @@ Full report, package sizes and untested config sketches: `docs/research/linux-20
   keyboard needs the `input` group or a per-device udev rule on any form; the installer offers the
   narrower udev rule.
 - **Licence:** the appliance image (B) is released under **GPLv3** (Slint's Royalty-free 2.0 excludes
-  embedded systems, and an image that boots into Tenfoot looks like one). The desktop program stays under
-  Royalty-free 2.0 with its attribution. State both in the repository before the first image.
+  embedded systems, and an image that boots into Tenfoot looks like one). *Settled 9 December 2026:* the
+  whole project moved to GPL-3.0-or-later (docs/decisions.md), so the desktop program and the image both
+  use Slint under GPLv3.
 - **Compositor:** labwc built from a current release (0.20.x; Debian's 0.8.3 lacks `overrideInhibition`
   and `ToggleShowDesktop`, so a full-screen game could block Home). Openbox stays the X11 fallback.
   **cage is dropped** (one visible app only). gamescope only as an optional per-game wrapper on newer
@@ -1141,6 +1142,70 @@ Must fix, from the brother's first days with 0.1.2:
 
 Planned before:
 5. **Renaming apps and rows** from the remote (the first piece of Projectivy-style management).
+6. **Choose the picture while adding** (owner, 9 December): custom tile pictures already exist in
+   Settings → Icons (our pictures, a photo from a folder or USB stick with crop and fit, a program's own
+   icon, tile colour, reset). Offer the same choice as a last step of Add an app, so nobody has to find
+   the Icons screen afterwards. Icons' on-TV folder browser could also serve as the remote-friendly
+   Browse in item 4, beside the Windows Open window.
+7. **Removing an app from home** (owner, 9 December: "how do you delete apps from the main screen").
+   No screen offers it yet, though the daemon already handles `DeleteApp` (deletes the app file and takes
+   it out of every row). Add "Remove from home" with a confirm step; build it with renaming (item 5) as
+   one tile menu. Until then: delete `%APPDATA%\tv-launcher\apps\<id>.json` and restart Tenfoot.
+8. **Esc as a way home** (owner, 9 December: not everyone has a Home button). Plain Esc must stay with the
+   app (leaving fullscreen video, a game's menu, closing a site's dialog), so: **holding Esc for about a
+   second** goes back to Tenfoot, on by default and switchable on the Buttons screen, alongside the
+   chosen key of item 2. A gamepad gets the same: holding Back/View.
+9. **A site's rows broke in its tile** (owner, 9 December): in the person's own Brave the site showed
+   full rows of posters; in its tile (Brave `--app`, `--start-fullscreen`, new profile) each row showed one
+   poster at a time. Zoom (Ctrl+minus) only resized the posters, so it is not the page width. Suspects,
+   to test with the owner: (a) the row's carousel script measured the window before it went fullscreen
+   (F5 in the tile would fix it); (b) Shields in the new profile blocks a script the rows need. If (a):
+   start the browser at full screen size instead of resizing after. If (b): explain per-tile Shields.
+10. **Your own picture as the background** (owner, 9 December: "does it have custom background yet").
+    Not yet: each home screen comes with its own wallpaper and Themes changes only colours. The look
+    format already takes a `user:` wallpaper (checked, kept out of theme codes), but no screen picks one.
+    Add "Use my own picture" to the Wallpaper tile / Themes, reusing Icons' folder-and-USB browser and
+    its fit/fill preview, with the automatic accent and the contrast floor applied over the picture.
+11. **Weather: say why it's missing** (owner, 9 December: the brother saw "The weather will show here
+    once the TV is online" while online, and wondered about location permission). Tenfoot uses no
+    Windows location: the weather comes from the town chosen in Setup or Settings → General. Home shows
+    that one sentence for both "no town chosen" and "the service could not be reached", and a failed
+    request is silent. Split it: no town → "Choose your town in Settings to see the weather here" as a
+    button that opens Settings → General → Weather; a failed request → a plain reason in Settings'
+    weather status (and the log).
 
 Commit with it: the related-projects notes (Sofa, MPC-HC TV, CouchHUD, Efxlve, Cornerplay, the GitHub
 search) are already in this file.
+
+## Tenfoot on Android TV / Google TV (owner's question, 9 December 2026)
+
+Not planned; feasibility only. Android shares the Linux kernel but not the Linux desktop, so the Linux
+build does not carry over by itself:
+- **Carries over:** the Rust core (config, rows, themes and theme codes, weather, icons, input mapping)
+  and the Slint UI (Slint runs on Android through `android-activity`; GPLv3 covers it).
+- **Must be rewritten:** the daemon. Android forbids one app touching another's windows and processes, so
+  the watchdog, fullscreen takeover, per-app browser profiles and the input hook have no equivalent.
+  Apps start through intents; the system owns Home.
+- **Home on Google TV:** replacing the stock launcher is restricted; launchers like Projectivy catch Home
+  through an accessibility service, which Play reviews closely.
+- **Size:** a separate Android app (an APK sharing the core and UI), not a port of the Linux build.
+  Weigh it after the Linux build; Projectivy already fills this space on Android.
+- **Owner's scope (9 December):** on Android TV, Tenfoot would only be a home-launcher alternative with its
+  widgets and now playing, maybe web apps. Feasibility of each: clock, weather, rows, themes: yes. Now
+  playing: yes, through Android's media sessions once the person allows "notification access" (one
+  switch in Android's settings). Web apps: weak; most Android TV boxes have no Chrome, so no installed
+  web apps, and a website would open in whatever TV browser is installed (or a webview, which rule 2
+  avoids). Most services have their own Android TV app, so tiles for those apps matter more.
+- **Getting Home on Google TV, from open-source launchers (owner: fork and credit; searched 9 December).**
+  Now that Tenfoot is GPL-3.0, GPL and MIT code can be reused with its notice kept:
+  - TV Launcher (F-Droid `com.tvlauncher`, GPL-3.0-or-later): optional Home override through an
+    accessibility service, off by default.
+  - LTvLauncher (LeanBitLab, a FLauncher fork, GPL-3.0 per a mirror): a built-in "Home button fix" for
+    Google TV and Fire TV through an accessibility service.
+  - GenTV (Elaine-Lynn/GenTV, MIT): Home through an accessibility service.
+  - FTVLaunchX (codefaktor): a Fire TV helper with a Home accessibility service; licence not yet checked.
+  - FLauncher (svrooij/flauncher, a fork): points people to Button Mapper instead.
+  - The ADB route the owner mentions: with wireless debugging, disabling the stock launcher
+    (`pm disable-user --user 0 <stock launcher package>`) makes Tenfoot the real Home with no
+    accessibility service. Offer both, with plain steps.
+  Read each repository's LICENSE before taking code.

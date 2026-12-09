@@ -10,7 +10,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 [![Latest release](https://img.shields.io/github/v/release/derpasticous/tenfoot-launcher?label=release)](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2f6feb)](#install)
 [![Built with Rust and Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-b7410e)](#build-from-source)
-[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-3b7d4f)](#licence)
+[![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-3b7d4f)](#licence)
 [![Early release](https://img.shields.io/badge/status-early-orange)](ROADMAP.md)
 
 ### [Download Tenfoot for Windows](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
@@ -205,7 +205,9 @@ theme authors are on the [roadmap](ROADMAP.md#later).
 
 ## Licence
 
-Tenfoot is free and open source, under your choice of the [MIT licence](LICENSE-MIT) or the
-[Apache licence 2.0](LICENSE-APACHE). Use it, change it and share it; keep the notice. The
+Copyright © 2026 the Tenfoot contributors. Tenfoot is free and open source under the
+[GNU General Public License, version 3 or later](LICENSE). Use it, change it and share it. If you share
+or sell a copy, changed or not, it must stay under the same licence with its source code, keep this
+notice and say what you changed. Versions up to 0.1.3 were released under MIT or Apache 2.0. The
 fonts and pictures carry their own open licences ([`themes/default/LICENSES.md`](themes/default/LICENSES.md)).
-Tenfoot uses [Slint](https://slint.dev) under its Royalty-free 2.0 licence.
+Tenfoot uses [Slint](https://slint.dev) under the GNU GPL version 3.
