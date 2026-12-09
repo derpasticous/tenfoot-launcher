@@ -103,4 +103,4 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
   weather), setup wizard and installer, spike 0.12. Input goes to the autolaunch-and-shell agent.
 - **GitHub visibility:** the repository is public; the handoff asks for private. Changing visibility was
   refused by this session's permission check, so the owner switches it (Settings > General > Danger Zone, or
-  `gh repo edit qfertig/tenfoot-launcher --visibility private --accept-visibility-change-consequences`).
+  `gh repo edit derpasticous/tenfoot-launcher --visibility private --accept-visibility-change-consequences`).

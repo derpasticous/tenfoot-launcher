@@ -8,7 +8,7 @@ You're picking up the TV launcher in this repo. Read `CLAUDE.md` and everything 
 Where this file and the plan disagree, this file wins. Update `docs/plan-amendments.md` with every change below.
 
 ## 0. First
-1. Push the existing commits to `https://github.com/qfertig/tenfoot-launcher.git` (private) on `main`. Push after every wave from now on.
+1. Push the existing commits to `https://github.com/derpasticous/tenfoot-launcher.git` (private) on `main`. Push after every wave from now on.
 2. Answers to your open questions: **yes**, Big & Clear is the second Phase 1 shell. **Yes**, add the now-playing trial (Windows media session on Tiny10), low priority, as spike 0.12.
 
 ## 1. Scope change: Phase 1 starts now, alongside Phase 0

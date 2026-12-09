@@ -844,3 +844,44 @@ banner and the Guide's Spotify row (owner's designs, 8 Dec 2026). The Lavender h
 banner's layout (`launcher/slint/ui/screens/lavender/screen.slint`, `Banner`), shown only while
 `LavenderState.playing-shown` is true; nothing sets it until this feature is built, and its screenshot
 uses demo data only. Builds on spike 0.12 and section 5 ("Now playing") above.
+
+## Linux: gaps found after the December work (8 December 2026)
+
+Features built since the Linux notes above were written that each need a Linux answer. Not built now
+(CLAUDE.md: Windows first); recorded so the `platform` seams stay general enough for both forms.
+
+**Both forms (appliance and ordinary program):**
+- **Finding apps:** the Windows scan reads Start-menu shortcuts and Store apps. On Linux it reads
+  `.desktop` files (XDG data dirs, including Flatpak's and Snap's exports), honouring `NoDisplay`, `Hidden`
+  and `OnlyShowIn`, and launches through the entry's `Exec` (or `flatpak run` / `gtk-launch`). Icons come
+  from the icon theme. Steam games appear as Steam's own `.desktop` entries.
+- **Fonts for every script:** `platform::script_fonts()` lists Windows fonts per script; on Linux it asks
+  fontconfig (`fc-match :lang=<code>`) and reports `MISSING: a font for <script>` with the package
+  (for example `fonts-noto-cjk`).
+- **Now playing:** MPRIS over D-Bus (already noted above); album art arrives as a `file://` or `https://`
+  URL rather than a stream.
+- **Memory:** the Segment Heap work is Windows only. On Linux the same question is answered with
+  `malloc_trim` after big screens close, or mimalloc for both platforms, measured on the Wyse.
+- **Update signature:** the same minisign key and `tenfoot-update.json` format serve both, so one release
+  can carry Windows and Linux files.
+
+**The ordinary program on someone's Linux desktop:**
+- **Packaging and updates:** Flatpak (Flathub) as the main route, which updates itself through the
+  person's software centre, and an AppImage for people without Flatpak, using the built-in updater with
+  the same signature check. A `.deb` only if asked for. The Flatpak sandbox needs permissions to start
+  other programs (`flatpak-spawn --host`) and to read the input devices for the Home key; check whether
+  Flathub accepts that, or ship the AppImage as the full-featured build.
+- **Autolaunch:** an XDG autostart entry (`~/.config/autostart/tenfoot.desktop`), off by default and
+  switched in Settings, never by the installer.
+- **Never take over the session:** no shell replacement, no compositor change.
+
+**The appliance (Tenfoot as the whole system):**
+- **Updates:** apt from Tenfoot's own repository with a snapshot first (already noted above); the
+  Windows updater is not used. The repository's signing key is separate from the minisign key.
+- **Image builds** run on the build laptop or CI, never on the Wyse; the image must fit the Wyse's small
+  drive with room for snapshots.
+- **First-run setup** gains the steps Windows doesn't need: Wi-Fi from the remote (NetworkManager),
+  time zone, Bluetooth remotes and controllers (BlueZ pairing on the TV), and the driver and video
+  self-test above.
+- **Licence:** the "embedded" question for Slint (noted above) must be settled before the first public
+  image.

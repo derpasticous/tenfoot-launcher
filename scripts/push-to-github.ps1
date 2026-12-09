@@ -5,7 +5,7 @@
 #   npm run push
 #
 # Needs git, and access to the GitHub repository (the GitHub CLI "gh auth login" sets that up).
-param([string]$Repo = 'qfertig/tenfoot-launcher')
+param([string]$Repo = 'derpasticous/tenfoot-launcher')
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)

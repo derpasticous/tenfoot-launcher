@@ -798,7 +798,7 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 - Plans recorded for later phases in `plan-amendments.md`: background apps, more app types, remote help,
   and the full themes-and-shells brief (Living Room default shell, five later shells, theme codes and
   packs, now playing, first-run setup) with the Phase 1 design that makes it fit.
-- Pushed to `https://github.com/qfertig/tenfoot-launcher` (`origin`); the old local remote is `craft`.
+- Pushed to `https://github.com/derpasticous/tenfoot-launcher` (`origin`); the old local remote is `craft`.
 
 ## Left for the owner, in order
 
