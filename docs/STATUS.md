@@ -134,6 +134,15 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     catalog path matches a real install (Steam, Playnite, Kodi, Jellyfin Media Player `--tv
     --fullscreen`, RetroArch), the Xbox app's ID, starting a Store app and a `.url` from a tile, and the
     library with the family's remote at 1.5× text.
+  - Real-app launch test on the owner's desktop, 8 December 2026 (`docs/testing/app-launch-behaviour.md`,
+    `docs/testing/app-launch-results-2026-12-08.md`): `.lnk`, `.exe`, website and web-app tiles, Steam Big
+    Picture and Battle.net started, came to the front (z-order; the session was disconnected) and closed on
+    Home three times each. Fixed: a Store app that hands over (Spotify) was reported as "closed before it
+    opened". **Needs device test:** foreground focus, UWP Store apps (Calculator's window stayed cloaked),
+    Epic at a real resolution, Home closing windows outside the tree, web `.url` shortcuts (open in the
+    default browser). Five no-sign-in utility sites (full screen and `windowMode: app`) passed 3×3 each.
+    The installed-PWA path (`installedAppId`, `--app-id`) is untested and cannot work as built: it opens
+    Tenfoot's own empty profile, and nothing sets the field.
 - **Three more shells: Reactor, Meadow, Marquee (7 December 2026; `launcher/slint/README.md`):**
   - Built in, not packs (packs are an optional build feature, and their draft API has no sub-menu
     state or widget slots). Each has its own layout, movement and original pictures

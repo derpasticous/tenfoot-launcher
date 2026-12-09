@@ -1177,9 +1177,13 @@ impl<D: Desktop> Daemon<D> {
                 // program is not an exit: not while a window of the app is
                 // left, and not while it starts and its tree still runs (the
                 // window may come in the same tick, or later; the launch
-                // timeout covers one that never comes).
+                // timeout covers one that never comes). A shortcut or Store
+                // app may hand over to a process outside the tree (Spotify
+                // from the Store does), so while it launches an empty tree is
+                // no exit either.
                 let window_left = !self.app_windows(app).is_empty();
-                let starting = launching && !self.desk.pids(app).is_empty();
+                let outside = self.apps.get(app).is_some_and(|e| AppKind::of(&e.launch) == AppKind::OutsideTree);
+                let starting = launching && (outside || !self.desk.pids(app).is_empty());
                 if let Some(code) = self.desk.exit_code(app)
                     && !window_left
                     && !starting

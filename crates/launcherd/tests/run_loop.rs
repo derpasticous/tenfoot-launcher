@@ -331,6 +331,45 @@ fn a_store_app_window_outside_the_tree_is_closed_and_home_is_forced_if_it_stays(
     assert!(r.d.log_lines().any(|l| l.contains("going home anyway")));
 }
 
+/// Real-app test, 8 December 2026 (Spotify from the Store): the activated
+/// process hands over to another one and ends with code 0 before any window;
+/// the app's window comes a moment later from a process outside the tree.
+#[test]
+fn a_store_app_whose_activated_process_hands_over_before_its_window_still_opens() {
+    let store = AppEntry {
+        launch: Launch::StoreApp { app_user_model_id: "Contoso.Music_abc!App".into() },
+        ..program("music", FullscreenMode::Auto)
+    };
+    let mut r = Rig::new("store-handover", &[store], &[]);
+    r.ctl(CtlRequest::Launch { app_id: "music".into() });
+    r.d.desktop_mut().end_tree("music", 0);
+    r.wait(1_500);
+    assert!(matches!(r.d.state(), State::Launching { .. }), "still waiting for its window: {:?}", r.d.state());
+    r.d.desktop_mut().open_sized(72, 7_200, "music.exe", 1200, 800);
+    r.wait(500);
+    assert_eq!(*r.d.state(), State::App { apps: vec!["music".into()] });
+    assert!(!r.drain().iter().any(|m| matches!(m, DaemonMessage::LaunchFailed { .. })));
+}
+
+/// ... and one whose window never comes still times out with a message.
+#[test]
+fn a_store_app_that_hands_over_and_never_shows_a_window_times_out() {
+    let store = AppEntry {
+        launch: Launch::StoreApp { app_user_model_id: "Contoso.Music_abc!App".into() },
+        ..program("music", FullscreenMode::Auto)
+    };
+    let mut r = Rig::new("store-never", &[store], &[]);
+    r.ctl(CtlRequest::Launch { app_id: "music".into() });
+    r.d.desktop_mut().end_tree("music", 0);
+    r.wait(21_000);
+    assert_eq!(*r.d.state(), State::Home);
+    let m = r.drain();
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::LaunchFailed { message, .. } if message.contains("did not open"))),
+        "{m:?}"
+    );
+}
+
 #[test]
 fn ui_crash_restarts_with_backoff_and_safe_theme_after_three() {
     let mut r = Rig::new("uicrash", &[], &[]);
