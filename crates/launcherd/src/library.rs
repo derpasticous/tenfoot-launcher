@@ -5,7 +5,7 @@
 //! Finding apps is read only (`platform::AppScan`); nothing is installed or
 //! started here. A new tile never overwrites an app: it gets a free ID.
 
-use launcher_core::apps::{AppEntry, RowsFile};
+use launcher_core::apps::{AppEntry, Launch, RowsFile, WindowMode};
 use launcher_core::catalog::{self, Catalog, Found};
 use launcher_core::config::{ConfigPaths, read_json};
 use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp};
@@ -67,7 +67,7 @@ pub fn search(catalog: &Catalog, scan: &dyn AppScan, query: &str, category: Opti
 /// of `row_id` (the first row when absent or unknown). Without a `rows.json`
 /// every app shows already, so none is written. Returns the ID used.
 pub fn add_app_files(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) -> Result<String, String> {
-    let mut app = app.clone();
+    let mut app = website_from_url_file(app.clone());
     app.id = catalog::unique_id(&app.id, |id| paths.app_file(id).exists());
     app.validate().map_err(|p| p.join("; "))?;
     let rows = match read_json::<RowsFile>(&paths.rows_file()) {
@@ -84,6 +84,37 @@ pub fn add_app_files(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) 
         save_rows(paths, &rows)?;
     }
     Ok(app.id)
+}
+
+/// The `http(s)` address in a `.url` file's `[InternetShortcut]` section.
+pub fn web_address(text: &str) -> Option<String> {
+    let mut in_section = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_section = line.eq_ignore_ascii_case("[InternetShortcut]");
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else { continue };
+        if in_section && key.trim().eq_ignore_ascii_case("URL") {
+            let url = value.trim();
+            let lower = url.to_ascii_lowercase();
+            return (lower.starts_with("https://") || lower.starts_with("http://")).then(|| url.to_string());
+        }
+    }
+    None
+}
+
+/// A `.url` shortcut to a website becomes a full-screen website tile with its
+/// own browser profile (rule 2), instead of a tab in whatever browser runs.
+fn website_from_url_file(app: AppEntry) -> AppEntry {
+    let Launch::Shortcut { path } = &app.launch else { return app };
+    if !path.to_ascii_lowercase().ends_with(".url") {
+        return app;
+    }
+    match std::fs::read_to_string(path).ok().as_deref().and_then(web_address) {
+        Some(url) => AppEntry { launch: catalog::website_app(&app.name, &url, WindowMode::Fullscreen).launch, ..app },
+        None => app,
+    }
 }
 
 /// `addApp`: the answer, and whether the apps changed.
@@ -146,7 +177,6 @@ pub fn install(catalog: &Catalog, entry_id: &str) -> DaemonMessage {
 mod tests {
     use super::*;
     use crate::platform::fake::apps::FakeAppScan;
-    use launcher_core::apps::Launch;
     use launcher_core::protocol::InstalledKind;
 
     fn shortcut(name: &str) -> InstalledApp {
@@ -230,6 +260,41 @@ mod tests {
         );
         let bad = catalog::website_app("", "nope", Default::default());
         assert!(matches!(add_app(&paths, &bad, None).0, DaemonMessage::AppAdded { ok: false, .. }));
+        let _ = std::fs::remove_dir_all(&paths.root);
+    }
+
+    #[test]
+    fn a_url_file_names_its_web_address() {
+        let wiki = "[InternetShortcut]\r\nIDList=\r\nURL=https://wiki.example/Main_Page\r\nIconIndex=0\r\n";
+        assert_eq!(web_address(wiki).as_deref(), Some("https://wiki.example/Main_Page"));
+        assert_eq!(web_address("[internetshortcut]\nurl = http://a.example\n").as_deref(), Some("http://a.example"));
+        assert_eq!(web_address("[InternetShortcut]\nURL=steam://rungameid/1\n"), None, "not a website");
+        assert_eq!(web_address("[InternetShortcut]\nURL=file:///C:/x.txt\n"), None);
+        assert_eq!(web_address("[Other]\nURL=https://a.example\n"), None, "only the shortcut section");
+        assert_eq!(web_address(""), None);
+    }
+
+    #[test]
+    fn a_web_url_shortcut_becomes_a_full_screen_website_tile() {
+        let paths = temp_paths("url");
+        let file = paths.root.join("Wiki.url");
+        std::fs::write(&file, "[InternetShortcut]\r\nURL=https://wiki.example/\r\n").expect("a .url file");
+        let game = paths.root.join("Game.url");
+        std::fs::write(&game, "[InternetShortcut]\r\nURL=steam://rungameid/1\r\n").expect("a .url file");
+
+        let wiki = catalog::program_app("Wiki", file.to_str().unwrap(), Vec::new());
+        assert!(matches!(add_app(&paths, &wiki, None).0, DaemonMessage::AppAdded { ok: true, .. }));
+        let saved: AppEntry = read_json(&paths.app_file("wiki")).unwrap().unwrap();
+        assert!(
+            matches!(&saved.launch, Launch::Website { url, window_mode: launcher_core::apps::WindowMode::Fullscreen, .. } if url == "https://wiki.example/"),
+            "{:?}",
+            saved.launch
+        );
+
+        let steam = catalog::program_app("Game", game.to_str().unwrap(), Vec::new());
+        assert!(matches!(add_app(&paths, &steam, None).0, DaemonMessage::AppAdded { ok: true, .. }));
+        let saved: AppEntry = read_json(&paths.app_file("game")).unwrap().unwrap();
+        assert!(matches!(&saved.launch, Launch::Shortcut { .. }), "a non-web .url stays a shortcut");
         let _ = std::fs::remove_dir_all(&paths.root);
     }
 }

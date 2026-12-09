@@ -86,7 +86,7 @@ Raw logs (per step, with the daemon's log) stayed on the test PC; they name loca
    not open". Most likely the disconnected session (the shell does not show UWP frames). **Needs a
    connected session or the Wyse.** If it repeats there, the cause is in how UWP frames are matched
    (frame window of `ApplicationFrameHost.exe`, uncloaked late).
-4. **Design gap: a web `.url` opens in the default browser, which may already run** (FreeCAD Wiki). The
+4. **Fixed after the test (owner decision, 8 Dec): a web `.url` opened in the default browser, which may already run** (FreeCAD Wiki). Adding a `.url` whose address is http(s) now makes a full-screen website tile with its own profile (`library.rs`, `web_address`); other `.url` files (for example `steam://`) stay shortcuts. The
    page became a new tab in the owner's running Chrome. No new window, so a 20 s time-out and "The app
    did not open". The tabs were left in the owner's Chrome. Even with the browser closed, the `.url`
    would run in the browser's normal profile (rule 2). See `app-launch-behaviour.md`, notes 1 and 3.

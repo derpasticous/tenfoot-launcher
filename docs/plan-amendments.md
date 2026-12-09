@@ -919,3 +919,17 @@ popping up anything that would worry an older viewer.
 **README section "If something goes wrong":** where the files are (`%APPDATA%\tv-launcher\logs\`, the
 reports folder), what each stores and what is never stored, how to make a report from the Start menu or
 the command line when the TV screen won't work, and where to send it. Linux paths added when Linux ships.
+
+## Live wallpapers (owner, 8 December 2026)
+
+The owner wants moving wallpapers later, for example rain falling on the "Rainy Window" design
+(`tenfoot-design/stitch-later/08-*`, outside the repository). Constraints from §6.4 and the Wyse:
+- **Optional, off by default, and off in Lite mode.** The static picture is always the fallback.
+- **Cheap by construction:** a few pre-drawn sprite layers (rain streaks, drifting light) moved with
+  transform and opacity only, at a low frame rate, or a short seamless loop decoded by the GPU only where
+  the self-test says hardware decoding works. No shaders, no blur, no particle systems.
+- **Nothing runs when nobody is watching:** paused while an app is open, while the screen saver or
+  display sleep is on, and after a few minutes without input (rule: nothing runs when nothing changes).
+- **Measured on the Wyse first:** idle CPU and memory with the live wallpaper on must stay within the
+  home screen's budget; otherwise the feature ships as "for stronger PCs" in Settings.
+- Wallpaper packs carry their own licence file; only art Tenfoot may ship.
