@@ -44,6 +44,7 @@ fn ui_settings() {
     widgets_on_off_and_moved();
     now_playing_switch_and_card();
     close_tenfoot_from_general();
+    a_failed_town_search_says_why();
 }
 
 // ----- Helpers -----
@@ -537,4 +538,31 @@ fn close_tenfoot_from_general() {
     assert_eq!(focused(&app), "general-exit", "the Close Tenfoot button is reachable");
     act(&app, Action::Ok);
     assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::ExitToDesktop)), "OK asks the daemon to close Tenfoot");
+}
+
+// ----- Weather -----
+
+/// Brother, 9 December 2026: a town search that fails left "Looking…" on
+/// screen for good; the reason went to a general notice. The weather status
+/// says it instead, and a notice about something else leaves it alone.
+fn a_failed_town_search_says_why() {
+    let app = common::app();
+    let ui = app.borrow().ui().clone_strong();
+    set_keyboard_in_settings(&app, "off");
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    choose(&app, "general-weather-name");
+    type_text(&app, "Nowhere");
+    press(&app, Key::Return);
+    choose(&app, "general-weather-find");
+    assert_eq!(ui.global::<SettingsState>().get_weather_status(), "Looking…");
+
+    let failed = "The place could not be found: no place called \"Nowhere\" was found.";
+    app.borrow_mut().receive(DaemonMessage::Notice { message: failed.into() });
+    common::settle();
+    assert_eq!(ui.global::<SettingsState>().get_weather_status(), failed);
+
+    app.borrow_mut().receive(DaemonMessage::Notice { message: "Something else.".into() });
+    common::settle();
+    assert_eq!(ui.global::<SettingsState>().get_weather_status(), failed, "only the search's answer");
 }

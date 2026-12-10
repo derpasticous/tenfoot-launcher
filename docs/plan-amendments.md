@@ -938,6 +938,18 @@ The owner wants moving wallpapers later, for example rain falling on the "Rainy 
 - **Measured on the Wyse first:** idle CPU and memory with the live wallpaper on must stay within the
   home screen's budget; otherwise the feature ships as "for stronger PCs" in Settings.
 - Wallpaper packs carry their own licence file; only art Tenfoot may ship.
+- **Fireplace (owner, 9 December):** a second idea for a moving wallpaper, fitting the Living Room.
+  Cheapest form: a still painted fireplace with two or three flame layers that flicker by opacity and
+  a soft glow that breathes; or a short seamless video loop where hardware decoding works. Same rules
+  as above (optional, paused in apps and when idle, measured on the Wyse).
+- **Music by the fire (brother, 9 December: an embedded YouTube / YouTube Music player on home, with a
+  fire behind it, "a screen everyone would want to stay on").** Not an embedded player: Tenfoot has no
+  web engine inside (rule 2, and the reason it is a tenth of WebView2's memory). The same experience from
+  parts that exist or are planned: (1) **keep YouTube Music playing in the background** after Home
+  (the per-app "keep open" setting; `keepOpen` is in the app format, the daemon side is not built, and
+  Home closes apps today); (2) the **now-playing card** on home (built; Settings → "Show what's
+  playing") with title, artwork and play/pause; (3) the **fireplace** wallpaper. Together: an ambient
+  home that plays music. Build (1) first: it is the missing piece.
 
 ## Sharing themes from GitHub and editing them by hand (owner, 8 December 2026)
 
@@ -1136,12 +1148,18 @@ Must fix, from the brother's first days with 0.1.2:
    (refocus them as TV box does), **and** still reach the desktop on purpose: Alt+Tab or the chosen key
    pauses the keeping-in-front until Home (or the key again) brings Tenfoot back. So TV box mode gets
    this "pause" built in; it is not either/or.
+   **Brother (9 December): a key combination for the desktop.** Give "go to the desktop" its own
+   combination by default (for example Ctrl+Alt+D; Win+D is taken by Tenfoot's Home hook while it is in
+   front), changeable on the Buttons screen with the back-to-Tenfoot key.
 3. **Go to the desktop without quitting:** in 0.1.3 it closes Tenfoot (reopen from the Start menu); on
    Saturday it steps aside instead, and Home or the chosen key brings it back.
 4. **Browse** beside the program path in Add an app (the Windows Open window, programs and shortcuts).
 
 Planned before:
 5. **Renaming apps and rows** from the remote (the first piece of Projectivy-style management).
+   **Brother: "too bad the launcher couldn't download icons".** It already does for websites (the site's
+   own icon) and programs (the icon in the .exe). Idea for later: "Find a picture online" in Icons, a
+   search in a free icon or logo source with licences that allow it, picked with the remote.
 6. **Choose the picture while adding** (owner, 9 December): custom tile pictures already exist in
    Settings → Icons (our pictures, a photo from a folder or USB stick with crop and fit, a program's own
    icon, tile colour, reset). Offer the same choice as a last step of Add an app, so nobody has to find
@@ -1166,6 +1184,51 @@ Planned before:
     format already takes a `user:` wallpaper (checked, kept out of theme codes), but no screen picks one.
     Add "Use my own picture" to the Wallpaper tile / Themes, reusing Icons' folder-and-USB browser and
     its fit/fill preview, with the automatic accent and the contrast floor applied over the picture.
+    **The file browser, one for all (owner, 9 December):** Browse (item 4), the tile picture (item 6) and
+    the background (item 10) use one shared file browser, the same on every home screen ("keep the coding
+    easy and flat"). It takes its colours from the current theme and the colour picker, like the Settings
+    screens, so it fits any look without per-shell code. Built from Icons' existing folder-and-USB browser,
+    moved into `core/`. Maybe a layout choice: a stacked list (names, easiest to read) or a horizontal
+    grid (big previews, good for pictures).
+    **More themes (owner, 9 December: "and some more themes probably too").** The owner's own designs
+    come first; they are kept outside the repository in `tenfoot-design/` (see its `RESUME.md`):
+    - next in the owner's order after Lavender: **Guide** (`owner-images/12`, Claude's mock
+      `mock9/12-guide.html#open`; not `12-guide-cut.html`) and **Split** (`owner-images/11`,
+      `mock9/11-split.html`);
+    - the Stitch designs in `stitch-later/` (Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On
+      The Box, Cinematic Dusk, Rainy Window; its README lists what each needs, such as photos from the
+      Stitch zip or artwork we may ship);
+    - "Side A" in `study/`.
+    Each is built 1:1 as an extra home screen (preserve the owner's design; report every difference).
+    Cheap fill-ins: ready-made colour sets per home screen (built-in theme codes, contrast-checked).
+    Big & Clear, Reactor, Meadow and Marquee are in git history if one should come back.
+    **Apps at the bottom (owner, 9 December: "move the app bar to the bottom of the screen").** Today
+    Living Room and One row put the first row about 40 % down (the skin's `dock-top-rem`, 26 rem) with
+    the next row peeking in below. Proposal: a per-home-screen setting "Where the apps sit: middle /
+    bottom". Bottom: the focused row rests on the bottom safe edge, the wallpaper and header get the rest,
+    Up and Down swap rows in place (no peeking row, or a row-name hint). Rainy Window's dock already works
+    this way. Owner to say which home screen(s) and how more rows should behave.
+    **Owner's answer (same evening):** rows of **8 apps** (tiles a little smaller than today's 5 across),
+    sitting at the bottom, with the **next rows stacked above** (not swapped in place), so little
+    scrolling is needed. Make "apps per row" a setting (5 to 8) and keep text and focus-ring sizes
+    within the accessibility rules at 8.
+    **Rows your way, like Projectivy (owner: "didn't we talk about adding/removing rows as we please").**
+    Planned since 7 December, not built: the Living Room's "Add a row" tile still says "This is not built
+    yet", and rows come only from Setup. The daemon already saves rows (`SaveRows`). Build as one "Manage
+    rows" screen plus a tile menu: add a row (name typed on the on-screen keyboard), rename, remove (its
+    apps are not deleted; they can be put in another row), move a row up or down, and move an app to another row or along its row.
+    Item 5 (rename) and item 7 (remove an app) become part of it.
+    **Order by use (owner, 9 December):** besides moving apps by hand, a per-row choice "Order: my own /
+    most used", and maybe an automatic "Recently used" row. The daemon already sees every launch, so it
+    counts them in the config folder (never sent anywhere). Most used re-sorts only when home opens, never
+    while the person is moving through a row, so tiles don't jump under the focus.
+    **Install Brave from Tenfoot (brother, 9 December: "so it could run right from the app, people
+    wouldn't have to do anything, no configuring hardly").** Half built: Setup's "What this computer has"
+    step installs Brave or Chrome (`Install-Browser.ps1`, signature checked) but only offers it when *no*
+    browser is found, and every Windows has Edge, so it never shows. Offer "Install Brave (blocks ads,
+    recommended)" whenever Brave is missing, in Setup and in Settings, and make website tiles use Brave
+    once it is there. **Also found:** that step's driver help names the Wyse's AMD Radeon HD 8330E,
+    against the any-PC rule; say "your graphics driver" and name the PC's own adapter if one is read.
 11. **Weather: say why it's missing** (owner, 9 December: the brother saw "The weather will show here
     once the TV is online" while online, and wondered about location permission). Tenfoot uses no
     Windows location: the weather comes from the town chosen in Setup or Settings → General. Home shows
@@ -1173,6 +1236,24 @@ Planned before:
     request is silent. Split it: no town → "Choose your town in Settings to see the weather here" as a
     button that opens Settings → General → Weather; a failed request → a plain reason in Settings'
     weather status (and the log).
+    Also (brother, same day): the Home screen widgets screen calls a widget's position "Place", which reads
+    like the weather's town; he looked there for the weather setting. Rename it "Where on the screen", and
+    give the Weather widget's section a button "Choose the town" that opens Settings → General → Weather.
+    **Bug found the same evening (brother typed his town, "nothing" happened):** when the town search
+    fails (not found, or the service can't be reached), the daemon sends only a general `Notice`, so
+    Settings' weather status stays on "Looking…" forever. Fix: a `WeatherPlaces`-style failure reply that
+    the status line shows in plain words, with a regression test first. Also: the search refuses
+    "Town State" without a comma ("Columbus Ohio" finds nothing; "Columbus, OH", "columbus" and a ZIP code
+    work): retry with the words after the town dropped, and say "Try just the town name, or a ZIP code".
+    **Second bug (brother: "it came up on the list but when I click on it it doesn't set, just goes
+    away"):** picking a town saves it (the daemon writes config.json), but the UI fetches the forecast
+    only every 30 minutes or when it comes back from an app; `ConfigChanged` reloads rows, not the
+    weather. So Settings keeps saying "No place chosen yet" and home stays empty for up to half an hour.
+    Fix: refresh the weather on `ConfigChanged` (`is_due` already sees the new place), with a test.
+    **"If it could find you" (brother):** a "Find my town" button. Options: Windows' location (asks the
+    person's permission once; needs Location turned on) or a guess from the internet address (no prompt,
+    town-level only, sends the address to a lookup service, so it asks first). Either fills the list to
+    pick from; typing stays.
 
 Commit with it: the related-projects notes (Sofa, MPC-HC TV, CouchHUD, Efxlve, Cornerplay, the GitHub
 search) are already in this file.
@@ -1209,3 +1290,16 @@ build does not carry over by itself:
     (`pm disable-user --user 0 <stock launcher package>`) makes Tenfoot the real Home with no
     accessibility service. Offer both, with plain steps.
   Read each repository's LICENSE before taking code.
+
+## A splash screen at startup (brother, 9 December 2026)
+
+"It would be awesome if it had a splash screen, when Windows starts it starts the splash screen."
+Not built: with "Start at sign-in" on, the Windows desktop shows until Tenfoot's window is drawn.
+- **Ours to do:** launcherd shows a plain full-screen splash the moment it starts (the Tenfoot name or
+  the chosen wallpaper, a calm fade, no spinner that runs for long), covering the desktop and taskbar,
+  and hands over to the home screen when the UI's first frame is drawn. Cheap: one static picture,
+  drawn by the daemon's platform module, gone in a few seconds; a safety timeout so it can never stay up.
+  Optional "Show the splash screen" setting, on by default.
+- **Not ours:** Windows' own boot logo and the sign-in screen. Tenfoot doesn't change boot settings or
+  the registry (CLAUDE.md). Signing in automatically is a Windows setting the person chooses; Setup can
+  explain it. TV-only mode already starts Tenfoot instead of the desktop.

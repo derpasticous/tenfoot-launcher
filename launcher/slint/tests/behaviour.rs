@@ -63,8 +63,49 @@ fn behaviour() {
     letters_are_text_not_actions();
     the_pointer_home_button_is_not_yellow();
     a_screens_own_notice_holds_only_while_it_is_on_top();
+    a_chosen_town_fetches_the_weather_at_once();
     // The real daemon's handlers next to the window.
     joined_add_launch_and_return();
+}
+
+// ----- Weather -----
+
+/// The forecast URLs the fake weather service was asked for.
+static WEATHER_ASKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn fake_weather(url: &str) -> Result<String, String> {
+    WEATHER_ASKED.lock().expect("the list").push(url.to_string());
+    Err("the fake service".into())
+}
+
+/// Brother, 9 December 2026: a town picked in Settings "doesn't set, just goes
+/// away". The daemon saved it, but the window asked for the forecast only every
+/// 30 minutes: `configChanged` must ask at once.
+fn a_chosen_town_fetches_the_weather_at_once() {
+    let root = std::env::temp_dir().join(format!("tenfoot-weather-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let paths = ConfigPaths::new(&root);
+    paths.save_config(&Default::default()).expect("config.json");
+    let options = Options { config_dir: Some(root.clone()), weather_get: Some(fake_weather), ..Options::default() };
+    let app = tenfoot_ui::offline_app(options, common::SIZE).expect("the window");
+    common::settle();
+
+    let mut config = paths.load_config().expect("config.json");
+    config.weather =
+        Some(launcher_core::config::WeatherPlace { name: "Testville".into(), latitude: 41.08, longitude: -81.52 });
+    paths.save_config(&config).expect("config.json");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: launcher_core::protocol::ConfigFile::Config });
+    common::settle();
+
+    let asked = (0..40).any(|_| {
+        if WEATHER_ASKED.lock().expect("the list").iter().any(|u| u.contains("latitude=41.08")) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        false
+    });
+    assert!(asked, "the forecast for the new town was asked for at once");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 // ----- Helpers -----

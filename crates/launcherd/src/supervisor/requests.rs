@@ -298,7 +298,7 @@ impl<D: Desktop> Daemon<D> {
                         Ok(found) => DaemonMessage::WeatherPlaces {
                             places: found.iter().map(weather::PlaceChoice::to_wire).collect(),
                         },
-                        Err(e) => DaemonMessage::Notice { message: format!("The place could not be found: {e}.") },
+                        Err(e) => DaemonMessage::Notice { message: format!("{}: {e}.", weather::SEARCH_FAILED) },
                     };
                     JobDone { messages: vec![message], ..JobDone::default() }
                 });

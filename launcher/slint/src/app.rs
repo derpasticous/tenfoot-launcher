@@ -41,6 +41,9 @@ const MAX_COMMAND_ROUNDS: usize = 16;
 /// The startup code screen (config.json `codeAsks.onStartup`).
 const LOCK: &str = "lock";
 
+/// One GET to the weather service: the URL in, the body or a reason out.
+pub type WeatherGet = fn(&str) -> Result<String, String>;
+
 /// How the window starts (from the command line, or a test).
 #[derive(Clone, Debug, Default)]
 pub struct Options {
@@ -62,6 +65,8 @@ pub struct Options {
     /// Read the rows from this config folder instead of `TV_LAUNCHER_CONFIG`
     /// (tests that run the real daemon next to the window).
     pub config_dir: Option<PathBuf>,
+    /// The weather service (tests give a fake; `None`: Open-Meteo over HTTPS).
+    pub weather_get: Option<WeatherGet>,
 }
 
 /// An app the viewer chose, until the launcher is back in front.
@@ -441,12 +446,9 @@ impl App {
         if !self.visible {
             return;
         }
+        let get = self.options.weather_get.unwrap_or(launcher_core::weather::http_get);
         std::thread::spawn(move || {
-            let result = launcher_core::weather::refresh(
-                &paths,
-                launcher_core::weather::now_secs(),
-                launcher_core::weather::http_get,
-            );
+            let result = launcher_core::weather::refresh(&paths, launcher_core::weather::now_secs(), get);
             if let Ok(Some(weather)) = result {
                 let _ = slint::invoke_from_event_loop(move || {
                     let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
@@ -1454,6 +1456,9 @@ impl App {
                     self.shared.admin_code_hash = c.admin_code_hash;
                 }
                 self.load_rows();
+                // A new town or unit: the forecast now, not at the next half hour
+                // (`refresh` asks only when the place or unit changed, or it is due).
+                self.refresh_weather();
             }
             DaemonMessage::InputMap { remapped_keys } => self.keys.set_remapped(remapped_keys),
             DaemonMessage::Running { app_ids, .. } => {

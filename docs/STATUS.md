@@ -12,6 +12,12 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   JPEG (quality 85) instead of a PNG; Lavender's banner shows the music note when there is no art.
   **Needs device test:** the JPEG art on the Wyse.
 
+- **0.1.4 (9 December 2026, the brother's weather report):** (1) a town picked in Settings now fetches
+  the forecast at once: `ConfigChanged` calls `refresh_weather` (it was every 30 minutes, so the town
+  looked unsaved); (2) a failed town search shows its reason in Settings' weather status instead of
+  "Looking…" for good (`weather::SEARCH_FAILED`, shared with the daemon). Regression tests:
+  `behaviour::a_chosen_town_fetches_the_weather_at_once`, `ui_settings::a_failed_town_search_says_why`.
+  Needs device test: picking a town on the brother's PC.
 - **0.1.3 (9 December 2026, from the owner's brother's first days):** (1) `launcherd --setup` opens the
   wizard on the first start only; a restarted window opens home (regression test
   `setup_flag_reaches_only_the_first_ui_start`). (2) With TV-only mode off, other windows are left alone:

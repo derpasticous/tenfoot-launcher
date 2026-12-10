@@ -17,6 +17,9 @@ use crate::protocol::{Country, Place};
 
 /// Licence credit the card must show (CC BY 4.0, plan §4.12).
 pub const ATTRIBUTION: &str = "Weather data by Open-Meteo.com";
+/// How the daemon's notice for a failed town search starts; Settings shows such
+/// a notice in its weather status.
+pub const SEARCH_FAILED: &str = "The place could not be found";
 /// Forecast requests at most this often (plan §6.4 rule 7).
 pub const REFRESH_EVERY_SECS: u64 = 30 * 60;
 /// Without any answer yet, a failed request is retried after this long.

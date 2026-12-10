@@ -122,6 +122,9 @@ struct Settings {
     checks: Option<Vec<CheckItem>>,
     town: String,
     places: Vec<Place>,
+    /// A town search is out: its failure comes back as a notice, shown in the
+    /// weather status (not only as a general notice).
+    searching: bool,
     unit: Option<String>,
     apps: Option<Vec<AppEntry>>,
 }
@@ -736,6 +739,7 @@ impl Settings {
             "Type the name of a town first."
         } else {
             ctx.send(UiMessage::Weather(WeatherRequest::Search { name, country: None }));
+            self.searching = true;
             "Looking…"
         };
         state(ctx).set_weather_status(status.into());
@@ -955,11 +959,18 @@ impl Screen for Settings {
             DaemonMessage::VoiceStatus { .. } => voice::show(ctx),
             DaemonMessage::UpdateStatus { .. } => updates::show(ctx),
             DaemonMessage::WeatherPlaces { places } => {
+                self.searching = false;
                 self.places = places.clone();
                 self.show_town(ctx);
                 let status =
                     if places.is_empty() { "No place with that name was found." } else { "Choose your place." };
                 state(ctx).set_weather_status(status.into());
+            }
+            DaemonMessage::Notice { message }
+                if self.searching && message.starts_with(launcher_core::weather::SEARCH_FAILED) =>
+            {
+                self.searching = false;
+                state(ctx).set_weather_status(message.as_str().into());
             }
             DaemonMessage::SetupReply { id, ok, .. } => self.code_saved(ctx, *id, *ok),
             DaemonMessage::UiSettings { code_asks, .. } if self.asks == Some(*code_asks) => self.asks = None,
