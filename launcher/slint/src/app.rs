@@ -1477,8 +1477,15 @@ impl App {
                 self.shared.network = Some(status.clone());
                 data::show_network(&self.ui, Some(status));
             }
-            DaemonMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing } => {
+            DaemonMessage::UiSettings {
+                on_screen_keyboard,
+                home_widgets,
+                code_asks,
+                show_now_playing,
+                screen_mode,
+            } => {
                 self.shared.keyboard = *on_screen_keyboard;
+                self.shared.screen_mode = *screen_mode;
                 self.shared.home_widgets = home_widgets.clone();
                 self.shared.code_asks = *code_asks;
                 self.shared.show_now_playing = *show_now_playing;

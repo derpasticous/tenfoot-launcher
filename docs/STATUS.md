@@ -4,6 +4,16 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Shared PC or TV box, and Go to the desktop (11 December 2026, Saturday list items 1 to 3):**
+  Settings > General > The Windows desktop asks what happens when another program comes in front:
+  "Let it (shared PC)" (the default) or "Keep Tenfoot in front (TV box)". "Go to the desktop" steps
+  aside without closing (the window is minimised); "Close Tenfoot" still ends it. The desktop key
+  (Ctrl+Alt+D by default, reassignable on the Buttons screen) goes to the desktop and back; Home comes
+  back too. While aside the watchdog rests and only Home and the desktop key count (the Windows key opens
+  Start). Tested in `run_loop.rs` (fake desktop) and `ui_settings.rs`. **Needs device test:** minimising
+  and raising Tenfoot's window, Alt+Tab seen through Raw Input (a TV box must not push the switch back),
+  the Windows key on the desktop, Ctrl+Alt+D on keyboards where AltGr is Ctrl+Alt.
+
 - **Home screens now (9 December 2026, owner):** three: Living Room (default), Living Room one row and
   Lavender. Big & Clear, Reactor, Meadow and Marquee were removed with their screens, art, tests and
   Themes and setup miniatures (the React Big & Clear too); they remain in git history, and the entries

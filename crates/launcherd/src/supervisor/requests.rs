@@ -224,7 +224,16 @@ impl<D: Desktop> Daemon<D> {
             home_widgets: self.config.home_widgets.clone(),
             code_asks: self.config.code_asks,
             show_now_playing: self.config.show_now_playing,
+            screen_mode: self.config.screen_mode,
         }
+    }
+
+    /// Shared PC or TV box (`screenMode`): saved, and the UI hears it back.
+    pub(super) fn set_screen_mode(&mut self, mode: launcher_core::config::ScreenMode) {
+        self.config.screen_mode = Some(mode);
+        self.save_config_and_tell();
+        let settings = self.ui_settings_message();
+        self.send(settings);
     }
 
     /// A new code (its hash) or none, saved; the UI hears `configChanged`

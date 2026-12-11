@@ -109,6 +109,13 @@ export global SettingsState {
     in property <[CheckData]> checks;
     in property <bool> checks-passed;
 
+    // ----- General: Shared PC or TV box (config.json `screenMode`) -----
+    in property <string> screen-mode: "sharedPc";
+    out property <[ChoiceData]> screen-modes: [
+        { value: "sharedPc", label: "Let it (shared PC)" },
+        { value: "tvBox", label: "Keep Tenfoot in front (TV box)" },
+    ];
+
     // The look in use, by name (the Look row's value).
     in property <string> look-name;
 
@@ -350,12 +357,24 @@ export component SettingsScreen inherits Rectangle {
         // Not in TV-only mode: there is no desktop to go to.
         if root.view == "general" && SettingsState.shell != "on": Section {
             title: "The Windows desktop";
-            NoteRow {
-                text: "You can switch to other programs with Alt+Tab at any time. To leave Tenfoot completely, close it here; open Tenfoot from the Start menu to come back.";
+            ChoiceRow {
+                text: "When another program comes in front";
+                hint: SettingsState.screen-mode == "tvBox" ? "Tenfoot and the open app stay in front. Alt+Tab or Ctrl+Alt+D still go to the desktop on purpose." : "Other programs can be used next to Tenfoot. Tenfoot never closes them.";
+                fid-prefix: "general-screen";
+                choices: SettingsState.screen-modes;
+                value: SettingsState.screen-mode;
             }
+
+            SettingsButton {
+                fid: "general-desktop";
+                text: "Go to the desktop";
+                hint: "Tenfoot stays open. Press Home or Ctrl+Alt+D to come back.";
+            }
+
             SettingsButton {
                 fid: "general-exit";
-                text: "Close Tenfoot and go to the desktop";
+                text: "Close Tenfoot";
+                hint: "To come back, open Tenfoot from the Start menu.";
             }
         }
 

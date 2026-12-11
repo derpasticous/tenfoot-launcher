@@ -44,6 +44,7 @@ fn ui_settings() {
     widgets_on_off_and_moved();
     now_playing_switch_and_card();
     close_tenfoot_from_general();
+    shared_pc_or_tv_box_and_go_to_the_desktop();
     a_failed_town_search_says_why();
 }
 
@@ -538,6 +539,26 @@ fn close_tenfoot_from_general() {
     assert_eq!(focused(&app), "general-exit", "the Close Tenfoot button is reachable");
     act(&app, Action::Ok);
     assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::ExitToDesktop)), "OK asks the daemon to close Tenfoot");
+}
+
+// ----- Shared PC or TV box, and going to the desktop (Saturday list items 1 and 3) -----
+
+fn shared_pc_or_tv_box_and_go_to_the_desktop() {
+    use launcher_core::config::ScreenMode;
+    let app = common::app();
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    let s = || ui.global::<SettingsState>().get_screen_mode().to_string();
+    assert_eq!(s(), "sharedPc", "not chosen yet: Shared PC");
+    choose(&app, "general-screen-tvBox");
+    assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::ScreenMode { mode: ScreenMode::TvBox })));
+    assert_eq!(s(), "tvBox", "the daemon's answer shows it chosen");
+    choose(&app, "general-screen-sharedPc");
+    assert_eq!(s(), "sharedPc");
+    choose(&app, "general-desktop");
+    assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::GoToDesktop)), "steps aside, does not close");
+    assert!(!sent(&app).iter().any(|m| matches!(m, UiMessage::ExitToDesktop)));
 }
 
 // ----- Weather -----

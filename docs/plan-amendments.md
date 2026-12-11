@@ -1372,6 +1372,12 @@ Planned before:
     the daily check is off by default). A quiet line or badge on home ("Tenfoot 0.1.5 is ready: Settings →
     Updates") when the person has turned the daily check on, and a one-time question after Setup: "Check
     for Tenfoot updates every day?" Nothing installs without the person choosing it.
+    **"What's new", when you want it (owner, 11 December 2026).** There is no changelog yet, in the app
+    or the repository. Each GitHub release already carries notes; the updater reads the release anyway,
+    so Settings → Updates gets a "What's new in 0.1.x" item that opens the notes in plain words, for the
+    version on offer and for the one installed. Never a pop-up: after an update, at most a quiet line in
+    Updates ("Updated to 0.1.5: see what's new"). The repository gets a `CHANGELOG.md` written from the
+    same notes, so both say the same thing.
 
 ## YouTube on older graphics chips: decide automatically (owner, 10 December 2026)
 

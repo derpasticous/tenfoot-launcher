@@ -84,6 +84,32 @@ pub struct Config {
     /// screens' now-playing card. Off by default; while off the daemon does
     /// not watch the media sessions at all.
     pub show_now_playing: bool,
+    /// Shared PC or TV box (Saturday list item 1, owner 9 December 2026).
+    /// `None`: not chosen yet (a config from before 0.1.5); Tenfoot then
+    /// behaves as Shared PC ([`Config::screen_mode`]).
+    pub screen_mode: Option<ScreenMode>,
+}
+
+/// How Tenfoot shares the screen with the Windows desktop (config.json
+/// `screenMode`). TV-only mode (`shellMode`) always keeps the screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScreenMode {
+    /// Other programs may come in front (Alt+Tab); Tenfoot never closes or
+    /// minimises a window it did not start. Home brings Tenfoot back.
+    #[default]
+    SharedPc,
+    /// Tenfoot and the open app stay in front; other windows are pushed back.
+    /// Going to the desktop on purpose (Alt+Tab, the desktop key, Settings)
+    /// pauses that until Tenfoot is back in front.
+    TvBox,
+}
+
+impl Config {
+    /// The screen mode in force: Shared PC until someone chooses.
+    pub fn screen_mode(&self) -> ScreenMode {
+        self.screen_mode.unwrap_or_default()
+    }
 }
 
 /// Shell id -> option id -> value (config.json `shellOptions`).
@@ -308,6 +334,7 @@ impl Default for Config {
             voice: crate::voice::VoiceSettings::default(),
             updates: UpdateSettings::default(),
             show_now_playing: false,
+            screen_mode: None,
         }
     }
 }
@@ -607,6 +634,19 @@ mod tests {
         assert_eq!(some.code_asks, CodeAsks { on_startup: true, look: false, ..CodeAsks::default() });
         let on: Config = serde_json::from_str(r#"{"showNowPlaying":true}"#).unwrap();
         assert!(on.show_now_playing);
+    }
+
+    /// Shared PC or TV box (Saturday list item 1): not chosen on an older
+    /// config, and then Tenfoot behaves as Shared PC.
+    #[test]
+    fn the_screen_mode_is_unchosen_on_an_older_config_and_means_shared_pc() {
+        let old: Config = serde_json::from_str(r#"{"schema":1}"#).unwrap();
+        assert_eq!(old.screen_mode, None);
+        assert_eq!(old.screen_mode(), ScreenMode::SharedPc);
+        let tv: Config = serde_json::from_str(r#"{"screenMode":"tvBox"}"#).unwrap();
+        assert_eq!(tv.screen_mode(), ScreenMode::TvBox);
+        let text = serde_json::to_string(&Config { screen_mode: Some(ScreenMode::SharedPc), ..Config::default() });
+        assert!(text.unwrap().contains(r#""screenMode":"sharedPc""#));
     }
 
     #[test]

@@ -78,6 +78,7 @@ pub struct OfflineLink {
     code_asks: launcher_core::admin::CodeAsks,
     /// config.json's `showNowPlaying` (offline, the sample card plays nothing).
     show_now_playing: bool,
+    screen_mode: Option<launcher_core::config::ScreenMode>,
     /// `input.json` in memory (the Buttons screen).
     buttons: InputFile,
     /// Per-shell looks: the skin each shell comes back with, and its settings.
@@ -191,6 +192,7 @@ impl OfflineLink {
             widgets: HomeWidgets::new(),
             code_asks: launcher_core::admin::CodeAsks::default(),
             show_now_playing: false,
+            screen_mode: None,
             buttons: InputFile::default(),
             shell_skins: BTreeMap::new(),
             shell_options: ShellOptions::new(),
@@ -330,6 +332,7 @@ impl OfflineLink {
             home_widgets: self.widgets.clone(),
             code_asks: self.code_asks,
             show_now_playing: self.show_now_playing,
+            screen_mode: self.screen_mode,
         }
     }
 
@@ -568,6 +571,11 @@ impl DaemonLink for OfflineLink {
                     self.widgets.extend(widgets.clone());
                     self.widgets = clean_home_widgets(std::mem::take(&mut self.widgets));
                 }
+                self.config_changed(ConfigFile::Config);
+                self.answer(self.ui_settings());
+            }
+            UiMessage::ScreenMode { mode } => {
+                self.screen_mode = Some(*mode);
                 self.config_changed(ConfigFile::Config);
                 self.answer(self.ui_settings());
             }

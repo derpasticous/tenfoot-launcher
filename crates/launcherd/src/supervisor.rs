@@ -24,6 +24,7 @@
 //!   Wave 2b stubs) are routed in `supervisor/requests.rs`. Slow work runs on
 //!   a background thread and comes back as `Incoming::JobDone`.
 
+mod desktop;
 mod requests;
 mod update;
 mod voice;
@@ -36,7 +37,7 @@ use std::time::{Duration, Instant};
 
 use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend};
-use launcher_core::config::{Config, ConfigPaths, write_json};
+use launcher_core::config::{Config, ConfigPaths, ScreenMode, write_json};
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
     DaemonMessage, DaemonStatus, NowPlaying, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus,
@@ -278,6 +279,10 @@ pub struct Daemon<D: Desktop> {
     update: update::UpdateRun,
     /// What the media worker last said plays (sent again to a new UI).
     now_playing: Option<NowPlaying>,
+    /// Tenfoot stepped aside for the desktop (`desktop.rs`).
+    aside: Option<desktop::Aside>,
+    /// Shared PC: the other window seen in front at the last tick.
+    aside_seen: Option<WindowId>,
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -329,6 +334,8 @@ impl<D: Desktop> Daemon<D> {
             voice: crate::voice::VoiceRun::default(),
             update: update::UpdateRun::default(),
             now_playing: None,
+            aside: None,
+            aside_seen: None,
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -350,10 +357,15 @@ impl<D: Desktop> Daemon<D> {
     }
 
     /// Tells the input thread and the media worker who is in front: the
-    /// launcher at home, an app otherwise.
+    /// launcher at home, the desktop when Tenfoot stepped aside there, an app
+    /// otherwise.
     fn sync_input_context(&self) {
         let home = *self.session.state() == State::Home;
-        let ctx = if home { InputContext::Home } else { InputContext::App };
+        let ctx = match (home, self.aside.is_some()) {
+            (true, true) => InputContext::Desktop,
+            (true, false) => InputContext::Home,
+            (false, _) => InputContext::App,
+        };
         self.services.input.set_context(ctx);
         self.services.media.send(MediaCommand::AtHome(home));
     }
@@ -474,6 +486,7 @@ impl<D: Desktop> Daemon<D> {
                     }
                 }
                 Effect::Notify(state) => {
+                    self.session_changed();
                     self.sync_input_context();
                     if state == SessionState::Home {
                         self.takeover.home(&mut self.desk);
@@ -726,11 +739,27 @@ impl<D: Desktop> Daemon<D> {
     /// into `HidePressed`.
     pub fn input(&mut self, action: Action, now: Millis) {
         self.update_input(now);
+        // The desktop key: step aside at home, or come back from the desktop.
+        // Not while the Buttons screen records a key (it may be that key).
+        if action == Action::Desktop {
+            if self.services.input.testing() {
+                return;
+            }
+            if self.aside() {
+                self.come_back(now);
+            } else {
+                self.go_to_desktop(now);
+            }
+            return;
+        }
         let at_home = *self.session.state() == State::Home;
         if at_home {
             self.send(DaemonMessage::Input { action });
         }
         if action == Action::Home {
+            if self.aside() {
+                self.come_back(now);
+            }
             self.feed(Event::HomePressed, now);
         }
         // The voice button is the daemon's: it owns the microphone (rule 1).
@@ -795,6 +824,7 @@ impl<D: Desktop> Daemon<D> {
             }
             Incoming::Input(action) => self.input(action, now),
             Incoming::AdminMenu => self.admin_menu(),
+            Incoming::AltTab => self.alt_tab(now),
             Incoming::RawPress(press) => {
                 if self.services.input.testing() {
                     self.send(DaemonMessage::SetupEvent {
@@ -884,6 +914,8 @@ impl<D: Desktop> Daemon<D> {
                 self.ui_pending = None;
                 self.exit_requested = true;
             }
+            UiMessage::GoToDesktop => self.go_to_desktop(now),
+            UiMessage::ScreenMode { mode } => self.set_screen_mode(mode),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Icons { request } => self.icons(request),
             UiMessage::Setup { id, request } => self.setup(id, request, now),
@@ -1250,11 +1282,15 @@ impl<D: Desktop> Daemon<D> {
 
         self.feed(Event::Tick, now);
 
-        // The watchdog. Other windows are pushed back only in TV-only mode; with the
-        // Windows desktop there, Alt+Tab to another program is the person's choice.
-        let keep_in_front = self.config.shell_mode;
+        // Stepped aside for the desktop, or back (`desktop.rs`).
+        self.check_aside(&windows, foreground, now);
+
+        // The watchdog. Other windows are pushed back in TV-only mode and in a TV
+        // box; on a Shared PC, Alt+Tab to another program is the person's choice.
+        // While Tenfoot is aside, nothing is pushed back and no heartbeat is due.
+        let keep_in_front = self.config.shell_mode || self.config.screen_mode() == ScreenMode::TvBox;
         self.watchdog.set_keep_in_front(keep_in_front);
-        self.takeover.set_keep_in_front(keep_in_front);
+        self.takeover.set_keep_in_front(keep_in_front && self.aside.is_none());
         let state = self.session.state().clone();
         let mut app_pids = BTreeSet::new();
         for app in apps_of(&state) {
@@ -1273,7 +1309,8 @@ impl<D: Desktop> Daemon<D> {
             app_pids,
             last_heartbeat: self.last_heartbeat,
         };
-        let actions = self.watchdog.check(&snapshot, phase_of(&state));
+        let phase = if self.aside.is_some() { Phase::Busy } else { phase_of(&state) };
+        let actions = self.watchdog.check(&snapshot, phase);
         for action in actions {
             self.watchdog_action(action, &windows, now);
         }

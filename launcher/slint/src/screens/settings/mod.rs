@@ -38,7 +38,7 @@ use launcher_core::weather::UiWeather;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use launcher_core::admin::CodeAsks;
-use launcher_core::config::{HomeWidgets, snap_text_scale, step_text_scale};
+use launcher_core::config::{HomeWidgets, ScreenMode, snap_text_scale, step_text_scale};
 use launcher_core::protocol::SetupRequest;
 
 use super::{Ctx, Guarded, Screen, TextMode, TextRequest};
@@ -782,6 +782,9 @@ impl Settings {
             }
             "general-signin" => ctx.send(UiMessage::Autolaunch(AutolaunchRequest::OpenSignInSettings)),
             "general-exit" => ctx.send(UiMessage::ExitToDesktop),
+            "general-desktop" => ctx.send(UiMessage::GoToDesktop),
+            "general-screen-sharedPc" => ctx.send(UiMessage::ScreenMode { mode: ScreenMode::SharedPc }),
+            "general-screen-tvBox" => ctx.send(UiMessage::ScreenMode { mode: ScreenMode::TvBox }),
             "general-lite" => ctx.send(display(None, None, Some(!d.lite))),
             "general-motion" => ctx.send(display(None, Some(!d.reduce_motion), None)),
             "general-weather-find" => self.search(ctx),
@@ -979,6 +982,11 @@ impl Screen for Settings {
     }
 
     fn data_changed(&mut self, ctx: &mut Ctx) {
+        let mode = match ctx.shared.screen_mode.unwrap_or_default() {
+            ScreenMode::SharedPc => "sharedPc",
+            ScreenMode::TvBox => "tvBox",
+        };
+        state(ctx).set_screen_mode(mode.into());
         self.show_display(ctx);
         self.show_weather(ctx);
         self.show_keyboard(ctx);

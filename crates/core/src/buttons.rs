@@ -254,6 +254,7 @@ pub mod vk {
     pub const RIGHT: u16 = 0x27;
     pub const DOWN: u16 = 0x28;
     pub const DIGIT_0: u16 = 0x30;
+    pub const D: u16 = 0x44;
     pub const W: u16 = 0x57;
     pub const LWIN: u16 = 0x5B;
     pub const RWIN: u16 = 0x5C;
@@ -295,7 +296,7 @@ pub const LOCKED_KEYS: [(u16, Action); 7] = [
 ];
 
 /// The actions the Buttons screen offers, in its order.
-pub const ASSIGNABLE: [Action; 18] = [
+pub const ASSIGNABLE: [Action; 19] = [
     Action::Up,
     Action::Down,
     Action::Left,
@@ -303,6 +304,7 @@ pub const ASSIGNABLE: [Action; 18] = [
     Action::Ok,
     Action::Back,
     Action::Home,
+    Action::Desktop,
     Action::Menu,
     Action::Voice,
     Action::PlayPause,
@@ -367,6 +369,8 @@ fn default_keys() -> HashMap<(u16, u8), Action> {
     }
     // Media Center remotes that act as keyboards send Win+Alt+Enter for the green button.
     keys.insert((vk::ENTER, WIN | ALT), A::Home);
+    // Go to the desktop and back (Win+D is Home's while Tenfoot is in front).
+    keys.insert((vk::D, CTRL | ALT), A::Desktop);
     keys
 }
 
@@ -539,6 +543,7 @@ pub fn action_name(action: Action) -> String {
         A::Ok => "OK",
         A::Back => "Back",
         A::Home => "Home",
+        A::Desktop => "Go to the desktop",
         A::Menu => "Menu",
         A::Voice => "Voice",
         A::VoiceEnd => "Voice (let go)",
@@ -979,6 +984,27 @@ mod tests {
         assert_eq!(m.hid(PAGE_CONSUMER, USAGE_AC_SEARCH), None, "AC Search arrives as a key: once only");
         assert_eq!(m.pad_at(2, PadButton::A), Some(Action::Ok));
         assert_eq!(m.voice_mode, VoiceMode::Tap);
+    }
+
+    /// Saturday list item 2: a combination of its own for the desktop, which
+    /// the Buttons screen can change, and names for combinations.
+    #[test]
+    fn the_desktop_has_its_own_combination() {
+        let m = InputMap::default();
+        assert_eq!(m.key(vk::D, CTRL | ALT), Some(Action::Desktop));
+        assert_eq!(m.key(vk::D, 0), None, "a plain D types a D");
+        assert!(!m.ui_does(vk::D, CTRL | ALT, Action::Desktop), "the daemon acts on it, not the window");
+        assert!(ASSIGNABLE.contains(&Action::Desktop));
+        assert_eq!(action_name(Action::Desktop), "Go to the desktop");
+        assert_eq!(button_name(&Button::Key { vk: vk::D, mods: CTRL | ALT }), "Ctrl+Alt+D key");
+        // It can move to another combination, and a combination can be Home.
+        let mut f = InputFile::default();
+        f.assign(KEYBOARD, "key:68:3", None).unwrap();
+        f.assign(KEYBOARD, "key:119:3", Some(Action::Desktop)).unwrap();
+        f.assign(KEYBOARD, "key:120:3", Some(Action::Home)).unwrap();
+        let m = f.map();
+        assert_eq!((m.key(vk::D, CTRL | ALT), m.key(119, CTRL | ALT)), (None, Some(Action::Desktop)));
+        assert_eq!(m.key(120, CTRL | ALT), Some(Action::Home));
     }
 
     #[test]

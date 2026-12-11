@@ -28,6 +28,8 @@ pub enum Incoming {
     Input(Action),
     /// The hidden admin combination was completed (only at home).
     AdminMenu,
+    /// Alt+Tab was pressed (a TV box pauses keeping Tenfoot in front).
+    AltTab,
     /// A press during the setup wizard's input test.
     RawPress(RawPress),
     /// A background job (downloads, installers) has finished.

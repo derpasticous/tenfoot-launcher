@@ -73,6 +73,10 @@ pub enum Context {
     /// A game (`fullscreen: off`): the gamepad belongs to it except for the
     /// Back+Start chord; a remote's or keyboard's Home still counts.
     Game,
+    /// Tenfoot stepped aside and the desktop is in front (Shared PC, or a
+    /// TV box paused): keys and the Windows key are the desktop's; only Home
+    /// and the desktop key count.
+    Desktop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +85,9 @@ pub enum Routed {
     Action { action: Action, forward: bool },
     /// The hidden admin combination was completed.
     AdminMenu,
+    /// Alt+Tab was pressed: the person is switching programs on purpose (a TV
+    /// box pauses keeping Tenfoot in front).
+    AltTab,
 }
 
 /// What the run loop and the input thread share: who is in front, the setup
@@ -91,7 +98,7 @@ pub struct InputShared(Arc<SharedState>);
 
 #[derive(Debug, Default)]
 struct SharedState {
-    /// 0 launcher, 1 app, 2 game.
+    /// 0 launcher, 1 app, 2 game, 3 desktop.
     context: AtomicU8,
     testing: AtomicBool,
     reload: AtomicBool,
@@ -105,6 +112,7 @@ impl InputShared {
             Context::Home => 0,
             Context::App => 1,
             Context::Game => 2,
+            Context::Desktop => 3,
         };
         self.0.context.store(n, Ordering::Relaxed);
     }
@@ -113,6 +121,7 @@ impl InputShared {
         match self.0.context.load(Ordering::Relaxed) {
             0 => Context::Home,
             2 => Context::Game,
+            3 => Context::Desktop,
             _ => Context::App,
         }
     }
@@ -237,7 +246,9 @@ impl InputRouter {
         };
         match event {
             RawEvent::Key { vk, down } if modifier_bit(vk).is_none() => {
-                vec![press("keyboard".into(), format!("key:{vk}"), self.map.key(vk, self.mods), !down)]
+                // A combination (Ctrl+Alt+D) is one button, as `Button` writes it.
+                let button = map::Button::Key { vk, mods: self.mods }.to_string();
+                vec![press("keyboard".into(), button, self.map.key(vk, self.mods), !down)]
             }
             RawEvent::Key { .. } => Vec::new(),
             RawEvent::Hid { page, usage } => {
@@ -304,6 +315,9 @@ impl InputRouter {
                     // The voice button let go, when it is held to talk.
                     let end = self.voice_released(self.map.key(vk, self.mods));
                     (end.into_iter().collect(), Some((vk, self.mods)))
+                } else if vk == vk::TAB && self.mods & !map::SHIFT == map::ALT {
+                    // Alt+Tab (and Alt+Shift+Tab): switching programs on purpose.
+                    return vec![Routed::AltTab];
                 } else {
                     (self.map.key(vk, self.mods).into_iter().collect(), Some((vk, self.mods)))
                 }
@@ -334,7 +348,8 @@ impl InputRouter {
         for action in actions {
             if ctx != Context::Home {
                 // The gamepad mapper already applied its own rule for games.
-                if action == Action::Home {
+                // The desktop key also works from the desktop (it brings Tenfoot back).
+                if action == Action::Home || (action == Action::Desktop && ctx == Context::Desktop) {
                     out.push(Routed::Action { action, forward: false });
                 }
                 continue;
@@ -407,9 +422,12 @@ pub fn hid_report_events(page: u16, report: &[u8]) -> Vec<RawEvent> {
 /// when the UI does not read that key itself. False when the run loop is gone.
 pub fn deliver(routed: Routed, incoming: &Sender<Incoming>) -> bool {
     match routed {
-        Routed::Action { action, forward } if forward || action == Action::Home => send_action(incoming, action),
+        Routed::Action { action, forward } if forward || matches!(action, Action::Home | Action::Desktop) => {
+            send_action(incoming, action)
+        }
         Routed::Action { .. } => true,
         Routed::AdminMenu => incoming.send(Incoming::AdminMenu).is_ok(),
+        Routed::AltTab => incoming.send(Incoming::AltTab).is_ok(),
     }
 }
 
@@ -717,6 +735,50 @@ mod tests {
         );
         let a = RawEvent::Pad { slot: 0, state: PadState { buttons: bits::A, ..PadState::default() } };
         assert!(r.handle(a, Context::App, 0).is_empty());
+    }
+
+    /// Saturday list items 1 to 3: with the desktop in front only Home and the
+    /// desktop key count; Alt+Tab is reported; combinations reach the input test.
+    #[test]
+    fn on_the_desktop_only_home_and_the_desktop_key_count() {
+        let mut r = InputRouter::new(InputMap::default());
+        let up = |vk| RawEvent::Key { vk, down: false };
+        assert!(r.handle(key(vk::DOWN), Context::Desktop, 0).is_empty(), "arrows are the program's");
+        let a = RawEvent::Pad { slot: 0, state: PadState { buttons: bits::A, ..PadState::default() } };
+        assert!(r.handle(a, Context::Desktop, 0).is_empty(), "the controller does not drive a hidden home screen");
+        assert_eq!(r.handle(key(vk::BROWSER_HOME), Context::Desktop, 0), act(Action::Home, false));
+        // Ctrl+Alt+D: the desktop key, at home and on the desktop.
+        for ctx in [Context::Home, Context::Desktop] {
+            r.handle(key(vk::CONTROL), ctx, 0);
+            r.handle(key(vk::ALT), ctx, 0);
+            assert_eq!(r.handle(key(vk::D), ctx, 0), act(Action::Desktop, ctx == Context::Home));
+            r.handle(up(vk::D), ctx, 0);
+            r.handle(up(vk::ALT), ctx, 0);
+            r.handle(up(vk::CONTROL), ctx, 0);
+        }
+        // The Windows key on the desktop is Windows' own (the Start menu).
+        r.handle(key(vk::LWIN), Context::Desktop, 10);
+        assert!(r.handle(up(vk::LWIN), Context::Desktop, 20).is_empty());
+        // Alt+Tab is reported in every context; Tab alone and Ctrl+Alt+Tab are not.
+        r.handle(key(vk::ALT), Context::App, 30);
+        assert_eq!(r.handle(key(vk::TAB), Context::App, 40), vec![Routed::AltTab]);
+        r.handle(up(vk::ALT), Context::App, 50);
+        assert!(r.handle(key(vk::TAB), Context::Home, 60).is_empty());
+        // Delivery: the desktop key always reaches the run loop.
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert!(deliver(Routed::Action { action: Action::Desktop, forward: false }, &tx));
+        assert!(deliver(Routed::AltTab, &tx));
+        let got: Vec<String> = rx.try_iter().map(|m| format!("{m:?}")).collect();
+        assert_eq!(got, ["Input(Desktop)", "AltTab"]);
+        // The input test names combinations with their modifiers.
+        r.handle(key(vk::CONTROL), Context::Home, 70);
+        r.handle(key(vk::ALT), Context::Home, 70);
+        let p = r.raw_presses(key(vk::D));
+        assert_eq!((p[0].button.as_str(), p[0].action), ("key:68:3", Some(Action::Desktop)));
+        // The shared context knows the desktop.
+        let shared = InputShared::default();
+        shared.set_context(Context::Desktop);
+        assert_eq!(shared.context(), Context::Desktop);
     }
 
     #[test]

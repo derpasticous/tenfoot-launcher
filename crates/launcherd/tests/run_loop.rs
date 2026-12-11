@@ -505,6 +505,123 @@ fn with_the_desktop_another_window_at_home_is_left_alone() {
     assert_eq!(r.d.desktop().foreground, Some(90));
 }
 
+// ----- Shared PC, TV box and going to the desktop (Saturday list items 1 to 3) -----
+
+/// The rig with an input context the test can read.
+fn with_input(r: &mut Rig) -> launcherd::input::InputShared {
+    let shared = launcherd::input::InputShared::default();
+    r.d.set_services(Services { input: shared.clone(), ..Services::default() });
+    shared
+}
+
+fn input(r: &mut Rig, action: Action) {
+    r.d.handle(Incoming::Input(action), r.now);
+}
+
+/// Shared PC: another program in front at home means Tenfoot stepped aside.
+/// The desktop gets its keys (the Windows key opens Start) and the controller
+/// stops driving the hidden home screen; Home brings Tenfoot back.
+#[test]
+fn shared_pc_steps_aside_for_another_program_and_home_comes_back() {
+    use launcherd::input::Context;
+    let mut r = Rig::new("shared-aside", &[], &[]);
+    let shared = with_input(&mut r);
+    assert_eq!(shared.context(), Context::Home);
+    r.d.desktop_mut().open(90, 900, "notepad.exe");
+    r.d.desktop_mut().foreground = Some(90);
+    r.wait(1_000);
+    assert_eq!(shared.context(), Context::Desktop);
+    // No heartbeats while it is aside (a hidden window may go quiet): no restart.
+    let first = r.ui_pid();
+    for _ in 0..30 {
+        r.now += 500;
+        r.tick();
+    }
+    assert_eq!(r.ui_pid(), first, "the screen was not restarted while aside");
+    input(&mut r, Action::Home);
+    r.tick();
+    assert_eq!(r.d.desktop().foreground, Some(UI_WIN));
+    assert_eq!(shared.context(), Context::Home);
+    let calls = r.calls();
+    assert!(!calls.contains(&Call::Minimize(90)) && !calls.contains(&Call::Close(90)), "{calls:?}");
+}
+
+/// Settings > General > Go to the desktop, and the desktop key: Tenfoot steps
+/// aside without closing; the key again (or Home) brings it back.
+#[test]
+fn go_to_the_desktop_steps_aside_without_quitting() {
+    use launcherd::input::Context;
+    let mut r = Rig::new("go-desktop", &[], &[]);
+    let shared = with_input(&mut r);
+    r.ui(UiMessage::GoToDesktop);
+    assert!(!r.d.exit_requested(), "Tenfoot keeps running");
+    assert!(r.calls().contains(&Call::Minimize(UI_WIN)), "{:?}", r.calls());
+    assert!(!r.calls().contains(&Call::Kill(UI_KEY.into())));
+    assert_eq!(shared.context(), Context::Desktop);
+    r.wait(3_000);
+    assert_eq!(shared.context(), Context::Desktop, "it stays aside");
+    input(&mut r, Action::Desktop);
+    r.tick();
+    assert_eq!((r.d.desktop().foreground, shared.context()), (Some(UI_WIN), Context::Home));
+    // The key at home steps aside too.
+    input(&mut r, Action::Desktop);
+    assert_eq!(shared.context(), Context::Desktop);
+    assert_eq!(r.calls().iter().filter(|c| **c == Call::Minimize(UI_WIN)).count(), 2);
+    // While the Buttons screen records a key, the desktop key is only a key.
+    input(&mut r, Action::Desktop);
+    shared.set_testing(true);
+    input(&mut r, Action::Desktop);
+    assert_eq!(r.calls().iter().filter(|c| **c == Call::Minimize(UI_WIN)).count(), 2, "not a third time");
+}
+
+/// TV box: other windows are pushed back, except when the person switches on
+/// purpose (Alt+Tab): that pauses until Tenfoot is in front again.
+#[test]
+fn a_tv_box_keeps_the_screen_until_alt_tab_pauses_it() {
+    use launcher_core::config::ScreenMode;
+    use launcherd::input::Context;
+    let mut r = Rig::new("tv-box", &[], &[]);
+    let shared = with_input(&mut r);
+    r.ui(UiMessage::ScreenMode { mode: ScreenMode::TvBox });
+    assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().screen_mode, Some(ScreenMode::TvBox), "saved");
+    assert!(
+        r.drain().iter().any(|m| matches!(m, DaemonMessage::UiSettings { screen_mode: Some(ScreenMode::TvBox), .. })),
+        "the UI hears it"
+    );
+    r.d.desktop_mut().open(90, 900, "updater.exe");
+    r.d.desktop_mut().foreground = Some(90);
+    r.wait(500);
+    assert_eq!(r.d.desktop().foreground, Some(UI_WIN), "pushed back");
+    assert_eq!(shared.context(), Context::Home);
+    // Alt+Tab to it: left alone.
+    r.d.handle(Incoming::AltTab, r.now);
+    r.d.desktop_mut().foreground = Some(90);
+    r.wait(5_000);
+    assert_eq!(r.d.desktop().foreground, Some(90));
+    assert_eq!(shared.context(), Context::Desktop);
+    assert!(!r.calls().contains(&Call::Close(90)));
+    // Back in Tenfoot (clicked, or Alt+Tab back): kept in front again.
+    r.d.desktop_mut().foreground = Some(UI_WIN);
+    r.tick();
+    assert_eq!(shared.context(), Context::Home);
+    r.d.desktop_mut().foreground = Some(90);
+    r.wait(500);
+    assert_eq!(r.d.desktop().foreground, Some(UI_WIN), "pushed back again");
+}
+
+/// TV-only mode has no desktop: Go to the desktop and Alt+Tab change nothing.
+#[test]
+fn tv_only_mode_never_steps_aside() {
+    use launcherd::input::Context;
+    let mut r = Rig::tv_only("tv-only-aside");
+    let shared = with_input(&mut r);
+    r.ui(UiMessage::GoToDesktop);
+    r.d.handle(Incoming::AltTab, r.now);
+    input(&mut r, Action::Desktop);
+    assert!(!r.calls().contains(&Call::Minimize(UI_WIN)));
+    assert_eq!(shared.context(), Context::Home);
+}
+
 #[test]
 fn config_requests_are_written_by_the_daemon() {
     let mut r = Rig::new("config", &[program("game", FullscreenMode::Auto)], &[]);
@@ -775,6 +892,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: HomeWidgets::new(),
         code_asks: CodeAsks::default(),
         show_now_playing: false,
+        screen_mode: None,
     };
     assert!(m.contains(&default), "ready carries the settings: {m:?}");
 
@@ -806,6 +924,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: widgets,
         code_asks: asks,
         show_now_playing: false,
+        screen_mode: None,
     };
     assert!(m.contains(&want), "{m:?}");
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Config }));

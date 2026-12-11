@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::admin::CodeAsks;
 use crate::apps::{AppEntry, RowsFile};
-use crate::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, TemperatureUnit};
+use crate::config::{HomeWidgets, OnScreenKeyboard, ScreenMode, ShellOptions, TemperatureUnit};
 pub use crate::icons::requests::{IconsReply, IconsRequest};
 use crate::skin::SkinV1;
 
@@ -73,8 +73,16 @@ pub enum UiMessage {
     /// The updater (owner, 7 December 2026; "Windows updater, signed"):
     /// check, install, go back, the automatic check. Answered by `updateStatus`.
     Update(UpdateRequest),
-    /// Leave TV mode for this session (admin menu only).
+    /// Close Tenfoot for this session (Settings > General): the window ends,
+    /// the taskbar comes back, the daemon stops.
     ExitToDesktop,
+    /// Step aside without quitting (Saturday list item 3): the desktop comes
+    /// to the front; Home or the desktop key brings Tenfoot back.
+    GoToDesktop,
+    /// Shared PC or TV box (config.json `screenMode`). Answered by `uiSettings`.
+    ScreenMode {
+        mode: ScreenMode,
+    },
     /// Feature A: the "Change icon" screen. Answered with `icons {reply}`.
     Icons {
         request: IconsRequest,
@@ -436,6 +444,9 @@ pub enum DaemonMessage {
         /// "Show what's playing" (added 9 December 2026; absent = off).
         #[serde(default)]
         show_now_playing: bool,
+        /// Shared PC or TV box; `None` until someone chooses (added for 0.1.5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        screen_mode: Option<ScreenMode>,
     },
     /// Answer to `installedApps`, sorted by name. `message`: a plain sentence
     /// when part of the list could not be read (Store apps on a Windows
@@ -622,6 +633,10 @@ pub enum Action {
     Voice,
     /// The voice button was let go (only with `voiceMode: hold`).
     VoiceEnd,
+    // ----- Added for 0.1.5 (Saturday list item 2) -----
+    /// Go to the desktop (Ctrl+Alt+D by default); pressed again, or Home,
+    /// brings Tenfoot back. Works at home and from the desktop.
+    Desktop,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1892,6 +1907,7 @@ mod tests {
                 home_widgets: widgets,
                 code_asks: CodeAsks::default(),
                 show_now_playing: false,
+                screen_mode: None,
             },
             r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false},"showNowPlaying":false}"#,
         )]);
@@ -1954,6 +1970,25 @@ mod tests {
         assert!(press.released && press.action == Some(Action::Voice));
         assert_eq!(serde_json::to_string(&press).unwrap(), released);
         assert_eq!(serde_json::to_string(&Action::VoiceEnd).unwrap(), r#""voiceEnd""#);
+    }
+
+    /// Shared PC or TV box, and going to the desktop without quitting
+    /// (Saturday list items 1 to 3).
+    #[test]
+    fn desktop_wire_format() {
+        ui_cases(vec![
+            (UiMessage::GoToDesktop, r#"{"type":"goToDesktop"}"#),
+            (UiMessage::ScreenMode { mode: ScreenMode::TvBox }, r#"{"type":"screenMode","mode":"tvBox"}"#),
+        ]);
+        assert_eq!(serde_json::to_string(&Action::Desktop).unwrap(), r#""desktop""#);
+        let chosen: DaemonMessage = serde_json::from_str(
+            r#"{"type":"uiSettings","onScreenKeyboard":"off","homeWidgets":{},"screenMode":"sharedPc"}"#,
+        )
+        .unwrap();
+        assert!(matches!(chosen, DaemonMessage::UiSettings { screen_mode: Some(ScreenMode::SharedPc), .. }));
+        let old: DaemonMessage =
+            serde_json::from_str(r#"{"type":"uiSettings","onScreenKeyboard":"off","homeWidgets":{}}"#).unwrap();
+        assert!(matches!(old, DaemonMessage::UiSettings { screen_mode: None, .. }), "not chosen yet");
     }
 
     #[test]

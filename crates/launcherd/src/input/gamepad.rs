@@ -158,10 +158,12 @@ impl GamepadMapper {
 
     fn press(&self, button: PadButton, ctx: Context, map: &InputMap, out: &mut Vec<Action>) {
         let Some(action) = map.pad_at(self.slot, button) else { return };
-        // In an app only Home counts; in a game only the chord (handled above).
+        // In an app only Home counts; on the desktop Home and the desktop
+        // button; in a game only the chord (handled above).
         let allowed = match ctx {
             Context::Home => true,
             Context::App => action == Action::Home,
+            Context::Desktop => matches!(action, Action::Home | Action::Desktop),
             Context::Game => false,
         };
         if allowed {
