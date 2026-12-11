@@ -227,7 +227,13 @@ as a `.deb` from its own apt repository.
   - **Agreed (owner left the choice to the lead, 6 December 2026):** the kiosk session runs on labwc (Wayland,
     Openbox-like, light), with X11 + Openbox as the fallback the self-test picks on old GPUs. The optional
     desktop, off by default and reached from Settings, is XFCE (proven on the Wyse under Linux Mint;
-    X11 first).
+    X11 first). *To revisit (9 December 2026):* the owner's brother found Linux Mint XFCE "a little
+    heavy" on the Wyse. **Owner's decision:** compare, on the Wyse, plain XFCE (no Mint extras) with an
+    Openbox desktop (Openbox is already in the image for the X11 fallback; add a panel, a light file
+    manager and the needed settings tools), then pick by memory, disk, start time and ease. Not Fluxbox:
+    it would be a second window manager on a small drive. *Superseded if the 11 December proposal holds
+    (see "Tenfoot OS desktop: lighter than LXQt"): the desktop becomes labwc itself, and Fluxbox replaces
+    Openbox as the X11 fallback, so there is still only one X11 window manager.*
   - **Built-in updater and everything on the TV (owner):** Settings has "Check for updates", which takes a
     snapshot, then runs apt (Debian and Tenfoot's own repository), then reports in plain words with "Go
     back to yesterday" if something broke. Every setting the appliance has is reachable from the TV with
@@ -1011,6 +1017,97 @@ Full report, package sizes and untested config sketches: `docs/research/linux-20
   game; on the Wyse with the stock kernel: HDMI audio, `vainfo` H.264, Steam or a browser opening a second
   window; a debos recipe; an AppImage tested on GNOME and a wlroots desktop.
 
+## Lessons from a Linux install on an old thin client (10 December 2026)
+
+A tester put SpiralLinux 12 on an older UEFI-only thin client (Phoenix SecureCore Tiano, 2012 firmware).
+What it taught the Tenfoot OS image and installer:
+
+- **Never rely on the firmware's boot list.** Graphical installers failed at "install GRUB" because the
+  firmware would not take a new NVRAM boot entry, however the disk was partitioned. The image installs
+  GRUB to the removable fallback path (`EFI/BOOT/BOOTX64.EFI`) with no NVRAM write
+  (`grub-install --force-extra-removable --no-nvram`), and presets debconf
+  (`grub2/force_efi_extra_removable=true`, `grub2/update_nvram=false`) so every later GRUB update keeps
+  the fallback copy current. Adding a boot entry is a bonus, never a requirement.
+- **Check the EFI partition is really mounted.** A hand-made install had the wrong ID for `/boot/efi` in
+  `fstab` (`nofail` hid it), so the boot files were never updated and a major upgrade could have left the
+  machine unable to start. The self-test checks that `/boot/efi` is mounted and that the fallback loader
+  matches the installed GRUB, and says so in plain words if not.
+- **Some firmware will not start some USB sticks** even in UEFI mode, while the same stick starts on a
+  newer machine. Document "install on another PC and move the drive" as a supported route; the image
+  must then start on the new machine without changes (fallback path, no machine-specific IDs).
+- **Sound over DVI does not exist.** "No sound" on that machine was a DVI monitor. When the only screen is
+  on DVI or VGA, the sound screen says so ("This screen's cable carries no sound: use the headphone
+  socket, or an HDMI or DisplayPort cable") instead of showing an empty device list.
+- **A bare window manager is hard to use.** Plain Fluxbox (right-click menus, no taskbar) confused an
+  experienced user. The optional desktop must arrive configured (taskbar, app menu), which counts for
+  XFCE in the XFCE-versus-Openbox comparison.
+- **Remote help needs almost no typing.** Pairing the machine with remote access took one typed line and
+  a QR code, but the terminal's QR code drawn in `#` characters was hard to scan, and the tester used a
+  tiny handheld keyboard. Tenfoot's remote help (Phase 2) shows a real QR code on screen and needs no
+  typed key.
+- Already in the plan and confirmed: Debian 12 has no labwc (Debian 13 base); a btrfs root with zstd and
+  zram made 4 GB and a 16 GB drive comfortable.
+- **labwc out of the box is bare too.** With no config its menu has only "Reconfigure" and "Exit", and
+  nothing starts a panel or wallpaper. The image ships a configured labwc (see next section).
+
+## Tenfoot OS desktop: lighter than LXQt (owner, 11 December 2026)
+
+The desktop on Tenfoot OS is the second mode (the TV mode is Tenfoot itself), so it should cost little
+and still arrive usable: a taskbar, an app menu, a tray, a clock, power choices. Not a full LXQt or XFCE;
+those stay an optional install. Proposal, tried first on a tester's thin client (needs device test):
+
+- **labwc**, configured: a desktop right-click menu, keys for search, terminal, files, browser and power,
+  volume keys, screenshots.
+- **Waybar** (in Debian) for the taskbar, tray, clock, volume and network, about 30–50 MB, idle when
+  nothing changes.
+- **fuzzel** (in Debian, a few MB, runs only while open) as the app search on the Super key and an
+  "Apps" button.
+- **A categorized app menu with no program running:** a small generator we ship builds labwc's menu
+  (Internet, Media, Games, System…) from the installed `.desktop` files, so the start menu costs nothing
+  while it is closed.
+- Checked in Debian 13 (11 December 2026): fuzzel, Waybar, yambar, xfce4-panel 4.20 and lxqt-panel 2.1
+  are packaged; **sfwbar, nwg-menu and Ironbar are not** (we would build and update them ourselves).
+  sfwbar (GPL-3.0, C) is the fallback if one program with a start menu, taskbar and tray beats two;
+  Ironbar if we want that look and accept packaging it. yambar is lighter still but has no taskbar.
+- Things to measure on the low-end test machine: memory and CPU at idle for the whole desktop against
+  LXQt.
+- **Start menu for the trial (owner: plain is fine, least memory, 11 December 2026): categories in
+  fuzzel.** First tried jgmenu (a nicer look, but an X11 program: 26 MB while open plus Xwayland 68 MB,
+  which stays running). Replaced the same day by a small script: the Start button and Super key open
+  fuzzel with favourites, the app categories (read by jgmenu's own app reader, which needs no X11),
+  "Search all apps" and power choices; picking a category lists its apps. Always up to date, nothing
+  to regenerate. Off-screen numbers on the thin client: fuzzel 20 MB **only while open**, no Xwayland,
+  Waybar 47 MB, labwc 37 MB, swaybg 9 MB. For Tenfoot OS the script would read `.desktop` files itself
+  instead of borrowing jgmenu's reader.
+- **The tester's verdict (11 December 2026): "looks great".** Only wish: a volume slider. Added
+  Waybar's `pulseaudio/slider` next to the volume figure the same day.
+- **Proposal (owner, 11 December 2026): this light desktop *is* Tenfoot OS's desktop, one button away.**
+  Replaces the XFCE-versus-Openbox comparison above if confirmed after the trial. How it would work:
+  - **One labwc session for both.** Tenfoot runs full screen on labwc; "Go to the desktop" in Tenfoot
+    (and a key combination) hides Tenfoot and shows the desktop; the Start menu, a panel button and the
+    same key bring Tenfoot back. No log-out, no second session, a second or less to switch.
+  - **The desktop costs nothing while Tenfoot is in front:** the daemon starts the panel and wallpaper
+    when the desktop is shown and stops them when Tenfoot comes back (about 55 MB freed; the switch
+    takes about a second). Programs the person opened on the desktop keep running. Only the daemon does
+    this (rule 1). A setting can keep them running instead, for an instant switch.
+  - Needs a current labwc (see Compositor: Debian's 0.8.3 lacks `ToggleShowDesktop`, which the trial hit).
+  - **X11 backup: Fluxbox instead of Openbox** (owner's suggestion). The fallback desktop on old GPUs
+    where Wayland misbehaves. Fluxbox has its own taskbar, clock and tray, so it needs no tint2 (Openbox
+    does); jgmenu, an X11 program, is its start menu with no Xwayland cost. Arrives configured (the
+    lesson above). Tenfoot runs on it too, as the X11 kiosk. About 30 MB of disk with Xorg.
+- **Decided for later: our own start menu in Rust, Wayland-only (owner, 11 December 2026: "let's make
+  our own for the future").** jgmenu is the latest
+  release (4.5) but stays an X11 program; porting it (C, built on Xlib) would mean owning a fork, so no.
+  A small menu of our own is a reasonable project instead: a layer-shell popup (smithay-client-toolkit),
+  drawn in software, reading `.desktop` files and the icon theme (freedesktop crates), running only
+  while open. Aims: well under jgmenu plus Xwayland in memory, opens instantly on the low-end test
+  machine, Tenfoot's look, and **works with the remote and controller** like the rest of Tenfoot (no
+  other menu does). Scope it to the menu only; keep Waybar for the panel (a tray, taskbar, volume and
+  network of our own is where the work and the breakage would be). Stable ground: xdg-shell,
+  wlr-layer-shell and the desktop-entry spec change rarely, Cargo.lock pins the crates, and Debian stable
+  holds still for two years; the main upkeep is a rebuild and check at each Debian release. Test on the
+  low-end machine and a newer one.
+
 ## Renaming apps and rows (owner, 9 December 2026)
 
 Not in v0.1.2. Planned for the Saturday 12 December build: a "Rename" choice on a tile and a row,
@@ -1099,6 +1196,21 @@ management (move, rename, hide, remove). Custom icons already exist (Icons scree
   - Smaller: webTV (a web page as a launcher), Couch Launcher by lcorb10 (Electron, Chrome with an
     injected keyboard), Canapey (Rust and Tauri).
   - Android TV, webOS and Tizen have many ad-free launchers (Projectivy's space), but none for PCs.
+- **A Games switch (a tester's idea, 11 December 2026; later, "version 3").** Tenfoot starts as Media
+  only. A switch in Settings ("Games: on/off") turns it into both: a Games library and row, games first on
+  home if the person wants, with box art and short descriptions. Off means nothing about games runs,
+  so a low-power PC pays nothing for it. How to keep it light when it is on:
+  - art and descriptions are fetched **once**, in the background when nothing else is happening, sized
+    for the screen and kept on disk; home never waits for them;
+  - use official sources, never scraping web pages (pages change, and their terms often forbid it);
+  - **sources that need no key come first**: Steam's own local art cache and public store art, the
+    metadata Playnite (Windows) or Heroic have already downloaded, RetroArch's libretro thumbnails;
+  - sources that need a free personal key (SteamGridDB for art, IGDB through a Twitch developer account
+    for descriptions, TMDB for films and shows) are an optional "Add a key for more pictures" step. An
+    open-source app can't ship a key of its own (anyone could copy it), so the person's own key is
+    stored locally, and each source's attribution rules are followed;
+  - ties in with the game launcher integration above (Steam, Epic through Heroic/Playnite, emulators and
+    RetroArch).
 
 ## Using the Windows desktop alongside Tenfoot (owner, 9 December 2026)
 
@@ -1254,6 +1366,21 @@ Planned before:
     person's permission once; needs Location turned on) or a guess from the internet address (no prompt,
     town-level only, sends the address to a lookup service, so it asks first). Either fills the list to
     pick from; typing stays.
+    *Done in 0.1.4:* both bugs above (a picked town fetches the forecast at once; a failed search says
+    why). Still to do: the wording, "Where on the screen", the "Town State" retry and "Find my town".
+12. **Say on home when an update is ready** (brother, 9 December: on 0.1.3 he didn't know 0.1.4 existed;
+    the daily check is off by default). A quiet line or badge on home ("Tenfoot 0.1.5 is ready: Settings →
+    Updates") when the person has turned the daily check on, and a one-time question after Setup: "Check
+    for Tenfoot updates every day?" Nothing installs without the person choosing it.
+
+## YouTube on older graphics chips: decide automatically (owner, 10 December 2026)
+
+Not for Saturday (spike 0.4 picks the method first). `H264Method` already has four options; add an
+"Automatic" default that forces H.264 only when the graphics chip cannot decode VP9 or AV1 in hardware
+(Windows: ask Media Foundation / D3D11 video decoders; Linux: `vainfo` profiles), and leaves YouTube
+alone on chips that can, since forcing H.264 caps quality at 1080p for nothing. Settings → Video: "Best
+quality / Smoother on older PCs / Automatic". The original h264ify is a Manifest V2 extension, so the
+Brave route needs a trustworthy MV3 port; the Firefox settings and TV-interface routes stay as backups.
 
 Commit with it: the related-projects notes (Sofa, MPC-HC TV, CouchHUD, Efxlve, Cornerplay, the GitHub
 search) are already in this file.
