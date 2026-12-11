@@ -641,6 +641,39 @@ fn config_requests_are_written_by_the_daemon() {
     assert!(!r.ctl(CtlRequest::Autolaunch(launcher_core::protocol::AutolaunchRequest::Status)).ok);
 }
 
+/// The tile menu (Saturday items 5 and 7): a tile and a row get new names,
+/// written by the daemon; a name that is empty or too long is refused with a
+/// notice and nothing changes.
+#[test]
+fn tiles_and_rows_are_renamed_by_the_daemon() {
+    use launcher_core::apps::RowsFile;
+    let mut r = Rig::new("rename", &[program("game", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into()])).unwrap();
+    r.drain();
+    let app = |r: &Rig| {
+        launcher_core::config::read_json::<AppEntry>(&r.root.join("apps").join("game.json")).unwrap().unwrap()
+    };
+    r.ui(UiMessage::RenameApp { app_id: "game".into(), name: "  Weekend game ".into() });
+    assert_eq!(app(&r).name, "Weekend game", "trimmed and saved");
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    for bad in ["   ", &"n".repeat(41)] {
+        r.ui(UiMessage::RenameApp { app_id: "game".into(), name: bad.into() });
+        assert_eq!(app(&r).name, "Weekend game");
+        assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })), "{bad:?} refused");
+    }
+    r.ui(UiMessage::RenameApp { app_id: "nothing".into(), name: "X".into() });
+    assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })));
+
+    let row_id = RowsFile::single_row(vec![]).rows[0].id.clone();
+    r.ui(UiMessage::RenameRow { row_id: row_id.clone(), title: "Games".into() });
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!((rows.rows[0].title.as_str(), &rows.rows[0].apps[..]), ("Games", &["game".to_string()][..]));
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Rows }));
+    r.ui(UiMessage::RenameRow { row_id: "nowhere".into(), title: "X".into() });
+    assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })));
+}
+
 /// The owner's "adding our own apps doesn't add apps": a new app saved by the
 /// UI gets a place in `rows.json`, or the home screen has no tile for it.
 #[test]

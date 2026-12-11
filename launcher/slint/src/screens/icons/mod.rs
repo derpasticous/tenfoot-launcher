@@ -4,8 +4,11 @@
 //! (`icons {reply}`), CLAUDE.md rule 1. In offline mode (`--sample`, tests,
 //! screenshots) a mock answers like the daemon, as React's link.ts did.
 //!
-//! Views: "" (every app tile), "menu", "bundled", "browse", "crop", "colour".
-//! The views after "" open on the first app tile (tests and screenshots).
+//! Views: "" (every app tile), "menu", "bundled", "browse", "crop", "colour",
+//! "remove". The views after "" open on the first app tile (tests and
+//! screenshots). "tile=<app id>/<row id>" opens one tile's menu straight
+//! away: the Menu button on a home screen (Saturday items 5 and 7: rename the
+//! tile or its row, remove it from home); Back then goes back home.
 
 mod mock;
 #[cfg(test)]
@@ -20,11 +23,16 @@ use launcher_core::protocol::{DaemonMessage, IconsReply, IconsRequest, UiMessage
 use launcher_core::skin::HexColor;
 use slint::{Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
-use super::{Ctx, Screen};
+use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::data::TileAction;
 use crate::{EntryData, IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
-pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour"];
+pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove"];
+
+/// `tile=<app id>/<row id>`: one tile's menu, from a home screen.
+pub const TILE_VIEW: &str = "tile=";
+const RENAME_TILE: &str = "icons-rename";
+const RENAME_ROW: &str = "icons-rename-row";
 
 /// Back goes up one view while a view below the tiles is open.
 const SUB_VIEW: &str = "icons";
@@ -67,6 +75,7 @@ enum View {
     Browse(BrowseWant),
     Crop(IconPick, BrowseWant),
     Colour,
+    Remove,
 }
 
 impl View {
@@ -78,6 +87,7 @@ impl View {
             View::Browse(_) => "browse",
             View::Crop(..) => "crop",
             View::Colour => "colour",
+            View::Remove => "remove",
         }
     }
 
@@ -86,6 +96,7 @@ impl View {
         match self {
             View::Tiles => None,
             View::Menu => Some(View::Tiles),
+            View::Remove => Some(View::Menu),
             View::Crop(_, want) => Some(View::Browse(*want)),
             _ => Some(View::Menu),
         }
@@ -138,6 +149,10 @@ struct Folder {
 struct Icons {
     view: View,
     tile_id: Option<String>,
+    /// The row the tile was chosen in (Rename the row).
+    row_id: Option<String>,
+    /// Opened from a home screen's Menu button: Back from the menu goes home.
+    from_home: bool,
     described: Option<Described>,
     folder: Option<Folder>,
     crop: Crop,
@@ -152,6 +167,8 @@ impl Default for Icons {
         Icons {
             view: View::Tiles,
             tile_id: None,
+            row_id: None,
+            from_home: false,
             described: None,
             folder: None,
             crop: Crop::default(),
@@ -327,7 +344,8 @@ impl Icons {
                     ctx.focus_item(&format!("icons-tile-{id}"));
                 }
             }
-            View::Menu => ctx.focus_item("icons-bundled"),
+            View::Menu => ctx.focus_item(RENAME_TILE),
+            View::Remove => ctx.focus_item("icons-remove-no"),
             View::Bundled => {
                 self.show_bundled(ctx);
                 if let Some((name, ..)) = BUNDLED.first() {
@@ -346,11 +364,53 @@ impl Icons {
 
     fn open_tile(&mut self, ctx: &mut Ctx, id: &str) {
         self.tile_id = Some(id.to_string());
+        if self.row_id.is_none() {
+            self.row_id = ctx.shared.rows.iter().find(|r| r.tiles.iter().any(|t| t.id == id)).map(|r| r.id.clone());
+        }
+        self.show_row(ctx);
         self.described = None;
         self.show_tiles(ctx);
         state(ctx).set_custom(false);
         self.go(ctx, View::Menu);
         self.ask(ctx, IconsRequest::Describe { app_id: id.to_string() });
+    }
+
+    /// The row's title for "Rename the row" (empty: the tile is in no row).
+    fn show_row(&self, ctx: &Ctx) {
+        let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
+        state(ctx).set_row_title(title.into());
+    }
+
+    fn row<'a>(&self, ctx: &'a Ctx) -> Option<&'a crate::data::Row> {
+        let id = self.row_id.as_deref()?;
+        ctx.shared.rows.iter().find(|r| r.id == id)
+    }
+
+    fn tile_name(&self, ctx: &Ctx) -> String {
+        self.tile_id.as_deref().and_then(|id| ctx.shared.find_tile(id)).map(|t| t.name.clone()).unwrap_or_default()
+    }
+
+    /// A name typed for the tile or the row: 1 to 40 characters.
+    fn checked_name(&self, ctx: &Ctx, text: &str) -> Option<String> {
+        let name = text.trim();
+        let problem = if name.is_empty() {
+            "A name needs at least one letter."
+        } else if name.chars().count() > launcher_core::apps::MAX_NAME_CHARS {
+            "That name is too long. Use 40 characters or fewer."
+        } else {
+            return Some(name.to_string());
+        };
+        self.set_status(ctx, problem, true);
+        None
+    }
+
+    /// Back from the tile menu: home when it was opened there, else all tiles.
+    fn leave_menu(&mut self, ctx: &mut Ctx) {
+        if self.from_home {
+            ctx.close();
+        } else {
+            self.go(ctx, View::Tiles);
+        }
     }
 
     fn browse(&mut self, ctx: &mut Ctx, want: BrowseWant, path: Option<String>) {
@@ -582,6 +642,7 @@ impl Icons {
                 self.preview(ctx, pick, BrowseWant::Picture, Crop::default(), true);
             }
             "colour" => self.go(ctx, View::Colour),
+            "remove" => self.go(ctx, View::Remove),
             _ => {}
         }
     }
@@ -591,6 +652,8 @@ impl Screen for Icons {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
         self.view = View::Tiles;
         self.tile_id = None;
+        self.row_id = None;
+        self.from_home = false;
         self.described = None;
         self.folder = None;
         self.crop = Crop::default();
@@ -598,7 +661,12 @@ impl Screen for Icons {
         s.set_view("tiles".into());
         self.set_status(ctx, "", false);
         self.show_tiles(ctx);
-        if !view.is_empty() {
+        if let Some(rest) = view.strip_prefix(TILE_VIEW) {
+            let (app, row) = rest.split_once('/').unwrap_or((rest, ""));
+            self.from_home = true;
+            self.row_id = Some(row.to_string()).filter(|r| !r.is_empty());
+            self.open_tile(ctx, app);
+        } else if !view.is_empty() {
             self.enter_view(ctx, view);
         }
     }
@@ -617,9 +685,38 @@ impl Screen for Icons {
         let clamp = |v: f64| v.clamp(0.0, 1.0);
         let crop = self.crop;
         match item {
+            "icons-back" if self.view == View::Menu => self.leave_menu(ctx),
             "icons-back" => {
                 if let Some(parent) = self.view.parent() {
                     self.go(ctx, parent);
+                }
+            }
+            RENAME_TILE => ctx.request_text(TextRequest {
+                key: RENAME_TILE.into(),
+                mode: TextMode::Text,
+                title: "Name of the tile".into(),
+                initial: self.tile_name(ctx),
+            }),
+            RENAME_ROW => {
+                let initial = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
+                ctx.request_text(TextRequest {
+                    key: RENAME_ROW.into(),
+                    mode: TextMode::Text,
+                    title: "Name of the row".into(),
+                    initial,
+                });
+            }
+            "icons-remove" => self.go(ctx, View::Remove),
+            "icons-remove-no" => self.go(ctx, View::Menu),
+            "icons-remove-yes" => {
+                let name = self.tile_name(ctx);
+                ctx.send(UiMessage::DeleteApp { app_id });
+                self.tile_id = None;
+                if self.from_home {
+                    ctx.close();
+                } else {
+                    self.go(ctx, View::Tiles);
+                    self.set_status(ctx, &format!("{name} is off the home screen."), false);
                 }
             }
             "icons-bundled" => self.go(ctx, View::Bundled),
@@ -685,10 +782,33 @@ impl Screen for Icons {
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {
-        if key == SUB_VIEW
-            && let Some(parent) = self.view.parent()
-        {
+        if key != SUB_VIEW {
+            return;
+        }
+        if self.view == View::Menu {
+            self.leave_menu(ctx);
+        } else if let Some(parent) = self.view.parent() {
             self.go(ctx, parent);
+        }
+    }
+
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, done: bool) {
+        if !done {
+            return;
+        }
+        let Some(name) = self.checked_name(ctx, text) else { return };
+        match key {
+            RENAME_TILE => {
+                let Some(app_id) = self.tile_id.clone() else { return };
+                ctx.send(UiMessage::RenameApp { app_id, name: name.clone() });
+                self.set_status(ctx, &format!("The tile is called {name} now."), false);
+            }
+            RENAME_ROW => {
+                let Some(row_id) = self.row_id.clone() else { return };
+                ctx.send(UiMessage::RenameRow { row_id, title: name.clone() });
+                self.set_status(ctx, &format!("The row is called {name} now."), false);
+            }
+            _ => {}
         }
     }
 
@@ -700,6 +820,7 @@ impl Screen for Icons {
 
     fn data_changed(&mut self, ctx: &mut Ctx) {
         self.show_tiles(ctx);
+        self.show_row(ctx);
         match self.view {
             View::Bundled => self.show_bundled(ctx),
             View::Colour => self.show_colours(ctx),

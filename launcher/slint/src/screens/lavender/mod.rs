@@ -216,6 +216,12 @@ impl Screen for Lavender {
             .map(|i| i.id.clone())
     }
 
+    fn menu(&mut self, ctx: &mut Ctx, focused: &str) {
+        if let Target::Tile(r, c) = target(focused) {
+            super::tile_menu(ctx, &self.rows, (r, c));
+        }
+    }
+
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
         match target(item) {
             Target::Tile(r, c) => {

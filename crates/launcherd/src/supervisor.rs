@@ -894,6 +894,14 @@ impl<D: Desktop> Daemon<D> {
                 Ok(()) => self.config_changed(ConfigFile::Rows),
                 Err(e) => self.notice(format!("The rows were not saved: {e}")),
             },
+            UiMessage::RenameApp { app_id, name } => match rename_app(&self.opts.paths, &app_id, &name) {
+                Ok(()) => self.config_changed(ConfigFile::Apps),
+                Err(e) => self.notice(format!("The tile was not renamed: {e}.")),
+            },
+            UiMessage::RenameRow { row_id, title } => match rename_row(&self.opts.paths, &row_id, &title) {
+                Ok(()) => self.config_changed(ConfigFile::Rows),
+                Err(e) => self.notice(format!("The row was not renamed: {e}.")),
+            },
             UiMessage::Autolaunch(request) => {
                 let reply = self.handler.autolaunch(request, now);
                 self.forward(reply);
@@ -1402,6 +1410,23 @@ pub fn remove_app_files(paths: &ConfigPaths, id: &str) -> Result<(), String> {
         save_rows(paths, &rows)?;
     }
     Ok(())
+}
+
+/// The tile menu's Rename: the app file with a new name (trimmed).
+pub fn rename_app(paths: &ConfigPaths, id: &str, name: &str) -> Result<(), String> {
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
+    app.name = name.trim().to_string();
+    paths.save_app(&app)
+}
+
+/// The tile menu's Rename this row: rows.json with a new title (trimmed).
+pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), String> {
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
+    let row = rows.rows.iter_mut().find(|r| r.id == id).ok_or_else(|| format!("there is no row called {id}"))?;
+    row.title = title.trim().to_string();
+    save_rows(paths, &rows)
 }
 
 pub fn save_rows(paths: &ConfigPaths, rows: &RowsFile) -> Result<(), String> {

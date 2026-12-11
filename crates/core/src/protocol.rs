@@ -66,6 +66,18 @@ pub enum UiMessage {
     SaveRows {
         rows: RowsFile,
     },
+    /// The tile menu: a new name for an app's tile (the daemon writes the app file).
+    #[serde(rename_all = "camelCase")]
+    RenameApp {
+        app_id: String,
+        name: String,
+    },
+    /// The tile menu: a new title for a row (the daemon writes rows.json).
+    #[serde(rename_all = "camelCase")]
+    RenameRow {
+        row_id: String,
+        title: String,
+    },
     /// Feature B.
     Autolaunch(AutolaunchRequest),
     /// Feature D.
@@ -1974,6 +1986,14 @@ mod tests {
 
     /// Shared PC or TV box, and going to the desktop without quitting
     /// (Saturday list items 1 to 3).
+    #[test]
+    fn rename_wire_format() {
+        let m: UiMessage = serde_json::from_str(r#"{"type":"renameApp","appId":"news","name":"Papers"}"#).unwrap();
+        assert_eq!(m, UiMessage::RenameApp { app_id: "news".into(), name: "Papers".into() });
+        let m: UiMessage = serde_json::from_str(r#"{"type":"renameRow","rowId":"watch","title":"Films"}"#).unwrap();
+        assert_eq!(m, UiMessage::RenameRow { row_id: "watch".into(), title: "Films".into() });
+    }
+
     #[test]
     fn desktop_wire_format() {
         ui_cases(vec![

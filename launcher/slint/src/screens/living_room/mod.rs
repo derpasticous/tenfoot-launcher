@@ -161,6 +161,12 @@ impl Screen for LivingRoom {
         }
     }
 
+    fn menu(&mut self, ctx: &mut Ctx, focused: &str) {
+        if let Some(at) = tile_position(focused) {
+            super::tile_menu(ctx, &self.rows, at);
+        }
+    }
+
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
         if now_playing::select(ctx, item) {
             return;

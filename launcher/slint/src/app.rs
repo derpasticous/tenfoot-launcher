@@ -561,6 +561,11 @@ impl App {
             }
             Outcome::Other(other) => {
                 let top = self.top();
+                if other == Action::Menu
+                    && let Some(focused) = self.core.focused().map(str::to_owned)
+                {
+                    self.run_screen(top, |s, ctx| s.menu(ctx, &focused));
+                }
                 self.run_screen(top, |s, ctx| s.action(ctx, other));
             }
         }

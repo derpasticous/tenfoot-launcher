@@ -4,6 +4,12 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **The tile menu (11 December 2026, Saturday list items 5 and 7):** the Menu button on a home tile (the
+  remote's Menu key, the keyboard's menu key, a controller's Start) opens that tile's page in Settings >
+  Tiles (was "Icons"): Rename, Rename the row, the picture and colour as before, and Remove from home
+  after one question ("Keep it" has the focus; nothing is uninstalled). The settings code asks first when
+  it protects adding apps; Back goes home. Tested in `tile_menu.rs` and `run_loop.rs`. Not yet: a mouse
+  right-click, moving tiles and rows (Projectivy-style), hiding.
 - **Shared PC or TV box, and Go to the desktop (11 December 2026, Saturday list items 1 to 3):**
   Settings > General > The Windows desktop asks what happens when another program comes in front:
   "Let it (shared PC)" (the default) or "Keep Tenfoot in front (TV box)". "Go to the desktop" steps

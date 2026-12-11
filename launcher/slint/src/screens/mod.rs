@@ -73,6 +73,17 @@ pub const BACKSPACE: &str = "\u{8}";
 /// The shell used when the configured one is unknown.
 pub const DEFAULT_HOME: &str = "living-room";
 
+/// The Menu button on a home screen's tile at `(row, column)`: the tile menu,
+/// for an app tile (the Settings and Add an app tiles have none).
+pub fn tile_menu(ctx: &mut Ctx, rows: &[Row], (r, c): (usize, usize)) {
+    if let Some(row) = rows.get(r)
+        && let Some(tile) = row.tiles.get(c)
+        && tile.action == TileAction::App
+    {
+        ctx.open_tile_menu(&tile.id, &row.id);
+    }
+}
+
 pub fn find(id: &str) -> Option<&'static ScreenDef> {
     REGISTRY.iter().find(|d| d.id == id)
 }
@@ -316,6 +327,18 @@ impl Ctx<'_> {
         }
     }
 
+    /// The tile menu for an app tile on a home screen (the Menu button):
+    /// rename, its row, remove, picture. Changing apps asks for the settings
+    /// code when "adding apps" does.
+    pub fn open_tile_menu(&mut self, app_id: &str, row_id: &str) {
+        let view = format!("{}{app_id}/{row_id}", icons::TILE_VIEW);
+        if self.needs_code(Guarded::AddingApps) {
+            self.open("settings", &format!("code-then-icons/{view}"));
+        } else {
+            self.open("icons", &view);
+        }
+    }
+
     /// The id of the screen this call is for.
     pub fn screen_id(&self) -> &'static str {
         self.screen
@@ -351,6 +374,10 @@ pub trait Screen {
 
     /// Any other action while the screen is on top (digits, play/pause ...).
     fn action(&mut self, _ctx: &mut Ctx, _action: Action) {}
+
+    /// The Menu button with the focus on `focused` (a home screen opens the
+    /// tile menu for an app tile).
+    fn menu(&mut self, _ctx: &mut Ctx, _focused: &str) {}
 
     /// Home while the screen is on top. Return true to handle it here (the
     /// setup wizard opens its step list and stays open); false (the default)

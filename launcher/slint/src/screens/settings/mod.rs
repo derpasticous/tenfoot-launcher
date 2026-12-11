@@ -110,7 +110,7 @@ struct Settings {
     asks: Option<CodeAsks>,
     /// The screen to open once the code is right ("code-then-<screen>":
     /// the home screen's Themes, Add an app and setup tiles).
-    then_open: Option<&'static str>,
+    then_open: Option<(&'static str, String)>,
     /// The last word from the Widgets view ("The clock is now ...").
     widgets_status: String,
     // ----- General -----
@@ -192,8 +192,13 @@ impl Settings {
         self.typed.clear();
         state(ctx).set_message("".into());
         self.show(ctx, "list");
-        if let Some(screen) = self.then_open.take() {
-            ctx.open(screen, "");
+        if let Some((screen, view)) = self.then_open.take() {
+            // The tile menu from a home screen: Settings was only the code on
+            // the way, so Back (and Remove) from the tile go home, not here.
+            if view.starts_with(super::icons::TILE_VIEW) {
+                ctx.close();
+            }
+            ctx.open(screen, &view);
         }
     }
 
@@ -213,7 +218,7 @@ impl Settings {
     /// Opens `screen` from the list, asking for the code first when `what` asks.
     fn open_guarded(&mut self, ctx: &mut Ctx, what: Guarded, screen: &'static str) {
         if ctx.needs_code(what) {
-            self.then_open = Some(screen);
+            self.then_open = Some((screen, String::new()));
             self.ask(ctx, CodeFor::Open, CodeReturn::List);
         } else {
             ctx.open(screen, "");
@@ -831,8 +836,12 @@ impl Screen for Settings {
         self.code_status.clear();
         self.asks = None;
         state(ctx).set_message("".into());
-        // "code-then-<screen>": the home screen's tiles, when the gate asked.
-        self.then_open = view.strip_prefix("code-then-").and_then(super::find).map(|d| d.id);
+        // "code-then-<screen>[/<view>]": the home screen's tiles (and the tile
+        // menu), when the gate asked.
+        self.then_open = view.strip_prefix("code-then-").and_then(|rest| {
+            let (screen, view) = rest.split_once('/').unwrap_or((rest, ""));
+            super::find(screen).map(|d| (d.id, view.to_string()))
+        });
         self.show_keyboard(ctx);
         self.show_look(ctx);
         updates::show(ctx);

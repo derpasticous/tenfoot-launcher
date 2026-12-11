@@ -67,6 +67,8 @@ export global IconsState {
     in property <bool> problem;
     // The tile has the owner's own picture: "Go back to the automatic picture".
     in property <bool> custom;
+    // The row the tile was chosen in (its title; empty: none).
+    in property <string> row-title;
 
     in property <[PictureRow]> bundled;
 
@@ -223,18 +225,18 @@ component Current inherits VerticalLayout {
 }
 
 export component IconsScreen inherits SettingsFrame {
-    title: "Icons";
+    title: "Tiles";
     back: true;
     rail-current: "icons";
     // The tile grid's columns: the first row is full (Rust's rows).
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
-        title: IconsState.view == "tiles" ? "Tile pictures" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
 
         if IconsState.view == "tiles": NoteRow {
-            text: "Choose a tile to change its picture or its colour.";
+            text: "Choose a tile to rename it, change its picture or colour, or remove it from home. On the home screen, the Menu button does the same for the tile in focus.";
         }
 
         // The last answer; one line high even when empty, so nothing jumps.
@@ -293,6 +295,15 @@ export component IconsScreen inherits SettingsFrame {
 
             ActionList {
                 Action {
+                    fid: "icons-rename";
+                    text: "Rename";
+                }
+
+                if IconsState.row-title != "": Action {
+                    fid: "icons-rename-row";
+                    text: "Rename the row “" + IconsState.row-title + "”";
+                }
+                Action {
                     fid: "icons-bundled";
                     text: "Choose one of our pictures";
                 }
@@ -317,9 +328,44 @@ export component IconsScreen inherits SettingsFrame {
                     text: "Go back to the automatic picture";
                 }
                 Action {
+                    fid: "icons-remove";
+                    text: "Remove from home";
+                }
+
+                Action {
                     fid: "icons-back";
-                    text: "Back to all tiles";
+                    text: "Back";
                     quiet: true;
+                }
+            }
+        }
+
+        // ----- Remove from home: asked once -----
+        if IconsState.view == "remove": HorizontalLayout {
+            spacing: SettingsTokens.gap-xl;
+            alignment: start;
+            Current {
+                caption: IconsState.tile.name;
+                TilePicture {
+                    tile: IconsState.tile;
+                    large: true;
+                }
+            }
+
+            ActionList {
+                Hint {
+                    text: "Take " + IconsState.tile.name + " off the home screen? Nothing is uninstalled from this PC, and you can add it again with Add an app.";
+                }
+
+                Action {
+                    fid: "icons-remove-yes";
+                    text: "Remove " + IconsState.tile.name;
+                    main: true;
+                }
+
+                Action {
+                    fid: "icons-remove-no";
+                    text: "Keep it";
                 }
             }
         }

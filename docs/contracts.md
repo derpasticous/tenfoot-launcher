@@ -172,6 +172,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `weather {action: search{name, country?} / set{place} / unit{unit}}` | search answered by `weatherPlaces` |
 | `setup {id, request}` | the wizard; `request.kind` below; answered by `setupReply {id}` |
 | `saveApp {app}`, `deleteApp {appId}`, `saveRows {rows}` | the daemon is the only writer of config files |
+| `renameApp {appId, name}`, `renameRow {rowId, title}` | *added on slint-rebuild, owner's request (11 December 2026, the tile menu).* The daemon trims the name and writes the app file or `rows.json`; answered by `configChanged`, or a `notice` when refused (empty, over 40 characters, no such app or row) |
 | `autolaunch {action: status / enable / disable / openSignInSettings}` | feature B |
 | `shellMode {action: status / selfCheck / enable / confirm / disable}` | feature D |
 | `exitToDesktop` | Close Tenfoot for this session (window ends, taskbar back) |
