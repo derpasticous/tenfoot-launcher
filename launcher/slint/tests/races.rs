@@ -421,7 +421,7 @@ fn texts(rig: &Rig) -> Vec<String> {
 }
 
 /// `--setup` with a daemon that never answers: after the wizard's timeouts it
-/// shows a plain message instead of waiting for ever, and still has one focus.
+/// shows a plain message instead of waiting silently, and still has one focus.
 fn setup_with_a_daemon_that_never_answers() {
     let r = Rig::new(0, Options { setup: true, ..Options::default() });
     r.model.borrow_mut().slow_setup = true;
@@ -441,7 +441,9 @@ fn setup_with_a_daemon_that_never_answers() {
     settle(&r);
     assert_eq!(r.app.borrow().current_screen(), "setup");
     let all = texts(&r);
-    let plain = all.iter().any(|t| t.contains("did not answer") || t.contains("could not be read"));
+    // Setup keeps asking for its saved progress (it never saves over answers
+    // it did not get), and says so plainly.
+    let plain = all.iter().any(|t| t.contains("not answering") || t.contains("did not answer"));
     assert!(plain, "a plain message after the timeouts; on screen: {all:?}");
     ok(&r, "the setup wizard after the daemon never answered");
     // Moving on still works.
