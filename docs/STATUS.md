@@ -12,6 +12,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   problem otherwise. Move the row up/down from a tile's menu steps over rows home hides (`pastHidden`); the
   Rows list in Settings > Tiles shows every row, empty ones too, so there it still moves one place. A
   launches.json that does not read is no longer overwritten with one count. Needs device test.
+- **Offline mode has a launch history** (11 December 2026): the sample keeps a small launches.json (YouTube most used, The Roku Channel opened last) and the rows.json switches the UI sends, so the Recently used row and "Most used first" show in `--sample`, demos and screenshots as they would with the daemon. Tested in `tests/offline_history.rs`.
 - **Recently used row and every row in Settings > Tiles (11 December 2026, order-by-use follow-up):**
   Settings > Tiles has a Rows section: "Show a Recently used row" (off by default; `recentRow`, rows.json
   `recentlyUsed`) and every row, an empty one too ("Games: no tiles yet"), each opening its own actions
@@ -82,9 +83,9 @@ Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
   the run loop then updates the active skin, with the accent from the picture. A skin the person saved
   is updated in place (no new "(my colours)-N" per picture). "Use the look's own picture" goes back and
   keeps an accent chosen by hand. With unsaved colour changes, both are refused ("Save or undo your
-  colour changes first."). Tested in `theme/mod.rs`, `run_loop.rs` and `themes_picture.rs`; the Themes
-  screen taking other messages while the browser waits for a folder is not covered (offline mode
-  answers folders on the screen itself). Not done: a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
+  colour changes first."). Tested in `theme/mod.rs`, `run_loop.rs` and `themes_picture.rs`, including
+  the Themes screen taking other answers while the browser waits for a folder (its folders now come
+  through the link, which offline mode answers from the sample places). Not done: a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
   phone photo on low-spec graphics (load time, memory).
 - **What's new (11 December 2026, rest of Saturday item 12):** `CHANGELOG.md` at the root (0.1.0 to
   0.1.4 and Unreleased, plain words). Settings, Updates has a "What's new" row (after an update:

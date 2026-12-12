@@ -681,6 +681,18 @@ impl DaemonLink for OfflineLink {
                 }
                 self.answer(reply);
             }
+            // A folder for a file browser, from the sample places (Themes'
+            // background picture asks here, as it asks the daemon).
+            UiMessage::Icons { request: launcher_core::protocol::IconsRequest::Browse { path, want } } => {
+                let f = crate::core::browser::sample_folder(*want, path.as_deref());
+                let reply = launcher_core::icons::requests::IconsReply::Folder {
+                    path: f.path,
+                    parent: f.parent,
+                    entries: f.entries,
+                    more: f.more,
+                };
+                self.answer(DaemonMessage::Icons { reply });
+            }
             _ => {}
         }
     }

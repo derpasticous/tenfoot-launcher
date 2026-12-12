@@ -129,6 +129,67 @@ pub fn sample_rows() -> Vec<Row> {
     ]
 }
 
+/// The sample's launch history (offline mode, demos and screenshots), as
+/// the daemon would keep it in launches.json: YouTube most used, The Roku
+/// Channel opened last.
+pub fn sample_launches() -> launcher_core::apps::LaunchCounts {
+    launcher_core::apps::LaunchCounts {
+        schema: 1,
+        counts: [("youtube", 12), ("stremio", 7), ("roku", 3)].into_iter().map(|(id, n)| (id.to_string(), n)).collect(),
+        recent: ["roku", "youtube", "stremio"].map(String::from).to_vec(),
+    }
+}
+
+/// What offline mode keeps of rows.json, changed as the daemon would by the
+/// messages the UI sends (`recentRow`, `setRowOrder`).
+#[derive(Clone, Debug, Default)]
+pub struct SampleRowsState {
+    pub recent_on: bool,
+    /// Rows in "Most used first" order.
+    pub most_used: std::collections::BTreeSet<String>,
+}
+
+impl SampleRowsState {
+    /// Applies a message the daemon would write to rows.json for.
+    pub fn apply(&mut self, message: &launcher_core::protocol::UiMessage) {
+        use launcher_core::protocol::UiMessage;
+        match message {
+            UiMessage::RecentRow { on } => self.recent_on = *on,
+            UiMessage::SetRowOrder { row_id, order } => {
+                if *order == RowOrder::MostUsed {
+                    self.most_used.insert(row_id.clone());
+                } else {
+                    self.most_used.remove(row_id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The sample rows with this state and the sample history applied (what
+    /// `config_rows` gives for the daemon's files): app tiles of a most-used
+    /// row sorted by use, other tiles kept in their places.
+    pub fn rows(&self) -> ConfigRows {
+        let counts = sample_launches();
+        let mut rows = sample_rows();
+        for row in rows.iter_mut().filter(|r| self.most_used.contains(&r.id)) {
+            row.most_used = true;
+            let slots: Vec<usize> = (0..row.tiles.len()).filter(|&i| row.tiles[i].action == TileAction::App).collect();
+            let mut apps: Vec<Tile> = slots.iter().map(|&i| row.tiles[i].clone()).collect();
+            apps.sort_by_key(|t| std::cmp::Reverse(counts.count(&t.id)));
+            for (slot, tile) in slots.into_iter().zip(apps) {
+                row.tiles[slot] = tile;
+            }
+        }
+        ConfigRows {
+            rows,
+            broken: Vec::new(),
+            recent_on: self.recent_on,
+            recent: if self.recent_on { counts.recent } else { Vec::new() },
+        }
+    }
+}
+
 /// The automatic Recently used row's ID: never a rows.json ID (those are
 /// `a-z0-9-` only), so it cannot clash with a row of the person's.
 pub const RECENT_ROW: &str = "~recent";

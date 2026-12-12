@@ -35,7 +35,7 @@ use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use super::{Ctx, Screen, Shared, TextMode, TextRequest};
-use crate::core::browser::{self, Answer, Chosen, FileBrowser, First};
+use crate::core::browser::{Answer, Chosen, FileBrowser, First};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
 use crate::{AppWindow, ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
@@ -401,21 +401,15 @@ impl Themes {
         state.set_picture_warning(warning);
     }
 
-    /// The picture browser asks for a folder; offline, the sample answers.
+    /// The picture browser asks the daemon for a folder (offline, the
+    /// offline link answers from the sample places).
     fn browse(&mut self, ctx: &mut Ctx, request: IconsRequest) {
         if !self.was_browsing(ctx) {
             ctx.push_back(BROWSING);
         }
         self.picture_say(ctx, "", false);
         self.show_folder(ctx);
-        if ctx.shared.offline {
-            let IconsRequest::Browse { path, want } = &request else { return };
-            let folder = browser::sample_folder(*want, path.as_deref());
-            self.browser.show(folder);
-            self.folder_shown(ctx);
-        } else {
-            ctx.send(UiMessage::Icons { request });
-        }
+        ctx.send(UiMessage::Icons { request });
     }
 
     /// Whether the screen already shows the browser (its Back handler is set).
