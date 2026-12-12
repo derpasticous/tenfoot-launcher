@@ -16,11 +16,12 @@
 //! list's `overview-continue`, `overview-<step>`, `overview-leave`; each
 //! step's own (see steps/).
 
-mod mock;
+pub(crate) mod components;
+pub(crate) mod mock;
 mod progress;
 mod starters;
 mod steps;
-mod wiz;
+pub(crate) mod wiz;
 
 use std::time::Duration;
 

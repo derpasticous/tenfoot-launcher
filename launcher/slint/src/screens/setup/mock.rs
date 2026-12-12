@@ -95,7 +95,15 @@ fn ok<T: Serialize>(id: u64, delay: Duration, value: &T) -> (Duration, Out) {
 }
 
 impl Mock {
-    fn components(&self) -> Vec<ComponentStatus> {
+    /// A pretend install (Settings, This computer, offline): it is there now.
+    pub fn install(&mut self, installer: InstallChoice) -> InstallResult {
+        if !self.installed.contains(&installer) {
+            self.installed.push(installer);
+        }
+        InstallResult { ok: true, message: "Installed.".into() }
+    }
+
+    pub fn components(&self) -> Vec<ComponentStatus> {
         let status = |id, present, detail: Option<&str>, installers: Vec<InstallChoice>| ComponentStatus {
             id,
             present,

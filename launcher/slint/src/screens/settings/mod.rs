@@ -18,11 +18,12 @@
 //! here: `Ctx::needs_code` (the gate in `launcher_core::admin`) decides.
 //!
 //! Views: "code", "list", "general", "widgets", "code-asks", "voice"
-//! (`voice.rs`), "updates" (`updates.rs`). The start ("")
+//! (`voice.rs`), "updates" (`updates.rs`), "computer" (`computer.rs`). The start ("")
 //! asks for the code when the gate says Settings asks; "code-then-<screen>"
 //! opens that screen once the code is right (the home screen's Themes, Add
 //! an app and setup tiles, through `Ctx::open_guarded`).
 
+mod computer;
 mod updates;
 mod voice;
 
@@ -48,7 +49,7 @@ use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
 pub const VIEWS: &[&str] =
-    &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW, updates::NOTES_VIEW];
+    &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW, updates::NOTES_VIEW, computer::VIEW];
 
 const CODE_LENGTH: usize = 4;
 /// TV-only mode is offered after a week of everyday use.
@@ -102,6 +103,8 @@ enum Saving {
 
 #[derive(Default)]
 struct Settings {
+    /// This computer (`computer.rs`): Setup's component rows, without Skip.
+    computer: computer::Computer,
     typed: String,
     code_for: CodeFor,
     code_return: CodeReturn,
@@ -503,6 +506,21 @@ impl Settings {
         ctx.focus_item("settings-updates");
     }
 
+    // ----- This computer (computer.rs) -----
+
+    fn open_computer(&mut self, ctx: &mut Ctx) {
+        self.computer.open(ctx);
+        self.show(ctx, computer::VIEW);
+        ctx.push_back(computer::VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_computer(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(computer::VIEW);
+        self.show(ctx, "list");
+        ctx.focus_item("settings-computer");
+    }
+
     fn open_whats_new(&mut self, ctx: &mut Ctx) {
         updates::show(ctx);
         self.show(ctx, updates::NOTES_VIEW);
@@ -877,6 +895,7 @@ impl Screen for Settings {
                 self.open_updates(ctx);
                 self.open_whats_new(ctx);
             }
+            computer::VIEW => self.open_computer(ctx),
             "code" => self.show(ctx, "code"),
             _ if self.then_open.is_some() => self.show(ctx, "code"),
             // The gate decides (`codeAsks.settings`; no code set: nothing asks).
@@ -914,6 +933,9 @@ impl Screen for Settings {
             "settings-updates" => self.open_updates(ctx),
             "settings-back" if view == updates::VIEW => self.leave_updates(ctx),
             "updates-whats-new" => self.open_whats_new(ctx),
+            "settings-computer" => self.open_computer(ctx),
+            "settings-back" if view == computer::VIEW => self.leave_computer(ctx),
+            _ if view == computer::VIEW && self.computer.select(ctx, item) => {}
             "settings-back" if view == updates::NOTES_VIEW => self.leave_whats_new(ctx),
             // A line of the notes: it takes the focus only so the remote scrolls.
             _ if item.starts_with("whatsnew-") => {}
@@ -944,6 +966,7 @@ impl Screen for Settings {
             voice::VIEW => self.leave_voice(ctx),
             updates::VIEW => self.leave_updates(ctx),
             updates::NOTES_VIEW => self.leave_whats_new(ctx),
+            computer::VIEW => self.leave_computer(ctx),
             _ => {}
         }
     }
@@ -971,6 +994,7 @@ impl Screen for Settings {
     }
 
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
+        self.computer.message(ctx, message);
         match message {
             DaemonMessage::Autolaunch { status } => {
                 self.autolaunch = Some(status.clone());

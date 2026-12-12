@@ -1,0 +1,46 @@
+// Settings, This computer (view "computer"): what Tenfoot uses on this PC
+// (a web browser, players, helpers, the graphics driver) and adding what is
+// missing, the same rows as Setup's "What this computer has" step without its
+// Skip. Rust (src/screens/settings/computer.rs, over
+// src/screens/setup/components.rs) holds the daemon's answers; the daemon
+// downloads, checks the signature and installs (rule 1).
+//
+// Focus ids: "computer-check", "install-<installer>" (as in Setup),
+// "driver-help".
+
+import { ControlTokens, PushRow, Section } from "../../core/controls.slint";
+import { SetupLine, SetupRowData } from "../setup/state.slint";
+import { RowList, StatusLines } from "../setup/parts.slint";
+
+export global ComputerState {
+    // Checking, a failed check, an install's progress.
+    in property <[SetupLine]> lines;
+    // One row per item, with its Add / Try again / Show me how buttons.
+    in property <[SetupRowData]> rows;
+    // No install is running: the list can be checked again.
+    in property <bool> idle: true;
+}
+
+export component ComputerView inherits VerticalLayout {
+    spacing: ControlTokens.section-gap;
+    alignment: start;
+
+    Section {
+        title: "What Tenfoot uses here";
+        StatusLines {
+            lines: ComputerState.lines;
+        }
+
+        RowList {
+            rows: ComputerState.rows;
+        }
+
+        PushRow {
+            fid: "computer-check";
+            text: "Check again";
+            hint: "Looks again at what this computer has, after adding something yourself.";
+            push: false;
+            disabled: !ComputerState.idle;
+        }
+    }
+}

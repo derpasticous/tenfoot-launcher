@@ -22,8 +22,12 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
   whenever Brave is missing (before, only when no browser was found, which never happens on Windows).
   Website tiles on Automatic use Brave first, then Edge, Chrome, Firefox. A site signed in under Edge
-  asks once more in Brave (its own profile folder). Tested in `run_loop.rs` and `ui_settings.rs`. Not
-  done: the same offer in Settings.
+  asks once more in Brave (its own profile folder). Tested in `run_loop.rs` and `ui_settings.rs`.
+  **Settings, This computer** (same day) shows the same rows after Setup, without Skip: Add / Try
+  again, "Show me how" for the graphics driver, install progress, and Check again. Setup's System step
+  and this view share `launcher/slint/src/screens/setup/components.rs`. Tested in `this_computer.rs`
+  (offline: Setup's pretend daemon answers) and the component unit tests. Needs device test: a real
+  install from Settings.
 - **Shared PC or TV box, asked once (11 December 2026, Saturday item 1):** Setup's start-up step asks
   "When another program comes in front" (Let it / Keep Tenfoot in front). An install from before the
   choice hears a one-time notice on home pointing to Settings, General, and Shared PC is stored so it
