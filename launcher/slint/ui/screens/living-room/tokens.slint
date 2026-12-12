@@ -64,7 +64,13 @@ export global LivingRoomTokens {
     out property <length> tile-height: tile-height-rem * Tokens.rem;
     out property <length> tile-width-fixed: tile-width-rem * Tokens.rem;
     out property <length> tile-pad: (Tokens.large-text ? 0.8 : 1) * Tokens.rem;
-    out property <length> icon-size: (Tokens.large-text ? 3.6 : icon-size-rem) * Tokens.rem;
+    // The smallest a tile's picture or symbol is drawn, whatever the screen:
+    // three times the smallest text (Tokens.font-size-least), so on a small
+    // screen (640x480, where 1 rem is under 7 px) the logo grows with the
+    // names instead of shrinking to a dot. At 720p and up 3.6 rem is larger,
+    // so nothing changes there (docs/handoff/screen-sizes.md).
+    out property <length> icon-least: 3 * Tokens.font-size-least;
+    out property <length> icon-size: max(icon-least, (Tokens.large-text ? 3.6 : icon-size-rem) * Tokens.rem);
     out property <length> icon-radius: 0.9 * Tokens.rem;
     // A tile picture that is a glyph on nothing sits on a plate, inset by
     // plate-pad, so every logo shows at one optical size (design audit). The
@@ -75,7 +81,7 @@ export global LivingRoomTokens {
     out property <color> icon-plate-light: #ffffffe6;
     out property <color> icon-plate-dark: #000000b3;
     out property <length> plate-pad: 0.5 * Tokens.rem;
-    out property <length> symbol-size: (Tokens.large-text ? 3 : 3.6) * Tokens.rem;
+    out property <length> symbol-size: max(icon-least, (Tokens.large-text ? 3 : 3.6) * Tokens.rem);
     out property <float> monogram-scale: 0.4;
     out property <length> running-dot: 0.7 * Tokens.rem;
     // How far the focus shadow picture reaches beyond the tile (never wider

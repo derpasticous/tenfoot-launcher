@@ -82,3 +82,14 @@ Pictures checked (ignored `sizes` test): 640x480 home (compact layout, every tex
 2560x1080 home (whole screen back), 1920x1080 home (same as before, as `docs/images/hero.jpg`).
 
 Still open: a real small TV or CRT (needs device test); step 5 (checklist step) if one is around.
+
+### Tile pictures on small screens (12 December 2026, 12:10)
+
+At 640x480 the tile pictures had stayed tiny (about 24 px badges, 14 px symbols) while the names grew.
+New token `LivingRoomTokens.icon-least` = 3 x `Tokens.font-size-least` (36 px): the tile picture
+(`icon-size`) and the launcher's own symbols (`symbol-size`) are never drawn smaller. One row uses the
+same tokens. At 720p and up 3.6 rem is already larger, so nothing changes there. Lavender, Guide and
+Split draw their own icons and were not touched (owner designs).
+
+Pictures checked: 640x480 Living Room and One row (badges and symbols 36 px, everything still fits),
+1920x1080 Living Room (unchanged).
