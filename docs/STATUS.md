@@ -12,6 +12,8 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   newest first (launches.json `recent`, written by the daemon), re-sorted only when home starts again,
   never under the focus. It is not a rows.json row; its tiles' menu works on the app and its own row.
   Tested in core, `run_loop.rs`, `tile_menu.rs` and `behaviour.rs` (real daemon). Needs device test.
+Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
+
 - **One file browser for all (11 December 2026, plan item 10):** Add an app's Browse, the Tiles screen's
   picture or program, and Themes' background picture use one browser: `src/core/browser.rs` (the folder,
   Up, what OK does, the offline sample folders) and `FileBrowser` in `ui/core/browser.slint` (where it is,
