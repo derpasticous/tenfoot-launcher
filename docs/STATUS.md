@@ -1412,10 +1412,8 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
-- **To fix (12 December 2026):** Now Playing names a browser by its program name, so Helium
-  (whose program is `chrome.exe`) shows as "Chrome" (`launcher/slint/src/screens/now_playing.rs`,
-  around line 68). Tell it apart by its folder (`imput\Helium`), the same way `shortcut.rs` and
-  `find_browsers` do, and show "Helium".
+- **Fixed (12 December 2026):** Now Playing named Helium by the install code in its app ID
+  (`Helium.QNM4J…`); a per-user Chromium ID now gives the browser's name (`now_playing.rs`).
 - Review the skill `create-verification-skill`: the installer's security scan gave it a medium-risk
   warning (one issue) before it is used in Phase 1.
 - Impeccable sends anonymous usage data by default; `npx impeccable telemetry off` stops it.
