@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Ready-made colours for Guide and Split (12 December 2026):** three sets each, laid over the
+  screen's own skin like the others; the owner's own colours stay the default. Guide: Night guide
+  (darker navy, gold), Late show (warm deep red, peach), High contrast (black, yellow ring). Split: Deep
+  sea (darker teal, mint), Golden hour (warm brown, gold), High contrast (black, pale mint). Every set
+  passes the contrast tests (text 7:1, labels 4.5:1, ring 3:1 on the background, the see-through panel
+  and the strong surface), and the core test now requires three sets for *every* built-in home screen,
+  so a new screen without sets fails. `tests/themes_presets.rs` chooses one on each. How they look on a
+  TV: needs device test.
 - **Review fixes for hold-for-home (11 December 2026):** a hold whose release was lost (the secure
   desktop, Ctrl+Alt+Del, a modifier pressed meanwhile, another key) no longer makes the next Esc tap go
   home: a down more than 1.2 s after the last one is a new press, and a modifier or another key ends the

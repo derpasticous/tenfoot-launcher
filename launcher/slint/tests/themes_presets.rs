@@ -93,4 +93,34 @@ fn each_screen_has_its_own_sets() {
     assert_eq!(sent.last().map(|s| s.shell.as_str()), Some("lavender"));
     assert_eq!(sent.last().map(|s| s.name.as_str()), Some("Lavender: Rose dusk"));
     assert_eq!(chosen(&app), "rose-dusk");
+
+    // Guide and Split: their own colours stay the default, the sets are options.
+    for (shell, name, want, pick, saved_as) in [
+        (
+            "guide",
+            "Guide",
+            ["night-guide Night guide", "late-show Late show", "high-contrast High contrast"],
+            "late-show",
+            "Guide: Late show",
+        ),
+        (
+            "split",
+            "Split",
+            ["deep-sea Deep sea", "golden-hour Golden hour", "high-contrast High contrast"],
+            "golden-hour",
+            "Split: Golden hour",
+        ),
+    ] {
+        let app = common::app();
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        open(&app);
+        assert_eq!(sets(&app), want, "{name}");
+        assert_eq!(chosen(&app), "", "{name}: its own colours are no set");
+        choose(&app, &format!("themes-preset-{pick}"));
+        let sent = saved(&app);
+        assert_eq!(sent.last().map(|s| s.shell.as_str()), Some(shell));
+        assert_eq!(sent.last().map(|s| s.name.as_str()), Some(saved_as));
+        assert_eq!(chosen(&app), pick, "{name}");
+    }
 }
