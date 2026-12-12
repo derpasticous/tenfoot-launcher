@@ -116,6 +116,9 @@ struct AddApp {
     added: BTreeSet<String>,
     /// The installed app an `addApp` is for.
     adding: Option<String>,
+    /// The tile just added from the website or program form (its id), for
+    /// "Choose its picture" (Saturday item 6).
+    picture_for: Option<String>,
     web_address: String,
     web_name: String,
     web_app: bool,
@@ -309,6 +312,7 @@ impl AddApp {
         s.set_category(self.category.map_or_else(|| "all".to_string(), |i| i.to_string()).into());
         let entries: Vec<LibEntry> = self.entries.iter().map(|e| self.library_entry(ctx, e)).collect();
         s.set_entries(model(entries));
+        s.set_picture_for(self.picture_for.clone().unwrap_or_default().into());
         let (message, warning) = self.message.clone().unwrap_or_default();
         s.set_message(message.into());
         s.set_message_warning(warning);
@@ -418,6 +422,7 @@ impl AddApp {
     fn open_view(&mut self, ctx: &mut Ctx, view: View) {
         self.view = view;
         self.message = None;
+        self.picture_for = None;
         match view {
             View::Library => {}
             View::Installed => {
@@ -592,6 +597,12 @@ impl Screen for AddApp {
             "add-back" if self.view == View::Library => ctx.close(),
             "add-back" if self.view == View::Browse => self.leave_browse(ctx, "add-prog-browse"),
             "add-prog-browse" => self.browse(ctx, None),
+            "add-picture" => {
+                if let Some(id) = self.picture_for.clone() {
+                    let row = self.row.clone().or_else(|| ctx.shared.rows.first().map(|r| r.id.clone()));
+                    ctx.open_tile_menu(&id, &row.unwrap_or_default());
+                }
+            }
             "add-browse-up" => {
                 let parent = self.folder.as_ref().and_then(|f| f.parent.clone()).filter(|p| !p.is_empty());
                 self.browse(ctx, parent);
@@ -698,13 +709,20 @@ impl Screen for AddApp {
                 self.installed = Some(apps.clone());
                 self.installed_note = message.clone();
             }
-            DaemonMessage::AppAdded { ok, message, .. } => {
+            DaemonMessage::AppAdded { ok, message, app_id } => {
                 if let Some(target) = self.adding.take()
                     && *ok
                 {
                     self.added.insert(target);
                 }
                 self.message = Some((message.clone(), !ok));
+                let by_hand = matches!(self.view, View::Website | View::Program);
+                self.picture_for = app_id.clone().filter(|_| *ok && by_hand);
+                if self.picture_for.is_some() && ctx.screen_id() == "add-app" {
+                    self.show(ctx);
+                    ctx.focus_item("add-picture");
+                    return;
+                }
             }
             DaemonMessage::ConfigChanged { .. } => {}
             DaemonMessage::Icons { reply: IconsReply::Folder { path, parent, entries, more } }

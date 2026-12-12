@@ -276,6 +276,17 @@ fn website_uses_the_browser_profile_and_falls_back_when_the_choice_is_missing() 
     assert!(r.d.log_lines().any(|l| l.contains("Edge is not installed")));
 }
 
+/// Brother, 9 December: once Brave is there, website tiles use it (it blocks
+/// ads); Edge stands in only when Brave and Chrome are missing.
+#[test]
+fn an_automatic_website_prefers_brave_over_edge() {
+    let browsers = [(BrowserKind::Edge, r"C:\Edge\msedge.exe"), (BrowserKind::Brave, r"C:\Brave\brave.exe")];
+    let mut r = Rig::new("brave-first", &[website("youtube", BrowserChoice::Auto)], &browsers);
+    r.ctl(CtlRequest::Launch { app_id: "youtube".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Brave\brave.exe"));
+}
+
 #[test]
 fn no_browser_means_one_plain_launch_failed_and_home() {
     let mut r = Rig::new("nobrowser", &[website("youtube", BrowserChoice::Auto)], &[]);

@@ -25,13 +25,14 @@ $detail = ''
 if ($wv2) { $detail = "WebView2 $wv2" }
 $items += New-Status 'webview2' $wv2 $detail @('webview2')
 
-$browser = $null
-$browserName = ''
-foreach ($name in 'Edge', 'Brave', 'Chrome') {
-    $exe = Find-BrowserExe $name
-    if ($exe) { $browser = $exe; $browserName = $name; break }
-}
-$items += New-Status 'browser' $browser $browserName @('brave', 'chrome')
+# Every browser found, Brave first (website tiles prefer it). Brave is offered
+# while it is missing, even when Edge is there (it blocks ads).
+$found = @(foreach ($name in 'Brave', 'Edge', 'Chrome') { if (Find-BrowserExe $name) { $name } })
+# Assigned, not returned from an `if`: an empty list returned from `if` becomes $null.
+$offer = @()
+if ($found.Count -eq 0) { $offer = @('brave', 'chrome') } elseif ($found -notcontains 'Brave') { $offer = @('brave') }
+$first = if ($found.Count -gt 0) { Find-BrowserExe $found[0] } else { $null }
+$items += New-Status 'browser' $first ($found -join ', ') $offer
 
 $items += New-Status 'stremioService' (Find-StremioService) '' @('stremioService')
 $items += New-Status 'mpv' (Find-Mpv) '' @('mpv')

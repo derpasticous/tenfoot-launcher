@@ -52,6 +52,8 @@ export global AddAppState {
     // What is happening or the last result; a problem in the warning colour.
     in property <string> message;
     in property <bool> message-warning;
+    // The tile just added by hand (website or program): "Choose its picture".
+    in property <string> picture-for;
     // A line under a list ("Looking for apps…", "No app matches …").
     in property <string> list-note;
     // Nothing found (redesign §3.8): the one way on under the note,
@@ -415,6 +417,11 @@ export component AddAppScreen inherits ConsoleFrame {
             }
 
             Actions {
+                if AddAppState.picture-for != "": PlainButton {
+                    fid: "add-picture";
+                    text: "Choose its picture";
+                }
+
                 PlainButton {
                     fid: "add-web-add";
                     text: "Add to the home screen";
@@ -478,6 +485,11 @@ export component AddAppScreen inherits ConsoleFrame {
             }
 
             Actions {
+                if AddAppState.picture-for != "": PlainButton {
+                    fid: "add-picture";
+                    text: "Choose its picture";
+                }
+
                 PlainButton {
                     fid: "add-prog-add";
                     text: "Add to the home screen";

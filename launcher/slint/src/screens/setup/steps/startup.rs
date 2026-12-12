@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use launcher_core::config::ScreenMode;
 use launcher_core::protocol::{
     AutolaunchRequest, AutolaunchStatus, DaemonMessage, SetupRequest, TvAccountAction, TvAccountStatus, UiMessage,
     UpdateRequest,
@@ -69,6 +70,11 @@ impl Step for Startup {
             "startup-updates" => {
                 let on = w.ctx.shared.update.as_ref().is_some_and(|u| u.automatic);
                 w.send(UiMessage::Update(UpdateRequest::Settings { automatic: !on }));
+            }
+            // Saturday item 1: shared PC or TV box, asked in Setup.
+            "startup-shared" | "startup-tvbox" => {
+                let mode = if item == "startup-tvbox" { ScreenMode::TvBox } else { ScreenMode::SharedPc };
+                w.send(UiMessage::ScreenMode { mode });
             }
             "startup-signin" => {
                 w.send(UiMessage::Autolaunch(AutolaunchRequest::OpenSignInSettings));
@@ -138,6 +144,15 @@ finish it there with a keyboard. Tenfoot never keeps the password."
             .into();
         }
         account.actions = model(vec![act("startup-account", "Open Windows accounts")]);
+        let mut screen = row("When another program comes in front");
+        screen.about = "On a shared PC, Tenfoot lets it be. On a TV box, Tenfoot keeps itself and its apps in \
+front; Alt+Tab or Ctrl+Alt+D still reaches the desktop."
+            .into();
+        let tv_box = s.shared.screen_mode == Some(ScreenMode::TvBox);
+        screen.actions = model(vec![
+            SetupAct { pressed: !tv_box, ..act("startup-shared", "Let it (shared PC)") },
+            SetupAct { pressed: tv_box, ..act("startup-tvbox", "Keep Tenfoot in front (TV box)") },
+        ]);
         let mut updates = row("Check for Tenfoot updates every day");
         updates.about = "Tenfoot looks for a new version once a day and says when one is ready. \
 Nothing installs until you choose it in Settings, Updates."
@@ -158,7 +173,7 @@ Nothing installs until you choose it in Settings, Updates."
         if update.is_some_and(|u| !u.can_update) {
             updates.state = "This copy of Tenfoot cannot update itself.".into();
         }
-        s.state.set_rows(model(vec![auto, sign_in, updates, account]));
+        s.state.set_rows(model(vec![auto, screen, sign_in, updates, account]));
         if s.progress.startup.sign_in_helper_opened {
             s.state.set_lines(model(vec![line(
                 "When you are done in Windows, come back here with the Home button.",

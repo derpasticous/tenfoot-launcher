@@ -4,6 +4,19 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Brave offered and preferred (11 December 2026, brother's request of 9 December):** Setup's
+  "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
+  whenever Brave is missing (before, only when no browser was found, which never happens on Windows).
+  Website tiles on Automatic use Brave first, then Edge, Chrome, Firefox. A site signed in under Edge
+  asks once more in Brave (its own profile folder). Tested in `run_loop.rs` and `ui_settings.rs`. Not
+  done: the same offer in Settings.
+- **Shared PC or TV box, asked once (11 December 2026, Saturday item 1):** Setup's start-up step asks
+  "When another program comes in front" (Let it / Keep Tenfoot in front). An install from before the
+  choice hears a one-time notice on home pointing to Settings, General, and Shared PC is stored so it
+  is not repeated. Tested in `ui_settings.rs`.
+- **Choose its picture after adding (11 December 2026, Saturday item 6):** a website or program added
+  by hand gets "Choose its picture" (focused) on the form; it opens that tile in Tiles, and Back comes
+  back to the form. Tested in `add_app.rs`.
 - **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
   notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
   installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until

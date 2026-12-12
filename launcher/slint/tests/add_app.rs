@@ -32,6 +32,7 @@ fn add_app() {
     a_website_or_web_app_is_typed(&app);
     a_program_with_options_or_a_shortcut_is_typed(&app);
     a_program_is_chosen_by_browsing(&app);
+    its_picture_is_chosen_after_adding(&app);
     back_and_home(&app);
 }
 
@@ -272,6 +273,35 @@ fn a_program_is_chosen_by_browsing(app: &AppRc) {
         "{:?}",
         added.launch
     );
+}
+
+/// Saturday item 6: a tile added by hand gets a lettered picture; right after
+/// adding, "Choose its picture" opens that tile in Tiles, and Back comes
+/// back to the form.
+fn its_picture_is_chosen_after_adding(app: &AppRc) {
+    open(app, "program");
+    press(app, "add-prog-browse");
+    press(app, "add-browse-0");
+    press(app, "add-browse-1");
+    let pictured = || app.borrow().ui().global::<AddAppState>().get_picture_for().to_string();
+    assert_eq!(pictured(), "", "nothing added yet");
+    press(app, "add-prog-add");
+    assert_ne!(pictured(), "");
+    assert_eq!(focused(app), "add-picture", "the next step has the focus");
+    press(app, "add-picture");
+    let screen = app.borrow().current_screen().to_string();
+    if screen == "settings" {
+        // The offline sample's code guards adding apps.
+        for d in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
+            app.borrow_mut().action(d);
+            common::settle();
+        }
+    }
+    assert_eq!(app.borrow().current_screen(), "icons");
+    app.borrow_mut().action(Action::Back);
+    common::settle();
+    assert_eq!(app.borrow().current_screen(), "add-app");
+    assert_eq!(state_view(app), "program");
 }
 
 fn state_view(app: &AppRc) -> String {

@@ -47,6 +47,8 @@ fn ui_settings() {
     shared_pc_or_tv_box_and_go_to_the_desktop();
     the_weather_widget_leads_to_the_town();
     a_ready_update_is_told_once();
+    an_older_install_is_told_about_the_screen_mode_once();
+    setup_offers_brave_beside_edge();
     setup_asks_about_the_daily_update_check();
     a_failed_town_search_says_why();
 }
@@ -631,6 +633,56 @@ fn setup_asks_about_the_daily_update_check() {
     let after = state();
     assert_ne!(before, after, "the daemon's answer shows the new state");
     assert_eq!(after, if sent_settings[0] { "On" } else { "Off" });
+    // Saturday item 1: the shared PC / TV box choice is asked here too.
+    choose(&app, "startup-tvbox");
+    assert!(sent(&app).contains(&UiMessage::ScreenMode { mode: launcher_core::config::ScreenMode::TvBox }));
+}
+
+/// Saturday item 1: an install from before the Shared PC / TV box choice is
+/// told about it once; Shared PC is stored so it is not told again.
+fn an_older_install_is_told_about_the_screen_mode_once() {
+    use launcher_core::config::ScreenMode;
+    let app = common::app();
+    let settings = |mode| DaemonMessage::UiSettings {
+        on_screen_keyboard: Default::default(),
+        home_widgets: Default::default(),
+        code_asks: Default::default(),
+        show_now_playing: false,
+        screen_mode: mode,
+    };
+    let notice = || app.borrow().ui().global::<tenfoot_ui::Nav>().get_notice().to_string();
+    app.borrow_mut().receive(settings(Some(ScreenMode::SharedPc)));
+    assert_eq!(notice(), "", "chosen already: nothing said");
+    app.borrow_mut().receive(settings(None));
+    assert!(notice().contains("Settings, General"), "{}", notice());
+    assert!(sent(&app).contains(&UiMessage::ScreenMode { mode: ScreenMode::SharedPc }));
+}
+
+/// Brother, 9 December: Brave is offered whenever it is missing, not only
+/// when there is no browser at all (Edge is on every Windows).
+fn setup_offers_brave_beside_edge() {
+    use launcher_core::protocol::{InstallChoice, SetupRequest};
+    use slint::Model;
+    let app = common::app();
+    app.borrow_mut().show_view("setup", "system");
+    for _ in 0..20 {
+        common::settle();
+    }
+    let actions = || {
+        let rows = app.borrow().ui().global::<SetupState>().get_rows();
+        let row = rows.iter().find(|r| r.name.contains("browser")).expect("the browser row");
+        row.actions.iter().map(|a| (a.id.to_string(), a.text.to_string())).collect::<Vec<_>>()
+    };
+    let got = actions();
+    assert!(got.iter().any(|(id, text)| id == "install-brave" && text.contains("blocks ads")), "{got:?}");
+    choose(&app, "install-brave");
+    assert!(
+        sent(&app).iter().any(|m| matches!(
+            m,
+            UiMessage::Setup { request: SetupRequest::Install { installer: InstallChoice::Brave }, .. }
+        )),
+        "Brave's installer is asked for"
+    );
 }
 
 // ----- Weather -----

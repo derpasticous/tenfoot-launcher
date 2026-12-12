@@ -192,7 +192,8 @@ impl OfflineLink {
             widgets: HomeWidgets::new(),
             code_asks: launcher_core::admin::CodeAsks::default(),
             show_now_playing: false,
-            screen_mode: None,
+            // Chosen already, like an install after Saturday item 1.
+            screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
             buttons: InputFile::default(),
             shell_skins: BTreeMap::new(),
             shell_options: ShellOptions::new(),

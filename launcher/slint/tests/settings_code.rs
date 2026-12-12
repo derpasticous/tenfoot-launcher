@@ -88,7 +88,7 @@ fn switches(app: &AppRc, asks: CodeAsks) {
         home_widgets: Default::default(),
         code_asks: asks,
         show_now_playing: false,
-        screen_mode: None,
+        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
     common::settle();
 }

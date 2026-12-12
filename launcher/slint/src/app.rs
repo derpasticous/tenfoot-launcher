@@ -1511,6 +1511,14 @@ impl App {
             } => {
                 self.shared.keyboard = *on_screen_keyboard;
                 self.shared.screen_mode = *screen_mode;
+                // An install from before the choice existed is told once
+                // (Saturday item 1); Setup asks a new one in its start-up step.
+                if screen_mode.is_none() && !self.options.setup {
+                    self.link.send(&UiMessage::ScreenMode { mode: launcher_core::config::ScreenMode::SharedPc });
+                    self.show_notice(
+                        "New: Tenfoot can keep itself in front, like a TV box. Choose it in Settings, General.",
+                    );
+                }
                 self.shared.home_widgets = home_widgets.clone();
                 self.shared.code_asks = *code_asks;
                 self.shared.show_now_playing = *show_now_playing;

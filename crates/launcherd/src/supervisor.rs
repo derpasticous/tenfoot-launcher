@@ -602,7 +602,9 @@ impl<D: Desktop> Daemon<D> {
             }
             self.log(format!("{kind:?} is not installed; using another browser"));
         }
-        for kind in [BrowserKind::Edge, BrowserKind::Brave, BrowserKind::Chrome, BrowserKind::Firefox] {
+        // Brave first once it is there (it blocks ads; brother, 9 December);
+        // Edge, which every Windows has, stands in.
+        for kind in [BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox] {
             if let Some(path) = self.opts.browsers.get(&kind) {
                 return Ok((kind, path.clone()));
             }

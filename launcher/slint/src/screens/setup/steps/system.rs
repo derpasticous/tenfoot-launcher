@@ -246,6 +246,15 @@ impl Step for System {
                     }
                 };
                 let mut actions = Vec::new();
+                // A browser is there but not Brave: offered, never pushed
+                // (website tiles use Brave once it is there; brother, 9 December).
+                if c.present && c.id == ComponentId::Browser && !c.installers.is_empty() && self.busy.is_none() {
+                    let text = match failure {
+                        Some(_) => "Try Brave again".to_string(),
+                        None => "Add Brave (blocks ads, recommended)".to_string(),
+                    };
+                    actions.push(act("install-brave", text));
+                }
                 if !c.present && outcome != Some("skipped") && self.busy.is_none() {
                     for i in &c.installers {
                         let text = if failure.is_some() {
