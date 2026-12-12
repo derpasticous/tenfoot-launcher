@@ -317,10 +317,15 @@ impl Step for SignIn {
     fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
         match request {
             SetupRequest::JellyfinDiscover if self.jellyfin.phase == JfPhase::Searching => {
-                let found: Vec<JellyfinServer> = parse(result).unwrap_or_default();
+                // A failed search says why (code-quality review #5); only a
+                // search that worked and found nothing says none answered.
+                let (found, why) = match parse::<Vec<JellyfinServer>>(result) {
+                    Ok(found) => (found, None),
+                    Err(e) => (Vec::new(), Some(format!("The search for Jellyfin did not finish: {e}"))),
+                };
                 if found.is_empty() {
-                    self.jellyfin.message =
-                        Some("No Jellyfin server answered on this network. You can type its address instead.".into());
+                    let why = why.unwrap_or_else(|| "No Jellyfin server answered on this network.".into());
+                    self.jellyfin.message = Some(format!("{why} You can type its address instead."));
                     w.focus("jellyfin-search");
                 } else {
                     w.focus("jellyfin-server-0");

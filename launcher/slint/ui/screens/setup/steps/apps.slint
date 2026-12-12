@@ -2,14 +2,14 @@
 
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
-import { StepHeading, StatusLine, StatusLines, ActRow, ChoiceGrid } from "../parts.slint";
+import { StepHeading, SetupStatusLine, StatusLines, ActRow, ChoiceGrid } from "../parts.slint";
 
 export component AppsBody inherits VerticalLayout {
     spacing: SetupTokens.gap;
     alignment: start;
     for n in SetupState.notices: VerticalLayout {
         spacing: SetupTokens.gap;
-        StatusLine {
+        SetupStatusLine {
             text: n.text;
             tone: 2;
         }

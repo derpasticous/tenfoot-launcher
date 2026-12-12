@@ -11,7 +11,6 @@ use chrono::Local;
 use launcher_core::apps::{AppEntry, IconRef, RowOrder, TileBackground};
 use launcher_core::config::ConfigPaths;
 use launcher_core::protocol::{ConnectionKind, NetworkStatus, NowPlaying, signal_bars};
-use launcher_core::skin::HexColor;
 use launcher_core::weather::{UiWeather, WeatherKind};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
 
@@ -36,9 +35,10 @@ pub enum TileIcon {
 /// A tile's colours: the app's own, or the skin's surface and text.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TileColors {
+    /// The app's own colour; its label is the tile label token (light or
+    /// dark) that reads better on it, chosen when the tile is drawn.
     Own {
         face: Color,
-        fg: Color,
     },
     Plain,
     /// Sample data: the token colours of launcher/ui/src/theme/tokens.css.
@@ -277,7 +277,7 @@ fn app_tile(app: &AppEntry, icons_dir: &Path) -> Tile {
         TileBackground::Auto => resolved.and_then(|r| r.dominant_color.clone()),
     };
     let colors = match own {
-        Some(c) => TileColors::Own { face: crate::skin::color(&c), fg: readable_text(&c) },
+        Some(c) => TileColors::Own { face: crate::skin::color(&c) },
         None => TileColors::Plain,
     };
     Tile { id: app.id.clone(), name: app.name.clone(), icon, colors, action: TileAction::App, running: false }
@@ -289,15 +289,11 @@ pub fn monogram(name: &str) -> TileIcon {
     TileIcon::Monogram(launcher_core::icons::monogram_letters(name))
 }
 
-/// White or near-black (the tile label tokens), whichever reads better.
-fn readable_text(background: &HexColor) -> Color {
-    let light = HexColor::parse("#ffffff");
-    let dark = HexColor::parse("#111111");
-    match (light, dark) {
-        (Some(l), Some(d)) if background.contrast(&d) > background.contrast(&l) => crate::skin::color(&d),
-        (Some(l), _) => crate::skin::color(&l),
-        _ => Color::from_rgb_u8(255, 255, 255),
-    }
+/// The tile label token, light or dark, that reads better on `face`
+/// (code-quality review #9: the values live in the tokens only).
+fn readable_text(tokens: &Tokens, face: Color) -> Color {
+    let (light, dark) = (tokens.get_tile_label_light(), tokens.get_tile_label_dark());
+    if crate::style::contrast(face, dark) > crate::style::contrast(face, light) { dark } else { light }
 }
 
 /// A relative path inside the config folder: no `..`, no drive, no root.
@@ -323,7 +319,7 @@ fn sample_color(ui: &AppWindow, c: SampleColor) -> Color {
 fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
     let tokens = ui.global::<Tokens>();
     let (face, fg) = match t.colors {
-        TileColors::Own { face, fg } => (face, fg),
+        TileColors::Own { face } => (face, readable_text(&tokens, face)),
         TileColors::Plain => (tokens.get_color_surface_strong(), tokens.get_color_text()),
         TileColors::Sample { face, fg } => (sample_color(ui, face), sample_color(ui, fg)),
     };
@@ -514,22 +510,31 @@ pub fn show_icons(ui: &AppWindow) {
 /// The home chip for a network status: (icon, words on the chip, what a
 /// screen reader says, warning colour). `None`: no `network` message yet.
 pub fn network_chip(status: Option<&NetworkStatus>) -> (String, &'static str, String, bool) {
-    let Some(s) = status else { return (icons::network(), "", "Network".into(), false) };
-    let (icon, link) = match s.kind {
-        ConnectionKind::Wired => (icons::wired(), "connected by cable".to_string()),
+    let (icon, link) = network_words(status);
+    let Some(s) = status else { return (icon, "", "Network".into(), false) };
+    match (s.kind, s.internet) {
+        (ConnectionKind::None, _) => (icon, "Not connected", format!("Network: {link}"), true),
+        (_, true) => (icon, "", format!("Network: {link}"), false),
+        (_, false) => (icon, "No internet", format!("Network: {link}, no internet"), true),
+    }
+}
+
+/// The connection's icon and how it is linked, in lower case ("connected to
+/// Home", "connected by cable", "not connected"; empty while unknown). The
+/// home chip and the Network screen both say it from here (code-quality
+/// review #10), so their words and icons cannot drift apart.
+pub fn network_words(status: Option<&NetworkStatus>) -> (String, String) {
+    let Some(s) = status else { return (icons::network(), String::new()) };
+    match s.kind {
+        ConnectionKind::Wired => (icons::wired(), "connected by cable".into()),
         ConnectionKind::Wifi => (
             icons::wifi(signal_bars(s.signal.unwrap_or(0))),
             match &s.ssid {
                 Some(name) => format!("connected to {name}"),
-                None => "connected by Wi-Fi".to_string(),
+                None => "connected by Wi-Fi".into(),
             },
         ),
-        ConnectionKind::None => return (icons::offline(), "Not connected", "Network: not connected".into(), true),
-    };
-    if s.internet {
-        (icon, "", format!("Network: {link}"), false)
-    } else {
-        (icon, "No internet", format!("Network: {link}, no internet"), true)
+        ConnectionKind::None => (icons::offline(), "not connected".into()),
     }
 }
 

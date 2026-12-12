@@ -32,7 +32,7 @@ export component StepHeading inherits VerticalLayout {
 
 // A short status line (setup-status): body size; a problem in the warning
 // colour (the accent is the focus ring only).
-export component StatusLine inherits Label {
+export component SetupStatusLine inherits Label {
     in property <int> tone;
     font-size: Tokens.font-size-body;
     font-weight: root.tone == 1 ? Tokens.font-weight-strong : Tokens.font-weight-regular;
@@ -42,7 +42,7 @@ export component StatusLine inherits Label {
 export component StatusLines inherits VerticalLayout {
     in property <[SetupLine]> lines;
     spacing: SetupTokens.line-gap;
-    for line in root.lines: StatusLine {
+    for line in root.lines: SetupStatusLine {
         text: line.text;
         tone: line.tone;
     }

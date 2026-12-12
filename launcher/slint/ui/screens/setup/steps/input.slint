@@ -6,7 +6,7 @@ import { Tokens } from "../../../tokens.slint";
 import { Label } from "../../../core/widgets.slint";
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
-import { BodyText, StepHeading, StatusLine, StatusLines, SetupButton, RowList, Start } from "../parts.slint";
+import { BodyText, StepHeading, SetupStatusLine, StatusLines, SetupButton, RowList, Start } from "../parts.slint";
 
 export component InputBody inherits VerticalLayout {
     spacing: SetupTokens.gap;
@@ -35,7 +35,7 @@ export component InputBody inherits VerticalLayout {
             if SetupState.test-text != "": BodyText {
                 text: SetupState.test-text;
             }
-            if SetupState.test-hint != "": StatusLine {
+            if SetupState.test-hint != "": SetupStatusLine {
                 text: SetupState.test-hint;
                 tone: 2;
             }

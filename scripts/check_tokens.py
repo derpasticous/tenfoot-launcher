@@ -17,8 +17,8 @@ What counts as hard-coded:
 Unitless numbers, percentages, fr and 0 are allowed.
 
 Slint files (.slint, the Rust-only build in launcher/slint): colours (#hex,
-rgb(), rgba(), hsv(), Colors.<name>) and a number with px, phx, rem, ms or s
-are allowed only in files named tokens.slint (the shared tokens and each
+rgb(), rgba(), hsv(), Colors.<name>), a number with px, phx, rem, ms or s and
+an easing curve (cubic-bezier()) are allowed only in files named tokens.slint (the shared tokens and each
 screen's own). Theme packs and skins used as test data (tests/data) are
 content, not source, and are skipped. Folders that do not exist
 are skipped, so the check can name folders that only appear in later phases.
@@ -78,6 +78,7 @@ def strip_comments(text, suffix):
 
 SLINT_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_])|(?<![0-9a-zA-Z_])(?:rgba?|hsva?)[(]|(?<![0-9a-zA-Z_])Colors[.][a-z]")
 SLINT_SIZE_OR_DURATION = re.compile(r"(?<![0-9a-zA-Z_#.-])[0-9]*[.]?[0-9]+(?:px|phx|rem|ms|s)(?![0-9a-zA-Z_])")
+SLINT_EASING = re.compile(r"(?<![0-9a-zA-Z_-])cubic-bezier[(]")
 
 
 def problems(line, suffix):
@@ -87,6 +88,8 @@ def problems(line, suffix):
             found.append("colour")
         if SLINT_SIZE_OR_DURATION.search(line):
             found.append("size or duration")
+        if SLINT_EASING.search(line):
+            found.append("easing curve")
         return found
     if COLOUR_FUNCTION.search(line):
         found.append("colour")

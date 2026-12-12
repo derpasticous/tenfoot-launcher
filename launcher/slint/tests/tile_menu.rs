@@ -10,19 +10,22 @@
 mod common;
 
 use launcher_core::apps::RowOrder;
-use launcher_core::protocol::{Action, UiMessage};
+use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::IconsState;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::core::keyboard::KeyAct;
+use tenfoot_ui::link::offline::Replies;
 
 #[test]
 fn tile_menu() {
     common::init();
-    let app = common::app();
+    let replies = Replies::default();
+    let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
     menu_on_a_tile_opens_its_page(&app);
-    rename_the_tile_and_its_row(&app);
+    rename_the_tile_and_its_row(&app, &replies);
     a_name_must_fit(&app);
     move_along_the_row(&app);
     move_to_another_row(&app);
@@ -33,7 +36,7 @@ fn tile_menu() {
     menu_on_settings_does_nothing(&app);
     add_a_row_from_home(&app);
     the_recently_used_switch(&app);
-    empty_rows_are_listed_and_changed(&app);
+    empty_rows_are_listed_and_changed(&app, &replies);
 }
 
 // ----- Helpers -----
@@ -115,12 +118,37 @@ fn menu_on_a_tile_opens_its_page(app: &AppRc) {
     assert_eq!(s.get_row_title(), "Watch", "the row it was chosen in");
 }
 
-fn rename_the_tile_and_its_row(app: &AppRc) {
+/// A new name is said only once the daemon has saved it (code-quality
+/// review #1); a refusal is shown instead. The answers are held back here so
+/// the test sees the moment between.
+fn rename_the_tile_and_its_row(app: &AppRc, replies: &Replies) {
+    replies.push("renameApp", vec![]);
     type_into(app, "icons-rename", "  Films at home ");
     assert_eq!(last_sent(app), Some(UiMessage::RenameApp { app_id: "stremio".into(), name: "Films at home".into() }));
+    assert_eq!(status(app), (String::new(), false), "nothing said before the answer");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    common::settle();
+    assert_eq!(status(app), (String::new(), false), "a rows answer is not the name's answer");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    common::settle();
     assert_eq!(status(app), ("The tile is called Films at home now.".into(), false));
+
+    replies.push("renameRow", vec![]);
     type_into(app, "icons-rename-row", "Evenings");
     assert_eq!(last_sent(app), Some(UiMessage::RenameRow { row_id: "watch".into(), title: "Evenings".into() }));
+    assert_eq!(status(app), (String::new(), false), "nothing said before the answer");
+    let refused = "The row was not renamed: rows.json could not be read.".to_string();
+    app.borrow_mut().receive(DaemonMessage::Notice { message: refused.clone() });
+    common::settle();
+    assert_eq!(status(app), (refused, true), "the refusal is shown");
+
+    replies.push("renameRow", vec![DaemonMessage::ConfigChanged { what: ConfigFile::Rows }]);
+    type_into(app, "icons-rename-row", "Evenings");
+    assert_eq!(status(app), ("The row is called Evenings now.".into(), false));
+    // A notice with nothing waiting is not taken as a refusal.
+    app.borrow_mut().receive(DaemonMessage::Notice { message: "The keyboard is ready.".into() });
+    common::settle();
+    assert_eq!(status(app), ("The row is called Evenings now.".into(), false), "an unrelated notice");
 }
 
 fn a_name_must_fit(app: &AppRc) {
@@ -316,7 +344,7 @@ fn the_recently_used_switch(app: &AppRc) {
 
 /// Every row is listed, an empty one too, and can be renamed, moved and
 /// removed (asked once, the safe answer focused) without a tile.
-fn empty_rows_are_listed_and_changed(app: &AppRc) {
+fn empty_rows_are_listed_and_changed(app: &AppRc, replies: &Replies) {
     use tenfoot_ui::data::{Row, sample_rows};
     // The offline link answers a change by reloading the sample rows, so the
     // empty row is put back after each one.
@@ -336,8 +364,11 @@ fn empty_rows_are_listed_and_changed(app: &AppRc) {
     press(app, "icons-rows-2");
     assert_eq!((view(app), focused(app)), ("row".into(), "icons-rename-row".into()));
     assert_eq!(app.borrow().ui().global::<IconsState>().get_row_title(), "Games");
+    replies.push("renameRow", vec![DaemonMessage::ConfigChanged { what: ConfigFile::Rows }]);
     type_into(app, "icons-rename-row", "Play");
     assert_eq!(last_sent(app), Some(UiMessage::RenameRow { row_id: "games".into(), title: "Play".into() }));
+    assert_eq!(status(app), ("The row is called Play now.".into(), false));
+    with_games();
     press(app, "icons-row-up");
     assert_eq!(
         last_sent(app),

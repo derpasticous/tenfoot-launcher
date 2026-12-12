@@ -167,7 +167,7 @@ fn sample_apps() -> Vec<AppEntry> {
         {"schema":1,"id":"stremio","name":"Stremio","launch":{"kind":"program","command":"stremio.exe"}},
         {"schema":1,"id":"youtube","name":"YouTube","launch":{"kind":"website","url":"https://www.youtube.com/tv"},"fullscreen":"sendF11"}
     ]"#;
-    serde_json::from_str(json).unwrap_or_default()
+    serde_json::from_str(json).expect("the preview apps are valid app files")
 }
 
 /// Days since the first run (config.json `firstRunAt`); 0 when unknown.

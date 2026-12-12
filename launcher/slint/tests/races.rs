@@ -36,6 +36,7 @@ fn races() {
     the_pipe_drops_while_an_app_is_in_front();
     the_daemon_restarts_while_an_app_starts();
     config_changed_removes_the_focused_tile_and_its_row();
+    the_tile_of_an_app_that_ended_is_gone();
     lavender_rows_rewritten_under_an_app_deep_in_a_long_row();
     pointer_home_ends_a_button_capture();
     a_skin_change_mid_animation();
@@ -301,6 +302,28 @@ fn config_changed_removes_the_focused_tile_and_its_row() {
     // Only Settings is left, and it works.
     assert_eq!(r.app.borrow().items().iter().filter(|i| i.id.starts_with("tile-")).count(), 1, "the Settings tile");
     ok(&r, "with no apps at all");
+}
+
+/// An app ends by itself after its tile was removed while it ran (code-
+/// quality review #8): the focus goes to the first item, as Home's rule,
+/// not wherever the lost tile's place happened to be.
+fn the_tile_of_an_app_that_ended_is_gone() {
+    let r = Rig::new(4, Options::default()); // three rows of two
+    focus(&r, "tile-2-1");
+    press(&r, Key::Return);
+    settle(&r);
+    r.model.borrow_mut().app_appears();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    random::write_rows(&r.root, 0); // one row of three: row 2 is gone
+    r.model.borrow().say(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    r.app.borrow_mut().pump();
+    settle(&r);
+    r.model.borrow_mut().app_ends();
+    r.app.borrow_mut().pump();
+    settle(&r);
+    assert_eq!(focused(&r), first_item(&r), "the first item, the tile being gone");
+    ok(&r, "after an app whose tile is gone ended");
 }
 
 /// Lavender, the focus deep in a long row, and the rows rewritten (the soak
