@@ -307,8 +307,11 @@ mod tests {
             apps: ids.iter().map(|s| s.to_string()).collect(),
             order: Default::default(),
         };
-        let rows =
-            RowsFile { schema: 1, rows: vec![row("watch", &["twitch", "gone", "plex"]), row("games", &["steam"])] };
+        let rows = RowsFile {
+            schema: 1,
+            rows: vec![row("watch", &["twitch", "gone", "plex"]), row("games", &["steam"])],
+            recently_used: false,
+        };
         // Kodi is in no row, so it has no tile; "gone" has no app.
         assert_eq!(hint_names(&apps, Some(&rows)), vec!["Twitch", "Plex", "Steam"]);
     }

@@ -125,7 +125,7 @@ fn tile_position(item: &str) -> Option<(usize, usize)> {
 
 impl LivingRoom {
     fn show(&mut self, ctx: &mut Ctx) {
-        self.rows = shown_rows(&ctx.shared.rows);
+        self.rows = shown_rows(&ctx.shared.home_rows());
         let state = ctx.ui.global::<LivingRoomState>();
         state.set_rows(rows_model(ctx.ui, &self.rows));
         state.set_empty(is_empty_home(&self.rows));

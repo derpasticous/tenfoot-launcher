@@ -158,7 +158,7 @@ pub fn write_rows(root: &Path, set: usize) {
             }
         })
         .collect();
-    write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
+    write_json(&paths.rows_file(), &RowsFile { schema: 1, rows, recently_used: false }).expect("rows.json");
 }
 
 /// Writes rows of named apps into the config folder: (row title, app names).
@@ -176,7 +176,7 @@ pub fn write_named_rows(root: &Path, rows: &[(&str, &[&str])]) {
             RowEntry { id: format!("row-{r}"), title: (*title).into(), apps, order: Default::default() }
         })
         .collect();
-    write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
+    write_json(&paths.rows_file(), &RowsFile { schema: 1, rows, recently_used: false }).expect("rows.json");
 }
 
 // ----- The model daemon -----

@@ -362,26 +362,29 @@ impl App {
             self.shared.rows = data::sample_rows();
         } else if let Some(paths) = &self.paths {
             match data::config_rows(paths) {
-                Ok((rows, broken)) => {
-                    for b in broken {
+                Ok(loaded) => {
+                    for b in loaded.broken {
                         println!("An app file could not be read: {b}");
                     }
-                    self.shared.rows = rows;
+                    self.shared.rows = loaded.rows;
+                    self.shared.recent_on = loaded.recent_on;
+                    self.shared.recent = loaded.recent;
                 }
                 Err(e) => println!("The apps could not be read ({e})"),
             }
         } else {
             self.shared.rows = data::build_rows(&[], &[], std::path::Path::new("."));
         }
-        data::show_rows(&self.ui, &self.shared.rows);
+        data::show_rows(&self.ui, &self.shared.home_rows());
         self.for_all_screens(|s, ctx| s.data_changed(ctx));
     }
 
-    /// Order by use: reloads the rows when one is in most-used order, so the
-    /// latest launch counts apply. Called only where home starts from its
-    /// first item, so tiles never move under the focus.
+    /// Order by use and Recently used: reloads the rows when one is in
+    /// most-used order or the Recently used row is on, so the latest launches
+    /// apply. Called only where home starts from its first item, so tiles
+    /// never move under the focus.
     fn resort_rows(&mut self) {
-        if self.shared.rows.iter().any(|r| r.most_used) {
+        if self.shared.recent_on || self.shared.rows.iter().any(|r| r.most_used) {
             self.load_rows();
         }
     }
@@ -1217,7 +1220,7 @@ impl App {
     /// Replaces the rows, as reloading the apps does (tests and pictures).
     pub fn set_rows_for_test(&mut self, rows: Vec<data::Row>) {
         self.shared.rows = rows;
-        data::show_rows(&self.ui, &self.shared.rows);
+        data::show_rows(&self.ui, &self.shared.home_rows());
         self.for_all_screens(|s, ctx| s.data_changed(ctx));
     }
 
@@ -1503,7 +1506,7 @@ impl App {
                         tile.running = app_ids.contains(&tile.id);
                     }
                 }
-                data::show_rows(&self.ui, &self.shared.rows);
+                data::show_rows(&self.ui, &self.shared.home_rows());
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             DaemonMessage::Usb { drives } => {

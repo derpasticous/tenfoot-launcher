@@ -67,6 +67,7 @@ fn behaviour() {
     // The real daemon's handlers next to the window.
     joined_add_launch_and_return();
     most_used_first_and_only_when_home_starts_again();
+    recently_used_first_and_only_when_home_starts_again();
 }
 
 // ----- Weather -----
@@ -914,6 +915,59 @@ fn most_used_first_and_only_when_home_starts_again() {
     counts(&[("roku", 2), ("stremio", 2)]);
     press(&app, Key::Home);
     assert_eq!(first_row(), ["stremio", "roku"], "a tie keeps the row's own order");
+    let _ = std::fs::remove_dir_all(&joined.root);
+}
+
+/// The automatic Recently used row (rows.json `recentlyUsed`, launches.json
+/// `recent`): first at home, newest first, at most 8; it re-sorts only when
+/// home starts again, like most used.
+fn recently_used_first_and_only_when_home_starts_again() {
+    use launcher_core::apps::LaunchCounts;
+    let (app, joined) = joined_app();
+    let paths = ConfigPaths::new(&joined.root);
+    paths.save_app(&program("roku", "Roku")).expect("an app file");
+    let mut rows = RowsFile::single_row(vec!["stremio".into(), "roku".into()]);
+    write_json(&paths.rows_file(), &rows).expect("rows.json");
+    let opened = |ids: &[&str]| {
+        let mut c = LaunchCounts::default();
+        for id in ids {
+            c.add(id);
+        }
+        write_json(&paths.launches_file(), &c).expect("launches.json");
+    };
+    let row = |at: usize| -> (String, Vec<String>) {
+        let rows = app.borrow().ui().global::<HomeData>().get_rows();
+        let row = rows.row_data(at).expect("a row");
+        (row.title.to_string(), row.tiles.iter().map(|t| t.id.to_string()).filter(|id| id != "settings").collect())
+    };
+    opened(&["stremio", "roku"]);
+    receive(&app, DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    assert_eq!(row(0).0, "Watch", "off by default: no Recently used row");
+
+    rows.recently_used = true;
+    write_json(&paths.rows_file(), &rows).expect("rows.json");
+    receive(&app, DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    assert_eq!(row(0), ("Recently used".to_string(), vec!["roku".to_string(), "stremio".to_string()]), "newest first");
+    assert_eq!(row(1), ("Watch".to_string(), vec!["stremio".to_string(), "roku".to_string()]), "the rows follow");
+
+    opened(&["roku", "stremio"]);
+    focus(&app, "tile-0-1");
+    press(&app, Key::RightArrow);
+    assert_eq!(row(0).1, ["roku", "stremio"], "nothing moves while the person is at home");
+    press(&app, Key::Home);
+    assert_eq!(row(0).1, ["stremio", "roku"], "re-sorted when home starts again");
+    assert_eq!(focused(&app), first_item(&app));
+
+    let many: Vec<String> = (0..10).map(|i| format!("app-{i}")).collect();
+    for id in &many {
+        paths.save_app(&program(id, id)).expect("an app file");
+    }
+    rows.rows[0].apps.extend(many.iter().cloned());
+    write_json(&paths.rows_file(), &rows).expect("rows.json");
+    opened(&many.iter().map(String::as_str).collect::<Vec<_>>());
+    press(&app, Key::Home);
+    assert_eq!(row(0).1.len(), 8, "the last 8 apps opened");
+    assert_eq!(row(0).1[0], "app-9");
     let _ = std::fs::remove_dir_all(&joined.root);
 }
 

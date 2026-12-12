@@ -260,6 +260,7 @@ mod tests {
                     order: Default::default(),
                 },
             ],
+            recently_used: false,
         };
         save_rows(&paths, &rows).expect("rows");
         let app = catalog::website_app("News", "https://news.example", Default::default());

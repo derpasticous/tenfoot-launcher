@@ -11,7 +11,7 @@ mod common;
 
 use launcher_core::apps::RowOrder;
 use launcher_core::protocol::{Action, UiMessage};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use tenfoot_ui::IconsState;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
@@ -32,6 +32,8 @@ fn tile_menu() {
     back_goes_home(&app);
     menu_on_settings_does_nothing(&app);
     add_a_row_from_home(&app);
+    the_recently_used_switch(&app);
+    empty_rows_are_listed_and_changed(&app);
 }
 
 // ----- Helpers -----
@@ -266,4 +268,78 @@ fn menu_on_settings_does_nothing(app: &AppRc) {
     common::settle();
     act(app, Action::Menu);
     assert_eq!(app.borrow().current_screen(), home, "the Settings tile has no tile menu");
+}
+
+// ----- Settings > Tiles: the list of rows and the Recently used row -----
+
+fn rows_listed(app: &AppRc) -> Vec<String> {
+    app.borrow().ui().global::<IconsState>().get_rows().iter().map(|r| r.to_string()).collect()
+}
+
+/// The automatic Recently used row: off by default; its switch sends
+/// `recentRow` and shows the answer at once.
+fn the_recently_used_switch(app: &AppRc) {
+    app.borrow_mut().show_view("icons", "");
+    common::settle();
+    assert!(!app.borrow().ui().global::<IconsState>().get_recent_on(), "off by default");
+    press(app, "icons-recent");
+    assert_eq!(last_sent(app), Some(UiMessage::RecentRow { on: true }));
+    assert!(app.borrow().ui().global::<IconsState>().get_recent_on());
+    assert!(status(app).0.contains("from the next time home opens"), "{:?}", status(app));
+    assert_eq!(focused(app), "icons-recent", "the switch keeps the focus");
+    act(app, Action::Ok);
+    assert_eq!(last_sent(app), Some(UiMessage::RecentRow { on: false }));
+}
+
+/// Every row is listed, an empty one too, and can be renamed, moved and
+/// removed (asked once, the safe answer focused) without a tile.
+fn empty_rows_are_listed_and_changed(app: &AppRc) {
+    use tenfoot_ui::data::{Row, sample_rows};
+    // The offline link answers a change by reloading the sample rows, so the
+    // empty row is put back after each one.
+    let with_games = || {
+        let mut rows = sample_rows();
+        rows.push(Row { id: "games".into(), title: "Games".into(), tiles: vec![], most_used: false });
+        app.borrow_mut().set_rows_for_test(rows);
+        common::settle();
+    };
+    with_games();
+    app.borrow_mut().show_view("icons", "");
+    common::settle();
+    let listed = rows_listed(app);
+    assert_eq!(listed.len(), 3, "{listed:?}");
+    assert_eq!(listed[2], "Games: no tiles yet");
+
+    press(app, "icons-rows-2");
+    assert_eq!((view(app), focused(app)), ("row".into(), "icons-rename-row".into()));
+    assert_eq!(app.borrow().ui().global::<IconsState>().get_row_title(), "Games");
+    type_into(app, "icons-rename-row", "Play");
+    assert_eq!(last_sent(app), Some(UiMessage::RenameRow { row_id: "games".into(), title: "Play".into() }));
+    press(app, "icons-row-up");
+    assert_eq!(last_sent(app), Some(UiMessage::MoveRow { row_id: "games".into(), by: -1 }));
+    press(app, "icons-row-order-used");
+    assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "games".into(), order: RowOrder::MostUsed }));
+
+    press(app, "icons-remove-row");
+    assert_eq!((view(app), focused(app)), ("remove-row".into(), "icons-remove-row-no".into()), "the safe answer");
+    act(app, Action::Back);
+    assert_eq!(view(app), "row", "Back from the question goes to the row");
+    press(app, "icons-remove-row");
+    act(app, Action::Ok);
+    assert_eq!(view(app), "row", "Keep it goes to the row");
+    with_games();
+    act(app, Action::Back);
+    assert_eq!((view(app), focused(app)), ("tiles".into(), "icons-rows-2".into()), "Back to the list, on the row");
+
+    press(app, "icons-rows-2");
+    press(app, "icons-remove-row");
+    press(app, "icons-remove-row-yes");
+    assert_eq!(last_sent(app), Some(UiMessage::RemoveRow { row_id: "games".into() }));
+    assert_eq!(view(app), "tiles");
+    assert!(status(app).0.starts_with("The row “Games” is removed."), "{:?}", status(app));
+
+    press(app, "icons-add-row");
+    assert!(app.borrow().keyboard_open(), "Add a row asks for the row's name");
+    type_on_keyboard(app, "Music");
+    assert_eq!(last_sent(app), Some(UiMessage::AddRow { title: "Music".into(), app_id: None }));
 }

@@ -129,19 +129,42 @@ pub fn sample_rows() -> Vec<Row> {
     ]
 }
 
-/// The rows from the config folder (home.rs `load_home`). Broken app files
-/// are listed in the second value, never fatal.
-pub fn config_rows(paths: &ConfigPaths) -> Result<(Vec<Row>, Vec<String>), String> {
+/// The automatic Recently used row's ID: never a rows.json ID (those are
+/// `a-z0-9-` only), so it cannot clash with a row of the person's.
+pub const RECENT_ROW: &str = "~recent";
+/// How many apps the Recently used row shows.
+pub const RECENT_SHOWN: usize = 8;
+
+/// The rows from the config folder, and what the Recently used row needs.
+pub struct ConfigRows {
+    pub rows: Vec<Row>,
+    /// App files that could not be read (listed, never fatal).
+    pub broken: Vec<String>,
+    /// rows.json `recentlyUsed`.
+    pub recent_on: bool,
+    /// launches.json `recent`, newest first (empty when the row is off).
+    pub recent: Vec<String>,
+}
+
+/// The rows from the config folder (home.rs `load_home`).
+pub fn config_rows(paths: &ConfigPaths) -> Result<ConfigRows, String> {
     let (apps, broken) = paths.load_apps().map_err(|e| e.to_string())?;
     let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
-    // Order by use: launches.json, read only (the daemon writes it).
+    // Order by use and Recently used: launches.json, read only (the daemon writes it).
+    let wants_counts = rows.recently_used || rows.rows.iter().any(|r| r.order == RowOrder::MostUsed);
+    let counts = if wants_counts { paths.load_launches() } else { Default::default() };
     if rows.rows.iter().any(|r| r.order == RowOrder::MostUsed) {
-        let counts = paths.load_launches();
         for row in &mut rows.rows {
             row.apps = row.ordered_apps(&counts);
         }
     }
-    Ok((build_rows(&apps, &rows.rows, &paths.icons_dir()), broken))
+    let recent = if rows.recently_used { counts.recent } else { Vec::new() };
+    Ok(ConfigRows {
+        rows: build_rows(&apps, &rows.rows, &paths.icons_dir()),
+        broken,
+        recent_on: rows.recently_used,
+        recent,
+    })
 }
 
 pub fn build_rows(apps: &[AppEntry], rows: &[launcher_core::apps::Row], icons_dir: &Path) -> Vec<Row> {

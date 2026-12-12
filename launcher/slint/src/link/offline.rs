@@ -638,7 +638,8 @@ impl DaemonLink for OfflineLink {
             | UiMessage::RemoveRow { .. }
             | UiMessage::MoveRow { .. }
             | UiMessage::MoveApp { .. }
-            | UiMessage::SetRowOrder { .. } => self.config_changed(ConfigFile::Rows),
+            | UiMessage::SetRowOrder { .. }
+            | UiMessage::RecentRow { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Wifi(request) => self.wifi(request),
             UiMessage::Buttons(request) => self.buttons(request),

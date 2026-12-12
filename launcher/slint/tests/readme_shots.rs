@@ -146,8 +146,11 @@ fn readme_apps() {
         app.icon.resolved = Some(found.icon);
         paths.save_app(&app).expect("the app file");
     }
-    launcherd::supervisor::save_rows(&paths, &RowsFile { schema: launcher_core::apps::APP_SCHEMA_VERSION, rows })
-        .expect("rows.json");
+    launcherd::supervisor::save_rows(
+        &paths,
+        &RowsFile { schema: launcher_core::apps::APP_SCHEMA_VERSION, rows, recently_used: false },
+    )
+    .expect("rows.json");
 }
 
 fn save(app: &AppRc, out: &Path, name: &str) {
@@ -187,8 +190,9 @@ fn readme_pictures() {
         paths.rows_file().is_file(),
         "MISSING: the README's apps  How to fix: cargo test -p tenfoot-ui --test readme_shots readme_apps -- --ignored"
     );
-    let (mut rows, broken) = config_rows(&paths).expect("the README's apps");
-    assert!(broken.is_empty(), "{broken:?}");
+    let loaded = config_rows(&paths).expect("the README's apps");
+    assert!(loaded.broken.is_empty(), "{:?}", loaded.broken);
+    let mut rows = loaded.rows;
     rows.extend(sample_rows().into_iter().filter(|r| r.id == "make-it-yours"));
     let out = out_dir();
     let app = common::app();
