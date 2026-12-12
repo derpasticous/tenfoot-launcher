@@ -3,6 +3,7 @@
 //! block with a `SAFETY` comment (CLAUDE.md rule 9).
 
 pub mod apps;
+pub mod desktop;
 pub mod fullscreen;
 pub mod installer;
 pub mod keyboard;

@@ -24,6 +24,7 @@
 //!   Wave 2b stubs) are routed in `supervisor/requests.rs`. Slow work runs on
 //!   a background thread and comes back as `Incoming::JobDone`.
 
+mod boot;
 mod desktop;
 mod requests;
 mod update;
@@ -39,9 +40,12 @@ use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend, kind_name};
 use launcher_core::config::{Config, ConfigPaths, ScreenMode};
 
+#[cfg(windows)]
+pub use crate::platform::windows::desktop::WinDesktop;
 pub use crate::registry::{
     edit_rows, edit_rows_shown, remove_app_files, rename_app, rename_row, save_app_files, save_rows,
 };
+pub use boot::{USAGE, options_from_env, run_daemon, run_daemon_with, run_with_desktop};
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
     DaemonMessage, DaemonStatus, NowPlaying, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus,
@@ -1616,186 +1620,6 @@ pub fn find_browsers() -> HashMap<BrowserKind, PathBuf> {
     found
 }
 
-/// Options from the environment, with a `MISSING:` line for each gap.
-pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
-    let mut missing = Vec::new();
-    let paths = ConfigPaths::from_env().ok_or_else(|| {
-        missing_line(
-            "the config folder (%APPDATA% is not set)",
-            "set TV_LAUNCHER_CONFIG to a folder the TV account can write",
-        )
-    })?;
-    let profiles_root = std::env::var_os("LOCALAPPDATA")
-        .map(|d| Path::new(&d).join("tv-launcher").join("profiles"))
-        .unwrap_or_else(|| paths.root.join("profiles"));
-    let ui_program = std::env::var_os("TV_LAUNCHER_UI").map(PathBuf::from).unwrap_or_else(|| {
-        std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(UI_EXE))).unwrap_or_else(|| UI_EXE.into())
-    });
-    if !ui_program.exists() {
-        missing.push(missing_line(
-            &format!("the launcher screen ({})", ui_program.display()),
-            "reinstall the launcher, or set TV_LAUNCHER_UI to the launcher's .exe",
-        ));
-    }
-    let browsers = find_browsers();
-    if browsers.is_empty() {
-        missing.push(missing_line(
-            "a web browser (Edge, Brave or Chrome)",
-            "install Brave or Chrome; website tiles need one",
-        ));
-    }
-    let opts = Options {
-        paths,
-        profiles_root,
-        ui: UiCommand { program: ui_program, args: Vec::new() },
-        browsers,
-        echo_log: true,
-    };
-    Ok((opts, missing))
-}
-
-pub const USAGE: &str = "Usage: launcherd [--check | --setup | --version]
-
-  (no options)  run the TV launcher session
-  --setup       run it and open the setup wizard (the installer's last page)
-  --check       print what is missing and exit
-  --version     print the version (x.y.z) and exit";
-
-/// Runs the daemon until the session ends. Returns the process exit code.
-pub fn run_daemon(args: Vec<String>) -> i32 {
-    run_daemon_with(args, Hooks::default())
-}
-
-/// [`run_daemon`] with the other parts plugged in (see [`Hooks`]).
-pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
-    let mut setup = false;
-    let check_only = match args.first().map(String::as_str) {
-        None => false,
-        Some("--check") => true,
-        Some(SETUP_FLAG) => {
-            setup = true;
-            false
-        }
-        Some("--version") => {
-            println!("{}", crate::update::Version::this_build());
-            return 0;
-        }
-        Some("--help" | "-h") => {
-            println!("{USAGE}");
-            return 0;
-        }
-        Some(other) => {
-            eprintln!("launcherd: unknown option {other}\n\n{USAGE}");
-            return 2;
-        }
-    };
-    let (mut opts, missing) = match options_from_env() {
-        Ok(x) => x,
-        Err(line) => {
-            println!("{line}");
-            return 1;
-        }
-    };
-    for line in &missing {
-        println!("{line}");
-    }
-    if crate::setup::find_scripts_dir().is_none() {
-        let line = missing_line("the setup scripts (setup\\ next to launcherd.exe)", "reinstall Tenfoot");
-        println!("{line}");
-        if check_only {
-            return 1;
-        }
-    }
-    if check_only {
-        return i32::from(!missing.is_empty());
-    }
-    if setup {
-        opts.ui.args.push(SETUP_FLAG.into());
-    }
-    platform_main(opts, hooks)
-}
-
-#[cfg(windows)]
-fn platform_main(opts: Options, hooks: Hooks) -> i32 {
-    use crate::platform::windows::{fullscreen::WinFullscreen, processes::WinProcesses, window_list::WinWindows};
-    let windows = WinWindows::new();
-    let laptop_test = std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_some();
-    if laptop_test {
-        eprintln!(
-            "launcherd: laptop test mode: only windows of programs it started are changed, no key press is ever sent, and the taskbar is never hidden"
-        );
-    }
-    let mut windows = windows;
-    windows.no_synthetic_input = laptop_test;
-    let desk = WinDesktop { windows, fullscreen: WinFullscreen::new(), processes: WinProcesses::new(), laptop_test };
-    run_with_desktop(desk, opts, hooks)
-}
-
-#[cfg(not(windows))]
-fn platform_main(_opts: Options, _hooks: Hooks) -> i32 {
-    eprintln!("launcherd runs on Windows only for now (CLAUDE.md: Linux comes later).");
-    1
-}
-
-/// Sets up the channels, starts the hooks and runs the loop on `desk`.
-pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32 {
-    let (incoming_tx, incoming_rx) = channel();
-    let (outbox, outbox_rx) = channel();
-    if let Some(start) = hooks.start_pipes {
-        start(incoming_tx.clone(), outbox_rx);
-    } else {
-        eprintln!("launcherd: no pipe servers in this build; the launcher screen cannot talk to the daemon yet");
-    }
-    let input = InputShared::default();
-    if let Some(start) = hooks.start_input {
-        start(incoming_tx.clone(), input.clone());
-    }
-    let handler = hooks.session.unwrap_or_else(|| Box::new(NoSession));
-    // The worker waits idle until "Show what's playing" is turned on.
-    let media = hooks
-        .media
-        .map(|sessions| crate::media::start(sessions, opts.paths.now_playing_dir(), incoming_tx.clone()))
-        .unwrap_or_default();
-    let clock = RealClock::new();
-    let mut daemon = Daemon::new(desk, opts, outbox, handler, clock.now());
-    let wifi: Arc<dyn NetworkControl> = hooks.network.unwrap_or_else(|| Arc::new(NoNetworkControl));
-    crate::network::watch(wifi.clone(), incoming_tx.clone());
-    daemon.set_services(Services {
-        wifi,
-        scripts: hooks.scripts.unwrap_or_else(|| Arc::new(NoScripts)),
-        scripts_dir: crate::setup::find_scripts_dir(),
-        input,
-        jobs: Some(incoming_tx.clone()),
-        network: Arc::new(crate::jellyfin::RealNetwork),
-        http_get: launcher_core::weather::http_get,
-        keyboard: hooks.keyboard.unwrap_or_else(|| Arc::new(NoSystemKeyboard)),
-        apps: hooks.apps.unwrap_or_else(|| Arc::new(NoAppScan)),
-        microphones: hooks.microphones.unwrap_or_else(|| Arc::new(crate::voice::NoMicrophones)),
-        recognizer: crate::voice::default_recognizer(),
-        download: Arc::new(voice::download_model),
-        update: crate::update::UpdateServices::real(
-            hooks.installer.unwrap_or_else(|| Arc::new(crate::update::NoInstaller)),
-        ),
-        media,
-    });
-    // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
-    run_loop(&mut daemon, &incoming_rx, &clock);
-    drop(incoming_tx);
-    0
-}
-
-/// The three Windows platform parts as one `Desktop`.
-#[cfg(windows)]
-pub struct WinDesktop {
-    pub windows: crate::platform::windows::window_list::WinWindows,
-    pub fullscreen: crate::platform::windows::fullscreen::WinFullscreen,
-    pub processes: crate::platform::windows::processes::WinProcesses,
-    /// `TV_LAUNCHER_LAPTOP_TEST`: for running the real daemon on a working PC. Windows of programs the
-    /// daemon did not start are never raised, resized, shown, hidden, minimized or closed, no key press
-    /// is ever sent (no F11, no key tap to take the front), and the taskbar is never hidden.
-    pub laptop_test: bool,
-}
-
 /// The laptop-test gate (CLAUDE.md, safety on the build laptop): outside laptop test mode every
 /// window may be changed; in it, only a window whose process the daemon started (`ours`), and never
 /// one it cannot find.
@@ -1808,111 +1632,6 @@ pub fn touch_allowed(laptop_test: bool, window_pid: Option<u32>, ours: &BTreeSet
 
 /// The refusal for a synthetic key press in laptop test mode.
 pub const NO_SYNTHETIC_INPUT: &str = "laptop test: no synthetic input";
-
-#[cfg(windows)]
-impl WinDesktop {
-    /// In laptop test mode, whether `id` belongs to a process tree the daemon started (apps or the UI).
-    fn may_touch(&self, id: WindowId, action: &str) -> bool {
-        if !self.laptop_test {
-            return true;
-        }
-        let pid = self.windows.windows().iter().find(|w| w.id == id).map(|w| w.pid);
-        let ours: BTreeSet<u32> = self.processes.running().iter().flat_map(|app| self.processes.pids(app)).collect();
-        let ours = touch_allowed(true, pid, &ours);
-        if !ours {
-            let pid = pid.map_or_else(|| "unknown".to_owned(), |p| p.to_string());
-            eprintln!(
-                "launcherd: laptop test mode: did NOT {action} window {id:?} (process {pid}); the next line only says what would happen"
-            );
-        }
-        ours
-    }
-}
-
-#[cfg(windows)]
-impl WindowSystem for WinDesktop {
-    fn windows(&self) -> Vec<watchdog::Window> {
-        self.windows.windows()
-    }
-    fn foreground(&self) -> Option<WindowId> {
-        self.windows.foreground()
-    }
-    fn raise(&mut self, id: WindowId) -> bool {
-        self.may_touch(id, "raise") && self.windows.raise(id)
-    }
-    fn minimize(&mut self, id: WindowId) {
-        if self.may_touch(id, "minimize") {
-            self.windows.minimize(id)
-        }
-    }
-    fn close(&mut self, id: WindowId) {
-        if self.may_touch(id, "close") {
-            self.windows.close(id)
-        }
-    }
-    fn set_visible(&mut self, id: WindowId, visible: bool) {
-        if self.may_touch(id, if visible { "show" } else { "hide" }) {
-            self.windows.set_visible(id, visible)
-        }
-    }
-}
-
-#[cfg(windows)]
-impl FullscreenControl for WinDesktop {
-    fn tv_monitor(&self) -> crate::platform::Rect {
-        self.fullscreen.tv_monitor()
-    }
-    fn window_rect(&self, id: WindowId) -> Option<crate::platform::Rect> {
-        self.fullscreen.window_rect(id)
-    }
-    fn is_fullscreen(&self, id: WindowId) -> bool {
-        self.fullscreen.is_fullscreen(id)
-    }
-    fn make_borderless_fullscreen(&mut self, id: WindowId, monitor: crate::platform::Rect) -> Result<(), String> {
-        if !self.may_touch(id, "resize") {
-            return Err("laptop test: not a window Tenfoot started".into());
-        }
-        self.fullscreen.make_borderless_fullscreen(id, monitor)
-    }
-    fn maximise(&mut self, id: WindowId) -> Result<(), String> {
-        if !self.may_touch(id, "maximise") {
-            return Err("laptop test: not a window Tenfoot started".into());
-        }
-        self.fullscreen.maximise(id)
-    }
-    fn send_f11(&mut self, id: WindowId) -> Result<(), String> {
-        if self.laptop_test {
-            return Err(NO_SYNTHETIC_INPUT.into());
-        }
-        // F11 goes to the foreground window: bring it there first.
-        self.windows.raise(id);
-        self.fullscreen.send_f11(id)
-    }
-    fn set_taskbar_hidden(&mut self, hidden: bool) {
-        if !self.laptop_test {
-            self.fullscreen.set_taskbar_hidden(hidden)
-        }
-    }
-}
-
-#[cfg(windows)]
-impl AppProcesses for WinDesktop {
-    fn spawn(&mut self, app: &str, program: &Path, args: &[String], working_dir: Option<&Path>) -> Result<u32, String> {
-        self.processes.spawn(app, program, args, working_dir)
-    }
-    fn pids(&self, app: &str) -> BTreeSet<u32> {
-        self.processes.pids(app)
-    }
-    fn exit_code(&self, app: &str) -> Option<i32> {
-        self.processes.exit_code(app)
-    }
-    fn kill_tree(&mut self, app: &str) {
-        self.processes.kill_tree(app)
-    }
-    fn running(&self) -> Vec<String> {
-        self.processes.running()
-    }
-}
 
 #[cfg(test)]
 mod tests {
