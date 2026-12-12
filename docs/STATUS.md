@@ -4,6 +4,16 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review fixes for hold-for-home (11 December 2026):** a hold whose release was lost (the secure
+  desktop, Ctrl+Alt+Del, a modifier pressed meanwhile, another key) no longer makes the next Esc tap go
+  home: a down more than 1.2 s after the last one is a new press, and a modifier or another key ends the
+  hold. In a game (`Context::Game`, not used by the run loop yet) neither Esc nor Back held goes home;
+  only the Back+Start chord does. Back held until Home and then Start joining no longer sends Home twice.
+  A remote's Browser Back key and HID AC Back (consumer 0x224, through the existing raw-input path) get the
+  same hold as Esc. Modifiers stuck after Win+L or Ctrl+Alt+Del are cleared from what Windows reports
+  (`GetAsyncKeyState`, read only) on the first key after a quiet second. Tests in `input/mod.rs` and
+  `input/gamepad.rs`. **Needs device test** with the family's remote (does its Back send Esc, Browser Back
+  or AC Back, and does it repeat while held?).
 - **Accessibility review of tonight's screens (11 December 2026, rule 8):** a screen reader now hears
   "unavailable" on a button that waits (Check again during an install, and every disabled row, switch,
   choice and button: `Focusable.enabled`), chosen or not on both "In my own order" and "Most used first",

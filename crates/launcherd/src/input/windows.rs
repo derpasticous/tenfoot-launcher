@@ -227,6 +227,29 @@ fn set_hook(on: bool) {
     });
 }
 
+/// The modifiers Windows reports down now (`map::CTRL` and the others), read
+/// only: the router checks its own after a quiet keyboard, when a release may
+/// have gone to the secure desktop (review of 11 December).
+pub fn modifiers_down() -> u8 {
+    let down = |code: u16| {
+        // SAFETY: a plain call reading the asynchronous key state; no pointers.
+        unsafe { GetAsyncKeyState(i32::from(code)) < 0 }
+    };
+    let mut mods = 0;
+    for (code, bit) in [
+        (vk::CONTROL, super::map::CTRL),
+        (vk::ALT, super::map::ALT),
+        (vk::SHIFT, super::map::SHIFT),
+        (vk::LWIN, super::map::WIN),
+        (vk::RWIN, super::map::WIN),
+    ] {
+        if down(code) {
+            mods |= bit;
+        }
+    }
+    mods
+}
+
 unsafe extern "system" fn kiosk_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         // SAFETY: for WH_KEYBOARD_LL with HC_ACTION, lParam points to a KBDLLHOOKSTRUCT.
