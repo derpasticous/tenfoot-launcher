@@ -3,16 +3,67 @@
 //! before, and the daily automatic check. Everything comes from the daemon's
 //! `updateStatus` (kept by the Settings screen) and goes back as `update`
 //! requests; the daemon checks, downloads and installs (rule 1).
+//!
+//! "What's new" (view "whats-new") shows the notes of the version on offer
+//! (the signed manifest's, carried in `updateStatus.notes`) and of this one
+//! (its section of CHANGELOG.md, built in). Only when asked: no pop-up.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use launcher_core::changelog;
 use launcher_core::protocol::{UiMessage, UpdateRequest, UpdateState, UpdateStatus};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::Ctx;
 use crate::UpdatesState;
 
 pub const VIEW: &str = "updates";
+/// "What's new" (owner, 11 December 2026): opened from Updates, never by itself.
+pub const NOTES_VIEW: &str = "whats-new";
+/// The notes of every release, built in: this Tenfoot shows its own section.
+const CHANGELOG: &str = include_str!("../../../../../CHANGELOG.md");
+
+/// What "What's new" shows: the version on offer, then this one.
+#[derive(Debug, PartialEq)]
+struct WhatsNew {
+    /// The row in Updates ("" when there is nothing to show).
+    row: String,
+    hint: String,
+    offer_version: String,
+    offer: Vec<String>,
+    this_version: String,
+    this: Vec<String>,
+}
+
+fn whats_new(status: Option<&UpdateStatus>, changelog: &str) -> WhatsNew {
+    let this_version = status.map_or(env!("CARGO_PKG_VERSION"), |u| u.current.as_str()).to_string();
+    let this = changelog::section(changelog, &this_version).map(changelog::plain_lines).unwrap_or_default();
+    let offer_version = match status.map(|u| &u.state) {
+        Some(
+            UpdateState::Ready { version } | UpdateState::Waiting { version } | UpdateState::Installing { version },
+        ) => version.clone(),
+        _ => String::new(),
+    };
+    let offer: Vec<String> = match status.and_then(|u| u.notes.as_deref()) {
+        Some(notes) if !offer_version.is_empty() => notes.lines().map(str::to_string).collect(),
+        _ => Vec::new(),
+    };
+    let (row, hint) = match status.and_then(|u| u.updated_from.as_deref()) {
+        Some(from) => {
+            (format!("Updated to {this_version}: see what's new"), format!("What changed since version {from}."))
+        }
+        None if !offer.is_empty() => {
+            ("What's new".to_string(), format!("What version {offer_version} brings, before you install it."))
+        }
+        None if !this.is_empty() => ("What's new".to_string(), format!("What is in Tenfoot {this_version}.")),
+        None => (String::new(), String::new()),
+    };
+    WhatsNew { row, hint, offer_version, offer, this_version, this }
+}
+
+fn lines_model(lines: Vec<String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(lines.into_iter().map(SharedString::from).collect::<Vec<_>>()))
+}
 
 /// What the view shows, worked out from the daemon's status.
 #[derive(Debug, PartialEq)]
@@ -134,6 +185,13 @@ pub fn show(ctx: &Ctx) {
     g.set_install_waiting(s.install_waiting);
     g.set_can_check(s.can_check);
     g.set_busy(s.busy);
+    let w = whats_new(status, CHANGELOG);
+    g.set_whats_new(w.row.into());
+    g.set_whats_new_hint(w.hint.into());
+    g.set_offer_version(w.offer_version.into());
+    g.set_offer_lines(lines_model(w.offer));
+    g.set_this_version(w.this_version.into());
+    g.set_this_lines(lines_model(w.this));
 }
 
 /// Opening the view asks for a fresh status.
@@ -182,7 +240,51 @@ mod tests {
             last_check: None,
             can_update: true,
             state,
+            notes: None,
+            updated_from: None,
         }
+    }
+
+    const LOG: &str = "## 0.2.0\n- Later.\n\n## 0.1.0\n- **First** release.\n- With voice.\n";
+
+    #[test]
+    fn whats_new_shows_this_version_and_the_one_on_offer() {
+        let idle = status(UpdateState::Idle);
+        let w = whats_new(Some(&idle), LOG);
+        assert_eq!((w.row.as_str(), w.this_version.as_str()), ("What's new", "0.1.0"));
+        assert_eq!(w.this, vec!["First release.", "With voice."]);
+        assert!(w.offer.is_empty(), "nothing on offer");
+
+        let mut ready = status(UpdateState::Ready { version: "0.2.0".into() });
+        ready.notes = Some("Rows your way.\nFaster start.".into());
+        let w = whats_new(Some(&ready), LOG);
+        assert_eq!(w.offer_version, "0.2.0");
+        assert_eq!(w.offer, vec!["Rows your way.", "Faster start."]);
+        assert!(w.hint.contains("0.2.0"), "{}", w.hint);
+
+        // Notes go with a version on offer only.
+        let mut checking = status(UpdateState::Checking);
+        checking.notes = Some("Stale.".into());
+        assert!(whats_new(Some(&checking), LOG).offer.is_empty());
+    }
+
+    #[test]
+    fn after_an_update_the_row_says_so() {
+        let mut s = status(UpdateState::Idle);
+        s.updated_from = Some("0.0.9".into());
+        let w = whats_new(Some(&s), LOG);
+        assert_eq!(w.row, "Updated to 0.1.0: see what's new");
+        assert_eq!(w.hint, "What changed since version 0.0.9.");
+    }
+
+    #[test]
+    fn no_notes_at_all_hides_the_row() {
+        let mut s = status(UpdateState::Idle);
+        s.current = "9.9.9".into();
+        let w = whats_new(Some(&s), LOG);
+        assert_eq!(w.row, "");
+        assert!(w.this.is_empty());
+        assert!(!whats_new(None, CHANGELOG).this_version.is_empty(), "before the daemon answers: this build");
     }
 
     #[test]

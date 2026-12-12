@@ -11,7 +11,8 @@
 #            temporary folder on a build PC. Never publish it.
 #
 # Next to the installer it writes tenfoot-update.json, the updater's manifest
-# (version, file, size, SHA-256), for the owner to sign offline:
+# (version, file, size, SHA-256, and the notes from CHANGELOG.md), for the owner
+# to sign offline:
 #   minisign -Sm dist\tenfoot-update.json
 #
 # Signing the .exe files happens only when a code-signing certificate is set:
@@ -152,7 +153,28 @@ try {
     Write-Output ("  installer: {0:N1} MB; installed: about {1:N1} MB of files plus {0:N1} MB for the kept installer (versions\)" -f ($installer.Length / 1MB), ($stageBytes / 1MB))
     if (-not $TestBuild) {
         $hash = (Get-FileHash -Algorithm SHA256 -Path $Out).Hash.ToLowerInvariant()
-        $manifest = "{{`n  `"schema`": 1,`n  `"version`": `"{0}`",`n  `"file`": `"{1}`",`n  `"size`": {2},`n  `"sha256`": `"{3}`"`n}}`n" -f $Version, $installer.Name, $installer.Length, $hash
+        # What's new: this version's section of CHANGELOG.md (## x.y.z ...),
+        # signed with the rest; the updater shows it in Settings, Updates.
+        $notesField = ''
+        $changelog = Join-Path $root 'CHANGELOG.md'
+        if (Test-Path $changelog) {
+            $inSection = $false
+            $notes = New-Object System.Collections.Generic.List[string]
+            foreach ($line in [IO.File]::ReadAllLines($changelog)) {
+                if ($line.StartsWith('## ')) {
+                    if ($inSection) { break }
+                    $first = ($line.Substring(3).Trim() -split '\s+')[0].Trim('[', ']')
+                    $inSection = ($first -eq $Version)
+                    continue
+                }
+                if ($inSection) { $notes.Add($line) }
+            }
+            $text = ($notes -join "`n").Trim()
+            if ($text.Length -gt 4000) { $text = $text.Substring(0, 4000) }
+            if ($text) { $notesField = ",`n  `"notes`": " + (ConvertTo-Json $text -Compress) }
+            else { Write-Output "  CHANGELOG.md has no section for ${Version}: the update has no What's new notes" }
+        }
+        $manifest = "{{`n  `"schema`": 1,`n  `"version`": `"{0}`",`n  `"file`": `"{1}`",`n  `"size`": {2},`n  `"sha256`": `"{3}`"{4}`n}}`n" -f $Version, $installer.Name, $installer.Length, $hash, $notesField
         $manifestPath = Join-Path (Split-Path $Out -Parent) 'tenfoot-update.json'
         [IO.File]::WriteAllText($manifestPath, $manifest, (New-Object Text.UTF8Encoding $false))
         Write-Output "  manifest: $manifestPath (sign it offline: minisign -Sm `"$manifestPath`"; docs/releasing.md)"

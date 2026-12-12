@@ -5,8 +5,13 @@
 // file only draws it. The daemon does the work (rule 1): it checks the
 // signature, downloads, and runs the installer only at home with no app open.
 //
-// Focus ids: "updates-check", "updates-install", "updates-rollback",
-// "updates-auto".
+// Focus ids: "updates-check", "updates-install", "updates-whats-new",
+// "updates-rollback", "updates-auto".
+//
+// "What's new" (view "whats-new", owner, 11 December 2026): the notes of the
+// version on offer and of this one, in plain lines, only when asked for (never
+// a pop-up). Each line can take the focus, so the remote scrolls through them.
+// Focus ids: "whatsnew-offer-<i>", "whatsnew-this-<i>".
 
 import { Tokens } from "../../tokens.slint";
 import { ControlTokens, NoteRow, PushRow, Section, StatusLine, StatusRow, ToggleRow } from "../../core/controls.slint";
@@ -35,6 +40,15 @@ export global UpdatesState {
     in property <bool> can-update: true;
     in property <bool> busy;
     in property <bool> automatic;
+    // The "What's new" row ("" hides it) and its hint.
+    in property <string> whats-new;
+    in property <string> whats-new-hint;
+    // The version on offer and its notes (empty: none).
+    in property <string> offer-version;
+    in property <[string]> offer-lines;
+    // This Tenfoot's notes, from the changelog built in.
+    in property <string> this-version;
+    in property <[string]> this-lines;
 }
 
 // How far a download has come: a bar (its width follows the percent; it
@@ -91,6 +105,11 @@ export component UpdatesView inherits VerticalLayout {
             push: false;
             disabled: UpdatesState.install-waiting || UpdatesState.busy;
         }
+        if UpdatesState.whats-new != "": PushRow {
+            fid: "updates-whats-new";
+            text: UpdatesState.whats-new;
+            hint: UpdatesState.whats-new-hint;
+        }
         if !UpdatesState.can-update && UpdatesState.known: NoteRow {
             text: "This copy of Tenfoot was built without the release key, so it never updates itself.";
         }
@@ -114,6 +133,33 @@ export component UpdatesView inherits VerticalLayout {
             text: "Look for updates every day";
             hint: "A new version is downloaded by itself, and installs only when you choose Install.";
             on: UpdatesState.automatic;
+        }
+    }
+}
+
+// "What's new": one section per version, the one on offer first.
+export component WhatsNewView inherits VerticalLayout {
+    spacing: ControlTokens.section-gap;
+    alignment: start;
+
+    if UpdatesState.offer-lines.length > 0: Section {
+        title: "Version " + UpdatesState.offer-version + ", ready to install";
+        for line[i] in UpdatesState.offer-lines: PushRow {
+            fid: "whatsnew-offer-" + i;
+            text: line;
+            push: false;
+        }
+    }
+
+    Section {
+        title: "Tenfoot " + UpdatesState.this-version + ", on this PC";
+        for line[i] in UpdatesState.this-lines: PushRow {
+            fid: "whatsnew-this-" + i;
+            text: line;
+            push: false;
+        }
+        if UpdatesState.this-lines.length == 0: NoteRow {
+            text: "There are no notes for this version.";
         }
     }
 }

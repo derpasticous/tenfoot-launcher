@@ -47,7 +47,8 @@ use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
-pub const VIEWS: &[&str] = &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW];
+pub const VIEWS: &[&str] =
+    &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW, updates::NOTES_VIEW];
 
 const CODE_LENGTH: usize = 4;
 /// TV-only mode is offered after a week of everyday use.
@@ -502,6 +503,19 @@ impl Settings {
         ctx.focus_item("settings-updates");
     }
 
+    fn open_whats_new(&mut self, ctx: &mut Ctx) {
+        updates::show(ctx);
+        self.show(ctx, updates::NOTES_VIEW);
+        ctx.push_back(updates::NOTES_VIEW);
+        ctx.focus_item("settings-back");
+    }
+
+    fn leave_whats_new(&mut self, ctx: &mut Ctx) {
+        ctx.pop_back(updates::NOTES_VIEW);
+        self.show(ctx, updates::VIEW);
+        ctx.focus_item("updates-whats-new");
+    }
+
     // ----- Home screen widgets -----
 
     fn open_widgets(&mut self, ctx: &mut Ctx) {
@@ -859,6 +873,10 @@ impl Screen for Settings {
             CODE_ASKS => self.open_section(ctx),
             voice::VIEW => self.open_voice(ctx),
             updates::VIEW => self.open_updates(ctx),
+            updates::NOTES_VIEW => {
+                self.open_updates(ctx);
+                self.open_whats_new(ctx);
+            }
             "code" => self.show(ctx, "code"),
             _ if self.then_open.is_some() => self.show(ctx, "code"),
             // The gate decides (`codeAsks.settings`; no code set: nothing asks).
@@ -895,6 +913,10 @@ impl Screen for Settings {
             _ if item.starts_with("voice-") && voice::select(ctx, item) => {}
             "settings-updates" => self.open_updates(ctx),
             "settings-back" if view == updates::VIEW => self.leave_updates(ctx),
+            "updates-whats-new" => self.open_whats_new(ctx),
+            "settings-back" if view == updates::NOTES_VIEW => self.leave_whats_new(ctx),
+            // A line of the notes: it takes the focus only so the remote scrolls.
+            _ if item.starts_with("whatsnew-") => {}
             _ if item.starts_with("updates-") && updates::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
             "settings-buttons" => ctx.open("buttons", ""),
@@ -921,6 +943,7 @@ impl Screen for Settings {
             CODE_VIEW => self.leave_code(ctx),
             voice::VIEW => self.leave_voice(ctx),
             updates::VIEW => self.leave_updates(ctx),
+            updates::NOTES_VIEW => self.leave_whats_new(ctx),
             _ => {}
         }
     }

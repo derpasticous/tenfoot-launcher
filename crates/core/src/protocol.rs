@@ -568,6 +568,15 @@ pub struct UpdateStatus {
     /// cannot check signatures, so it never updates.
     pub can_update: bool,
     pub state: UpdateState,
+    /// What's new in the version on offer (`ready`, `waiting`, `installing`):
+    /// the signed manifest's notes as plain lines, `\n` between them
+    /// (`launcher_core::changelog`). Added 11 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    /// This start follows an update from this version (until Tenfoot starts
+    /// again): Settings, Updates offers "see what's new". Added 11 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_from: Option<String>,
 }
 
 /// A field that is there, even as `null`, is `Some` (a missing one is `None`).
@@ -2197,9 +2206,28 @@ mod tests {
                     last_check: Some(5),
                     can_update: true,
                     state: UpdateState::Downloading { version: "0.2.0".into(), percent: 40 },
+                    notes: None,
+                    updated_from: None,
                 },
             },
             r#"{"type":"updateStatus","status":{"current":"0.1.0","automatic":false,"lastCheck":5,"canUpdate":true,"state":{"kind":"downloading","version":"0.2.0","percent":40}}}"#,
+        )]);
+        // What's new (11 December 2026): the notes of the version on offer,
+        // and the version this start was updated from.
+        daemon_cases(vec![(
+            DaemonMessage::UpdateStatus {
+                status: UpdateStatus {
+                    current: "0.1.1".into(),
+                    previous: None,
+                    automatic: false,
+                    last_check: None,
+                    can_update: true,
+                    state: UpdateState::Ready { version: "0.2.0".into() },
+                    notes: Some("One\nTwo".into()),
+                    updated_from: Some("0.1.0".into()),
+                },
+            },
+            r#"{"type":"updateStatus","status":{"current":"0.1.1","automatic":false,"canUpdate":true,"state":{"kind":"ready","version":"0.2.0"},"notes":"One\nTwo","updatedFrom":"0.1.0"}}"#,
         )]);
         let req = CtlRequest::Update(UpdateRequest::Install);
         assert_eq!(serde_json::to_string(&req).unwrap(), r#"{"type":"update","action":"install"}"#);

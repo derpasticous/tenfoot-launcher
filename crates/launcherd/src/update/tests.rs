@@ -36,6 +36,7 @@ fn manifest_for(version: Version, installer: &[u8]) -> Manifest {
         file: installer_name(&version),
         size: installer.len() as u64,
         sha256: hasher.finalize().iter().map(|b| format!("{b:02x}")).collect(),
+        notes: None,
     }
 }
 
@@ -279,6 +280,17 @@ fn manifests_are_strict() {
 }
 
 #[test]
+fn a_manifests_notes_are_read_as_plain_lines() {
+    let ok = r#"{"schema":1,"version":"1.2.3","file":"Tenfoot-Setup-1.2.3.exe","size":10,"sha256":"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB""#;
+    let with = |notes: &str| format!("{ok},\"notes\":{}}}", serde_json::to_string(notes).unwrap());
+    assert_eq!(Manifest::parse(format!("{ok}}}").as_bytes()).unwrap().notes, None);
+    let m = Manifest::parse(with("- **New**: rows.\n\n- See [the guide](https://x).").as_bytes()).unwrap();
+    assert_eq!(m.notes.as_deref(), Some("New: rows.\nSee the guide."));
+    assert_eq!(Manifest::parse(with(" \n- ").as_bytes()).unwrap().notes, None);
+    assert_eq!(Manifest::parse(m.to_json().as_bytes()).unwrap(), m);
+}
+
+#[test]
 fn versions_and_installer_names() {
     assert_eq!("0.10.2".parse::<Version>(), Ok(Version::new(0, 10, 2)));
     assert!(Version::new(0, 10, 0) > Version::new(0, 9, 9));
@@ -332,7 +344,13 @@ fn version() -> impl Strategy<Value = Version> {
 
 fn manifest() -> impl Strategy<Value = Manifest> {
     (version(), 1u64..MAX_INSTALLER_BYTES, proptest::collection::vec(any::<u8>(), 32)).prop_map(|(v, size, h)| {
-        Manifest { version: v, file: installer_name(&v), size, sha256: h.iter().map(|b| format!("{b:02x}")).collect() }
+        Manifest {
+            version: v,
+            file: installer_name(&v),
+            size,
+            sha256: h.iter().map(|b| format!("{b:02x}")).collect(),
+            notes: None,
+        }
     })
 }
 

@@ -3,7 +3,8 @@
 //!
 //! Every GitHub release carries three files:
 //! - `Tenfoot-Setup-<version>.exe`, the installer (`installer/`);
-//! - `tenfoot-update.json`, the manifest: `{schema: 1, version, file, size, sha256}`;
+//! - `tenfoot-update.json`, the manifest: `{schema: 1, version, file, size, sha256, notes?}`
+//!   (`notes`: what is new, from CHANGELOG.md; signed with the rest);
 //! - `tenfoot-update.json.minisig`, the manifest's Ed25519 signature in
 //!   minisign's format, made offline with the owner's key.
 //!
@@ -128,6 +129,9 @@ pub struct Manifest {
     pub size: u64,
     /// Lower-case hex.
     pub sha256: String,
+    /// What's new, as plain lines (`launcher_core::changelog::manifest_notes`).
+    /// Signed with the rest; an older manifest has none.
+    pub notes: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -138,6 +142,8 @@ struct ManifestFile {
     file: String,
     size: u64,
     sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<String>,
 }
 
 impl Manifest {
@@ -159,7 +165,8 @@ impl Manifest {
         if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(bad("sha256 is not 64 hex digits".into()));
         }
-        Ok(Manifest { version, file: raw.file, size: raw.size, sha256 })
+        let notes = raw.notes.as_deref().and_then(launcher_core::changelog::manifest_notes);
+        Ok(Manifest { version, file: raw.file, size: raw.size, sha256, notes })
     }
 
     /// The manifest's JSON, as `installer\build.ps1` writes it (tests sign this).
@@ -170,6 +177,7 @@ impl Manifest {
             file: self.file.clone(),
             size: self.size,
             sha256: self.sha256.clone(),
+            notes: self.notes.clone(),
         };
         serde_json::to_string_pretty(&raw).unwrap_or_default()
     }

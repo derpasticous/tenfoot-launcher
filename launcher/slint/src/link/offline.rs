@@ -102,8 +102,14 @@ pub fn sample_update() -> UpdateStatus {
         last_check: None,
         can_update: true,
         state: UpdateState::Idle,
+        notes: None,
+        updated_from: None,
     }
 }
+
+/// The notes of the sample version a check finds (the manifest's `notes`).
+pub const SAMPLE_UPDATE_NOTES: &str =
+    "Rows your way: add, remove and move rows.\nApps per row, from five to eight.\nA faster start.";
 
 /// Voice to text in offline mode: two sample microphones, no model yet.
 pub fn sample_voice() -> VoiceStatus {
@@ -208,7 +214,10 @@ impl OfflineLink {
         let version = "0.2.0".to_string();
         match request {
             UpdateRequest::Status => {}
-            UpdateRequest::Check => self.update.state = UpdateState::Ready { version },
+            UpdateRequest::Check => {
+                self.update.state = UpdateState::Ready { version };
+                self.update.notes = Some(SAMPLE_UPDATE_NOTES.into());
+            }
             UpdateRequest::Install => self.update.state = UpdateState::Installing { version },
             UpdateRequest::Rollback => {
                 if let Some(previous) = self.update.previous.clone() {
