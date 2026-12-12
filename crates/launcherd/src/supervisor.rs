@@ -678,10 +678,18 @@ impl<D: Desktop> Daemon<D> {
     }
 
     /// Order by use: one more start of `id` in launches.json (kept in the
-    /// config folder, never sent anywhere). A failure is logged, never fatal.
+    /// config folder, never sent anywhere). A failure is logged, never fatal;
+    /// a file that does not read is left as it is and nothing is counted
+    /// until it reads again (one count must not replace all of them).
     fn count_launch(&mut self, id: &str) {
         let paths = &self.opts.paths;
-        let mut counts = paths.load_launches();
+        let mut counts = match paths.load_launches() {
+            Ok(counts) => counts,
+            Err(e) => {
+                self.log(format!("the launch was not counted: launches.json does not read ({e}); it is left as it is"));
+                return;
+            }
+        };
         counts.add(id);
         if let Err(e) = launcher_core::config::write_json(&paths.launches_file(), &counts) {
             self.log(format!("the launch count could not be saved: {e}"));
@@ -928,11 +936,17 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::RemoveRow { row_id } => {
                 self.edit_rows("The row was not removed", |rows| rows.remove_row(&row_id));
             }
-            UiMessage::MoveRow { row_id, by } => {
-                self.edit_rows("The row was not moved", |rows| rows.move_row(&row_id, by));
+            UiMessage::MoveRow { row_id, by, past_hidden } => {
+                self.edit_rows_shown("The row was not moved", |rows, shown| match past_hidden {
+                    true => rows.move_row_past_hidden(&row_id, by, shown),
+                    false => rows.move_row(&row_id, by),
+                });
             }
-            UiMessage::MoveApp { app_id, row_id, index } => {
-                self.edit_rows("The tile was not moved", |rows| rows.move_app(&app_id, &row_id, index));
+            UiMessage::MoveApp { app_id, row_id, index, by } => {
+                self.edit_rows_shown("The tile was not moved", |rows, shown| match by {
+                    Some(by) => rows.move_app_by(&app_id, by, shown),
+                    None => rows.move_app(&app_id, &row_id, index),
+                });
             }
             UiMessage::SetRowOrder { row_id, order } => {
                 self.edit_rows("The row's order was not changed", |rows| rows.set_order(&row_id, order));
@@ -1117,7 +1131,15 @@ impl<D: Desktop> Daemon<D> {
     /// Rows your way: one change to rows.json, written by the daemon; a refused
     /// change leaves the file as it was and says why.
     fn edit_rows(&mut self, failed: &str, change: impl FnOnce(&mut RowsFile) -> Result<(), String>) {
-        match edit_rows(&self.opts.paths, change) {
+        self.edit_rows_shown(failed, |rows, _| change(rows));
+    }
+
+    fn edit_rows_shown(
+        &mut self,
+        failed: &str,
+        change: impl FnOnce(&mut RowsFile, &dyn Fn(&str) -> bool) -> Result<(), String>,
+    ) {
+        match edit_rows_shown(&self.opts.paths, change) {
             Ok(()) => self.config_changed(ConfigFile::Rows),
             Err(e) => self.notice(format!("{failed}: {e}.")),
         }
@@ -1481,9 +1503,18 @@ pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), Stri
 
 /// Reads rows.json (or the default one row), applies `change` and saves it.
 pub fn edit_rows(paths: &ConfigPaths, change: impl FnOnce(&mut RowsFile) -> Result<(), String>) -> Result<(), String> {
+    edit_rows_shown(paths, |rows, _| change(rows))
+}
+
+/// `edit_rows`, and the change is told which app IDs home shows (those
+/// whose app file loads): moves step over the rest.
+pub fn edit_rows_shown(
+    paths: &ConfigPaths,
+    change: impl FnOnce(&mut RowsFile, &dyn Fn(&str) -> bool) -> Result<(), String>,
+) -> Result<(), String> {
     let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
     let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
-    change(&mut rows)?;
+    change(&mut rows, &|id: &str| apps.iter().any(|a| a.id == id))?;
     save_rows(paths, &rows)
 }
 
