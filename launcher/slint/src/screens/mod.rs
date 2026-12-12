@@ -401,6 +401,11 @@ pub trait Screen {
     /// Leaving: the screen above it closed it, or Home.
     fn leave(&mut self, _ctx: &mut Ctx) {}
 
+    /// The daemon link dropped or came back: anything sent and not yet
+    /// answered is lost (the pipe link drops what was sent without a daemon),
+    /// so a screen waiting for an answer stops waiting.
+    fn link_lost(&mut self, _ctx: &mut Ctx) {}
+
     /// OK or a click on the item with this focus id.
     fn select(&mut self, _ctx: &mut Ctx, _item: &str) {}
 

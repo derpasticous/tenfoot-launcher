@@ -172,7 +172,7 @@ pub fn link_changed(connected: bool) {
         && let Ok(mut app) = app.try_borrow_mut()
     {
         app.daemon_gone = !connected;
-        app.unanswered_launch_lost();
+        app.link_lost();
     }
 }
 
@@ -386,6 +386,14 @@ impl App {
     fn read_rows(&mut self, fresh_recent: bool) {
         let was_on = self.shared.recent_on;
         let before = if fresh_recent { Vec::new() } else { self.shared.rows.clone() };
+        let running: std::collections::HashSet<String> = self
+            .shared
+            .rows
+            .iter()
+            .flat_map(|r| r.tiles.iter())
+            .filter(|t| t.running)
+            .map(|t| t.id.to_string())
+            .collect();
         let keep = |shared: &mut screens::Shared, on: bool, recent: Vec<String>| {
             shared.recent_on = on;
             if fresh_recent || !was_on || !on {
@@ -409,6 +417,11 @@ impl App {
             }
         } else {
             self.shared.rows = data::build_rows(&[], &[], std::path::Path::new("."));
+        }
+        // "Still open" stays: the daemon says what runs only when that
+        // changes, not with every reload of the files (review of 12 December, #2).
+        for tile in self.shared.rows.iter_mut().flat_map(|r| r.tiles.iter_mut()) {
+            tile.running = running.contains(&tile.id);
         }
         // Most used first, like Recently used: the order holds until home starts again.
         data::keep_most_used_order(&before, &mut self.shared.rows);
@@ -528,14 +541,27 @@ impl App {
                 if let Some(app) = app
                     && let Ok(mut app) = app.try_borrow_mut()
                 {
-                    app.shared.weather_town = town;
-                    if weather.is_some() {
-                        app.shared.weather = weather;
-                    }
-                    app.show_weather();
+                    app.weather_arrived(town, weather);
                 }
             });
         });
+    }
+
+    /// A forecast came back (`weather`, None when none was fetched) and
+    /// whether a town is chosen. The card draws it; the screens' own weather
+    /// words ("Last checked at ...", "Weather in ...") are drawn in
+    /// data_changed, so they are rebuilt when anything changed (review of
+    /// 12 December, #3: nothing else rebuilds them while a song plays on).
+    pub fn weather_arrived(&mut self, town: Option<bool>, weather: Option<launcher_core::weather::UiWeather>) {
+        let changed = self.shared.weather_town != town || (weather.is_some() && self.shared.weather != weather);
+        self.shared.weather_town = town;
+        if weather.is_some() {
+            self.shared.weather = weather;
+        }
+        self.show_weather();
+        if changed {
+            self.rebuild_screens();
+        }
     }
 
     // ----- Input -----
@@ -1080,6 +1106,22 @@ impl App {
     /// "Opening ..." would wait for ever. It goes, and the focus is back on
     /// the tile. If the daemon did start the app, its state on the new
     /// connection (`launching`) brings "Opening ..." back.
+    /// The pipe dropped or came back: what was sent and not answered is
+    /// lost. "Opening ..." goes (below), every screen stops waiting for an
+    /// answer (the tile menu's queue), and the now-playing card is forgotten:
+    /// the daemon says it again on the new connection when something plays
+    /// (review of 12 December, #1 and #7).
+    pub fn link_lost(&mut self) {
+        self.unanswered_launch_lost();
+        self.for_all_screens(|s, ctx| s.link_lost(ctx));
+        if self.now_playing_said.is_some() || self.shared.now_playing.is_some() {
+            self.now_playing_said = None;
+            self.shared.now_playing = None;
+            self.show_now_playing();
+            self.rebuild_screens();
+        }
+    }
+
     fn unanswered_launch_lost(&mut self) {
         if self.launched.as_ref().is_some_and(|l| !l.away) {
             if let Some(l) = &mut self.launched {

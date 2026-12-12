@@ -421,3 +421,117 @@ fn empty_rows_are_listed_and_changed(app: &AppRc, replies: &Replies) {
     type_on_keyboard(app, "Music");
     assert_eq!(last_sent(app), Some(UiMessage::AddRow { title: "Music".into(), app_id: None }));
 }
+
+// ----- Review of 12 December 2026 -----
+
+fn fresh(replies: &Replies) -> AppRc {
+    common::init();
+    let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
+    app
+}
+
+/// #1: a change left unanswered when the daemon link drops is not waited
+/// for again, so the next change's answer is said for the next change.
+#[test]
+fn a_dropped_link_forgets_an_unanswered_change() {
+    let replies = Replies::default();
+    let app = fresh(&replies);
+    menu_on_stremio(&app);
+    replies.push("renameApp", vec![]);
+    type_into(&app, "icons-rename", "Films");
+    assert_eq!(status(&app), (String::new(), false), "the rename waits for its answer");
+
+    app.borrow_mut().link_lost();
+    common::settle();
+    replies.push("renameRow", vec![DaemonMessage::ConfigChanged { what: ConfigFile::Rows }]);
+    type_into(&app, "icons-rename-row", "Evenings");
+    assert_eq!(status(&app), ("The row is called Evenings now.".into(), false), "the row's answer is the row's");
+}
+
+/// #1: a notice that is not a tile or row refusal does not answer a change.
+#[test]
+fn an_unrelated_notice_is_not_a_refusal() {
+    let replies = Replies::default();
+    let app = fresh(&replies);
+    menu_on_stremio(&app);
+    replies.push("renameRow", vec![]);
+    type_into(&app, "icons-rename-row", "Evenings");
+    let keyboard = "The on-screen keyboard did not open.".to_string();
+    app.borrow_mut().receive(DaemonMessage::Notice { message: keyboard });
+    common::settle();
+    assert_eq!(status(&app), (String::new(), false), "still waiting");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    common::settle();
+    assert_eq!(status(&app), ("The row is called Evenings now.".into(), false));
+}
+
+/// #4: Remove in Tiles says the tile is off home only once the daemon has
+/// removed it, and shows a refusal instead.
+#[test]
+fn remove_is_said_after_the_answer() {
+    let replies = Replies::default();
+    let app = fresh(&replies);
+    let remove = |app: &AppRc| {
+        app.borrow_mut().show_view("icons", "");
+        common::settle();
+        press(app, "icons-tile-stremio");
+        press(app, "icons-remove");
+        press(app, "icons-remove-yes");
+        assert_eq!(last_sent(app), Some(UiMessage::DeleteApp { app_id: "stremio".into() }));
+        assert_eq!(view(app), "tiles");
+    };
+
+    replies.push("deleteApp", vec![]);
+    remove(&app);
+    assert_eq!(status(&app), (String::new(), false), "nothing said before the answer");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    common::settle();
+    assert_eq!(status(&app), ("Stremio is off the home screen.".into(), false));
+
+    replies.push("deleteApp", vec![]);
+    remove(&app);
+    let refused = "The app was not removed: rows.json could not be read".to_string();
+    app.borrow_mut().receive(DaemonMessage::Notice { message: refused.clone() });
+    common::settle();
+    assert_eq!(status(&app), (refused, true), "the refusal is shown");
+}
+
+/// #10: the colour picker judges and shows a colour as the home tile draws
+/// it. #767676 passes 4.5:1 with white only on its plain face; faded at rest
+/// it does not, so the tile darkens it, and the picker says and shows that.
+#[test]
+fn the_colour_picker_shows_the_tile_as_drawn() {
+    use launcher_core::apps::{IconSource, TileBackground};
+    use launcher_core::icons::requests::Colors;
+    use launcher_core::protocol::IconsReply;
+    use launcher_core::skin::HexColor;
+
+    let replies = Replies::default();
+    let app = fresh(&replies);
+    app.borrow_mut().show_view("icons", "colour");
+    common::settle();
+    let grey = HexColor::parse("#767676").expect("a colour");
+    let white = HexColor::parse("#ffffff").expect("a colour");
+    app.borrow_mut().receive(DaemonMessage::Icons {
+        reply: IconsReply::Tile {
+            app_id: "stremio".into(),
+            source: IconSource::Custom,
+            background: TileBackground::Auto,
+            auto_colors: Colors { background: grey, foreground: white },
+        },
+    });
+    common::settle();
+    assert!(common::focus(&app, "icons-colour-auto"), "Automatic can take the focus");
+    common::settle();
+
+    let ui = app.borrow().ui().clone_strong();
+    let s = ui.global::<IconsState>();
+    let auto = s.get_swatches().row_data(0).and_then(|r| r.items.row_data(0)).expect("Automatic");
+    let (face, label, worst) = tenfoot_ui::data::tile_as_drawn(&ui, slint::Color::from_rgb_u8(0x76, 0x76, 0x76));
+    assert!(face.red() < 0x76, "the tile darkens #767676: {face:?}");
+    assert_eq!((auto.face, auto.fg), (face, label), "the preview is the tile as drawn");
+    assert!(worst >= 4.5, "the darkened face reads: {worst}");
+    let check = s.get_check().to_string();
+    assert!(check.starts_with("Readable") && !s.get_check_problem(), "{check}");
+}

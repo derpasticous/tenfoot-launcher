@@ -141,7 +141,10 @@ impl View {
 #[derive(Clone, Debug)]
 struct Swatch {
     token: String,
+    /// The colour chosen (what is saved).
     background: HexColor,
+    /// The face as the tile draws it (darker when no label reads on it).
+    face: HexColor,
     foreground: HexColor,
     ratio: f64,
 }
@@ -166,6 +169,13 @@ fn verdict(ratio: f64) -> &'static str {
     } else {
         "Hard to read"
     }
+}
+
+/// A notice that is the daemon refusing a tile or row change: every such
+/// sentence names what was not changed ("The tile was not moved: ...", "The
+/// row was not added: ...", "The app was not removed: ...").
+fn refuses_an_edit(message: &str) -> bool {
+    ["The tile ", "The row", "The app was not", "The Recently used row"].iter().any(|p| message.starts_with(p))
 }
 
 struct Described {
@@ -526,6 +536,9 @@ impl Icons {
 
 impl Screen for Icons {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
+        // A change left unanswered (the daemon restarted) is not waited for
+        // again: its answer would be taken for a later change's.
+        self.pending.clear();
         self.view = View::Tiles;
         self.tile_id = None;
         self.row_id = None;
@@ -595,13 +608,17 @@ impl Screen for Icons {
             "icons-remove-no" => self.go(ctx, View::Menu),
             "icons-remove-yes" => {
                 let name = self.tile_name(ctx);
-                ctx.send(UiMessage::DeleteApp { app_id });
                 self.tile_id = None;
                 if self.from_home {
+                    ctx.send(UiMessage::DeleteApp { app_id });
                     ctx.close();
                 } else {
+                    // Said once the daemon has removed it (it can refuse:
+                    // review of 12 December, #4).
                     self.go(ctx, View::Tiles);
-                    self.set_status(ctx, &format!("{name} is off the home screen."), false);
+                    let said = format!("{name} is off the home screen.");
+                    let pending = Pending { answer: ConfigFile::Apps, ..Pending::rows(said) };
+                    self.send_pending(ctx, UiMessage::DeleteApp { app_id }, pending);
                 }
             }
             "icons-bundled" => self.go(ctx, View::Bundled),
@@ -751,7 +768,9 @@ impl Screen for Icons {
                 self.set_status(ctx, &done.said, false);
             }
             // The daemon refused it: nothing changed, and the menu says why.
-            DaemonMessage::Notice { message } => {
+            // Other notices (a keyboard that did not open, a theme note) are
+            // not this change's answer (review of 12 December, #1).
+            DaemonMessage::Notice { message } if refuses_an_edit(message) => {
                 let Some(refused) = self.pending.pop_front() else { return };
                 if refused.recent.is_some() {
                     self.chosen_recent = None;
@@ -761,6 +780,10 @@ impl Screen for Icons {
             }
             _ => {}
         }
+    }
+
+    fn link_lost(&mut self, _ctx: &mut Ctx) {
+        self.pending.clear();
     }
 
     fn data_changed(&mut self, ctx: &mut Ctx) {
