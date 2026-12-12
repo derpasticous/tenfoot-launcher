@@ -1,0 +1,105 @@
+//! Tenfoot at other screen sizes than 1080p (docs/handoff/screen-sizes.md):
+//! draws the home screens and Settings in memory with the software renderer at
+//! each size, saves the pictures in `shots/sizes/`, and writes what broke
+//! (clipped text, items the arrows never reach, the size of one rem) to
+//! `shots/sizes/report.md`. That one reports; it does not fail.
+//!
+//! `sizes_contract` (always run) holds the shell contract at four sizes far
+//! from 1080p: one focus on screen, every item reachable, Home works, no
+//! clipped text.
+//!
+//!   cargo test -p tenfoot-ui --test sizes
+//!   cargo test -p tenfoot-ui --test sizes -- --ignored --nocapture
+
+mod common;
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use slint::ComponentHandle;
+use tenfoot_ui::Tokens;
+use tenfoot_ui::app::Options;
+
+const SIZES: [(u32, u32, &str); 10] = [
+    (640, 480, "480p 4:3"),
+    (720, 480, "480p wide"),
+    (800, 600, "SVGA 4:3"),
+    (1024, 768, "XGA 4:3"),
+    (1280, 720, "720p"),
+    (1366, 768, "laptop 768p"),
+    (1920, 1080, "1080p"),
+    (2560, 1080, "ultrawide 1080"),
+    (2560, 1440, "1440p"),
+    (3840, 2160, "4K"),
+];
+
+const VIEWS: [(&str, &str); 6] =
+    [("living-room", ""), ("one-row", ""), ("lavender", ""), ("guide", ""), ("split", ""), ("settings", "")];
+
+fn save_png(path: &Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
+    let file = std::fs::File::create(path).expect("the picture file");
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), buf.width(), buf.height());
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut w = enc.write_header().expect("a PNG header");
+    w.write_image_data(buf.as_bytes()).expect("the picture is saved");
+}
+
+/// A 480p TV, an old 4:3 monitor, an ultrawide and a 4K TV.
+const CONTRACT_SIZES: [(u32, u32); 4] = [(640, 480), (1024, 768), (2560, 1080), (3840, 2160)];
+
+#[test]
+fn sizes_contract() {
+    common::init();
+    let mut failures = Vec::new();
+    for (w, h) in CONTRACT_SIZES {
+        let app = tenfoot_ui::offline_app(Options::default(), (w, h)).expect("the window");
+        common::settle();
+        for (screen, view) in VIEWS.into_iter().chain([("setup", "")]) {
+            let name = format!("{} at {w}x{h}", common::label(screen, view));
+            common::show(&app, screen, view, common::display(false, 1.0));
+            common::checks::check_view(&app, &name, screen, view, false, &mut failures);
+            let mut clipped = Vec::new();
+            common::checks::no_clipped_text(&app, screen, view, 1.0, &mut clipped);
+            failures.extend(clipped.into_iter().map(|f| format!("{f} at {w}x{h}")));
+        }
+    }
+    assert!(failures.is_empty(), "{} failures:\n  {}", failures.len(), failures.join("\n  "));
+}
+
+#[test]
+#[ignore = "pictures at many screen sizes; run on request"]
+fn sizes() {
+    common::init();
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/sizes");
+    std::fs::create_dir_all(&out).expect("the folder");
+    let mut report = String::from("# Screen sizes\n\n");
+    for (w, h, what) in SIZES {
+        let app = tenfoot_ui::offline_app(Options::default(), (w, h)).expect("the window");
+        common::settle();
+        let rem = app.borrow().ui().global::<Tokens>().get_rem();
+        let _ = writeln!(report, "## {w}x{h} ({what}): 1 rem = {rem:.1} px\n");
+        for (screen, view) in VIEWS {
+            let mut failures = Vec::new();
+            common::checks::no_clipped_text(&app, screen, view, 1.0, &mut failures);
+            common::show(&app, screen, view, common::display(false, 1.0));
+            if screen == "living-room" || screen == "settings" {
+                common::checks::reachable(&app, screen, screen, view, &mut failures);
+                common::show(&app, screen, view, common::display(false, 1.0));
+            }
+            let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
+            save_png(&out.join(format!("{w}x{h}-{screen}.png")), &buf);
+            if failures.is_empty() {
+                let _ = writeln!(report, "- {screen}: ok");
+            } else {
+                for f in failures {
+                    let _ = writeln!(report, "- {screen}: {f}");
+                }
+            }
+        }
+        report.push('\n');
+        // Saved after every size, so a crash loses little.
+        std::fs::write(out.join("report.md"), &report).expect("the report");
+    }
+    println!("{report}");
+}

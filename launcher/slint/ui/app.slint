@@ -75,11 +75,14 @@ export component AppWindow inherits Window {
     forward-focus: scope;
 
     init => {
-        Tokens.rem = self.width / 96;
+        Tokens.rem = Tokens.rem-for(self.width, self.height);
         scope.focus();
     }
     changed width => {
-        Tokens.rem = self.width / 96;
+        Tokens.rem = Tokens.rem-for(self.width, self.height);
+    }
+    changed height => {
+        Tokens.rem = Tokens.rem-for(self.width, self.height);
     }
 
     scope := FocusScope {

@@ -67,7 +67,10 @@ pub fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>
     if width < least - 0.01 {
         failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least {least})"));
     }
-    let (w, h) = (super::SIZE.0 as f32, super::SIZE.1 as f32);
+    // The window's own size: the size tests run at many sizes, not only SIZE.
+    let window = a.ui().window();
+    let size = window.size().to_logical(window.scale_factor());
+    let (w, h) = (size.width, size.height);
     let (cx, cy) = item.rect.center();
     if !(0.0..=w).contains(&cx) || !(0.0..=h).contains(&cy) {
         failures.push(format!("{name}: the focused item {focused} is off screen {when}"));

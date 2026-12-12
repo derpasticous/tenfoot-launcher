@@ -24,8 +24,14 @@
 export enum FocusStyle { accent, bold, soft, lift }
 
 export global Tokens {
-    // One rem: the window width / 96 (set by the core, app.slint).
+    // One rem: the window width / 96, but no more than the height / 54 (set
+    // by the core, app.slint). A 16:9 screen gets width / 96 (20 px at
+    // 1920x1080, 40 px at 4K); a wider one (2560x1080) is sized by its height
+    // so the whole screen still fits; a 4:3 one (1024x768) by its width.
     in-out property <length> rem: 20px;
+    pure public function rem-for(width: length, height: length) -> length {
+        min(width / 96, height / 54)
+    }
 
     // ----- Skin colour roles (contracts §2; src/skin.rs writes the active skin) -----
     in property <color> skin-color-background: #0a0e1c;
@@ -103,7 +109,15 @@ export global Tokens {
     // ----- Text size: the skin's scale times the owner's (setup screen) -----
     in property <float> skin-text-scale: 1;
     in property <float> user-text-scale: 1;
-    out property <float> text-scale: skin-text-scale * user-text-scale;
+    // The smallest text Tenfoot draws, in screen pixels, whatever the screen
+    // (owner, 12 December 2026: on small screens bigger text, less fits). At
+    // 1080p every text is 20 px or more anyway; on a 480p TV or an old 4:3
+    // monitor 1 rem is 7-8 px, and text that small is a blur on a TV. 12 px is
+    // about the least Atkinson Hyperlegible stays readable at from the sofa on
+    // a 480-line picture. Below it the text scale is raised, so shells switch
+    // to their large-text layouts (fewer tiles on screen, the rest scroll).
+    out property <length> font-size-least: 12px;
+    out property <float> text-scale: max(skin-text-scale * user-text-scale, font-size-least / rem);
     // Large text (1.25x and up) switches shells to their compact layouts.
     out property <bool> large-text: text-scale >= 1.25;
     // Six type roles (visual redesign §3.1), each with one job:
@@ -118,8 +132,8 @@ export global Tokens {
     // at 1080p, read from the sofa; raised from 0.75 rem by the design audit
     // of 12 December 2026), no interactive label (nor anything larger)
     // under 1 rem.
-    out property <length> font-size-floor: 1 * rem;
-    out property <length> font-size-label-floor: 1 * rem;
+    out property <length> font-size-floor: max(1 * rem, font-size-least);
+    out property <length> font-size-label-floor: max(1 * rem, font-size-least);
     out property <length> font-size-micro: max(font-size-floor, 1.1 * rem * text-scale);
     out property <length> font-size-body: max(font-size-floor, 1.15 * rem * text-scale);
     out property <length> font-size-label: max(font-size-label-floor, 1.35 * rem * text-scale);

@@ -4,6 +4,13 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Screen sizes (12 December 2026).** `docs/handoff/screen-sizes.md`. One rem is now
+  min(width / 96, height / 54), so an ultrawide (2560x1080) shows the whole home screen; text never
+  goes under 12 px (`font-size-least`), so on a 480p TV or a 4:3 monitor the text grows and the
+  shells use their large-text layouts (owner: bigger text, less fits). 1080p and 4K are unchanged.
+  Tests: `tests/sizes.rs` `sizes_contract` (home screens, Settings and Setup at 640x480, 1024x768,
+  2560x1080 and 3840x2160); pictures with the ignored `sizes` test. Needs device test: a real
+  small TV or CRT, and an ultrawide monitor.
 - **Review of the last fixes (12 December 2026).**
   - **Setup while its answers load:** Back leaves setup, and Home goes home once the service is not
     answering (before that a first Home still opens the list of steps when they load, a second goes
