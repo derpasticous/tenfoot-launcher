@@ -19,8 +19,11 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - *One set of sentences:* Wi-Fi, the library and "close" words come from `launcher_core::sentences`
     for both the daemon and the offline link; the offline link now answers renames with
     `configChanged` (unknown ones with the daemon's notice), says "needs a password" for a secure
-    network with none, and refuses to close an app that is not in front, as the daemon does. Not done:
-    the offline link still sends no `network` status after a Wi-Fi change (review #4).
+    network with none, and refuses to close an app that is not in front, as the daemon does. Follow-up
+    done (review #4): after a Wi-Fi join, forget or disconnect the offline link sends the result, the
+    new `network` status and the list in the daemon's order (a refused join: the result and the
+    status), so the offline Network screen's headline follows; `link::offline` test
+    `wifi_changes_send_the_status_in_the_daemons_order` and `tests/network.rs`.
 - **Code-quality review, UI side (12 December 2026, phase-end review):** every change from the tile
   menu and Settings > Tiles (rename a tile or row, add, remove or move a row, move a tile to another row,
   the Recently used switch) now waits for its `configChanged` before saying it is done, and a

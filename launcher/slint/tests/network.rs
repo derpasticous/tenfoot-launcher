@@ -76,6 +76,11 @@ fn state_message(app: &AppRc) -> (String, bool) {
     (s.get_message().to_string(), s.get_message_warning())
 }
 
+/// The Network screen's headline: the `network` status in words.
+fn headline(app: &AppRc) -> String {
+    app.borrow().ui().global::<NetworkState>().get_headline().to_string()
+}
+
 fn row_names(app: &AppRc) -> Vec<String> {
     let a = app.borrow();
     a.ui().global::<NetworkState>().get_rows().iter().map(|r| r.ssid.to_string()).collect()
@@ -196,6 +201,8 @@ fn a_password_is_typed_then_sent(app: &AppRc) {
         Some(&WifiRequest::Connect { ssid: "Upstairs".into(), password: Some(SAMPLE_PASSWORD.into()) })
     );
     assert_eq!(state_message(app), ("Connected to Upstairs.".into(), false));
+    // The offline link sends the new status as the daemon does, so the headline follows.
+    assert_eq!(headline(app), "Connected to Upstairs");
     let a = app.borrow();
     let rows = a.ui().global::<NetworkState>().get_rows();
     assert!(rows.row_data(1).is_some_and(|r| r.connected && r.detail == "Connected"));
@@ -261,6 +268,7 @@ fn forgetting_asks_for_the_code(app: &AppRc) {
     assert_eq!(view(), "list");
     assert_eq!(wifi_sent(app).last(), Some(&WifiRequest::Forget { ssid: "Home-5G".into() }));
     assert_eq!(state_message(app).0, "The TV has forgotten Home-5G.");
+    assert_eq!(headline(app), "Connected by cable", "forgetting the joined network leaves Wi-Fi");
 }
 
 fn settings_lists_the_network_screen(app: &AppRc) {

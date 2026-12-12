@@ -381,26 +381,45 @@ impl OfflineLink {
         self.answer(DaemonMessage::Skin { shell: self.shell.clone(), skin, safe: false });
     }
 
-    fn network_status() -> NetworkStatus {
-        NetworkStatus { kind: ConnectionKind::Wired, internet: true, ssid: None, signal: None, wifi_adapter: true }
+    /// The sample PC's connection: the joined sample network, else its cable.
+    fn network_status(&self) -> NetworkStatus {
+        match self.wifi.iter().find(|n| n.connected) {
+            Some(n) => NetworkStatus {
+                kind: ConnectionKind::Wifi,
+                internet: true,
+                ssid: Some(n.ssid.clone()),
+                signal: Some(n.signal),
+                wifi_adapter: true,
+            },
+            None => {
+                NetworkStatus { kind: ConnectionKind::Wired, internet: true, ssid: None, signal: None, wifi_adapter: true }
+            }
+        }
     }
 
-    /// `wifi {...}` as the daemon answers it (launcherd network.rs), on sample networks.
+    /// `wifi {...}` as the daemon answers it (launcherd network.rs `handle`),
+    /// on sample networks: a change sends the result, the new `network`
+    /// status and the list; a refused join sends the result and the status.
     fn wifi(&mut self, request: &WifiRequest) {
         let result = |ok, message: String| DaemonMessage::WifiResult { ok, message };
         match request {
             WifiRequest::Scan => {}
             WifiRequest::Connect { ssid, password } => {
-                let Some(n) = self.wifi.iter_mut().find(|n| n.ssid == *ssid) else {
-                    return self.answer(result(false, sentences::wifi_out_of_reach(ssid)));
+                let refused = match self.wifi.iter().find(|n| n.ssid == *ssid) {
+                    None => Some(sentences::wifi_out_of_reach(ssid)),
+                    Some(n) if n.secure && !n.known && password.as_deref().is_none_or(str::is_empty) => {
+                        Some(sentences::wifi_needs_password(ssid))
+                    }
+                    Some(n) if n.secure && !n.known && password.as_deref() != Some(SAMPLE_PASSWORD) => {
+                        Some(sentences::wifi_wrong_password())
+                    }
+                    Some(_) => None,
                 };
-                if n.secure && !n.known && password.as_deref().is_none_or(str::is_empty) {
-                    return self.answer(result(false, sentences::wifi_needs_password(ssid)));
+                if let Some(message) = refused {
+                    self.answer(result(false, message));
+                    return self.answer(DaemonMessage::Network { status: self.network_status() });
                 }
-                let right = !n.secure || n.known || password.as_deref() == Some(SAMPLE_PASSWORD);
-                if !right {
-                    return self.answer(result(false, sentences::wifi_wrong_password()));
-                }
+                let Some(n) = self.wifi.iter_mut().find(|n| n.ssid == *ssid) else { return };
                 n.known = true;
                 let ssid = n.ssid.clone();
                 for n in &mut self.wifi {
@@ -426,6 +445,9 @@ impl OfflineLink {
                 };
                 self.answer(result(true, message));
             }
+        }
+        if *request != WifiRequest::Scan {
+            self.answer(DaemonMessage::Network { status: self.network_status() });
         }
         self.answer(DaemonMessage::WifiNetworks { networks: self.wifi.clone() });
     }
@@ -584,7 +606,7 @@ impl DaemonLink for OfflineLink {
                 self.state(SessionState::Home);
                 let (text_scale, reduce_motion, lite) = self.display;
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
-                self.answer(DaemonMessage::Network { status: Self::network_status() });
+                self.answer(DaemonMessage::Network { status: self.network_status() });
                 self.answer(self.ui_settings());
                 self.answer(self.shell_settings());
                 self.answer(DaemonMessage::VoiceStatus { status: self.voice.clone() });
@@ -848,6 +870,41 @@ mod tests {
             take(&inbox).first(),
             Some(&DaemonMessage::WifiResult { ok: false, message: sentences::wifi_out_of_reach("Far away") })
         );
+    }
+
+    /// Review (code quality #4): after a Wi-Fi change the daemon sends the
+    /// result, then the new `network` status, then the list (launcherd
+    /// network.rs `handle`); a refused join sends the result and the status.
+    #[test]
+    fn wifi_changes_send_the_status_in_the_daemons_order() {
+        let (mut l, inbox, _) = link();
+        let kinds = |inbox: &Inbox| {
+            inbox
+                .borrow_mut()
+                .drain(..)
+                .map(|m| match m {
+                    DaemonMessage::WifiResult { ok, .. } => format!("result {ok}"),
+                    DaemonMessage::Network { status } => format!("network {:?} {:?}", status.kind, status.ssid),
+                    DaemonMessage::WifiNetworks { .. } => "list".into(),
+                    other => format!("{other:?}"),
+                })
+                .collect::<Vec<_>>()
+        };
+        let connect = |ssid: &str, password: Option<&str>| {
+            UiMessage::Wifi(WifiRequest::Connect { ssid: ssid.into(), password: password.map(Into::into) })
+        };
+        l.send(&UiMessage::Wifi(WifiRequest::Scan));
+        assert_eq!(kinds(&inbox), ["list"]);
+        l.send(&connect("Upstairs", Some("wrong")));
+        assert_eq!(kinds(&inbox), ["result false", "network Wired None"]);
+        l.send(&connect("Upstairs", Some(SAMPLE_PASSWORD)));
+        assert_eq!(kinds(&inbox), ["result true", "network Wifi Some(\"Upstairs\")", "list"]);
+        l.send(&UiMessage::Wifi(WifiRequest::Disconnect));
+        assert_eq!(kinds(&inbox), ["result true", "network Wired None", "list"]);
+        l.send(&connect("Home-5G", None));
+        assert_eq!(kinds(&inbox), ["result true", "network Wifi Some(\"Home-5G\")", "list"]);
+        l.send(&UiMessage::Wifi(WifiRequest::Forget { ssid: "Home-5G".into() }));
+        assert_eq!(kinds(&inbox), ["result true", "network Wired None", "list"]);
     }
 
     #[test]
