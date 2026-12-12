@@ -66,11 +66,23 @@ export global GuideState {
     in property <string> kicker-spoken;
     // The playing app's name when it has a line in the guide, else "".
     in property <string> player-name;
-    // 0 to 1; below 0 (what the daemon gives today) hides the progress line
-    // and the times.
-    in property <float> progress: -1;
-    in property <string> elapsed;
-    in property <string> length;
+    // 0 to 1; below 0 (the position is not known) hides the progress line
+    // and the times. From the NowPlaying global, so a position that only
+    // moves on needs no rebuild of the screen.
+    out property <float> progress: NowPlaying.progress;
+    // "1:42" played and "3:58" long.
+    out property <string> elapsed: root.clock(NowPlaying.position-ms + NowPlaying.since-ms, NowPlaying.duration-ms);
+    out property <string> length: root.clock(NowPlaying.duration-ms, NowPlaying.duration-ms);
+
+    // ms as "m:ss" ("h:mm:ss" from an hour), clamped to the length.
+    pure function clock(ms: int, length: int) -> string {
+        let s = floor(max(0, min(ms, length)) / 1000);
+        let h = floor(s / 3600);
+        let m = floor(mod(s, 3600) / 60);
+        let sec = mod(s, 60);
+        let mm = h > 0 && m < 10 ? "0" + m : "" + m;
+        return (h > 0 ? h + ":" : "") + mm + ":" + (sec < 10 ? "0" : "") + sec;
+    }
 }
 
 // The focus is on one of the player's buttons.
@@ -299,14 +311,27 @@ component Banner inherits Rectangle {
         accessible-role: none;
     }
 
-    // The progress and the times (only when the player tells them).
+    // The progress and the times (only when the player tells them). The
+    // timer runs only while the line shows and the song plays, and stops at
+    // the end.
     property <length> track-w: min(GuideTokens.track-width, root.text-w - hint-text.preferred-width - GuideTokens.hint-gap);
     if GuideState.progress >= 0: Rectangle {
+        Timer {
+            interval: GuideTokens.progress-tick;
+            running: NowPlaying.playing && GuideState.progress < 1;
+            triggered => {
+                NowPlaying.since-ms += GuideTokens.progress-tick-ms;
+            }
+        }
+
         x: root.text-x;
         y: GuideTokens.track-y;
         width: root.track-w;
         height: GuideTokens.track-height;
         background: Tokens.color-surface-strong;
+        accessible-role: progress-indicator;
+        accessible-label: "How far the song has played";
+        accessible-value: round(max(0, min(1, GuideState.progress)) * 100) + "%";
         Rectangle {
             x: 0;
             width: parent.width * max(0, min(1, GuideState.progress));

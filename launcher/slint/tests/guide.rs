@@ -300,8 +300,8 @@ fn owners_top_line(app: &AppRc) {
     home.set_period("PM".into());
 }
 
-/// DEMO data the product has no source for yet: the art (Lavender's bundled
-/// photo stands in for the album), the progress and times, and the "what"
+/// DEMO data for the pictures: the art (Lavender's bundled photo stands in
+/// for the album), a song's position, and the "what"
 /// words of Jellyfin and The Roku Channel.
 fn demo(app: &AppRc) {
     let a = app.borrow();
@@ -310,9 +310,10 @@ fn demo(app: &AppRc) {
     p.set_art(ui.global::<LavenderState>().get_backdrop());
     p.set_has_art(true);
     let s = ui.global::<GuideState>();
-    s.set_progress(0.44);
-    s.set_elapsed("1:42".into());
-    s.set_length("3:58".into());
+    // 1:42 of 3:58: the line and the times follow the NowPlaying global.
+    p.set_position_ms(102_000);
+    p.set_duration_ms(238_000);
+    p.set_since_ms(0);
     let lines = s.get_lines();
     for i in 0..lines.row_count() {
         let Some(mut l) = lines.row_data(i) else { continue };

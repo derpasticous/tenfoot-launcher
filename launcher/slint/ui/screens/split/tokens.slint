@@ -43,6 +43,9 @@ export global SplitTokens {
     out property <length> progress-gap: 1.4 * Tokens.rem;
     out property <length> progress-thick: 0.3 * Tokens.rem;
     out property <float> progress-rest: 0.3;
+    // The progress line moves on once a second while the song plays.
+    out property <duration> progress-tick: 1000ms;
+    out property <int> progress-tick-ms: root.progress-tick / 1ms;
 
     // The guide on the right.
     out property <length> guide-x: 41.7 * Tokens.rem;

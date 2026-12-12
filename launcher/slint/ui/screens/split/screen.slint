@@ -24,7 +24,7 @@
 import { MotionTokens, Tokens } from "../../tokens.slint";
 import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { HomeData, RowData, TileData } from "../../core/data.slint";
+import { HomeData, NowPlaying, RowData, TileData } from "../../core/data.slint";
 import { SplitTokens } from "tokens.slint";
 
 export { SplitTokens }
@@ -48,8 +48,10 @@ export global SplitState {
     in property <bool> playing-shown: false;
     in property <string> playing-title;
     in property <string> playing-artist;
-    // 0 to 1; below 0 (what the daemon gives today) hides the progress line.
-    in property <float> playing-progress: -1;
+    // 0 to 1; below 0 (the position is not known) hides the progress line.
+    // From the NowPlaying global, so a position that only moves on needs no
+    // rebuild of the screen.
+    out property <float> playing-progress: NowPlaying.progress;
     // The photo on the left (a small bundled JPEG; THIRD-PARTY in
     // themes/default/LICENSES.md).
     out property <image> backdrop: @image-url("backdrop.jpg");
@@ -351,12 +353,25 @@ component Foot inherits VerticalLayout {
         full-text-elsewhere: true;
     }
 
+    // The timer runs only while the line shows and the song plays, and stops
+    // at the end.
     if root.playing && SplitState.playing-progress >= 0: Rectangle {
+        Timer {
+            interval: SplitTokens.progress-tick;
+            running: NowPlaying.playing && SplitState.playing-progress < 1;
+            triggered => {
+                NowPlaying.since-ms += SplitTokens.progress-tick-ms;
+            }
+        }
+
         height: SplitTokens.progress-gap + SplitTokens.progress-thick;
         Rectangle {
             y: parent.height - self.height;
             height: SplitTokens.progress-thick;
             background: Tokens.color-selected.with-alpha(SplitTokens.progress-rest);
+            accessible-role: progress-indicator;
+            accessible-label: "How far the song has played";
+            accessible-value: round(clamp(SplitState.playing-progress, 0, 1) * 100) + "%";
             Rectangle {
                 x: 0;
                 width: parent.width * clamp(SplitState.playing-progress, 0, 1);
