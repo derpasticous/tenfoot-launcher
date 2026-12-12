@@ -1516,3 +1516,18 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
 4. **Pop-ups:** holding Back (or Esc) in a website app should come back to the app's own window
    before going home; pop-up windows that take the screen should be closed or sent behind it.
    Needs a device test with the brother's site.
+5. **Which browsers (owner, 12 December 2026):** Brave stays the default. Helium and LibreWolf
+   become browsers Tenfoot recognises (Auto and the tile's "Browser" choice), not the default.
+   Light checks on the build laptop (headless, fresh profiles; not a benchmark): Brave (Chromium
+   154), Helium 0.23 (Chromium 159) and Chrome all run the WebAssembly feature the old Edge lacked
+   and play H.264, VP9 and AV1; none showed Widevine headless (Chrome neither: the Widevine
+   component only arrives after a normal first start), so DRM is untested. Helium's install has no
+   Widevine files: unknown whether it supports it. LibreWolf: DRM off by default, hardening breaks
+   some sign-ins, no self-update on Windows, so not a default.
+6. **Netflix-type services:** on Windows, Netflix in Chrome, Brave and Firefox is said to be limited
+   to 720p, while Edge and the Netflix Store app get 1080p and up (PlayReady). To check on the
+   Wyse. If true, Auto should prefer an up-to-date Edge (or the Netflix app when the Store is
+   there) for those services and Brave for the rest; the catalog can say which services want it.
+7. **Real benchmark on the Wyse** (brother's checklist): the same site and video in each browser,
+   smoothness and memory in Task Manager; a DRM test video (a Netflix trailer signed in, or a
+   public Widevine/PlayReady demo) in Brave, Helium and Edge.
