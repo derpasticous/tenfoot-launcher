@@ -1617,9 +1617,14 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     sitting there, 185 s CPU while loading: the heaviest of all six on both counts.
     **One blank page, fresh profile (the browser on its own):** Brave 114 MB, Helium 188 MB, Min
     289 MB, Waterfox 640 MB; all at 0-0.1 % CPU.
-13. **Helium, the open questions answered (12 December 2026):** installer signed (valid
-    Authenticode, "imput LLC"); winget package `ImputNet.Helium`; it updates itself (WinSparkle,
-    present in the installed 0.23.1.1). **No Widevine:** Netflix, Disney+ and other DRM services do
-    not play (the makers say DRM support is coming; copying Chrome's Widevine in is a hack that
-    does not update and may still fail on Netflix). So: Helium first in Auto for ordinary sites;
-    DRM services (marked in the catalog) go to Brave, Edge or Chrome, or the Netflix app.
+13. **Helium, the open questions answered (12 December 2026, from helium.computer and the
+    installed copy):** installer signed (valid Authenticode, "imput LLC"); winget package
+    `ImputNet.Helium`; updates itself on Windows while "Helium services" are on (WinSparkle is in the
+    installed 0.23.1.1); blocks ads, trackers and cookie banners by default; runs Chromium
+    extensions; still called a beta. **DRM:** the site says Netflix, Spotify, Disney+, Prime Video
+    and other Widevine services play; since 0.23.1.1 (10 December) Helium offers to install Widevine
+    the first time a site needs it and asks which sites may use it (older articles saying "no
+    Widevine" are out of date). For Tenfoot, with one profile per app, that question probably
+    comes up once in each DRM app: check on the Wyse that it can be answered with the remote, or
+    find a profile setting that allows it ahead of time. So Helium can be the default for all
+    services once the Wyse test confirms DRM playback.
