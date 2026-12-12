@@ -590,12 +590,22 @@ impl Position {
     }
 }
 
+/// A position the player gave without a time counts from when it came
+/// (review finding 3): kept with the session, so a redraw (coming home, an
+/// app starting) counts on instead of snapping back to where it came.
+pub fn anchor_position(mut s: NowPlaying, now_unix_ms: u64) -> NowPlaying {
+    if s.position_ms.is_some() && s.position_at.is_none() {
+        s.position_at = Some(now_unix_ms);
+    }
+    s
+}
+
 thread_local! {
     /// The last position the daemon gave (the UI thread's).
     static POSITION: std::cell::Cell<Option<Position>> = const { std::cell::Cell::new(None) };
 }
 
-fn now_unix_ms() -> u64 {
+pub fn now_unix_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
@@ -623,6 +633,26 @@ pub fn catch_up_position(ui: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_position_without_a_time_counts_from_when_it_came() {
+        let song = NowPlaying {
+            playing: true,
+            position_ms: Some(60_000),
+            duration_ms: Some(200_000),
+            position_at: None,
+            ..NowPlaying::default()
+        };
+        let anchored = anchor_position(song.clone(), 1_000_000);
+        assert_eq!(anchored.position_at, Some(1_000_000), "the time it came");
+        // A redraw 5 s later counts on; it never snaps back to where it came.
+        assert_eq!(Position::of(&anchored).expect("a position").at(1_005_000), 65_000);
+        // The player's own time is kept, and no position stays none.
+        let timed = NowPlaying { position_at: Some(900_000), ..song.clone() };
+        assert_eq!(anchor_position(timed, 1_000_000).position_at, Some(900_000));
+        let none = NowPlaying { position_ms: None, ..song };
+        assert_eq!(anchor_position(none, 1_000_000).position_at, None);
+    }
 
     #[test]
     fn the_position_counts_on_while_playing_and_stops_at_the_end() {

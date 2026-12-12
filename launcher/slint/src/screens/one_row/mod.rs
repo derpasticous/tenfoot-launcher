@@ -33,8 +33,9 @@ pub fn make() -> Box<dyn Screen> {
 struct OneRow {
     /// The rows as shown.
     rows: Vec<Row>,
-    /// The id of the app that had the focus last.
-    last_app: Option<String>,
+    /// The row and the app that had the focus last (the same app can be in
+    /// Recently used and in its own row).
+    last_app: Option<(String, String)>,
 }
 
 /// The rows as this shell shows them: apps only (Settings has its own
@@ -62,6 +63,15 @@ fn tile_of(rows: &[Row], app: &str) -> Option<String> {
     rows.iter()
         .enumerate()
         .find_map(|(r, row)| row.tiles.iter().position(|t| t.id == app).map(|c| format!("tile-{r}-{c}")))
+}
+
+/// Where an app is shown in the row it was on (`row_id`), else its first copy.
+fn tile_in(rows: &[Row], row_id: &str, app: &str) -> Option<String> {
+    rows.iter()
+        .enumerate()
+        .filter(|(_, row)| row.id == row_id)
+        .find_map(|(r, row)| row.tiles.iter().position(|t| t.id == app).map(|c| format!("tile-{r}-{c}")))
+        .or_else(|| tile_of(rows, app))
 }
 
 impl OneRow {
@@ -120,8 +130,9 @@ impl Screen for OneRow {
         } else if let Some((r, c)) = tile_position(item) {
             state.set_active_row(r as i32);
             state.set_active_col(c as i32);
-            let tile = self.rows.get(r).and_then(|row| row.tiles.get(c));
-            self.last_app = tile.filter(|t| t.action == TileAction::App).map(|t| t.id.clone());
+            let row = self.rows.get(r);
+            let tile = row.and_then(|row| row.tiles.get(c)).filter(|t| t.action == TileAction::App);
+            self.last_app = row.zip(tile).map(|(row, t)| (row.id.clone(), t.id.clone()));
         }
     }
 
@@ -140,7 +151,7 @@ impl Screen for OneRow {
     }
 
     fn return_focus(&mut self, _ctx: &mut Ctx) -> Option<String> {
-        self.last_app.as_deref().and_then(|app| tile_of(&self.rows, app))
+        self.last_app.as_ref().and_then(|(row, app)| tile_in(&self.rows, row, app))
     }
 
     fn menu(&mut self, ctx: &mut Ctx, focused: &str) {
@@ -201,6 +212,19 @@ mod tests {
         assert_eq!(tile_of(&shown, "youtube").as_deref(), Some("tile-0-2"));
         assert_eq!(tile_of(&shown, "roku-2").as_deref(), Some("tile-1-0"));
         assert_eq!(tile_of(&shown, "gone"), None);
+        // The same app in Recently used and in its own row: back to the row it was opened from.
+        let recent = Row {
+            id: crate::data::RECENT_ROW.into(),
+            title: "Recently used".into(),
+            tiles: vec![shown[0].tiles[2].clone()],
+            most_used: false,
+        };
+        let mut with_recent = vec![recent];
+        with_recent.extend(shown.iter().cloned());
+        let watch = with_recent[1].id.clone();
+        assert_eq!(tile_in(&with_recent, &watch, "youtube").as_deref(), Some("tile-1-2"), "its own row");
+        assert_eq!(tile_in(&with_recent, crate::data::RECENT_ROW, "youtube").as_deref(), Some("tile-0-0"));
+        assert_eq!(tile_in(&with_recent, "gone-row", "youtube").as_deref(), Some("tile-0-0"), "row gone: first copy");
         assert_eq!(tile_position("tile-1-0"), Some((1, 0)));
         assert_eq!(tile_position(SETTINGS), None);
     }

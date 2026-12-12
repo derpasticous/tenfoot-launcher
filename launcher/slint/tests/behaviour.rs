@@ -954,6 +954,10 @@ fn recently_used_first_and_only_when_home_starts_again() {
     focus(&app, "tile-0-1");
     press(&app, Key::RightArrow);
     assert_eq!(row(0).1, ["roku", "stremio"], "nothing moves while the person is at home");
+    // Another file change (a rename in the tile menu) reloads the rows, but
+    // Recently used keeps its order until home starts again.
+    receive(&app, DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    assert_eq!(row(0).1, ["roku", "stremio"], "a reload of the rows leaves Recently used alone");
     press(&app, Key::Home);
     assert_eq!(row(0).1, ["stremio", "roku"], "re-sorted when home starts again");
     assert_eq!(focused(&app), first_item(&app));

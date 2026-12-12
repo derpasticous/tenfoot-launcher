@@ -32,6 +32,56 @@ pub const POLL: Duration = Duration::from_secs(5);
 /// Events come in bursts (a new track changes the title, the artist, the
 /// art and the buttons one after the other): one read after the burst.
 pub const SETTLE: Duration = Duration::from_millis(150);
+/// The longest a burst is waited for: a player that keeps sending events
+/// (a timeline every 100 ms) must not hold back the read or a button press.
+pub const SETTLE_MAX: Duration = Duration::from_millis(500);
+/// A player's new position this close to where the count says is not sent
+/// again: the screen counts on by itself (rule 5: no redraw each second).
+pub const POSITION_SLACK_MS: u64 = 1_500;
+
+fn system_now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Where a shown song is at `now`: counted on from its time while it plays.
+fn counted_on(s: &NowPlaying, now: u64) -> Option<u64> {
+    let position = s.position_ms?;
+    let since = match (s.playing, s.position_at) {
+        (true, Some(at)) => now.saturating_sub(at),
+        _ => 0,
+    };
+    Some(position.saturating_add(since).min(s.duration_ms.unwrap_or(u64::MAX)))
+}
+
+/// The same song in the same state, perhaps at another position.
+fn same_but_position(a: &NowPlaying, b: &NowPlaying) -> bool {
+    let strip = |s: &NowPlaying| NowPlaying { position_ms: None, position_at: None, ..s.clone() };
+    strip(a) == strip(b)
+}
+
+/// The commands of one burst, starting with `first`: events closer than
+/// [`SETTLE`] are one read, for at most [`SETTLE_MAX`].
+fn settle(rx: &Receiver<MediaCommand>, first: MediaCommand) -> Vec<MediaCommand> {
+    let mut commands = vec![first];
+    if first != MediaCommand::Changed {
+        return commands;
+    }
+    let until = std::time::Instant::now() + SETTLE_MAX;
+    loop {
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        match rx.recv_timeout(SETTLE.min(left)) {
+            Ok(MediaCommand::Changed) => {}
+            Ok(next) => commands.push(next),
+            Err(_) => break,
+        }
+    }
+    commands
+}
 /// The album art's longest side, in pixels.
 pub const ART_SIZE: u32 = 256;
 /// The album art's JPEG quality: a cover is a photo, and a JPEG of it is a
@@ -149,6 +199,11 @@ pub struct Worker {
     /// The track whose picture is on disk, and its file.
     art: Option<(Track, Option<PathBuf>)>,
     next_art: u64,
+    /// The player's own position and time at the last read, before the
+    /// worker moved the anchor (pause or play with no new timeline).
+    raw_position: (Option<u64>, Option<u64>),
+    /// The clock (unix ms); tests set their own.
+    now: Arc<dyn Fn() -> u64 + Send + Sync>,
     /// The worker's last trouble, said once in the log.
     pub log: Vec<String>,
 }
@@ -169,6 +224,8 @@ impl Worker {
             shown: None,
             art: None,
             next_art: 0,
+            raw_position: (None, None),
+            now: Arc::new(system_now_ms),
             log: Vec::new(),
         }
     }
@@ -207,6 +264,7 @@ impl Worker {
                 self.events = false;
                 self.clear_art();
                 self.shown = None;
+                self.raw_position = (None, None);
                 Some(DaemonMessage::NowPlaying { session: None })
             }
             MediaCommand::Show(_) => None,
@@ -248,12 +306,33 @@ impl Worker {
                 None
             }
         };
-        let session = snapshot.as_ref().and_then(|s| {
+        let mut session = snapshot.as_ref().and_then(|s| {
             let art = self.art_for(s);
             now_playing(s, art.as_deref())
         });
         if session.is_none() {
             self.clear_art();
+        }
+        let now = (self.now)();
+        let raw = session.as_ref().map_or((None, None), |s| (s.position_ms, s.position_at));
+        let same_timeline = raw == self.raw_position;
+        self.raw_position = raw;
+        if let (Some(new), Some(old)) = (session.as_mut(), self.shown.as_ref()) {
+            // Paused or played with the player's timeline unchanged: the
+            // place it stopped (pause) or the time it went on (play).
+            let flipped = new.playing != old.playing
+                && same_but_position(&NowPlaying { playing: old.playing, ..new.clone() }, old);
+            if flipped && same_timeline && new.position_ms.is_some() {
+                new.position_ms = counted_on(old, now);
+                new.position_at = Some(now);
+            }
+            // The player's routine update, where the count already is.
+            if same_but_position(new, old)
+                && let (Some(want), Some(got)) = (counted_on(old, now), counted_on(new, now))
+                && want.abs_diff(got) <= POSITION_SLACK_MS
+            {
+                return None;
+            }
         }
         if session == self.shown {
             return None;
@@ -328,15 +407,8 @@ pub fn start(sessions: Arc<dyn MediaSessions>, art_dir: PathBuf, incoming: Sende
                     Err(_) => return,
                 },
             };
-            let mut commands = vec![command];
             // A burst of events becomes one read.
-            if command == MediaCommand::Changed {
-                while let Ok(next) = rx.recv_timeout(SETTLE) {
-                    if next != MediaCommand::Changed {
-                        commands.push(next);
-                    }
-                }
-            }
+            let commands = settle(&rx, command);
             let mut messages: Vec<DaemonMessage> = commands.into_iter().filter_map(|c| worker.handle(c)).collect();
             // Only the last answer counts.
             let last = messages.pop();
@@ -393,25 +465,25 @@ mod tests {
     #[test]
     fn the_songs_position_goes_to_the_screen_and_each_new_one_is_sent() {
         let (fake, mut w, _dir) = rig("position");
-        let mut s = crate::platform::fake::media::sample_song(1_796_000_000_000);
+        let t = 1_796_000_000_000;
+        clock(&mut w, t);
+        let mut s = crate::platform::fake::media::sample_song(t);
         fake.set(Some(s.clone()), None);
         let shown = session(w.handle(MediaCommand::Show(true))).flatten().unwrap();
-        assert_eq!(
-            (shown.position_ms, shown.duration_ms, shown.position_at),
-            (Some(61_500), Some(215_000), Some(1_796_000_000_000))
-        );
-        // The player moved on (a seek, or its own update): a new message.
-        s.timeline = at(90_000, 215_000, Some(1_796_000_030_000));
+        assert_eq!((shown.position_ms, shown.duration_ms, shown.position_at), (Some(61_500), Some(215_000), Some(t)));
+        // The player moved on (a seek): a new message.
+        clock(&mut w, t + 30_000);
+        s.timeline = at(120_000, 215_000, Some(t + 30_000));
         fake.change(Some(s.clone()), None);
         let moved = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
-        assert_eq!((moved.position_ms, moved.position_at), (Some(90_000), Some(1_796_000_030_000)));
+        assert_eq!((moved.position_ms, moved.position_at), (Some(120_000), Some(t + 30_000)));
         assert_eq!(session(w.handle(MediaCommand::Changed)), None, "the same position: nothing");
         // Paused: the position stays where the player left it.
         s.state = PlaybackState::Paused;
         fake.change(Some(s.clone()), None);
         let paused = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
         assert!(!paused.playing);
-        assert_eq!(paused.position_ms, Some(90_000));
+        assert_eq!(paused.position_ms, Some(120_000));
         // A position past the end is the end; a player without a clock gives no time.
         s.timeline = at(300_000, 215_000, None);
         fake.change(Some(s.clone()), None);
@@ -422,6 +494,92 @@ mod tests {
         fake.change(Some(s), None);
         let unknown = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
         assert_eq!((unknown.position_ms, unknown.duration_ms, unknown.position_at), (None, None, None));
+    }
+
+    fn clock(w: &mut Worker, now: u64) {
+        w.now = Arc::new(move || now);
+    }
+
+    /// A player that does not move its timeline on pause or play (review
+    /// finding 4): the worker moves the anchor itself, so the line neither
+    /// jumps back on pause nor ahead by the pause on play.
+    #[test]
+    fn pause_and_play_without_a_new_timeline_keep_the_place() {
+        let (fake, mut w, _dir) = rig("pause-anchor");
+        let t = 1_796_000_000_000;
+        clock(&mut w, t);
+        let mut s = song("Song", PlaybackState::Playing);
+        s.timeline = at(60_000, 200_000, Some(t));
+        fake.set(Some(s.clone()), None);
+        assert!(session(w.handle(MediaCommand::Show(true))).flatten().is_some());
+        // Paused 10 s in, the player's timeline unchanged.
+        clock(&mut w, t + 10_000);
+        s.state = PlaybackState::Paused;
+        fake.change(Some(s.clone()), None);
+        let paused = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((paused.playing, paused.position_ms, paused.position_at), (false, Some(70_000), Some(t + 10_000)));
+        // Played again 10 s later, still the same timeline: from where it stopped.
+        clock(&mut w, t + 20_000);
+        s.state = PlaybackState::Playing;
+        fake.change(Some(s.clone()), None);
+        let played = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((played.playing, played.position_ms, played.position_at), (true, Some(70_000), Some(t + 20_000)));
+        // A player that does give a new timeline on pause: its word counts.
+        clock(&mut w, t + 30_000);
+        s.state = PlaybackState::Paused;
+        s.timeline = at(79_000, 200_000, Some(t + 29_900));
+        fake.change(Some(s), None);
+        let own = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((own.position_ms, own.position_at), (Some(79_000), Some(t + 29_900)));
+    }
+
+    /// Review finding 6: a player's routine timeline update that matches the
+    /// count on is not sent (no message and redraw every second); a seek is.
+    #[test]
+    fn a_position_where_the_count_says_is_not_sent_again() {
+        let (fake, mut w, _dir) = rig("drift");
+        let t = 1_796_000_000_000;
+        clock(&mut w, t);
+        let mut s = song("Song", PlaybackState::Playing);
+        s.timeline = at(60_000, 200_000, Some(t));
+        fake.set(Some(s.clone()), None);
+        assert!(session(w.handle(MediaCommand::Show(true))).flatten().is_some());
+        clock(&mut w, t + 10_000);
+        s.timeline = at(70_500, 200_000, Some(t + 10_000));
+        fake.change(Some(s.clone()), None);
+        assert_eq!(session(w.handle(MediaCommand::Changed)), None, "half a second off the count: not sent");
+        s.timeline = at(68_000, 200_000, Some(t + 10_000));
+        fake.change(Some(s.clone()), None);
+        let back = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!(back.position_ms, Some(68_000), "2 s back (a seek): sent");
+        s.timeline = at(150_000, 200_000, Some(t + 10_000));
+        fake.change(Some(s), None);
+        let seek = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!(seek.position_ms, Some(150_000), "a seek ahead: sent");
+    }
+
+    /// Review finding 5: a player that never stops sending events still gets
+    /// read, and other commands wait at most the cap.
+    #[test]
+    fn a_stream_of_events_settles_within_the_cap() {
+        let (tx, rx) = channel();
+        let sender = std::thread::spawn(move || {
+            for i in 0..40 {
+                let command =
+                    if i == 3 { MediaCommand::Control(MediaRequest::PlayPause) } else { MediaCommand::Changed };
+                if tx.send(command).is_err() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        let started = std::time::Instant::now();
+        let commands = settle(&rx, MediaCommand::Changed);
+        let took = started.elapsed();
+        assert!(took < SETTLE_MAX + Duration::from_millis(250), "settled in {took:?}");
+        assert!(commands.contains(&MediaCommand::Control(MediaRequest::PlayPause)), "the button press is kept");
+        drop(rx);
+        let _ = sender.join();
     }
 
     fn png(w: u32, h: u32) -> Vec<u8> {

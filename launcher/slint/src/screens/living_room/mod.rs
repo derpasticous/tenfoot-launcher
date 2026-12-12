@@ -95,7 +95,9 @@ pub(crate) fn shown_rows(rows: &[Row]) -> Vec<Row> {
         return fallback_rows();
     }
     if !shown.iter().flat_map(|r| &r.tiles).any(is_add_app_tile) {
-        shown[0].tiles.push(add_app_tile(ADD_APP_TILE));
+        // The first of the person's own rows: never the automatic Recently used row.
+        let first_own = shown.iter().position(|r| r.id != crate::data::RECENT_ROW).unwrap_or(0);
+        shown[first_own].tiles.push(add_app_tile(ADD_APP_TILE));
     }
     shown
 }
@@ -270,6 +272,23 @@ mod tests {
         assert_eq!(shown[0].tiles.last().map(|t| t.id.as_str()), Some(ADD_APP_TILE));
         assert_eq!(shown.iter().flat_map(|r| &r.tiles).filter(|t| is_add_app_tile(t)).count(), 1);
         assert_eq!(shown[1].tiles.len(), 2);
+    }
+
+    #[test]
+    fn add_an_app_never_goes_in_the_recently_used_row() {
+        let mut rows = crate::data::sample_rows();
+        rows.truncate(1);
+        let recent = Row {
+            id: crate::data::RECENT_ROW.into(),
+            title: "Recently used".into(),
+            tiles: rows[0].tiles[..1].to_vec(),
+            most_used: false,
+        };
+        rows.insert(0, recent);
+        let shown = shown_rows(&rows);
+        assert_eq!(shown[0].id, crate::data::RECENT_ROW);
+        assert!(!shown[0].tiles.iter().any(is_add_app_tile), "not in Recently used");
+        assert_eq!(shown[1].tiles.last().map(|t| t.id.as_str()), Some(ADD_APP_TILE), "in the first own row");
     }
 
     #[test]

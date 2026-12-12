@@ -361,11 +361,25 @@ impl App {
     }
 
     fn load_rows(&mut self) {
+        self.read_rows(true);
+    }
+
+    /// Reads the rows again. `fresh_recent`: the Recently used row takes the
+    /// latest launches too; otherwise (a file changed while the person may be
+    /// at home) it keeps its order until home starts again (review finding 7),
+    /// unless it was just switched on.
+    fn read_rows(&mut self, fresh_recent: bool) {
+        let was_on = self.shared.recent_on;
+        let keep = |shared: &mut screens::Shared, on: bool, recent: Vec<String>| {
+            shared.recent_on = on;
+            if fresh_recent || !was_on || !on {
+                shared.recent = recent;
+            }
+        };
         if self.shared.offline {
             let loaded = self.sample_rows.rows();
             self.shared.rows = loaded.rows;
-            self.shared.recent_on = loaded.recent_on;
-            self.shared.recent = loaded.recent;
+            keep(&mut self.shared, loaded.recent_on, loaded.recent);
         } else if let Some(paths) = &self.paths {
             match data::config_rows(paths) {
                 Ok(loaded) => {
@@ -373,8 +387,7 @@ impl App {
                         println!("An app file could not be read: {b}");
                     }
                     self.shared.rows = loaded.rows;
-                    self.shared.recent_on = loaded.recent_on;
-                    self.shared.recent = loaded.recent;
+                    keep(&mut self.shared, loaded.recent_on, loaded.recent);
                 }
                 Err(e) => println!("The apps could not be read ({e})"),
             }
@@ -1504,7 +1517,7 @@ impl App {
                 if let Some(c) = self.paths.as_ref().and_then(|p| p.load_config().ok()) {
                     self.shared.admin_code_hash = c.admin_code_hash;
                 }
-                self.load_rows();
+                self.read_rows(false);
                 // A new town or unit: the forecast now, not at the next half hour
                 // (`refresh` asks only when the place or unit changed, or it is due).
                 self.refresh_weather();
@@ -1563,7 +1576,8 @@ impl App {
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             DaemonMessage::NowPlaying { session } => {
-                self.shared.now_playing.clone_from(session);
+                let now = data::now_unix_ms();
+                self.shared.now_playing = session.clone().map(|s| data::anchor_position(s, now));
                 self.show_now_playing();
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
