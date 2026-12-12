@@ -1566,3 +1566,17 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
      ads, but built on Electron (its own bundled Chromium, so not light on memory), probably no
      Widevine (no Netflix), and not built around one site per profile in a full-screen window.
      Not a contender unless a Wyse test says otherwise.
+10. **Same-method benchmark, build laptop (12 December 2026, 16:22):** normal windows, a fresh profile
+    per start, one site per start, private memory and CPU of the whole process tree after 15 s;
+    single run each, so noisy (Brave and Helium also do first-start work in a fresh profile):
+
+    | | Wikipedia | YouTube | CNN (ads) |
+    |---|---|---|---|
+    | Min 1.35.7 | 480 MB, 2.9 s | 778 MB, 6.5 s | 1343 MB, 27.4 s |
+    | Brave | 397 MB, 3.0 s | 1032 MB, 8.1 s | 2123 MB, 26.6 s |
+    | Helium 0.23 | 796 MB, 5.0 s | 1114 MB, 10.8 s | 1998 MB, 11.0 s |
+
+    Min did better than expected (least memory on YouTube and CNN), so it stays in the running;
+    Helium again used by far the least CPU on the ad-heavy page. Waterfox: the winget install needs
+    administrator rights and did not finish here; still to measure. Repeat on the Wyse with warmed
+    profiles, several runs, and video playing.
