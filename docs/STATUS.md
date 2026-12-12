@@ -4,6 +4,16 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Rows your way, like Projectivy (11 December 2026):** the tile menu (Menu on a home tile, or
+  Settings > Tiles) moves the tile left or right along its row (the item keeps the focus, so OK again
+  moves on), to another row, or into "A new row" named on Tenfoot's keyboard; and moves its row up or
+  down or removes it (asked once; its tiles go to the first row; the last row stays). The home screen's
+  Add a row tile (behind the settings code when adding apps asks) names an empty row; the Living Room
+  hides empty rows, so the note says to fill it with Move to another row. The daemon writes rows.json
+  (`addRow`, `removeRow`, `moveRow`, `moveApp`). Tested in `run_loop.rs`, `tile_menu.rs` and core.
+  Not done: an empty row cannot be renamed or removed from the tile menu (it has no tile); a row ID in
+  rows.json with no app file can make one Move left or right look like nothing happened. Needs device
+  test.
 - **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
   notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
   installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until

@@ -324,6 +324,7 @@ impl Ctx<'_> {
                 "themes" | "wallpaper" => self.open_guarded(Guarded::Look, "themes"),
                 "setup" => self.open_guarded(Guarded::Setup, "setup"),
                 "addApp" => self.open_guarded(Guarded::AddingApps, "add-app"),
+                "addRow" => self.open_icons(icons::ADD_ROW_VIEW),
                 _ => self.notice("This is not built yet."),
             },
         }
@@ -333,11 +334,16 @@ impl Ctx<'_> {
     /// rename, its row, remove, picture. Changing apps asks for the settings
     /// code when "adding apps" does.
     pub fn open_tile_menu(&mut self, app_id: &str, row_id: &str) {
-        let view = format!("{}{app_id}/{row_id}", icons::TILE_VIEW);
+        self.open_icons(&format!("{}{app_id}/{row_id}", icons::TILE_VIEW));
+    }
+
+    /// A view of Tiles from a home screen (the tile menu, Add a row), behind
+    /// the settings code when "adding apps" asks for it.
+    fn open_icons(&mut self, view: &str) {
         if self.needs_code(Guarded::AddingApps) {
             self.open("settings", &format!("code-then-icons/{view}"));
         } else {
-            self.open("icons", &view);
+            self.open("icons", view);
         }
     }
 

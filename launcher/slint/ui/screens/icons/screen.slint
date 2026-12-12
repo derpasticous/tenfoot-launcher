@@ -3,19 +3,22 @@
 // with the arrows. Rust (src/screens/icons) asks the daemon (`icons
 // {request}`) and fills IconsState from the replies; this file only draws it.
 //
-// Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour".
+// Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour",
+// "remove", "move" (to another row), "remove-row".
 // Focus ids (as in React): "settings-back" (the page's Back), "icons-tile-<app id>",
 // "icons-bundled", "icons-file", "icons-program", "icons-colour", "icons-reset",
 // "icons-back", "icons-bundled-<name>", "icons-up", "icons-entry-<index>",
 // "icons-fit", "icons-fill", "icons-bigger", "icons-smaller", "icons-left",
 // "icons-right", "icons-up-part", "icons-down-part", "icons-use",
-// "icons-colour-auto", "icons-colour-<swatch token>".
+// "icons-colour-auto", "icons-colour-<swatch token>". Rows your way: "icons-move-left",
+// "icons-move-right", "icons-move", "icons-to-row-<index>", "icons-to-new-row",
+// "icons-row-up", "icons-row-down", "icons-remove-row", "icons-remove-row-yes|no".
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
-import { SettingsFrame, SettingsButton, PanelTitle, Note } from "../settings/controls.slint";
+import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
 import { NoteRow, Section, StateChip, StatusLine } from "../../core/controls.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
@@ -69,6 +72,10 @@ export global IconsState {
     in property <bool> custom;
     // The row the tile was chosen in (its title; empty: none).
     in property <string> row-title;
+    // The rows the tile can move to (titles), and whether its row can go
+    // (never the last one).
+    in property <[string]> other-rows;
+    in property <bool> can-remove-row;
 
     in property <[PictureRow]> bundled;
 
@@ -232,7 +239,7 @@ export component IconsScreen inherits SettingsFrame {
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
-        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
 
         if IconsState.view == "tiles": NoteRow {
@@ -299,9 +306,18 @@ export component IconsScreen inherits SettingsFrame {
                     text: "Rename";
                 }
 
+                // Along the row: the item keeps the focus, so OK again moves on.
                 if IconsState.row-title != "": Action {
-                    fid: "icons-rename-row";
-                    text: "Rename the row “" + IconsState.row-title + "”";
+                    fid: "icons-move-left";
+                    text: "Move left";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-move-right";
+                    text: "Move right";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-move";
+                    text: "Move to another row";
                 }
                 Action {
                     fid: "icons-bundled";
@@ -332,10 +348,85 @@ export component IconsScreen inherits SettingsFrame {
                     text: "Remove from home";
                 }
 
+                // The tile's row.
+                if IconsState.row-title != "": Strong {
+                    text: "The row “" + IconsState.row-title + "”";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-rename-row";
+                    text: "Rename the row";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-row-up";
+                    text: "Move the row up";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-row-down";
+                    text: "Move the row down";
+                }
+                if IconsState.row-title != "" && IconsState.can-remove-row: Action {
+                    fid: "icons-remove-row";
+                    text: "Remove the row";
+                }
                 Action {
                     fid: "icons-back";
                     text: "Back";
                     quiet: true;
+                }
+            }
+        }
+
+        // ----- Move to another row -----
+        if IconsState.view == "move": HorizontalLayout {
+            spacing: SettingsTokens.gap-xl;
+            alignment: start;
+            Current {
+                caption: IconsState.tile.name;
+                TilePicture {
+                    tile: IconsState.tile;
+                    large: true;
+                }
+            }
+
+            ActionList {
+                Hint {
+                    text: "Choose the row for " + IconsState.tile.name + ". It goes at the end of that row.";
+                }
+
+                for title[i] in IconsState.other-rows: Action {
+                    fid: "icons-to-row-" + i;
+                    text: title;
+                }
+                Action {
+                    fid: "icons-to-new-row";
+                    text: "A new row";
+                }
+
+                Action {
+                    fid: "icons-back";
+                    text: "Back";
+                    quiet: true;
+                }
+            }
+        }
+
+        // ----- Remove the row: asked once; its tiles are kept -----
+        if IconsState.view == "remove-row": VerticalLayout {
+            alignment: start;
+            ActionList {
+                Hint {
+                    text: "Remove the row “" + IconsState.row-title + "”? Its tiles are kept: they go to the first row.";
+                }
+
+                Action {
+                    fid: "icons-remove-row-yes";
+                    text: "Remove the row";
+                    main: true;
+                }
+
+                Action {
+                    fid: "icons-remove-row-no";
+                    text: "Keep it";
                 }
             }
         }

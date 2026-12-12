@@ -9,6 +9,13 @@
 //! screenshots). "tile=<app id>/<row id>" opens one tile's menu straight
 //! away: the Menu button on a home screen (Saturday items 5 and 7: rename the
 //! tile or its row, remove it from home); Back then goes back home.
+//!
+//! Rows your way (Projectivy): the menu also moves the tile along its row or
+//! to another row ("move", where "A new row" starts one with the tile), and
+//! moves or removes the tile's row ("remove-row", asked once; its tiles are
+//! kept). "add-row" (the home screen's Add a row tile) asks for a row's name
+//! over all tiles. The daemon writes rows.json (`addRow`, `removeRow`,
+//! `moveRow`, `moveApp`).
 
 mod mock;
 #[cfg(test)]
@@ -27,12 +34,22 @@ use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::data::TileAction;
 use crate::{EntryData, IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
-pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove"];
+pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row"];
 
 /// `tile=<app id>/<row id>`: one tile's menu, from a home screen.
 pub const TILE_VIEW: &str = "tile=";
 const RENAME_TILE: &str = "icons-rename";
 const RENAME_ROW: &str = "icons-rename-row";
+/// The home screen's Add a row tile: a name for a new, empty row.
+pub const ADD_ROW_VIEW: &str = "add-row";
+const NEW_ROW: &str = "icons-to-new-row";
+const MOVE: &str = "icons-move";
+
+/// A view of this screen opened from a home screen (the tile menu, Add a
+/// row): Back from it goes home, not to Settings.
+pub fn opened_from_home(view: &str) -> bool {
+    view.starts_with(TILE_VIEW) || view == ADD_ROW_VIEW
+}
 
 /// Back goes up one view while a view below the tiles is open.
 const SUB_VIEW: &str = "icons";
@@ -76,6 +93,10 @@ enum View {
     Crop(IconPick, BrowseWant),
     Colour,
     Remove,
+    /// Move the tile to another row (or a new one).
+    Move,
+    /// Remove the tile's row: asked once.
+    RemoveRow,
 }
 
 impl View {
@@ -88,6 +109,8 @@ impl View {
             View::Crop(..) => "crop",
             View::Colour => "colour",
             View::Remove => "remove",
+            View::Move => "move",
+            View::RemoveRow => "remove-row",
         }
     }
 
@@ -153,6 +176,8 @@ struct Icons {
     row_id: Option<String>,
     /// Opened from a home screen's Menu button: Back from the menu goes home.
     from_home: bool,
+    /// The rows listed in the Move view (every row but the tile's own).
+    other_rows: Vec<String>,
     described: Option<Described>,
     folder: Option<Folder>,
     crop: Crop,
@@ -169,6 +194,7 @@ impl Default for Icons {
             tile_id: None,
             row_id: None,
             from_home: false,
+            other_rows: Vec::new(),
             described: None,
             folder: None,
             crop: Crop::default(),
@@ -346,6 +372,11 @@ impl Icons {
             }
             View::Menu => ctx.focus_item(RENAME_TILE),
             View::Remove => ctx.focus_item("icons-remove-no"),
+            View::Move => {
+                let first = if self.other_rows.is_empty() { NEW_ROW.to_string() } else { "icons-to-row-0".into() };
+                ctx.focus_item(&first);
+            }
+            View::RemoveRow => ctx.focus_item("icons-remove-row-no"),
             View::Bundled => {
                 self.show_bundled(ctx);
                 if let Some((name, ..)) = BUNDLED.first() {
@@ -364,9 +395,6 @@ impl Icons {
 
     fn open_tile(&mut self, ctx: &mut Ctx, id: &str) {
         self.tile_id = Some(id.to_string());
-        if self.row_id.is_none() {
-            self.row_id = ctx.shared.rows.iter().find(|r| r.tiles.iter().any(|t| t.id == id)).map(|r| r.id.clone());
-        }
         self.show_row(ctx);
         self.described = None;
         self.show_tiles(ctx);
@@ -375,10 +403,75 @@ impl Icons {
         self.ask(ctx, IconsRequest::Describe { app_id: id.to_string() });
     }
 
-    /// The row's title for "Rename the row" (empty: the tile is in no row).
-    fn show_row(&self, ctx: &Ctx) {
+    /// The tile's row (its title for the row actions; empty: the tile is in
+    /// no row) and the other rows it can move to. The row it was chosen in
+    /// wins; after a move, the row that holds it now.
+    fn show_row(&mut self, ctx: &Ctx) {
+        if let Some(id) = self.tile_id.as_deref() {
+            let holds = |r: &crate::data::Row| r.tiles.iter().any(|t| t.id == id && t.action == TileAction::App);
+            if !self.row(ctx).is_some_and(holds) {
+                let found = ctx.shared.rows.iter().find(|r| holds(r)).map(|r| r.id.clone());
+                self.row_id = found.or(self.row_id.take());
+            }
+        }
         let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
-        state(ctx).set_row_title(title.into());
+        let others: Vec<&crate::data::Row> =
+            ctx.shared.rows.iter().filter(|r| Some(r.id.as_str()) != self.row_id.as_deref()).collect();
+        self.other_rows = others.iter().map(|r| r.id.clone()).collect();
+        let s = state(ctx);
+        s.set_row_title(title.into());
+        s.set_other_rows(model(others.iter().map(|r| r.title.as_str().into()).collect()));
+        s.set_can_remove_row(ctx.shared.rows.len() > 1);
+    }
+
+    /// Where the tile is in its row: (place among the row's app tiles, how many).
+    fn place(&self, ctx: &Ctx) -> Option<(usize, usize)> {
+        let id = self.tile_id.as_deref()?;
+        let apps: Vec<&str> =
+            self.row(ctx)?.tiles.iter().filter(|t| t.action == TileAction::App).map(|t| t.id.as_str()).collect();
+        Some((apps.iter().position(|a| *a == id)?, apps.len()))
+    }
+
+    /// Move left (`by` -1) or right (1) along the row. The item keeps the
+    /// focus, so OK again moves it on; at the end of the row it says so.
+    fn move_along(&mut self, ctx: &mut Ctx, app_id: String, by: i32) {
+        let (Some(row_id), Some((at, count))) = (self.row_id.clone(), self.place(ctx)) else { return };
+        let name = self.tile_name(ctx);
+        let to = at as i64 + i64::from(by);
+        if to < 0 || to >= count as i64 {
+            let end = if by < 0 { "first" } else { "last" };
+            self.set_status(ctx, &format!("{name} is already {end} in its row."), false);
+            return;
+        }
+        ctx.send(UiMessage::MoveApp { app_id, row_id, index: Some(to as usize) });
+        let way = if by < 0 { "left" } else { "right" };
+        self.set_status(ctx, &format!("{name} moved {way}."), false);
+    }
+
+    /// Move the tile's row up (`by` -1) or down (1).
+    fn move_row(&mut self, ctx: &mut Ctx, by: i32) {
+        let Some(row_id) = self.row_id.clone() else { return };
+        let rows = &ctx.shared.rows;
+        let Some(at) = rows.iter().position(|r| r.id == row_id) else { return };
+        let to = at as i64 + i64::from(by);
+        if to < 0 || to >= rows.len() as i64 {
+            let end = if by < 0 { "at the top" } else { "at the bottom" };
+            self.set_status(ctx, &format!("This row is already {end}."), false);
+            return;
+        }
+        ctx.send(UiMessage::MoveRow { row_id, by });
+        let way = if by < 0 { "up" } else { "down" };
+        self.set_status(ctx, &format!("The row moved {way}."), false);
+    }
+
+    /// Asks for a new row's name ("A new row", the home screen's Add a row).
+    fn new_row_name(&self, ctx: &mut Ctx) {
+        ctx.request_text(TextRequest {
+            key: NEW_ROW.into(),
+            mode: TextMode::Text,
+            title: "Name of the new row".into(),
+            initial: String::new(),
+        });
     }
 
     fn row<'a>(&self, ctx: &'a Ctx) -> Option<&'a crate::data::Row> {
@@ -643,6 +736,8 @@ impl Icons {
             }
             "colour" => self.go(ctx, View::Colour),
             "remove" => self.go(ctx, View::Remove),
+            "move" => self.go(ctx, View::Move),
+            "remove-row" => self.go(ctx, View::RemoveRow),
             _ => {}
         }
     }
@@ -654,6 +749,7 @@ impl Screen for Icons {
         self.tile_id = None;
         self.row_id = None;
         self.from_home = false;
+        self.other_rows.clear();
         self.described = None;
         self.folder = None;
         self.crop = Crop::default();
@@ -666,6 +762,9 @@ impl Screen for Icons {
             self.from_home = true;
             self.row_id = Some(row.to_string()).filter(|r| !r.is_empty());
             self.open_tile(ctx, app);
+        } else if view == ADD_ROW_VIEW {
+            self.from_home = true;
+            self.new_row_name(ctx);
         } else if !view.is_empty() {
             self.enter_view(ctx, view);
         }
@@ -705,6 +804,26 @@ impl Screen for Icons {
                     title: "Name of the row".into(),
                     initial,
                 });
+            }
+            "icons-move-left" => self.move_along(ctx, app_id, -1),
+            "icons-move-right" => self.move_along(ctx, app_id, 1),
+            MOVE => self.go(ctx, View::Move),
+            NEW_ROW => self.new_row_name(ctx),
+            "icons-row-up" => self.move_row(ctx, -1),
+            "icons-row-down" => self.move_row(ctx, 1),
+            "icons-remove-row" => self.go(ctx, View::RemoveRow),
+            "icons-remove-row-no" => self.go(ctx, View::Menu),
+            "icons-remove-row-yes" => {
+                let Some(row_id) = self.row_id.clone() else { return };
+                let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
+                let first = ctx.shared.rows.iter().find(|r| r.id != row_id).map(|r| (r.id.clone(), r.title.clone()));
+                let Some((first_id, first_title)) = first else { return };
+                ctx.send(UiMessage::RemoveRow { row_id });
+                self.row_id = Some(first_id);
+                self.show_row(ctx);
+                self.go(ctx, View::Menu);
+                let words = format!("The row “{title}” is removed. Its tiles are in “{first_title}” now.");
+                self.set_status(ctx, &words, false);
             }
             "icons-remove" => self.go(ctx, View::Remove),
             "icons-remove-no" => self.go(ctx, View::Menu),
@@ -755,6 +874,17 @@ impl Screen for Icons {
                         let background = TileBackground::Color { color: s.background };
                         self.ask(ctx, IconsRequest::Background { app_id, background });
                     }
+                } else if let Some(i) = item.strip_prefix("icons-to-row-").and_then(|i| i.parse::<usize>().ok()) {
+                    let Some(row_id) = self.other_rows.get(i).cloned() else { return };
+                    let title = ctx.shared.rows.iter().find(|r| r.id == row_id).map(|r| r.title.clone());
+                    let name = self.tile_name(ctx);
+                    ctx.send(UiMessage::MoveApp { app_id, row_id: row_id.clone(), index: None });
+                    self.row_id = Some(row_id);
+                    self.show_row(ctx);
+                    self.go(ctx, View::Menu);
+                    ctx.focus_item(MOVE);
+                    let title = title.unwrap_or_default();
+                    self.set_status(ctx, &format!("{name} is at the end of “{title}” now."), false);
                 } else if let Some(i) = item.strip_prefix("icons-entry-").and_then(|i| i.parse::<usize>().ok()) {
                     let View::Browse(want) = self.view else { return };
                     let Some((kind, _, path)) = self.folder.as_ref().and_then(|f| f.entries.get(i)).cloned() else {
@@ -807,6 +937,23 @@ impl Screen for Icons {
                 let Some(row_id) = self.row_id.clone() else { return };
                 ctx.send(UiMessage::RenameRow { row_id, title: name.clone() });
                 self.set_status(ctx, &format!("The row is called {name} now."), false);
+            }
+            // "A new row" in the Move view: the tile starts it.
+            NEW_ROW if self.view == View::Move => {
+                let Some(app_id) = self.tile_id.clone() else { return };
+                let tile = self.tile_name(ctx);
+                ctx.send(UiMessage::AddRow { title: name.clone(), app_id: Some(app_id) });
+                self.go(ctx, View::Menu);
+                ctx.focus_item(MOVE);
+                self.set_status(ctx, &format!("{tile} is in the new row “{name}” now."), false);
+            }
+            // The home screen's Add a row: an empty row at the bottom.
+            NEW_ROW => {
+                ctx.send(UiMessage::AddRow { title: name.clone(), app_id: None });
+                let words = format!(
+                    "The row “{name}” is added at the bottom. To fill it, choose a tile, then Move to another row."
+                );
+                self.set_status(ctx, &words, false);
             }
             _ => {}
         }

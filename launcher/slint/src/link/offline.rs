@@ -605,7 +605,11 @@ impl DaemonLink for OfflineLink {
             }
             UiMessage::Setup { id, .. } => self.answer(DaemonMessage::setup_ok(*id, &serde_json::Value::Null)),
             UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } => self.config_changed(ConfigFile::Apps),
-            UiMessage::SaveRows { .. } => self.config_changed(ConfigFile::Rows),
+            UiMessage::SaveRows { .. }
+            | UiMessage::AddRow { .. }
+            | UiMessage::RemoveRow { .. }
+            | UiMessage::MoveRow { .. }
+            | UiMessage::MoveApp { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Wifi(request) => self.wifi(request),
             UiMessage::Buttons(request) => self.buttons(request),

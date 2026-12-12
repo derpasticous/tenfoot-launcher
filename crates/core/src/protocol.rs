@@ -78,6 +78,34 @@ pub enum UiMessage {
         row_id: String,
         title: String,
     },
+    /// Rows your way: a new row at the end (its ID made from the title),
+    /// holding `appId` when given (the tile menu's "A new row"), else empty.
+    #[serde(rename_all = "camelCase")]
+    AddRow {
+        title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app_id: Option<String>,
+    },
+    /// Rows your way: remove a row; its apps go to the first row that is left.
+    #[serde(rename_all = "camelCase")]
+    RemoveRow {
+        row_id: String,
+    },
+    /// Rows your way: move a row one place up (`by` -1) or down (`by` 1).
+    #[serde(rename_all = "camelCase")]
+    MoveRow {
+        row_id: String,
+        by: i32,
+    },
+    /// Rows your way: move a tile to `rowId` at `index` (the end when absent);
+    /// within its own row this reorders it.
+    #[serde(rename_all = "camelCase")]
+    MoveApp {
+        app_id: String,
+        row_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        index: Option<usize>,
+    },
     /// Feature B.
     Autolaunch(AutolaunchRequest),
     /// Feature D.
@@ -1996,6 +2024,27 @@ mod tests {
         assert_eq!(m, UiMessage::RenameApp { app_id: "news".into(), name: "Papers".into() });
         let m: UiMessage = serde_json::from_str(r#"{"type":"renameRow","rowId":"watch","title":"Films"}"#).unwrap();
         assert_eq!(m, UiMessage::RenameRow { row_id: "watch".into(), title: "Films".into() });
+    }
+
+    #[test]
+    fn rows_your_way_wire_format() {
+        ui_cases(vec![
+            (UiMessage::AddRow { title: "Games".into(), app_id: None }, r#"{"type":"addRow","title":"Games"}"#),
+            (
+                UiMessage::AddRow { title: "Games".into(), app_id: Some("news".into()) },
+                r#"{"type":"addRow","title":"Games","appId":"news"}"#,
+            ),
+            (UiMessage::RemoveRow { row_id: "games".into() }, r#"{"type":"removeRow","rowId":"games"}"#),
+            (UiMessage::MoveRow { row_id: "games".into(), by: -1 }, r#"{"type":"moveRow","rowId":"games","by":-1}"#),
+            (
+                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: Some(2) },
+                r#"{"type":"moveApp","appId":"news","rowId":"games","index":2}"#,
+            ),
+            (
+                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: None },
+                r#"{"type":"moveApp","appId":"news","rowId":"games"}"#,
+            ),
+        ]);
     }
 
     #[test]
