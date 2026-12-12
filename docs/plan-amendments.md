@@ -1482,3 +1482,14 @@ The rest of its list was fixed the same night (see `docs/STATUS.md`).
 6. **Guide's empty right-hand cells** on most rows read as missing data. The owner's design.
 7. **The now-playing song on Guide and Split** is said in full to screen readers as a labelled group, not
    a focus stop; making it focusable would add a stop to the design.
+
+## Owner's answers (12 December 2026, midday)
+
+- **Text size: one control.** One text size in Settings, General; each look keeps its own built-in
+  proportions (no second, per-look size that multiplies the first).
+- **Themes: apply at once.** Colour changes apply as they are picked, with an Undo; no Save button,
+  like every other setting.
+- **A browser profile shared by two apps:** only the tile that started the browser says "Still open".
+- **Dates: each look its own.** Each owner design keeps its date as drawn; Living Room and One row
+  share one format.
+- **Small screens:** bigger text, less fits (see `docs/handoff/screen-sizes.md`).
