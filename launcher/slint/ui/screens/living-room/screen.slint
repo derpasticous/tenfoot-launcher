@@ -169,7 +169,7 @@ export component ChipFace inherits Rectangle {
 component DayCell {
     in property <DayData> day;
     in property <color> ink;
-    property <length> fs: Tokens.font-size-micro;
+    property <length> fs: Tokens.font-size-body;
     property <length> line: fs * Tokens.line-height;
     property <length> icon: LivingRoomTokens.forecast-icon;
     property <length> name-w: name.preferred-width;
@@ -424,7 +424,9 @@ export component Widget inherits HorizontalLayout {
         radius: net-chip.border-radius;
         net-chip := ChipFace {
             icon: HomeData.network-icon;
-            text: HomeData.network-text;
+            // A word beside the glyph (design audit): the problem when there
+            // is one, otherwise how the TV is connected.
+            text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
             warning: HomeData.network-warning;
         }
     }

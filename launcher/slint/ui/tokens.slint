@@ -113,11 +113,13 @@ export global Tokens {
     //   display  screen titles, focused-item captions      Lexend 650
     //   clock    the shell clock only: fixed, never scales Lexend 500
     // The readable floors (CLAUDE.md rule 8) hold after scaling (skin x
-    // owner; 0.75x is for a monitor at a desk): no text under 0.75 rem, no
-    // interactive label (nor anything larger) under 1 rem.
-    out property <length> font-size-floor: 0.75 * rem;
+    // owner; 0.75x is for a monitor at a desk): no text under 1 rem (20 px
+    // at 1080p, read from the sofa; raised from 0.75 rem by the design audit
+    // of 12 December 2026), no interactive label (nor anything larger)
+    // under 1 rem.
+    out property <length> font-size-floor: 1 * rem;
     out property <length> font-size-label-floor: 1 * rem;
-    out property <length> font-size-micro: max(font-size-floor, 0.9 * rem * text-scale);
+    out property <length> font-size-micro: max(font-size-floor, 1.1 * rem * text-scale);
     out property <length> font-size-body: max(font-size-floor, 1.15 * rem * text-scale);
     out property <length> font-size-label: max(font-size-label-floor, 1.35 * rem * text-scale);
     out property <length> font-size-title: max(font-size-label-floor, 1.8 * rem * text-scale);

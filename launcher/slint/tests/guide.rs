@@ -228,6 +228,38 @@ fn the_playing_app_carries_the_player() {
     }
 }
 
+/// The design audit's picture (12 December 2026): at 2x, with Spotify
+/// playing and Steam focused, the Spotify line was cut in half under the
+/// banner. A line the scroll cuts is now hidden whole; the remote still
+/// reaches it, and then it is shown whole.
+#[test]
+fn a_line_cut_by_the_scroll_is_hidden_whole() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    let cover = |app: &AppRc| app.borrow().ui().global::<GuideState>().get_top_cover();
+    on_guide(&rig, 2.0, false);
+    spotify_plays(app, 2.0, false);
+    act(app, Action::Home);
+    assert_eq!(cover(app), 0.0, "at the top nothing is cut");
+    assert!(common::focus(app, "tile-2-0"));
+    act(app, Action::Down);
+    act(app, Action::Up);
+    assert_eq!(focused(app), "tile-2-0");
+    assert!(cover(app) > 0.0, "the line cut at the top is covered");
+    // Up still walks every line back, each shown whole when it has the focus.
+    for id in ["tile-1-1", "tile-1-0", "tile-0-3"] {
+        act(app, Action::Up);
+        assert_eq!(focused(app), id);
+        assert!(focused_in_view(app), "{id} in view");
+    }
+    // Home from below: the first app whole in view (at 2x the "Watch"
+    // heading above it may be cut by the scroll, and is then hidden whole).
+    act(app, Action::Home);
+    assert_eq!(focused(app), "tile-0-0");
+    assert!(focused_in_view(app), "the first app in view");
+}
+
 #[test]
 fn no_apps_offers_add_an_app() {
     common::init();

@@ -73,6 +73,9 @@ export global HomeData {
     // ("Network: connected by cable"), and whether it takes the warning colour.
     // `network-icon` below is the cable, the Wi-Fi bars or the struck-through fan.
     in property <string> network-text;
+    // The connection in one word ("Wi-Fi", "Cable", "Offline", "Network"):
+    // the Living Room chip shows it when all is well (`data::network_word`).
+    in property <string> network-word: "Network";
     in property <string> network-label: "Network";
     in property <bool> network-warning;
     in property <bool> usb;

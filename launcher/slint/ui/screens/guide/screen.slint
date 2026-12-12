@@ -48,6 +48,10 @@ export struct GuideLine {
 export global GuideState {
     // The sections and their apps, in order (src/screens/guide/mod.rs).
     in property <[GuideLine]> lines;
+    // How much of the guide's top edge is covered so a line cut by the
+    // scroll is hidden whole, not shown in half (design audit, 12 December
+    // 2026); 0 when no line is cut. Written by the screen, read by tests.
+    in-out property <length> top-cover;
     // No apps at all: one line of help where the guide would be.
     in property <bool> empty;
     // The widget in each place on the top line ("" = empty).
@@ -207,7 +211,7 @@ component PlayerButton inherits Focusable {
 component Banner inherits Rectangle {
     property <length> text-x: GuideTokens.art-width + GuideTokens.banner-text-x;
     property <length> text-w: self.width - self.text-x - GuideTokens.banner-pad-right;
-    property <string> hint: GuideFocus.on-player ? (Focus.focused == "guide-player-pause" ? (NowPlaying.playing ? "OK to pause" : "OK to play") : Focus.focused == "guide-player-previous" ? "OK for the song before" : "OK to skip") + " • Back to guide" : GuideState.player-name != "" ? "Right on " + GuideState.player-name + " for the player" : "";
+    property <string> hint: GuideFocus.on-player ? (Focus.focused == "guide-player-pause" ? (NowPlaying.playing ? "OK to pause" : "OK to play") : Focus.focused == "guide-player-previous" ? "OK for the song before" : "OK to skip") + " • Back to guide" : GuideState.player-name != "" ? "Press right for " + GuideState.player-name + "'s controls" : "";
     background: GuideTokens.banner;
     accessible-role: groupbox;
     // The title line shortens a long title; the banner (a labelled group, no
@@ -363,6 +367,20 @@ export component GuideScreen inherits Rectangle {
     property <length> active-y;
     property <length> active-h;
     property <length> shift: 0;
+    // The line cut by the guide's top edge (-1: none) and where it ends.
+    property <int> cut-line: -1;
+    property <length> cut-bottom: 0;
+    // The cover over the cut line, in the clip window's coordinates: down to
+    // the line's end, never over the focused line's ring.
+    property <length> cut-cover: root.cut-line < 0 ? 0 : max(0, min(root.cut-bottom, root.active-y - root.spill) + root.spill - root.shift);
+    changed cut-cover => {
+        GuideState.top-cover = root.cut-cover;
+    }
+    // A new screen (Home builds one) starts uncut: say so, the global keeps
+    // the last screen's value otherwise.
+    init => {
+        GuideState.top-cover = root.cut-cover;
+    }
     property <length> margin: min(root.spill + GuideTokens.peek, max(root.spill, (root.grid-h - root.active-h) / 2));
     background: Tokens.color-background;
 
@@ -477,17 +495,34 @@ export component GuideScreen inherits Rectangle {
                             root.active-h = self.height;
                         }
                     }
+                    // Cut by the window's top edge: part above, part below.
+                    property <bool> cut: self.y < root.shift - root.spill && self.y + self.height > root.shift - root.spill;
+                    function report-cut() {
+                        if self.cut {
+                            root.cut-line = i;
+                            root.cut-bottom = self.y + self.height;
+                        } else if root.cut-line == i {
+                            root.cut-line = -1;
+                            root.cut-bottom = 0;
+                        }
+                    }
                     init => {
                         report();
+                        report-cut();
                     }
                     changed lit => {
                         report();
                     }
+                    changed cut => {
+                        report-cut();
+                    }
                     changed y => {
                         report();
+                        report-cut();
                     }
                     changed height => {
                         report();
+                        report-cut();
                     }
 
                     if l.heading != "": Text {
@@ -582,6 +617,16 @@ export component GuideScreen inherits Rectangle {
                     }
                 }
             }
+        }
+
+        // A line the scroll cuts at the top is hidden whole (the screen's
+        // own background over it), not shown in half under the banner. It
+        // stays in the tree: the remote still moves to it, and then it is
+        // scrolled into full view. The banner is drawn later, on top.
+        Rectangle {
+            y: 0;
+            height: root.cut-cover;
+            background: Tokens.color-background;
         }
 
         if GuideState.empty: Label {

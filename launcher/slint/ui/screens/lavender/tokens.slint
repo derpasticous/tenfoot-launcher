@@ -46,7 +46,10 @@ export global LavenderTokens {
     out property <length> arrow-key-width: 2.85 * Tokens.rem * Tokens.text-scale;
     out property <length> key-pad: 0.6 * Tokens.rem * Tokens.text-scale;
     out property <length> key-border: max(2px, 0.1 * Tokens.rem);
-    out property <length> key-size: max(Tokens.font-size-floor, 1.2 * Tokens.rem * Tokens.text-scale);
+    // The owner's design: its own floor, kept at 0.75 rem when the shared
+    // floor rose to 1 rem (design audit, 12 December 2026).
+    out property <length> key-floor: 0.75 * Tokens.rem;
+    out property <length> key-size: max(key-floor, 1.2 * Tokens.rem * Tokens.text-scale);
 
     // The photo behind the top right (backdrop.jpg), faded into the
     // background before the first row (it ends at rows-top) and towards the
