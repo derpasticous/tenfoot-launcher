@@ -15,6 +15,13 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - Hold Esc, or a controller's Back, for a second to go home from any app. It can be switched off in Settings, Buttons.
 - Tenfoot says when an update is ready to install, and setup asks whether to look for updates every day.
 - What's new: these notes, in Settings, Updates.
+- Rows your way: move a tile along its row or to another row, add a row, and move or remove a row, from the tile's menu.
+- A row can show its most used apps first. Tenfoot counts what you open on this PC and sends it nowhere.
+- Your own picture as the background, chosen in Settings, Look and colours.
+- Apps can sit at the bottom of the screen, 5 to 8 to a row (Living Room and One row; set in Look and colours).
+- Right after adding a website or program, Choose its picture gives its tile a real picture.
+- Setup offers Brave (it blocks ads) even when another browser is there, and websites open in Brave once it is.
+- One file browser everywhere: for a program, a tile's picture and the background.
 
 ## 0.1.4 (9 December 2026)
 
