@@ -65,6 +65,9 @@ serde_json = { workspace = true }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # Theme packs' pack.css (src/style.rs): the tokenizer only.
 cssparser = "0.38"
+# The keyboard deletes and counts letters as a person sees them (an emoji or
+# an accented letter is one). Already in the build through Slint.
+unicode-segmentation = "1.13"
 # The daemon pipe (src/link/pipe.rs): overlapped named-pipe I/O on one
 # background thread, as launcher/src-tauri/src/bridge.rs did.
 tokio = { version = "1.54", default-features = false, features = [

@@ -28,7 +28,7 @@ use std::path::PathBuf;
 
 use launcher_core::icons::requests::BrowseWant;
 use launcher_core::protocol::{DaemonMessage, IconsRequest, ThemeRequest, UiMessage};
-use launcher_core::skin::SkinV1;
+use launcher_core::skin::{ColorRoles, SkinV1};
 use launcher_core::theme::presets::{preset_of, preset_skin, presets};
 use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
@@ -52,6 +52,8 @@ const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
 const UNSAVED: &str = "Save or undo your colour changes first.";
+/// The link to Tenfoot's service dropped while a change waited: it was lost.
+const LOST: &str = "That change was not made: Tenfoot lost touch with its service. Try again.";
 const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
 
 /// The look's own settings: "themes-opt-<option>-<value>".
@@ -135,6 +137,9 @@ struct Themes {
     /// The line under Save: text and whether it is a warning.
     message: Option<(String, bool)>,
     pending: Option<Pending>,
+    /// The colours Save sent: only a skin with these answers it (another
+    /// skin, as on a reconnect, is not the save's answer).
+    saving: Option<ColorRoles>,
     paste_requests: i32,
     copy_requests: i32,
     /// Wallpapers by reference, loaded once (`None`: not on this computer).
@@ -161,6 +166,11 @@ impl Themes {
 
     fn changed(&self, ctx: &Ctx) -> bool {
         self.draft.as_ref().is_some_and(|d| *d != self.active(ctx))
+    }
+
+    /// Whether this skin is the one Save sent (its colours).
+    fn saved_now(&self, skin: Option<&SkinV1>) -> bool {
+        matches!((&self.saving, skin), (Some(sent), Some(got)) if got.colors == *sent)
     }
 
     fn say(&mut self, text: impl Into<String>, warning: bool) {
@@ -356,6 +366,7 @@ impl Themes {
     fn save(&mut self, ctx: &mut Ctx) {
         let skin = named(self.shown(ctx));
         self.pending = Some(Pending::Save);
+        self.saving = Some(skin.colors.clone());
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
@@ -365,6 +376,7 @@ impl Themes {
         let Some(skin) = preset_skin(&shell, id) else { return };
         self.draft = None;
         self.pending = Some(Pending::Save);
+        self.saving = Some(skin.colors.clone());
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
@@ -643,6 +655,9 @@ impl Screen for Themes {
                     mode: TextMode::Text,
                     title: "Theme code from someone else".into(),
                     initial,
+                    // A pasted code may be wrapped over lines: twice the
+                    // code's own limit, as the import reads it.
+                    max_len: Some(launcher_core::theme::code::MAX_CODE_CHARS * 2),
                 });
                 return;
             }
@@ -775,12 +790,16 @@ impl Screen for Themes {
             return;
         }
         match message {
-            DaemonMessage::Skin { skin, shell, .. } => {
+            DaemonMessage::Skin { skin, shell, safe } => {
                 match self.pending.take() {
-                    Some(Pending::Save) => {
+                    // Safe theme mode shows its own look whatever is saved.
+                    Some(Pending::Save) if *safe || self.saved_now(skin.as_deref()) => {
+                        self.saving = None;
                         self.draft = None;
                         self.say(SAVED, false);
                     }
+                    // Not the save's answer (a reconnect, another change): keep waiting.
+                    Some(Pending::Save) => self.pending = Some(Pending::Save),
                     Some(Pending::Reset) => {
                         self.draft = None;
                         let name = shell_name(shell);
@@ -832,6 +851,16 @@ impl Screen for Themes {
                 self.show(ctx);
             }
             _ => {}
+        }
+    }
+
+    /// The link dropped: what waited for an answer was lost with it. The
+    /// colour changes stay, to be saved again.
+    fn link_lost(&mut self, ctx: &mut Ctx) {
+        self.saving = None;
+        if self.pending.take().is_some() {
+            self.say(LOST, true);
+            self.show(ctx);
         }
     }
 

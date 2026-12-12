@@ -4,6 +4,24 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review of the keyboard, voice, Themes and Setup (12 December 2026).**
+  - **On-screen keyboard:**
+    - Delete and Backspace take a whole letter as a person sees it (a joined emoji, a flag, a
+      letter with its accent), and the length limit and a password's dots count those letters.
+    - The text a field starts with is never cut short. A request can take more than 256 letters:
+      a pasted theme code takes up to twice the code's own limit, as the import reads it.
+    - The typed text shows at most three lines; past that its end shows, so Done and Clear stay on
+      screen at 2× text. Needs device test at 2× on the TV.
+  - **Voice:** "search for …" opens the app list straight away when adding apps doesn't ask for the
+    code. Words heard while a password is typed are neither typed nor shown.
+  - **Themes:** Save is answered only by a skin with the colours it sent (a reconnect's skin is not
+    its answer). A link that drops while a change waits forgets the wait, keeps the colour changes
+    and says the change was not made.
+  - **Setup:** when the saved answers don't arrive (no answer in 30 s, or the link drops), setup
+    says the service is not answering, asks again and saves nothing over them. Only an answer that
+    the file can't be read still starts setup again.
+  - **Request ids:** a UI started again begins its `setup` ids far past the old UI's, so a late
+    answer to the old one can't answer the new one's request.
 - **Review of the updater, shell mode, Wi-Fi and the app files (12 December 2026).**
   - **Updates:**
     - The installer download has a time limit per read (a stall), not a total of 60 s, so a slow

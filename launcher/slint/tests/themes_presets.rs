@@ -7,11 +7,12 @@
 
 mod common;
 
-use launcher_core::protocol::{Action, ThemeRequest, UiMessage};
+use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::ThemesState;
 use tenfoot_ui::app::AppRc;
+use tenfoot_ui::link::offline::Replies;
 
 #[test]
 fn themes_presets() {
@@ -123,4 +124,68 @@ fn each_screen_has_its_own_sets() {
         assert_eq!(sent.last().map(|s| s.name.as_str()), Some(saved_as));
         assert_eq!(chosen(&app), pick, "{name}");
     }
+}
+
+// ----- Review of 12 December 2026: Save waits for its own answer -----
+
+fn status(app: &AppRc) -> String {
+    app.borrow().ui().global::<ThemesState>().get_status().to_string()
+}
+
+fn changed(app: &AppRc) -> bool {
+    app.borrow().ui().global::<ThemesState>().get_changed()
+}
+
+/// Themes with a colour changed and Save pressed; the daemon's answer is held back.
+fn saving_a_draft(replies: &Replies) -> AppRc {
+    common::init();
+    let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
+    open(&app);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert!(changed(&app), "a draft");
+    replies.push("theme", vec![]);
+    choose(&app, "themes-save");
+    assert_eq!(saved(&app).len(), 1, "Save sent");
+    app
+}
+
+/// The skin the daemon sends on `ready` or for some other change: the
+/// screen's own colours, not the ones saved.
+fn other_skin(app: &AppRc) {
+    app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
+    common::settle();
+}
+
+/// The link dropped while Save waited (the save is lost with it): the
+/// reconnect's skin is not taken for the answer and the changes stay.
+#[test]
+fn a_save_lost_with_the_link_keeps_the_changes() {
+    let replies = Replies::default();
+    let app = saving_a_draft(&replies);
+    app.borrow_mut().link_lost();
+    common::settle();
+    other_skin(&app);
+    assert_ne!(status(&app), "Saved. The new colours are in use.");
+    assert!(changed(&app), "the changes are still there to save again");
+}
+
+/// A skin that is not the one sent does not answer Save; the one sent does.
+#[test]
+fn only_the_saved_colours_answer_save() {
+    let replies = Replies::default();
+    let app = saving_a_draft(&replies);
+    other_skin(&app);
+    assert_ne!(status(&app), "Saved. The new colours are in use.", "not the answer");
+    assert!(changed(&app), "the changes stay");
+    let sent = saved(&app).pop().expect("the saved skin");
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: sent.shell.clone(),
+        skin: Some(Box::new(sent)),
+        safe: false,
+    });
+    common::settle();
+    assert_eq!(status(&app), "Saved. The new colours are in use.");
+    assert!(!changed(&app), "the saved look is in use");
 }

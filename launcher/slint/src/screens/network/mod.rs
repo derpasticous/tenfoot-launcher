@@ -235,6 +235,7 @@ impl Network {
             mode: TextMode::Password,
             title: format!("Password for {ssid}"),
             initial: self.password.clone(),
+            max_len: None,
         });
     }
 

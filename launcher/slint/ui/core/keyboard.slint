@@ -184,14 +184,27 @@ export component OnScreenKeyboard inherits Rectangle {
                 padding-right: Tokens.space-l;
                 padding-top: Tokens.space-m;
                 padding-bottom: Tokens.space-m;
-                Text {
-                    // A space keeps the empty field one line high.
-                    text: Keyboard.shown == "" ? " " : Keyboard.shown;
-                    font-family: Tokens.font-body;
-                    font-size: Tokens.font-size-label;
-                    color: Tokens.color-text;
-                    wrap: char-wrap;
-                    accessible-role: none;
+                // At most three lines high: a longer text shows its end (the
+                // part being typed) and the start scrolls out of the top, so
+                // Done and Clear always stay on screen.
+                field-window := Rectangle {
+                    clip: true;
+                    preferred-height: min(field-text.height, Tokens.keyboard-field-text-max);
+                    min-height: self.preferred-height;
+                    max-height: Tokens.keyboard-field-text-max;
+                    field-text := Text {
+                        // A space keeps the empty field one line high.
+                        text: Keyboard.shown == "" ? " " : Keyboard.shown;
+                        x: 0;
+                        width: parent.width;
+                        height: self.preferred-height;
+                        y: min(0, parent.height - self.height);
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-label;
+                        color: Tokens.color-text;
+                        wrap: char-wrap;
+                        accessible-role: none;
+                    }
                 }
             }
         }

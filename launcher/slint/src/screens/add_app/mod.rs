@@ -501,7 +501,13 @@ impl AddApp {
     }
 
     fn ask(ctx: &mut Ctx, key: &str, title: &str, mode: TextMode, initial: &str) {
-        ctx.request_text(TextRequest { key: key.into(), mode, title: title.into(), initial: initial.into() });
+        ctx.request_text(TextRequest {
+            key: key.into(),
+            mode,
+            title: title.into(),
+            initial: initial.into(),
+            max_len: None,
+        });
     }
 }
 
