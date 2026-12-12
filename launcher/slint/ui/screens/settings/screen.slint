@@ -25,8 +25,7 @@
 //            "general-shell-on"
 
 import { Tokens } from "../../tokens.slint";
-import { Focus } from "../../core/focus.slint";
-import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, KeyboardChoiceRow, NoteRow, PushRow, Section, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
+import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, KeyboardChoiceRow, NoteRow, PlainButton, PushRow, Section, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, Note } from "controls.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
@@ -135,8 +134,8 @@ export global SettingsState {
     out property <[ChoiceData]> units: [{ value: "celsius", label: "°C" }, { value: "fahrenheit", label: "°F" }];
     out property <[ChoiceData]> fullscreen-modes: [
         { value: "auto", label: "Automatic" },
-        { value: "sendF11", label: "Press F11" },
-        { value: "maximiseOnly", label: "Make it big" },
+        { value: "sendF11", label: "Browser full screen" },
+        { value: "maximiseOnly", label: "Largest window" },
         { value: "off", label: "Leave it alone" },
     ];
 }
@@ -212,13 +211,10 @@ component ShellPanel inherits Section {
 export component SettingsScreen inherits Rectangle {
     property <string> view: SettingsState.view;
     property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates" || view == "whats-new" || view == "computer";
-    // Where you are on the rail: the section open, or on the list the
-    // section of the row that has the focus.
-    property <string> focused: Focus.focused;
-    property <string> list-here: focused == "settings-general" || focused == "settings-keyboard-tenfoot" || focused == "settings-keyboard-system" || focused == "settings-keyboard-off" ? "general"
-        : focused == "settings-network" ? "network" : focused == "settings-buttons" ? "buttons" : focused == "settings-icons" ? "icons"
-        : focused == "settings-themes" ? "themes" : focused == "settings-widgets" ? "widgets" : focused == "settings-code" ? "code"
-        : focused == "settings-voice" ? "voice" : focused == "settings-updates" ? "updates" : "";
+    // Where you are on the rail: the section open. On the list of sections
+    // (the overview) nothing is marked: you are on none of them, and the
+    // focused row already shows which one OK opens (design audit, 12 December:
+    // the rail said "General, you are here" on the overview).
     background: Tokens.color-background;
 
     // ----- The code (the settings code's own prompt, or a new code twice) -----
@@ -236,7 +232,7 @@ export component SettingsScreen inherits Rectangle {
     if root.view != "code": SettingsFrame {
         title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : root.view == "whats-new" ? "What's new" : root.view == "computer" ? "This computer" : "Settings";
         back: root.section;
-        rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" || root.view == "whats-new" ? "updates" : root.list-here;
+        rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" || root.view == "whats-new" ? "updates" : "";
 
         // ----- The list of sections -----
         if root.view == "list": Section {
@@ -431,11 +427,16 @@ export component SettingsScreen inherits Rectangle {
                 fid: "general-weather-name";
                 text: "Town or city";
                 value: SettingsState.town;
+                placeholder: "For example, Leeds";
             }
 
-            SettingsButton {
-                fid: "general-weather-find";
-                text: "Find this place";
+            // A button under the field, not another settings row.
+            HorizontalLayout {
+                alignment: start;
+                PlainButton {
+                    fid: "general-weather-find";
+                    text: "Find this place";
+                }
             }
 
             StatusLine {

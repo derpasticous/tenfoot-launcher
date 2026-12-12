@@ -21,6 +21,10 @@ export global IconsTokens {
     out property <length> choice-min: 2.5 * Tokens.space-xxl * SettingsTokens.compact;
     out property <length> choice-pad: Tokens.space-s * SettingsTokens.compact;
     out property <length> choice-border: Tokens.focus-inner-width;
+    // A tile colour card: one width for all, so the rows line up in columns
+    // (the words wrap inside it instead of widening it; design audit,
+    // 12 December). Grows with the text size.
+    out property <length> colour-card: max(choice-min, 6 * Tokens.font-size-label);
 
     // The menu's list of actions, and its rows.
     out property <length> list-min: 8 * Tokens.space-xxl * SettingsTokens.compact;
