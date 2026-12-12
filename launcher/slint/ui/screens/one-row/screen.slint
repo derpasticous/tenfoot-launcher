@@ -40,6 +40,11 @@ export global OneRowState {
     in property <string> slot-side: "weather";
     // The shell's own setting "Row names" (shell.json `options`, chosen in Themes).
     in property <bool> row-names: true;
+    // The shell's settings "Where the apps sit" and "Apps per row" (the
+    // Living Room's: at the bottom the first row rests on the bottom edge
+    // and the next ones stack above it; 0 across = the shell's tile width).
+    in property <bool> apps-bottom;
+    in property <int> apps-across;
     // No apps at all: the one row holds the "Add an app" tile and one line of help.
     in property <bool> empty;
 }
@@ -52,7 +57,7 @@ component Shelf {
     in property <int> row-index;
     in property <bool> is-active;
     in property <int> active-col;
-    property <length> tile-w: OneRowTokens.tile-width;
+    in property <length> tile-w: OneRowTokens.tile-width;
     property <length> pitch: tile-w + OneRowTokens.tile-gap;
     property <length> title-h: OneRowState.row-names ? title.preferred-height + OneRowTokens.name-gap : 0;
     property <length> strip-w: strip.preferred-width;
@@ -126,7 +131,8 @@ component Shelf {
                     width: root.tile-w;
                     fid: "tile-" + root.row-index + "-" + i;
                     data: t;
-                    label-size: OneRowTokens.label-size;
+                    // Narrower than the shell's own tiles ("Apps per row"): the Living Room's label size.
+                    label-size: root.tile-w < OneRowTokens.tile-width ? Tokens.font-size-label : OneRowTokens.label-size;
                     label-weight: OneRowTokens.label-weight;
                     rest-height: OneRowTokens.tile-height;
                     lead: OneRowTokens.lead;
@@ -153,7 +159,23 @@ export component OneRowScreen inherits Rectangle {
     property <length> shift: (OneRowState.active-row < 0 ? 0 : active-y) + overflow;
     // The header steps back while a lower row, or an oversized first row, needs its space.
     property <bool> fitted: overflow > 0 && column-top - overflow < LivingRoomTokens.edge-top + header-h + margin;
-    property <bool> browsing: OneRowState.active-row > 0 || fitted;
+    // "Apps per row" chosen: exactly that many tiles across the rows' width.
+    // Never narrower than tile-min-width: with large text, fewer share a row.
+    property <length> room: self.width - 2 * inset;
+    property <int> most: max(1, floor((room + OneRowTokens.tile-gap) / (OneRowTokens.tile-min-width + OneRowTokens.tile-gap)));
+    property <int> across: OneRowState.apps-across > 0 ? min(OneRowState.apps-across, most) : 0;
+    property <length> tile-w: across > 0 ? (room - (across - 1) * OneRowTokens.tile-gap) / across : OneRowTokens.tile-width;
+    // At the bottom ("Where the apps sit", the Living Room's rule): the first
+    // row rests on the bottom edge, the next ones stack above it and are cut
+    // under the header (the next one peeks in); a focused row above the line
+    // slides down to just under it, so the header stays and Up reaches it.
+    property <length> base: self.height - OneRowTokens.inset;
+    property <length> header-line: LivingRoomTokens.edge-top + header-h + margin;
+    property <bool> low-fits: active-h <= base - header-line;
+    property <bool> low-browsing: OneRowState.active-row >= 0 && !low-fits;
+    property <length> low-shift: OneRowState.active-row < 0 ? 0 : max(0, (low-fits ? header-line : LivingRoomTokens.edge-top) - active-y);
+    property <length> cut: low-browsing ? 0 : header-line;
+    property <bool> browsing: OneRowState.apps-bottom ? low-browsing : OneRowState.active-row > 0 || fitted;
     background: Tokens.color-background;
     // The notice sits above the first row here, so the core's overlay stays hidden.
     init => {
@@ -182,7 +204,54 @@ export component OneRowScreen inherits Rectangle {
     }
 
     // The rows come first in the tree, so Home lands on the first app.
-    Glide {
+    // At the bottom: the rows in the family's order, the first one lowest.
+    if OneRowState.apps-bottom: Rectangle {
+        y: root.cut;
+        height: root.height - self.y;
+        clip: true;
+        // Undoes the cut's offset at once, so the rows never move with it.
+        Rectangle {
+            y: -root.cut;
+            height: root.height;
+            Glide {
+                to-x: root.inset;
+                to-y: root.low-shift;
+                duration: Tokens.motion-screen;
+                width: root.width - 2 * root.inset;
+                height: root.height;
+                for rd[r] in OneRowState.rows: Shelf {
+                    x: 0;
+                    y: root.base - (r + 1) * self.height - r * OneRowTokens.row-gap;
+                    width: parent.width;
+                    tile-w: root.tile-w;
+                    row-data: rd;
+                    row-index: r;
+                    is-active: r == OneRowState.active-row;
+                    active-col: OneRowState.active-col;
+                    function report() {
+                        if self.is-active {
+                            root.active-y = self.y;
+                            root.active-h = self.height;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed is-active => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+            }
+        }
+    }
+
+    if !OneRowState.apps-bottom: Glide {
         to-x: inset;
         to-y: column-top - shift;
         duration: Tokens.motion-screen;
@@ -192,6 +261,7 @@ export component OneRowScreen inherits Rectangle {
             spacing: OneRowTokens.row-gap;
             alignment: start;
             for rd[r] in OneRowState.rows: Shelf {
+                tile-w: root.tile-w;
                 row-data: rd;
                 row-index: r;
                 is-active: r == OneRowState.active-row;
@@ -297,7 +367,8 @@ export component OneRowScreen inherits Rectangle {
         width: min(LivingRoomTokens.notice-max-width, notice-row.preferred-width);
         height: notice-row.preferred-height;
         x: (parent.width - self.width) / 2;
-        y: column-top - self.height - Tokens.space-m;
+        // At the bottom: just under the header, over the row that peeks in.
+        y: OneRowState.apps-bottom ? root.header-line : column-top - self.height - Tokens.space-m;
         border-radius: Tokens.radius-card;
         border-width: Tokens.hairline;
         border-color: Tokens.color-warning;

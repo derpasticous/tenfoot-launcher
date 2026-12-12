@@ -78,6 +78,9 @@ impl OneRow {
         state.set_slot_side(layout.in_slot("side").into());
         // The shell's own setting (shell.json `options`, chosen in Themes).
         state.set_row_names(ctx.shared.shell_option(ID, "row-names") != "hide");
+        let (bottom, across) = living_room::apps_layout(ctx, ID);
+        state.set_apps_bottom(bottom);
+        state.set_apps_across(across);
     }
 
     fn is_home(ctx: &Ctx) -> bool {
