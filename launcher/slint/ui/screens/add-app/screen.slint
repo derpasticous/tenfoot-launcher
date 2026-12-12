@@ -13,7 +13,8 @@
 //   installed:  "add-installed-filter", "add-installed-<i>",
 //               "add-nothing-program" (nothing found: add a program)
 //   website:    "add-web-address", "add-web-name", "add-web-mode-<full|app>", "add-web-add"
-//   program:    "add-prog-path", "add-prog-args", "add-prog-name", "add-prog-add"
+//   program:    "add-prog-path", "add-prog-browse", "add-prog-args", "add-prog-name", "add-prog-add"
+//   browse:     "add-browse-up", "add-browse-<i>" (a folder opens, a program or shortcut is chosen)
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
@@ -66,6 +67,11 @@ export global AddAppState {
     in property <string> prog-name;
     // What the typed file is ("A program", "A shortcut", or a problem).
     in property <string> prog-kind;
+    // The file browser: where it is, Up, the entries, more than shown.
+    in property <string> browse-where;
+    in property <bool> browse-up;
+    in property <[LibEntry]> browse-entries;
+    in property <bool> browse-more;
     // The tile a website or program would get: its name and letters.
     in property <string> tile-name;
     in property <string> tile-letters;
@@ -220,7 +226,7 @@ export component AddAppScreen inherits ConsoleFrame {
     back-fid: "add-back";
     rail: Rails.add-app;
     rail-title: "Add an app";
-    rail-current: AddAppState.view;
+    rail-current: AddAppState.view == "browse" ? "program" : AddAppState.view;
     property <length> preview-w: root.pane-width * AddAppTokens.preview-share;
 
     // ----- The library -----
@@ -338,6 +344,40 @@ export component AddAppScreen inherits ConsoleFrame {
         }
     }
 
+    // ----- Choosing the program's file, folder by folder -----
+    if AddAppState.view == "browse": Section {
+        NoteRow {
+            text: "Choose a program (.exe) or a shortcut (.lnk). A folder opens when you press OK; Back goes to the form.";
+        }
+
+        StatusLine {
+            text: AddAppState.browse-where;
+            waiting: AddAppState.browse-where == "Looking…";
+        }
+
+        StatusLine {
+            text: AddAppState.message;
+            warning: AddAppState.message-warning;
+        }
+
+        if AddAppState.browse-up: HorizontalLayout {
+            alignment: start;
+            PlainButton {
+                fid: "add-browse-up";
+                text: "Up one folder";
+            }
+        }
+
+        for e[i] in AddAppState.browse-entries: EntryRow {
+            fid: "add-browse-" + i;
+            entry: e;
+        }
+
+        if AddAppState.browse-more: NoteRow {
+            text: "This folder has more than can be shown. Open a folder inside it.";
+        }
+    }
+
     // ----- A website or web app: the form, and the tile it makes -----
     if AddAppState.view == "website": HorizontalLayout {
         spacing: Tokens.space-xl;
@@ -404,6 +444,14 @@ export component AddAppScreen inherits ConsoleFrame {
                 text: "File";
                 value: AddAppState.prog-path;
                 placeholder: "For example: C:\\Games\\Game.exe";
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                PlainButton {
+                    fid: "add-prog-browse";
+                    text: "Choose the file";
+                }
             }
 
             StatusLine {

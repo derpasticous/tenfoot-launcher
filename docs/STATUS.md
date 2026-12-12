@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Browse in Add an app (11 December 2026, Saturday item 4):** "Choose the file" under the program's
+  path opens an on-TV folder browser (remote, keyboard or mouse): the Start menu's shortcuts, the desktops,
+  Program Files and Downloads first, then the drives and USB sticks; a folder opens, a program (.exe) or
+  shortcut (.lnk) fills in the path and the focus goes to Add. The daemon lists the folders (`icons
+  browse` with `want: program`). Tested in `add_app.rs` (sample folders); the real folders: needs device
+  test. Not done: the Windows Open window for mouse users (the browser serves both); the one shared
+  file browser in `core/` for Browse, tile pictures and backgrounds (plan item 10): Browse has its own list
+  view for now, over the same daemon listing as Tiles.
 - **The tile menu (11 December 2026, Saturday list items 5 and 7):** the Menu button on a home tile (the
   remote's Menu key, the keyboard's menu key, a controller's Start) opens that tile's page in Settings >
   Tiles (was "Icons"): Rename, Rename the row, the picture and colour as before, and Remove from home

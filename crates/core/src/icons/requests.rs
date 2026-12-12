@@ -282,7 +282,7 @@ const PROGRAM_TYPES: [&str; 2] = ["exe", "lnk"];
 /// (drives and the Pictures folder).
 pub fn browse(path: Option<&str>, want: BrowseWant) -> Result<IconsReply, String> {
     let Some(path) = path.filter(|p| !p.is_empty()) else {
-        return Ok(IconsReply::Folder { path: None, parent: None, entries: places(), more: false });
+        return Ok(IconsReply::Folder { path: None, parent: None, entries: places(want), more: false });
     };
     let dir = PathBuf::from(path);
     if !dir.is_absolute() {
@@ -324,8 +324,49 @@ pub fn browse(path: Option<&str>, want: BrowseWant) -> Result<IconsReply, String
     Ok(IconsReply::Folder { path: Some(dir.to_string_lossy().into_owned()), parent, entries, more })
 }
 
-/// Drives (USB sticks named as such) and the user's Pictures folder.
-fn places() -> Vec<FolderEntry> {
+/// Where programs and shortcuts usually are (Add an app's Browse, Saturday
+/// item 4): the Start menu's shortcuts first, then the desktops, the program
+/// folders and Downloads. Only the folders that exist; `var` reads the
+/// environment (a test passes its own).
+pub fn program_places(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<FolderEntry> {
+    let under =
+        |name: &str, rest: &[&str]| var(name).map(|base| rest.iter().fold(PathBuf::from(base), |p, part| p.join(part)));
+    let start = ["Microsoft", "Windows", "Start Menu", "Programs"];
+    let candidates = [
+        ("Start menu", under("APPDATA", &start)),
+        ("Start menu (everyone)", under("ProgramData", &start)),
+        ("Desktop", under("USERPROFILE", &["Desktop"])),
+        ("Desktop (everyone)", under("PUBLIC", &["Desktop"])),
+        ("Program Files", under("ProgramFiles", &[])),
+        ("Program Files (x86)", under("ProgramFiles(x86)", &[])),
+        ("Downloads", under("USERPROFILE", &["Downloads"])),
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+    candidates
+        .into_iter()
+        .filter_map(|(name, path)| Some((name, path?)))
+        .filter(|(_, path)| path.is_dir() && seen.insert(path.clone()))
+        .map(|(name, path)| FolderEntry {
+            name: name.into(),
+            path: path.to_string_lossy().into_owned(),
+            kind: EntryKind::Folder,
+        })
+        .collect()
+}
+
+/// The places a browse starts from: for programs, `program_places` first;
+/// then the drives (USB sticks named as such); for pictures, the Pictures folder.
+fn places(want: BrowseWant) -> Vec<FolderEntry> {
+    let mut out = match want {
+        BrowseWant::Program => program_places(|name| std::env::var_os(name)),
+        BrowseWant::Picture => Vec::new(),
+    };
+    out.extend(drives_and_pictures(want));
+    out
+}
+
+/// Drives (USB sticks named as such) and, for pictures, the Pictures folder.
+fn drives_and_pictures(want: BrowseWant) -> Vec<FolderEntry> {
     let mut out = Vec::new();
     #[cfg(windows)]
     {
@@ -348,7 +389,8 @@ fn places() -> Vec<FolderEntry> {
     #[cfg(not(windows))]
     out.push(FolderEntry { name: "This computer".into(), path: "/".into(), kind: EntryKind::Drive });
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
-    if let Some(pictures) = home.map(|h| Path::new(&h).join("Pictures")).filter(|p| p.is_dir()) {
+    let pictures = home.map(|h| Path::new(&h).join("Pictures")).filter(|p| want == BrowseWant::Picture && p.is_dir());
+    if let Some(pictures) = pictures {
         out.push(FolderEntry {
             name: "Pictures".into(),
             path: pictures.to_string_lossy().into_owned(),
@@ -507,6 +549,24 @@ mod tests {
         });
         assert_eq!(app(&paths).icon.custom, None);
         let _ = std::fs::remove_dir_all(&paths.root);
+    }
+
+    #[test]
+    fn programs_start_in_the_start_menu_then_the_desktop() {
+        let root = std::env::temp_dir().join(format!("tenfoot-places-{}", std::process::id()));
+        let start = root.join("roaming").join("Microsoft").join("Windows").join("Start Menu").join("Programs");
+        std::fs::create_dir_all(&start).unwrap();
+        std::fs::create_dir_all(root.join("me").join("Desktop")).unwrap();
+        let var = |name: &str| match name {
+            "APPDATA" => Some(root.join("roaming").into_os_string()),
+            "USERPROFILE" => Some(root.join("me").into_os_string()),
+            // Set but missing on disk: left out.
+            "ProgramFiles" => Some(root.join("nowhere").into_os_string()),
+            _ => None,
+        };
+        let names: Vec<String> = program_places(var).into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["Start menu", "Desktop"]);
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

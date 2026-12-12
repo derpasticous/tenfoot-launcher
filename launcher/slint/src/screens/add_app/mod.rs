@@ -23,15 +23,17 @@ use std::rc::Rc;
 
 use launcher_core::apps::WindowMode;
 use launcher_core::catalog::{self, Catalog};
+use launcher_core::icons::requests::{BrowseWant, EntryKind, FolderEntry};
 use launcher_core::protocol::{
-    CatalogEntry, CatalogKind, CatalogReply, CatalogRequest, DaemonMessage, InstalledApp, InstalledKind, UiMessage,
+    CatalogEntry, CatalogKind, CatalogReply, CatalogRequest, DaemonMessage, IconsReply, IconsRequest, InstalledApp,
+    InstalledKind, UiMessage,
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::{AddAppState, ChoiceData, LibEntry};
 
-pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing"];
+pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing", "browse"];
 
 /// The "nothing" view's search (the empty-results state, redesign §3.8):
 /// words no app in the list has.
@@ -39,6 +41,8 @@ const NOTHING_QUERY: &str = "Quilting club";
 
 /// The Back handler of the views under the library.
 const SUB: &str = "add-sub";
+/// The Back handler of the file browser (under the program view).
+const BROWSE: &str = "add-browse";
 /// The most apps on this PC listed at once (a long list is slow to walk with
 /// the remote; the filter finds the rest).
 const MAX_INSTALLED: usize = 60;
@@ -54,6 +58,8 @@ enum View {
     Installed,
     Website,
     Program,
+    /// Choosing the program's file, folder by folder (Saturday item 4).
+    Browse,
 }
 
 impl View {
@@ -63,6 +69,7 @@ impl View {
             View::Installed => "installed",
             View::Website => "website",
             View::Program => "program",
+            View::Browse => "browse",
         }
     }
 
@@ -72,6 +79,7 @@ impl View {
             View::Installed => "Apps on this PC",
             View::Website => "Add a website",
             View::Program => "Add a program",
+            View::Browse => "Choose the file",
         }
     }
 
@@ -81,7 +89,7 @@ impl View {
             View::Library => "add-search",
             View::Installed => "add-open-installed",
             View::Website => "add-open-website",
-            View::Program => "add-open-program",
+            View::Program | View::Browse => "add-open-program",
         }
     }
 }
@@ -116,6 +124,67 @@ struct AddApp {
     prog_name: String,
     /// The "nothing" view: focus the way on once the empty answer is in.
     focus_escape: bool,
+    /// The file browser's folder (`None` until the daemon answers).
+    folder: Option<Folder>,
+}
+
+/// A folder the daemon listed (`icons {reply: folder}`); no `path`: the places.
+#[derive(Clone, Debug, Default)]
+struct Folder {
+    path: Option<String>,
+    parent: Option<String>,
+    entries: Vec<FolderEntry>,
+    more: bool,
+}
+
+/// The offline link's folders (tests, screenshots): nothing on disk is read.
+fn sample_folder(path: Option<&str>) -> Folder {
+    let entry = |name: &str, path: &str, kind| FolderEntry { name: name.into(), path: path.into(), kind };
+    let start = r"C:\Sample\Start Menu";
+    match path {
+        None => Folder {
+            entries: vec![
+                entry("Start menu", start, EntryKind::Folder),
+                entry("This computer (C:)", r"C:\", EntryKind::Drive),
+            ],
+            ..Folder::default()
+        },
+        Some(p) if p == start => Folder {
+            path: Some(start.into()),
+            parent: Some(String::new()),
+            entries: vec![
+                entry("Games", r"C:\Sample\Start Menu\Games", EntryKind::Folder),
+                entry("Notepad.lnk", r"C:\Sample\Start Menu\Notepad.lnk", EntryKind::Program),
+            ],
+            more: false,
+        },
+        Some(p) => Folder {
+            path: Some(p.into()),
+            parent: Some(start.into()),
+            entries: vec![entry("Solitaire.lnk", &format!(r"{p}\Solitaire.lnk"), EntryKind::Program)],
+            more: false,
+        },
+    }
+}
+
+/// A folder entry in the list: what it is, and what OK does.
+fn folder_row(e: &FolderEntry) -> LibEntry {
+    let (about, status) = match e.kind {
+        EntryKind::Program if e.name.to_ascii_lowercase().ends_with(".lnk") => ("Shortcut", "Choose"),
+        EntryKind::Program => ("Program", "Choose"),
+        EntryKind::Usb => ("USB stick", "Open"),
+        EntryKind::Drive => ("Drive", "Open"),
+        _ => ("Folder", "Open"),
+    };
+    let said = if status == "Open" { "Press OK to open it." } else { "Press OK to choose it." };
+    LibEntry {
+        name: e.name.as_str().into(),
+        about: about.into(),
+        tags: "".into(),
+        status: status.into(),
+        ready: true,
+        label: format!("{}, {about}. {said}", e.name).into(),
+    }
 }
 
 fn state<'a>(ctx: &'a Ctx) -> AddAppState<'a> {
@@ -274,6 +343,16 @@ impl AddApp {
         s.set_prog_args(self.prog_args.as_str().into());
         s.set_prog_name(self.prog_name.as_str().into());
         s.set_prog_kind(file_kind(&self.prog_path).into());
+        let folder = self.folder.as_ref();
+        s.set_browse_where(match folder {
+            None => "Looking…".into(),
+            Some(Folder { path: Some(p), .. }) => p.as_str().into(),
+            Some(_) => "Places on this PC".into(),
+        });
+        s.set_browse_up(folder.is_some_and(|f| f.parent.is_some()));
+        s.set_browse_more(folder.is_some_and(|f| f.more));
+        let rows = folder.map(|f| f.entries.iter().map(folder_row).collect()).unwrap_or_default();
+        s.set_browse_entries(model(rows));
         let (name, letters) = self.tile_preview();
         s.set_tile_name(name.into());
         s.set_tile_letters(letters.into());
@@ -348,15 +427,60 @@ impl AddApp {
                 ctx.push_back(SUB);
             }
             View::Website | View::Program => ctx.push_back(SUB),
+            View::Browse => {}
         }
         self.show(ctx);
         let first = match view {
             View::Library => "add-search",
             View::Installed => "add-installed-filter",
             View::Website => "add-web-address",
-            View::Program => "add-prog-path",
+            View::Program | View::Browse => "add-prog-path",
         };
         ctx.focus_item(first);
+    }
+
+    /// The file browser: a folder (`None`: the places), listed by the daemon.
+    fn browse(&mut self, ctx: &mut Ctx, path: Option<String>) {
+        if self.view != View::Browse {
+            self.view = View::Browse;
+            self.message = None;
+            ctx.push_back(BROWSE);
+        }
+        self.folder = None;
+        self.show(ctx);
+        if ctx.shared.offline {
+            let folder = sample_folder(path.as_deref());
+            self.show_folder(ctx, folder);
+        } else {
+            ctx.send(UiMessage::Icons { request: IconsRequest::Browse { path, want: BrowseWant::Program } });
+        }
+    }
+
+    fn show_folder(&mut self, ctx: &mut Ctx, folder: Folder) {
+        let first = if folder.parent.is_some() { "add-browse-up" } else { "add-browse-0" };
+        self.folder = Some(folder);
+        self.show(ctx);
+        ctx.focus_item(first);
+    }
+
+    /// Back from the file browser to the program form.
+    fn leave_browse(&mut self, ctx: &mut Ctx, focus: &str) {
+        ctx.pop_back(BROWSE);
+        self.view = View::Program;
+        self.folder = None;
+        self.show(ctx);
+        ctx.focus_item(focus);
+    }
+
+    fn browse_entry(&mut self, ctx: &mut Ctx, index: usize) {
+        let Some(e) = self.folder.as_ref().and_then(|f| f.entries.get(index)).cloned() else { return };
+        if e.kind == EntryKind::Program {
+            self.prog_path = e.path;
+            self.leave_browse(ctx, "add-prog-add");
+            self.say(ctx, format!("{} is chosen. Press Add to the home screen.", e.name), false);
+        } else {
+            self.browse(ctx, Some(e.path));
+        }
     }
 
     fn back_to_library(&mut self, ctx: &mut Ctx) {
@@ -454,6 +578,10 @@ impl Screen for AddApp {
             "installed" => self.open_view(ctx, View::Installed),
             "website" => self.open_view(ctx, View::Website),
             "program" => self.open_view(ctx, View::Program),
+            "browse" => {
+                self.open_view(ctx, View::Program);
+                self.browse(ctx, None);
+            }
             _ => ctx.focus_item("add-search"),
         }
     }
@@ -462,6 +590,12 @@ impl Screen for AddApp {
         let index = |prefix: &str| item.strip_prefix(prefix).and_then(|i| i.parse::<usize>().ok());
         match item {
             "add-back" if self.view == View::Library => ctx.close(),
+            "add-back" if self.view == View::Browse => self.leave_browse(ctx, "add-prog-browse"),
+            "add-prog-browse" => self.browse(ctx, None),
+            "add-browse-up" => {
+                let parent = self.folder.as_ref().and_then(|f| f.parent.clone()).filter(|p| !p.is_empty());
+                self.browse(ctx, parent);
+            }
             "add-back" => self.back_to_library(ctx),
             "add-open-installed" => self.open_view(ctx, View::Installed),
             "add-open-website" => self.open_view(ctx, View::Website),
@@ -493,7 +627,9 @@ impl Screen for AddApp {
             "add-prog-name" => Self::ask(ctx, "prog-name", "Name on the tile", TextMode::Text, &self.prog_name.clone()),
             "add-prog-add" => self.add_program(ctx),
             _ => {
-                if let Some(i) = index("add-entry-") {
+                if let Some(i) = index("add-browse-") {
+                    self.browse_entry(ctx, i);
+                } else if let Some(i) = index("add-entry-") {
                     self.add_entry(ctx, i);
                 } else if let Some(i) = index("add-installed-") {
                     self.add_installed(ctx, i);
@@ -510,8 +646,10 @@ impl Screen for AddApp {
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {
-        if key == SUB {
-            self.back_to_library(ctx);
+        match key {
+            BROWSE => self.leave_browse(ctx, "add-prog-browse"),
+            SUB => self.back_to_library(ctx),
+            _ => {}
         }
     }
 
@@ -569,6 +707,17 @@ impl Screen for AddApp {
                 self.message = Some((message.clone(), !ok));
             }
             DaemonMessage::ConfigChanged { .. } => {}
+            DaemonMessage::Icons { reply: IconsReply::Folder { path, parent, entries, more } }
+                if self.view == View::Browse =>
+            {
+                let folder =
+                    Folder { path: path.clone(), parent: parent.clone(), entries: entries.clone(), more: *more };
+                return self.show_folder(ctx, folder);
+            }
+            DaemonMessage::Icons { reply: IconsReply::Failed { message, .. } } if self.view == View::Browse => {
+                self.message = Some((message.clone(), true));
+                self.folder.get_or_insert_with(Folder::default);
+            }
             _ => return,
         }
         if ctx.screen_id() == "add-app" {

@@ -31,6 +31,7 @@ fn add_app() {
     apps_on_this_pc_are_added_as_shortcuts_and_store_apps(&app);
     a_website_or_web_app_is_typed(&app);
     a_program_with_options_or_a_shortcut_is_typed(&app);
+    a_program_is_chosen_by_browsing(&app);
     back_and_home(&app);
 }
 
@@ -239,6 +240,46 @@ fn a_program_with_options_or_a_shortcut_is_typed(app: &AppRc) {
     let added = added_app(app);
     assert_eq!(added.name, "Weekend game");
     assert!(matches!(added.launch, Launch::Shortcut { .. }));
+}
+
+/// Saturday item 4: Browse beside the path, with the remote. The offline
+/// link's folders stand in for the daemon's (`icons browse`).
+fn a_program_is_chosen_by_browsing(app: &AppRc) {
+    open(app, "program");
+    press(app, "add-prog-browse");
+    assert_eq!(state_view(app), "browse");
+    assert_eq!(focused(app), "add-browse-0", "the places, Start menu first");
+    ok(app);
+    assert_eq!(focused(app), "add-browse-up", "inside a folder, Up comes first");
+    assert_eq!(entry_count(app), 2, "Games and Notepad");
+    press(app, "add-browse-0");
+    press(app, "add-browse-up");
+    assert_eq!(focused(app), "add-browse-up");
+    // Back leaves the browser for the form, the path unchanged.
+    app.borrow_mut().action(Action::Back);
+    common::settle();
+    assert_eq!((state_view(app).as_str(), focused(app).as_str()), ("program", "add-prog-browse"));
+    // A shortcut chosen: the path is filled in and the focus is on Add.
+    press(app, "add-prog-browse");
+    press(app, "add-browse-0");
+    press(app, "add-browse-1");
+    assert_eq!((state_view(app).as_str(), focused(app).as_str()), ("program", "add-prog-add"));
+    press(app, "add-prog-add");
+    let added = added_app(app);
+    assert_eq!(added.name, "Notepad");
+    assert!(
+        matches!(&added.launch, Launch::Shortcut { path, .. } if path.ends_with("Notepad.lnk")),
+        "{:?}",
+        added.launch
+    );
+}
+
+fn state_view(app: &AppRc) -> String {
+    app.borrow().ui().global::<AddAppState>().get_view().to_string()
+}
+
+fn entry_count(app: &AppRc) -> usize {
+    app.borrow().ui().global::<AddAppState>().get_browse_entries().row_count()
 }
 
 fn back_and_home(app: &AppRc) {
