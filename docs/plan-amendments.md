@@ -1547,3 +1547,18 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
    Reading: Brave is lightest at rest and on ordinary pages; Helium used the least CPU on the
    ad-heavy page (uBlock Origin), about 40 % less than Brave and half of Edge. Neither is written
    off: rerun both with a warmed profile on the Wyse, with video, before choosing the default.
+9. **Other browsers the owner asked about (12 December 2026):**
+   - **Waterfox** (Firefox engine): self-updating, reasonable as an optional browser; same
+     Firefox limits as LibreWolf for Tenfoot (no app window per site, more memory per site). Not
+     installed or measured.
+   - **Light Browser** (lightbrowser.net, 404 Friends, Tbilisi; read from its site, not verified):
+     on Windows it is a small native shell (about 8 MB installer, 11 MB installed) around
+     **WebView2**, the Chromium engine Windows keeps up to date; built-in ad blocking (Brave's
+     adblock-rust and EasyList); auto-updates from GitHub; vendor's own figures: about 110 MB for one
+     tab, 631-750 MB for ten. Against it for now: closed source (public repo holds releases only),
+     **not code-signed** (SmartScreen "Unknown publisher"), a very young project, and nothing said
+     about DRM (Netflix) or the command-line switches Tenfoot needs (one profile folder per app,
+     an app or full-screen window). Worth one test on the Wyse (memory, a site like the
+     brother's, DRM, whether it takes a profile folder and a URL from the command line) before
+     Tenfoot recognises it. Note its engine is WebView2: it would fix the "frozen Edge" problem
+     where Windows still updates WebView2, but not where Tiny10 has removed it.
