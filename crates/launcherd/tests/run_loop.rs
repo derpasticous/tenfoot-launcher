@@ -900,6 +900,37 @@ fn theme_display_and_weather_requests() {
     assert_eq!(ConfigPaths::new(&r.root).load_config().unwrap().temperature_unit, TemperatureUnit::Celsius);
 }
 
+/// Saturday item 10: the daemon copies the person's own picture into the
+/// wallpapers folder and makes it the background; anything else is refused.
+#[test]
+fn own_picture_as_the_background() {
+    let mut r = Rig::new("wallpaper", &[], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    let pics = r.root.join("usb");
+    std::fs::create_dir_all(&pics).unwrap();
+    let file = pics.join("garden.png");
+    image::RgbImage::from_pixel(40, 30, image::Rgb([40, 160, 90])).save(&file).unwrap();
+    r.drain();
+    r.ui(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(file.to_string_lossy().into()) }));
+    let m = r.drain();
+    let uses = |m: &[DaemonMessage], user: bool| {
+        m.iter().any(|x| {
+            matches!(x, DaemonMessage::Skin { skin: Some(s), .. } if s.wallpaper.reference.starts_with("user:") == user)
+        })
+    };
+    assert!(uses(&m, true), "{m:?}");
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Skin }));
+    assert!(paths.wallpapers_dir().join("garden.png").is_file());
+
+    std::fs::write(pics.join("list.txt"), "x").unwrap();
+    r.ui(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(pics.join("list.txt").to_string_lossy().into()) }));
+    assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })), "not a picture");
+
+    r.ui(UiMessage::Theme(ThemeRequest::Wallpaper { file: None }));
+    let m = r.drain();
+    assert!(uses(&m, false), "{m:?}");
+}
+
 /// Per-shell looks (slint-rebuild): settings are kept by shell, a shell comes
 /// back with its own colours, a reset touches one shell, and codes go through
 /// files in `theme-codes`.

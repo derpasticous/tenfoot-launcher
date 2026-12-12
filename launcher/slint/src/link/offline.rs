@@ -515,6 +515,24 @@ impl OfflineLink {
                     Err(message) => return self.answer(DaemonMessage::ThemeError { message }),
                 }
             }
+            // Nothing on disk is read offline: the picture's name stands in.
+            ThemeRequest::Wallpaper { file } => {
+                let mut skin = self.skin.clone().unwrap_or_else(|| theme::safe_skin(&self.shell));
+                skin.wallpaper = match file {
+                    Some(file) => {
+                        let path = std::path::Path::new(file);
+                        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("picture");
+                        let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("jpg").to_ascii_lowercase();
+                        launcher_core::skin::Wallpaper {
+                            reference: format!("user:{}.{ext}", theme::slug(stem)),
+                            accent: launcher_core::skin::AccentMode::Auto,
+                        }
+                    }
+                    None => theme::safe_skin(&self.shell).wallpaper,
+                };
+                self.shell_skins.insert(skin.shell.clone(), skin.clone());
+                self.skin = Some(skin);
+            }
             ThemeRequest::Lite { on } => {
                 self.display.2 = *on;
                 let (text_scale, reduce_motion, lite) = self.display;
