@@ -1580,3 +1580,7 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     Helium again used by far the least CPU on the ad-heavy page. Waterfox: the winget install needs
     administrator rights and did not finish here; still to measure. Repeat on the Wyse with warmed
     profiles, several runs, and video playing.
+    **Waterfox 6.7.10** (same method, child processes counted; installed without admin into a
+    temporary folder, not system-wide): Wikipedia 727 MB, 5.8 s; YouTube 886 MB, 8.3 s; CNN 1098 MB,
+    33.6 s. Least memory on the ad-heavy page, but no ad blocker of its own (most CPU there).
+    Memory and CPU per browser therefore trade places by site; no single winner on the laptop.
