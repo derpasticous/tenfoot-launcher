@@ -22,6 +22,17 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - Right after adding a website or program, Choose its picture gives its tile a real picture.
 - Setup offers Brave (it blocks ads) even when another browser is there, and new websites open in Brave once it is (sites you are signed in to stay in their browser).
 - One file browser everywhere: for a program, a tile's picture and the background.
+- Two new home screens: Guide (one line per app under its row's name, with the player beside the app that plays) and Split (a photo with what is playing on one side, the apps in two columns on the other).
+- A Recently used row (switch it on in Settings, Tiles), and every row, empty ones too, can be renamed, moved or removed there.
+- Ready-made colours: three colour sets for each home screen, one press in Look and colours.
+- This computer, in Settings: what Tenfoot found on this PC (browsers, players, helpers) and what it can add.
+- Now playing shows how far the song has played on Lavender, Guide and Split.
+- Small text is bigger, the weather forecast is easier to read, and Living Room's network sign says Wi-Fi, Cable or Offline.
+- A tile's name keeps its colour when it is focused and stays readable on every tile colour.
+- Screen readers hear when a button is unavailable, which choice is chosen, and the full name of a song or row the screen shortens.
+- One Back on each page: menus no longer have a Back of their own.
+- Holding Esc or Back no longer goes home while a game is in front; the controller's Back+Start still does.
+- Fixes: moving a tile twice quickly moves it twice; a refused change is no longer shown as done; a background picture never replaces another one; an unreadable file is no longer overwritten.
 
 ## 0.1.4 (9 December 2026)
 
