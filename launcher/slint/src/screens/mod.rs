@@ -20,6 +20,7 @@ pub mod one_row;
 pub mod pack;
 pub mod settings;
 pub mod setup;
+pub mod split;
 pub mod themes;
 
 pub use launcher_core::admin::Guarded;
@@ -49,6 +50,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "living-room", home: true, views: HOME_WITH_CARD, make: living_room::make },
     ScreenDef { id: "lavender", home: true, views: HOME_WITH_CARD, make: lavender::make },
     ScreenDef { id: "one-row", home: true, views: HOME_WITH_CARD, make: one_row::make },
+    ScreenDef { id: "split", home: true, views: HOME_WITH_CARD, make: split::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

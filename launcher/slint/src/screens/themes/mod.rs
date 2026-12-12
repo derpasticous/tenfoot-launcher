@@ -72,6 +72,7 @@ pub(crate) fn description(shell: &str) -> &'static str {
             "Your apps as plain words in rows on deep purple, the one you are on written large over a city at dusk."
         }
         "one-row" => "The Living Room with just your apps: each row's name above it, no panel around them.",
+        "split" => "A misty road on the left with what's playing, your apps in two columns on deep teal on the right.",
         _ => "",
     }
 }

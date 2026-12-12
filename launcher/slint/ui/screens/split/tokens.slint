@@ -1,0 +1,87 @@
+// Split tokens: the owner's Split home screen design (11 December 2026),
+// measured from their picture (1672 x 941) and scaled to 1920 x 1080.
+// Sizes in rem: 1 rem = 20 px at 1920 px. The colours are the skin's
+// (skin.json): text, textMuted (the mint category names), selected and
+// onSelected (the mint focus fill and the dark text on it), accent (the
+// ring). Only what no skin role covers lives here.
+
+import { Tokens } from "../../tokens.slint";
+
+export global SplitTokens {
+    // The owner's faces, bundled (ui/fonts, OFL): Figtree for everything,
+    // Newsreader for the title of what plays.
+    out property <string> font: "Figtree";
+    out property <string> serif: "Newsreader";
+    out property <int> weight-medium: 500;
+    out property <int> weight-semibold: 600;
+    out property <int> weight-bold: 700;
+
+    // The TV safe area (CLAUDE.md, the brief): all text stays inside it.
+    out property <length> safe-x: 4.8 * Tokens.rem;
+    out property <length> safe-y: 2.7 * Tokens.rem;
+
+    // The photo on the left, the whole height.
+    out property <length> panel-width: 38 * Tokens.rem;
+    // Its shade, from the bottom up (the owner's dark foot under the text).
+    out property <color> shade: #081416;
+    out property <float> shade-bottom: 0.92;
+    out property <float> shade-middle: 0.55;
+    out property <float> shade-middle-at: 0.74;
+    out property <float> shade-top-at: 0.52;
+
+    // What plays, at the bottom left: a mint line, the title in the serif,
+    // the artist, the progress line. The title is fixed like a clock.
+    out property <length> np-x: max(safe-x, 3.6 * Tokens.rem);
+    out property <length> np-right: 2 * Tokens.rem;
+    out property <length> np-bottom: 3 * Tokens.rem;
+    out property <length> kicker-size: max(Tokens.font-size-label-floor, 1.35 * Tokens.rem * Tokens.text-scale);
+    out property <length> title-size: (Tokens.large-text ? 3.2 : 3.75) * Tokens.rem;
+    out property <float> title-tracking: -0.01;
+    out property <length> artist-size: max(Tokens.font-size-label-floor, 1.8 * Tokens.rem * Tokens.text-scale);
+    out property <length> kicker-gap: 0.2 * Tokens.rem;
+    out property <length> artist-gap: 0.1 * Tokens.rem;
+    out property <length> progress-gap: 1.4 * Tokens.rem;
+    out property <length> progress-thick: 0.3 * Tokens.rem;
+    out property <float> progress-rest: 0.3;
+
+    // The guide on the right.
+    out property <length> guide-x: 41.7 * Tokens.rem;
+    // The top line: the clock big at the left (fixed, like every clock),
+    // the weather at the right.
+    out property <length> clock-size: 3.8 * Tokens.rem;
+    out property <float> clock-tracking: -0.01;
+    out property <length> clock-baseline: 4.7 * Tokens.rem;
+    out property <length> small-size: max(Tokens.font-size-label-floor, 2 * Tokens.rem * Tokens.text-scale);
+    out property <length> small-baseline: 3.85 * Tokens.rem;
+
+    // The categories (the rows): a mint name over a line, the apps in two
+    // columns under it, thin lines between the lines of apps.
+    out property <length> rows-top: 7.15 * Tokens.rem;
+    out property <length> category-gap: 1.8 * Tokens.rem;
+    out property <length> category-size: max(Tokens.font-size-label-floor, 2.3 * Tokens.rem * Tokens.text-scale);
+    out property <length> line-width: 0.1 * Tokens.rem;
+    out property <color> line: #46706e;
+    out property <color> divider: #2b4d4d;
+    out property <length> after-line: 0.5 * Tokens.rem;
+    out property <length> column-gap: 1.65 * Tokens.rem;
+    // Two columns, as drawn; one from 1.75x text, where a name such as
+    // "Bandcamp" no longer fits half the width without breaking.
+    out property <int> columns: Tokens.text-scale >= 1.75 ? 1 : 2;
+    // Room for the focus ring outside the categories' clip.
+    out property <length> spill: 1 * Tokens.rem;
+    out property <length> cell-height: 4.75 * Tokens.rem;
+    out property <length> cell-pad-x: 0.85 * Tokens.rem;
+    out property <length> cell-pad-y: 0.5 * Tokens.rem;
+    out property <length> name-size: max(Tokens.font-size-label-floor, 2.6 * Tokens.rem * Tokens.text-scale);
+
+    // The bottom line: a line across, "Add an app" and "Settings" right.
+    out property <length> footer-bottom: 3 * Tokens.rem;
+    out property <length> footer-line-gap: 0.9 * Tokens.rem;
+    out property <length> footer-size: max(Tokens.font-size-label-floor, 2.15 * Tokens.rem * Tokens.text-scale);
+    out property <length> footer-height: 3.4 * Tokens.rem * Tokens.text-scale;
+    out property <length> footer-gap: 1.55 * Tokens.rem;
+    out property <length> icon-gap: 1.35 * Tokens.rem;
+    out property <length> plus-size: 1.9 * Tokens.rem * Tokens.text-scale;
+    out property <length> gear-size: 2.4 * Tokens.rem * Tokens.text-scale;
+    out property <length> icon-stroke: 0.2 * Tokens.rem * Tokens.text-scale;
+}

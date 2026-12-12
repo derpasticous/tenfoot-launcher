@@ -44,6 +44,10 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/slint/ui/screens/lavender/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/lavender/skin.json"),
     },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/split/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/split/skin.json"),
+    },
 ];
 
 #[derive(Deserialize)]
@@ -287,7 +291,7 @@ mod tests {
     #[test]
     fn the_shells_are_the_three_that_stay() {
         let ids: Vec<String> = shells().into_iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["living-room", "one-row", "lavender"]);
+        assert_eq!(ids, ["living-room", "one-row", "lavender", "split"]);
         for gone in REMOVED_SHELLS {
             assert!(!is_shell(gone) && is_removed_shell(gone), "{gone}");
             assert_eq!(safe_skin(gone), safe_skin(DEFAULT_SHELL), "{gone}");

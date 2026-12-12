@@ -11,6 +11,10 @@ import "fonts/lexend-450.ttf";
 import "fonts/lexend-650.ttf";
 import "fonts/inter-tight-450.ttf";
 import "fonts/inter-tight-700.ttf";
+import "fonts/figtree-500.ttf";
+import "fonts/figtree-600.ttf";
+import "fonts/figtree-700.ttf";
+import "fonts/newsreader-600.ttf";
 
 import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
@@ -22,6 +26,7 @@ import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
 import { OneRowScreen } from "screens/one-row/screen.slint";
+import { SplitScreen } from "screens/split/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -39,6 +44,7 @@ export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, NowPlaying, Pack
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
 export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
 export { OneRowState, OneRowTokens } from "screens/one-row/screen.slint";
+export { SplitState, SplitTokens } from "screens/split/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -114,6 +120,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "one-row": OneRowScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "split": SplitScreen {
             width: parent.width;
             height: parent.height;
         }
