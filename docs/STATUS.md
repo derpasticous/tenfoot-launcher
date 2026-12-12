@@ -46,9 +46,17 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     under the screen's background instead of shown in half under the banner; the remote still
     moves to it and it then scrolls into full view (`a_line_cut_by_the_scroll_is_hidden_whole`).
     The hint reads "Press right for Spotify's controls".
-  - Not done: one optical size for tile icons with plates for bare glyphs (Living Room). It touches
-    the icon pipeline, not only the screen. At 2x, after scrolling back up, Guide may hide the
-    "Watch" heading above the first app, which the scroll cuts. Needs device test.
+  - **Follow-up done:** tile pictures on Living Room show at one optical size. The daemon's icon
+    files are unchanged; when a tile is drawn, the UI works out the square of the picture that is
+    visible (`icons::picture::visible_box`, kept per file and change time) and shows only that, so
+    a logo saved with wide empty borders fills the icon box like one that fills its picture. A
+    glyph on nothing (all four corners transparent) sits on a plate (`LivingRoomTokens.icon-plate`,
+    inset by `plate-pad`); a picture with its own background is drawn whole, as before
+    (`tests/tile_icons.rs`). Guide: a section's first app brings its heading into view when the
+    list moves up; when both do not fit, the line wins (`a_sections_first_app_shows_its_heading`,
+    which failed before at every size). One row uses Living Room's tile and gets the same; Lavender,
+    Guide and Split draw tile pictures their own way and are unchanged (owner's designs). Needs
+    device test (how the plate looks on real logos).
 - **Code-quality review, daemon side (12 December 2026):**
   - *Laptop test mode guards every window change:* raise, show/hide, borderless, maximise, minimize
     and close touch only windows of programs the daemon started (`supervisor::touch_allowed`, tested),

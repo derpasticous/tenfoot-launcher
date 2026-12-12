@@ -1,0 +1,76 @@
+//! Tile pictures at one optical size (design audit, 12 December 2026): a
+//! logo saved with wide empty borders shows as large as one that fills its
+//! picture, and a glyph on nothing sits on a plate.
+//!
+//!   cargo test -p tenfoot-ui --test tile_icons
+
+mod common;
+
+use std::path::{Path, PathBuf};
+
+use slint::{ComponentHandle, Model};
+use tenfoot_ui::data::{self, Row, Tile, TileAction, TileColors, TileIcon};
+use tenfoot_ui::{HomeData, TileData};
+
+/// A 512 square PNG, transparent but for an opaque `side` square at (at, at).
+fn logo(dir: &Path, name: &str, at: u32, side: u32, filled: bool) -> PathBuf {
+    let mut pixels = Vec::with_capacity(512 * 512 * 4);
+    for y in 0..512 {
+        for x in 0..512 {
+            let inside = (at..at + side).contains(&x) && (at..at + side).contains(&y);
+            pixels.extend_from_slice(if inside || filled { &[230, 30, 30, 255] } else { &[0, 0, 0, 0] });
+        }
+    }
+    let path = dir.join(format!("{name}.png"));
+    let mut encoder = png::Encoder::new(std::fs::File::create(&path).unwrap(), 512, 512);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    path
+}
+
+fn tile(id: &str, picture: PathBuf) -> Tile {
+    Tile {
+        id: id.into(),
+        name: id.into(),
+        icon: TileIcon::Picture(picture),
+        colors: TileColors::Plain,
+        action: TileAction::App,
+        running: false,
+    }
+}
+
+fn shown(app: &tenfoot_ui::app::AppRc) -> Vec<TileData> {
+    let rows = app.borrow().ui().global::<HomeData>().get_rows();
+    rows.row_data(0).unwrap().tiles.iter().collect()
+}
+
+#[test]
+fn logos_with_different_borders_show_at_one_size() {
+    common::init();
+    let dir = std::env::temp_dir().join(format!("tenfoot-tile-icons-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let app = common::app();
+    // The same logo: 128 px in a wide empty border, and 480 px nearly filling.
+    let small = logo(&dir, "small", 192, 128, false);
+    let large = logo(&dir, "large", 16, 480, false);
+    let own = logo(&dir, "own", 0, 0, true);
+    let row = Row {
+        id: "watch".into(),
+        title: "Watch".into(),
+        tiles: vec![tile("small", small), tile("large", large), tile("own", own)],
+        most_used: false,
+    };
+    data::show_rows(app.borrow().ui(), &[row]);
+    let tiles = shown(&app);
+    // The share of the icon box the logo fills: its side over the square shown.
+    let share = |t: &TileData, logo_side: i32| f64::from(logo_side) / f64::from(t.clip_side);
+    assert_eq!(tiles[0].kind, 2);
+    assert!(tiles[0].bare && tiles[1].bare, "glyphs on nothing get a plate");
+    assert_eq!(share(&tiles[0], 128), share(&tiles[1], 480), "both logos fill the box alike");
+    assert_eq!((tiles[0].clip_x, tiles[0].clip_y), (192, 192));
+    // A picture with its own background stays whole, with no plate.
+    assert!(!tiles[2].bare);
+    assert_eq!((tiles[2].clip_x, tiles[2].clip_y, tiles[2].clip_side), (0, 0, 512));
+    let _ = std::fs::remove_dir_all(&dir);
+}
