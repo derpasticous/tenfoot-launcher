@@ -1531,3 +1531,19 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
 7. **Real benchmark on the Wyse** (brother's checklist): the same site and video in each browser,
    smoothness and memory in Task Manager; a DRM test video (a Netflix trailer signed in, or a
    public Widevine/PlayReady demo) in Brave, Helium and Edge.
+8. **Light benchmark, build laptop (12 December 2026; headless, GPU off, fresh profile, one tab
+   visiting Wikipedia, YouTube, then CNN; private MB / CPU seconds after each, two rounds for Brave
+   and Helium):**
+
+   | | idle | + Wikipedia | + YouTube | + CNN (ads) |
+   |---|---|---|---|---|
+   | Brave | 188 MB, 1.1 s | 289-326 MB | 482-507 MB, 4 s | 1384-1405 MB, 29 s |
+   | Helium | 262-272 MB, 1.9 s | 618-723 MB* | 809-914 MB, 6 s | 1345-1374 MB, 18 s |
+   | Edge | 194 MB, 1.5 s | 306 MB | 591 MB, 6 s | 1492 MB, 37 s |
+   | Chrome | 233 MB, 1.4 s | 325 MB | 541 MB, 4 s | 1540 MB, 31 s |
+
+   \* Helium aborted the first Wikipedia load both times (likely its first-run page in the fresh
+   profile), so its memory from there on probably counts an extra page; rerun with a warmed profile.
+   Reading: Brave is lightest at rest and on ordinary pages; Helium used the least CPU on the
+   ad-heavy page (uBlock Origin), about 40 % less than Brave and half of Edge. Neither is written
+   off: rerun both with a warmed profile on the Wyse, with video, before choosing the default.
