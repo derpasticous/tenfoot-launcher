@@ -1204,6 +1204,11 @@ pub struct NowPlaying {
     pub position_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
+    /// When the player last said `position_ms` (unix ms): while playing, the
+    /// screen counts on from here. Absent with an older daemon, or when the
+    /// player gives no time. Added 11 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_at: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1909,6 +1914,21 @@ mod tests {
                 },
                 r#"{"type":"nowPlaying","session":{"source":"Spotify.exe","title":"Song","artist":"Band","album":"Album","art":"C:\\cfg\\cache\\now-playing\\art-1.jpg","playing":false,"canPlayPause":true,"canNext":true,"canSeek":false}}"#,
             ),
+            // The song's position (11 December 2026): where it was, how long it
+            // is, and when (unix ms) the player said so.
+            (
+                DaemonMessage::NowPlaying {
+                    session: Some(NowPlaying {
+                        title: Some("Song".into()),
+                        playing: true,
+                        position_ms: Some(61_500),
+                        duration_ms: Some(215_000),
+                        position_at: Some(1_796_000_000_000),
+                        ..NowPlaying::default()
+                    }),
+                },
+                r#"{"type":"nowPlaying","session":{"title":"Song","playing":true,"canSeek":false,"positionMs":61500,"durationMs":215000,"positionAt":1796000000000}}"#,
+            ),
             (DaemonMessage::Volume { level: 40, muted: false }, r#"{"type":"volume","level":40,"muted":false}"#),
             (
                 DaemonMessage::AudioLevels { bands: [0; 16] },
@@ -1925,6 +1945,13 @@ mod tests {
             (DaemonMessage::HelpSent { url: "https://x".into() }, r#"{"type":"helpSent","url":"https://x"}"#),
             (DaemonMessage::HelpFailed { message: "No.".into() }, r#"{"type":"helpFailed","message":"No."}"#),
         ]);
+        // A daemon from before the song's position: no position, no line.
+        let old: DaemonMessage = serde_json::from_str(
+            r#"{"type":"nowPlaying","session":{"title":"Song","playing":true,"canPlayPause":true,"canSeek":false}}"#,
+        )
+        .unwrap();
+        let DaemonMessage::NowPlaying { session: Some(old) } = old else { panic!("nowPlaying") };
+        assert_eq!((old.position_ms, old.duration_ms, old.position_at), (None, None, None));
         // A station straight from the Radio Browser API.
         let s: Station = serde_json::from_str(
             r#"{"stationuuid":"9617a958","name":"Classic","url_resolved":"https://s/x.mp3","favicon":"","country":"UK","tags":"classical,jazz","votes":3}"#,

@@ -124,8 +124,9 @@ impl Lavender {
         state.set_playing_has_art(playing.get_has_art());
         state.set_playing_art(if playing.get_has_art() { playing.get_art() } else { slint::Image::default() });
         state.set_playing_paused(!playing.get_playing());
-        // Windows gives no position here: no progress line.
-        state.set_playing_progress(-1.0);
+        // The progress line counts only while it shows: catch up the time
+        // spent on other screens.
+        crate::data::catch_up_position(ctx.ui);
         // The rows may have changed under the focus: the big name follows.
         let focused = ctx.ui.global::<crate::Focus>().get_focused();
         self.point_at(ctx, target(&focused));

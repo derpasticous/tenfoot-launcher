@@ -250,8 +250,13 @@ fn lavender_pictures() {
         s.set_playing_title("Stillwater Tides".into());
         s.set_playing_artist("Klara Lind".into());
         s.set_playing_art(s.get_backdrop());
-        s.set_playing_progress(0.48);
         s.set_playing_shown(true);
+        // Paused at 48 %: the line stays still for the pictures.
+        let g = a.ui().global::<tenfoot_ui::NowPlaying>();
+        g.set_playing(false);
+        g.set_duration_ms(215_000);
+        g.set_position_ms(103_200);
+        g.set_since_ms(0);
     }
     common::settle();
     app.borrow_mut().refresh_focus(false);

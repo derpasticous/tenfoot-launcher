@@ -56,6 +56,14 @@ fn ui_settings() {
 
 // ----- Helpers -----
 
+/// Lets `ms` of mock time pass, a second at a time (timers fire once per step).
+fn wait(ms: u64) {
+    for _ in 0..ms / 1_000 {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1_000));
+        slint::platform::update_timers_and_animations();
+    }
+}
+
 fn act(app: &AppRc, action: Action) {
     app.borrow_mut().action(action);
     common::settle();
@@ -523,6 +531,38 @@ fn now_playing_switch_and_card() {
     let before = media(&app).len();
     choose(&app, "lavender-player-pause");
     assert_eq!(media(&app)[before..], [MediaRequest::PlayPause]);
+
+    // The song's position: 1 min into 3 min 20 s, said just now. Playing,
+    // the line moves on with the clock.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let placed =
+        NowPlaying { position_ms: Some(60_000), duration_ms: Some(200_000), position_at: Some(now), ..song.clone() };
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(placed.clone()) });
+    common::settle();
+    let near = |want: f32, why: &str| {
+        let got = lavender.get_playing_progress();
+        assert!((got - want).abs() < 0.002, "{why}: {got}, not {want}");
+    };
+    near(0.3, "where the player said");
+    wait(3_000);
+    near(0.315, "3 s later");
+    // Paused: the line stays where the player left it.
+    let paused = NowPlaying { playing: false, position_ms: Some(63_000), ..placed.clone() };
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(paused) });
+    common::settle();
+    near(0.315, "paused");
+    wait(5_000);
+    near(0.315, "still paused");
+    // Near the end the line fills and stops there.
+    let ending = NowPlaying { position_ms: Some(199_000), position_at: None, ..placed.clone() };
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(ending) });
+    common::settle();
+    wait(5_000);
+    near(1.0, "the end");
+    // The player gives no position any more: no line.
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(song.clone()) });
+    common::settle();
+    assert!(lavender.get_playing_progress() < 0.0, "no position: no line");
 
     // Off again: the card goes.
     app.borrow_mut().set_home("living-room");

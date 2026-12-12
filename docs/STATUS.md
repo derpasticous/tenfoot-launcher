@@ -852,8 +852,8 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - The UI: a now-playing card under the clock and date on the Living Room and One row homes (art or a note,
   title, artist, one line each with an ellipsis, and only the buttons the app allows: previous,
   play/pause, next; reached with the remote, Up from the rows), on the skin's surface with skin tokens
-  only. The rows do not move. Lavender's banner shows the same (no progress line: Windows' timeline is not
-  read). The setting is "Show what's playing" in Settings, Home screen widgets, off by default
+  only. The rows do not move. Lavender's banner shows the same, with its progress line since 11 December
+  (below). The setting is "Show what's playing" in Settings, Home screen widgets, off by default
   (config.json `showNowPlaying`). There is no widgets step in the setup wizard, so it is only in Settings.
   The buttons send the frozen `media {action}`; protocol additions in `docs/contracts.md`.
 - **Tested:** the worker's rules on the fake (off runs nothing, events, new track new picture, no change
@@ -872,6 +872,19 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - **Needs device test:** whether play/pause, next and previous really change what plays; the Wyse with Tiny10 (the WinRT media classes may be missing: the card then never
   shows and the log says so), Spotify and a browser video there, the remote on the card's buttons, and the
   cost of the worker while music plays.
+- **The song's position (11 December 2026):** the daemon also reads the session's timeline (start, end,
+  position, last updated; WinRT's 100 ns units made milliseconds) and follows `TimelinePropertiesChanged`.
+  `nowPlaying` gains `positionAt` (unix ms of the player's last update) beside `positionMs` and
+  `durationMs`, all three only when the track has a length. Lavender's banner draws its progress line from
+  them: counted on from `positionAt` while playing, never past the end, still while paused, hidden when
+  the position is not known. Its timer (one tick a second, a token) exists only while the line shows and
+  runs only while the song plays and the line is not full; coming back to Lavender catches up the time
+  spent elsewhere. No design shows elapsed and total times, so none are drawn. **Tested:** the timeline
+  conversion, the worker on the fake (new position sent, same position not, paused, past the end, none),
+  the wire format (an old message without the fields still parses), and the UI with mock time (moves 3 s
+  while playing, frozen while paused, stops full at the end, hidden when unknown). **Needs device test
+  with Spotify and a browser:** whether each player gives a timeline and `LastUpdatedTime`, how often it
+  raises the event, and whether the line keeps pace (`real_media` prints the position twice, 3 s apart).
 
 ### Testing additions (8 December 2026; plan-amendments "Testing additions")
 

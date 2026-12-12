@@ -103,6 +103,10 @@ export global LavenderTokens {
     out property <length> progress-width: 44.65 * Tokens.rem;
     out property <length> progress-thick: 0.35 * Tokens.rem;
     out property <float> progress-rest: 0.2;
+    // How often the line moves on while a song plays: a 3-minute song moves
+    // it about 4 px a second on a 1080p screen.
+    out property <duration> progress-tick: 1000ms;
+    out property <int> progress-tick-ms: root.progress-tick / 1ms;
     out property <length> control-size: 2.6 * Tokens.rem;
     out property <length> control-box: 3.4 * Tokens.rem;
     out property <length> control-gap: 2.1 * Tokens.rem;

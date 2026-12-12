@@ -27,7 +27,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
-import { HomeData, Nav, RowData } from "../../core/data.slint";
+import { HomeData, Nav, NowPlaying, RowData } from "../../core/data.slint";
 import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
 import { NoArt } from "../../core/now-playing/card.slint";
 import { LavenderTokens } from "tokens.slint";
@@ -62,8 +62,8 @@ export global LavenderState {
     in property <image> playing-art;
     // False: the app gives no album art; a music note stands in for it.
     in property <bool> playing-has-art;
-    // 0 to 1; below 0 (what the daemon gives today) hides the progress line.
-    in property <float> playing-progress;
+    // 0 to 1; below 0 (the position is not known) hides the progress line.
+    out property <float> playing-progress: NowPlaying.progress;
     in property <bool> playing-paused;
     // The photo behind the top right (a small bundled JPEG; THIRD-PARTY in
     // themes/default/LICENSES.md).
@@ -501,8 +501,17 @@ component Banner inherits Rectangle {
         accessible-role: none;
     }
 
-    // The progress: the part played dark, the rest faint.
+    // The progress: the part played dark, the rest faint. Its timer runs
+    // only while the line shows and the song plays, and stops at the end.
     if LavenderState.playing-progress >= 0: Rectangle {
+        Timer {
+            interval: LavenderTokens.progress-tick;
+            running: NowPlaying.playing && LavenderState.playing-progress < 1;
+            triggered => {
+                NowPlaying.since-ms += LavenderTokens.progress-tick-ms;
+            }
+        }
+
         x: root.text-x;
         y: LavenderTokens.progress-y;
         width: min(LavenderTokens.progress-width, controls.x - self.x - LavenderTokens.control-gap);

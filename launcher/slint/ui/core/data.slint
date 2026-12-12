@@ -114,4 +114,14 @@ export global NowPlaying {
     in property <bool> can-play-pause;
     in property <bool> can-next;
     in property <bool> can-previous;
+    // The song's position (11 December 2026): where it is (ms) when the
+    // daemon last said, counted on to now, and its length; length 0: the
+    // position is not known.
+    in property <int> position-ms;
+    in property <int> duration-ms;
+    // Played since then: a visible progress line's timer adds to it while
+    // the song plays; the core sets it back to 0 with each new position.
+    in-out property <int> since-ms;
+    // 0 to 1; -1 when the position is not known (no line).
+    out property <float> progress: root.duration-ms <= 0 ? -1 : max(0, min(1, (root.position-ms + root.since-ms) / (1.0 * root.duration-ms)));
 }

@@ -9,7 +9,7 @@
 //!
 //! Nothing runs while "Show what's playing" is off (rule 5): no events, no
 //! poll, no picture. While it is on the worker waits for Windows' events
-//! (session, media-property and playback-info changes); only where events
+//! (session, media-property, playback-info and timeline changes); only where events
 //! cannot be had does it look every [`POLL`], and then only while the home
 //! screen shows.
 //!
@@ -111,6 +111,9 @@ pub fn now_playing(s: &MediaSnapshot, art: Option<&Path>) -> Option<NowPlaying> 
         can_next: s.can_next,
         can_previous: s.can_previous,
         can_seek: s.can_seek,
+        position_ms: s.timeline.map(|t| t.position_ms.min(t.duration_ms)),
+        duration_ms: s.timeline.map(|t| t.duration_ms),
+        position_at: s.timeline.and_then(|t| t.at_unix_ms),
         ..NowPlaying::default()
     })
 }
@@ -365,6 +368,7 @@ pub fn start(sessions: Arc<dyn MediaSessions>, art_dir: PathBuf, incoming: Sende
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::Timeline;
     use crate::platform::fake::media::FakeMediaSessions;
 
     fn song(title: &str, state: PlaybackState) -> MediaSnapshot {
@@ -378,7 +382,46 @@ mod tests {
             can_next: true,
             can_previous: false,
             can_seek: false,
+            timeline: None,
         }
+    }
+
+    fn at(position_ms: u64, duration_ms: u64, at_unix_ms: Option<u64>) -> Option<Timeline> {
+        Some(Timeline { position_ms, duration_ms, at_unix_ms })
+    }
+
+    #[test]
+    fn the_songs_position_goes_to_the_screen_and_each_new_one_is_sent() {
+        let (fake, mut w, _dir) = rig("position");
+        let mut s = crate::platform::fake::media::sample_song(1_796_000_000_000);
+        fake.set(Some(s.clone()), None);
+        let shown = session(w.handle(MediaCommand::Show(true))).flatten().unwrap();
+        assert_eq!(
+            (shown.position_ms, shown.duration_ms, shown.position_at),
+            (Some(61_500), Some(215_000), Some(1_796_000_000_000))
+        );
+        // The player moved on (a seek, or its own update): a new message.
+        s.timeline = at(90_000, 215_000, Some(1_796_000_030_000));
+        fake.change(Some(s.clone()), None);
+        let moved = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((moved.position_ms, moved.position_at), (Some(90_000), Some(1_796_000_030_000)));
+        assert_eq!(session(w.handle(MediaCommand::Changed)), None, "the same position: nothing");
+        // Paused: the position stays where the player left it.
+        s.state = PlaybackState::Paused;
+        fake.change(Some(s.clone()), None);
+        let paused = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert!(!paused.playing);
+        assert_eq!(paused.position_ms, Some(90_000));
+        // A position past the end is the end; a player without a clock gives no time.
+        s.timeline = at(300_000, 215_000, None);
+        fake.change(Some(s.clone()), None);
+        let end = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((end.position_ms, end.duration_ms, end.position_at), (Some(215_000), Some(215_000), None));
+        // No timeline: no position at all.
+        s.timeline = None;
+        fake.change(Some(s), None);
+        let unknown = session(w.handle(MediaCommand::Changed)).flatten().unwrap();
+        assert_eq!((unknown.position_ms, unknown.duration_ms, unknown.position_at), (None, None, None));
     }
 
     fn png(w: u32, h: u32) -> Vec<u8> {

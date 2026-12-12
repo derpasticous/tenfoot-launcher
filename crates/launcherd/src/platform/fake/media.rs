@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use launcher_core::protocol::MediaRequest;
 
-use crate::platform::{MediaChanged, MediaSessions, MediaSnapshot};
+use crate::platform::{MediaChanged, MediaSessions, MediaSnapshot, PlaybackState, Timeline};
 
 #[derive(Default)]
 struct Inner {
@@ -105,5 +105,22 @@ impl FakeMediaSessions {
     /// A system that gives no events: `watch` fails with `why`.
     pub fn without_events(why: &str) -> FakeMediaSessions {
         FakeMediaSessions { no_events: Some(why.into()), ..FakeMediaSessions::default() }
+    }
+}
+
+/// A sample song as a player gives it: 1 min 1.5 s into 3 min 35 s, said
+/// at `at_unix_ms` (the offline link's card carries the same values).
+pub fn sample_song(at_unix_ms: u64) -> MediaSnapshot {
+    MediaSnapshot {
+        source: "Spotify.exe".into(),
+        title: "Stillwater Tides".into(),
+        artist: "The Harbour Lights".into(),
+        album: "Sample".into(),
+        state: PlaybackState::Playing,
+        can_play_pause: true,
+        can_next: true,
+        can_previous: true,
+        can_seek: true,
+        timeline: Some(Timeline { position_ms: 61_500, duration_ms: 215_000, at_unix_ms: Some(at_unix_ms) }),
     }
 }

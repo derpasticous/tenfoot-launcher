@@ -3,9 +3,10 @@
 //! controls' session manager through WinRT (`windows` crate), never PowerShell.
 //!
 //! - Read: the current session's app, title, artist, album, playback status,
-//!   which buttons it allows, and its thumbnail stream.
+//!   which buttons it allows, its timeline (position, length, when said;
+//!   11 December 2026) and its thumbnail stream.
 //! - Events: the manager's session and current-session changes, and the
-//!   current session's media-property and playback-info changes. A new
+//!   current session's media-property, playback-info and timeline changes. A new
 //!   current session is subscribed to on the next read (in the worker).
 //! - Called only from the now-playing worker thread (`crate::media`), which
 //!   joins the multithreaded COM apartment once. Tiny10 may lack the WinRT
@@ -26,7 +27,7 @@ use windows::Storage::Streams::DataReader;
 use windows_sys::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
 use crate::media::MAX_ART_BYTES;
-use crate::platform::{MediaChanged, MediaSessions, MediaSnapshot, PlaybackState};
+use crate::platform::{MediaChanged, MediaSessions, MediaSnapshot, PlaybackState, Timeline};
 
 thread_local! {
     static COM_READY: Cell<bool> = const { Cell::new(false) };
@@ -50,6 +51,9 @@ struct Subscribed {
     session: Session,
     properties: i64,
     playback: i64,
+    /// Timeline events; `None` when the session would not give them (the
+    /// position is still read with the other changes).
+    timeline: Option<i64>,
 }
 
 #[derive(Default)]
@@ -109,14 +113,22 @@ impl WinMediaSessions {
                 Ok(())
             })
         };
-        let on_playback = TypedEventHandler::new(move |_, _| {
+        let on_playback = {
+            let changed = changed.clone();
+            TypedEventHandler::new(move |_, _| {
+                changed();
+                Ok(())
+            })
+        };
+        let on_timeline = TypedEventHandler::new(move |_, _| {
             changed();
             Ok(())
         });
         if let (Ok(properties), Ok(playback)) =
             (session.MediaPropertiesChanged(&on_properties), session.PlaybackInfoChanged(&on_playback))
         {
-            state.subscribed = Some(Subscribed { session: session.clone(), properties, playback });
+            let timeline = session.TimelinePropertiesChanged(&on_timeline).ok();
+            state.subscribed = Some(Subscribed { session: session.clone(), properties, playback, timeline });
         }
     }
 
@@ -124,6 +136,9 @@ impl WinMediaSessions {
         if let Some(s) = state.subscribed.take() {
             let _ = s.session.RemoveMediaPropertiesChanged(s.properties);
             let _ = s.session.RemovePlaybackInfoChanged(s.playback);
+            if let Some(token) = s.timeline {
+                let _ = s.session.RemoveTimelinePropertiesChanged(token);
+            }
         }
     }
 
@@ -155,7 +170,40 @@ fn read(session: &Session) -> windows::core::Result<MediaSnapshot> {
         can_next: controls.IsNextEnabled().unwrap_or(false),
         can_previous: controls.IsPreviousEnabled().unwrap_or(false),
         can_seek: controls.IsPlaybackPositionEnabled().unwrap_or(false),
+        timeline: read_timeline(session),
     })
+}
+
+/// The session's timeline; `None` when it has none (a live stream, a player
+/// that gives no length) or it cannot be read.
+fn read_timeline(session: &Session) -> Option<Timeline> {
+    let t = session.GetTimelineProperties().ok()?;
+    timeline(
+        t.StartTime().ok()?.Duration,
+        t.EndTime().ok()?.Duration,
+        t.Position().ok()?.Duration,
+        t.LastUpdatedTime().ok().map(|d| d.UniversalTime),
+    )
+}
+
+/// 100 ns ticks per millisecond (WinRT's `TimeSpan` and `DateTime`).
+const TICKS_PER_MS: i64 = 10_000;
+/// From 1 January 1601 (WinRT's `DateTime`) to 1 January 1970, in ms.
+const UNIX_EPOCH_MS: i64 = 11_644_473_600_000;
+
+/// The timeline from WinRT's values: `start`, `end` and `position` are
+/// `TimeSpan` ticks, `updated` a `DateTime`. Only a track with a length
+/// (`end` after `start`) has one; the position is counted from `start` and
+/// kept within the track.
+fn timeline(start: i64, end: i64, position: i64, updated: Option<i64>) -> Option<Timeline> {
+    if end <= start {
+        return None;
+    }
+    let duration_ms = u64::try_from((end - start) / TICKS_PER_MS).ok()?;
+    let position_ms = u64::try_from(((position - start) / TICKS_PER_MS).max(0)).ok()?.min(duration_ms);
+    // A zero `DateTime` (the player never set it) is no time.
+    let at_unix_ms = updated.filter(|u| *u > 0).and_then(|u| u64::try_from(u / TICKS_PER_MS - UNIX_EPOCH_MS).ok());
+    Some(Timeline { position_ms, duration_ms, at_unix_ms })
 }
 
 fn thumbnail_of(session: &Session) -> windows::core::Result<Option<Vec<u8>>> {
@@ -256,5 +304,32 @@ impl MediaSessions for WinMediaSessions {
             Ok(false) => Err("the app refused".into()),
             Err(e) => Err(sentence(&e)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_timeline_is_read_in_milliseconds_from_its_start() {
+        // 1 min 1.5 s into a 3 min 35 s song, said on 1 January 2027 (UTC).
+        let said = (1_798_761_600_000 + UNIX_EPOCH_MS) * TICKS_PER_MS;
+        assert_eq!(
+            timeline(0, 2_150_000_000, 615_000_000, Some(said)),
+            Some(Timeline { position_ms: 61_500, duration_ms: 215_000, at_unix_ms: Some(1_798_761_600_000) })
+        );
+        // A start other than zero.
+        assert_eq!(
+            timeline(10_000_000, 30_000_000, 20_000_000, None).map(|t| (t.position_ms, t.duration_ms)),
+            Some((1_000, 2_000))
+        );
+        // Before the start or past the end stays within the track.
+        assert_eq!(timeline(0, 10_000_000, -5, None).map(|t| t.position_ms), Some(0));
+        assert_eq!(timeline(0, 10_000_000, 99_000_000, None).map(|t| t.position_ms), Some(1_000));
+        // No length (a live stream): no timeline. An unset time: none.
+        assert_eq!(timeline(0, 0, 5_000_000, None), None);
+        assert_eq!(timeline(5, 1, 0, None), None);
+        assert_eq!(timeline(0, 10_000_000, 0, Some(0)).and_then(|t| t.at_unix_ms), None);
     }
 }

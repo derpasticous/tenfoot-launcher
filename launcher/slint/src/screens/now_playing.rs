@@ -94,6 +94,9 @@ pub fn sample(view: &str) -> Option<NowPlaying> {
         can_play_pause: true,
         can_next: true,
         can_previous: true,
+        // 1 min 1.5 s into 3 min 35 s (no time said: the line starts there).
+        position_ms: Some(61_500),
+        duration_ms: Some(215_000),
         ..NowPlaying::default()
     })
 }

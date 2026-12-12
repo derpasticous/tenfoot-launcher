@@ -476,6 +476,8 @@ fn art_in(art: Option<&str>, art_dir: Option<&Path>) -> Option<Image> {
 /// `art_dir` is where the daemon keeps the album art.
 pub fn show_now_playing(ui: &AppWindow, session: Option<&NowPlaying>, art_dir: Option<&Path>) {
     let g = ui.global::<crate::NowPlaying>();
+    POSITION.with(|p| p.set(session.and_then(Position::of)));
+    catch_up_position(ui);
     let Some(s) = session else {
         g.set_shown(false);
         g.set_has_art(false);
@@ -499,9 +501,90 @@ pub fn show_now_playing(ui: &AppWindow, session: Option<&NowPlaying>, art_dir: O
     g.set_shown(true);
 }
 
+/// The song's position as the daemon last said it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Position {
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    /// When the player said so (unix ms).
+    pub at_unix_ms: Option<u64>,
+    pub playing: bool,
+}
+
+impl Position {
+    /// `None` when the session gives no position or no length.
+    pub fn of(s: &NowPlaying) -> Option<Position> {
+        let duration_ms = s.duration_ms.filter(|d| *d > 0)?;
+        Some(Position { position_ms: s.position_ms?, duration_ms, at_unix_ms: s.position_at, playing: s.playing })
+    }
+
+    /// Where the song is at `now_unix_ms`: while playing, counted on from
+    /// when the player said; paused, where it was. Never past the end.
+    pub fn at(&self, now_unix_ms: u64) -> u64 {
+        let since = match (self.playing, self.at_unix_ms) {
+            (true, Some(at)) => now_unix_ms.saturating_sub(at),
+            _ => 0,
+        };
+        self.position_ms.saturating_add(since).min(self.duration_ms)
+    }
+}
+
+thread_local! {
+    /// The last position the daemon gave (the UI thread's).
+    static POSITION: std::cell::Cell<Option<Position>> = const { std::cell::Cell::new(None) };
+}
+
+fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Puts the song's position, counted on to now, in the `NowPlaying` global
+/// and starts its count again. A progress line counts only while it shows,
+/// so a screen with one calls this when it shows (time spent elsewhere).
+pub fn catch_up_position(ui: &AppWindow) {
+    let g = ui.global::<crate::NowPlaying>();
+    let ms = |v: u64| i32::try_from(v).unwrap_or(i32::MAX);
+    match POSITION.with(std::cell::Cell::get) {
+        Some(p) => {
+            g.set_position_ms(ms(p.at(now_unix_ms())));
+            g.set_duration_ms(ms(p.duration_ms));
+        }
+        None => {
+            g.set_position_ms(0);
+            g.set_duration_ms(0);
+        }
+    }
+    g.set_since_ms(0);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_position_counts_on_while_playing_and_stops_at_the_end() {
+        let song = NowPlaying {
+            playing: true,
+            position_ms: Some(60_000),
+            duration_ms: Some(200_000),
+            position_at: Some(1_000_000),
+            ..NowPlaying::default()
+        };
+        let p = Position::of(&song).expect("a position");
+        assert_eq!(p.at(1_000_000), 60_000);
+        assert_eq!(p.at(1_005_000), 65_000, "5 s later");
+        assert_eq!(p.at(999_000), 60_000, "a clock behind the player's: no going back");
+        assert_eq!(p.at(9_000_000), 200_000, "never past the end");
+        let paused = Position::of(&NowPlaying { playing: false, ..song.clone() }).unwrap();
+        assert_eq!(paused.at(1_005_000), 60_000, "paused: where it was");
+        let no_time = Position::of(&NowPlaying { position_at: None, ..song.clone() }).unwrap();
+        assert_eq!(no_time.at(1_005_000), 60_000);
+        assert_eq!(Position::of(&NowPlaying { duration_ms: None, ..song.clone() }), None);
+        assert_eq!(Position::of(&NowPlaying { duration_ms: Some(0), ..song.clone() }), None);
+        assert_eq!(Position::of(&NowPlaying { position_ms: None, ..song }), None);
+    }
 
     #[test]
     fn album_art_is_read_only_from_the_cache_folder() {

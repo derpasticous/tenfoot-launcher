@@ -2,6 +2,7 @@
 //! 9 December 2026). Reads what plays now and writes the result to
 //! `target/real-media.txt`; with `TENFOOT_MEDIA_TOGGLE=1` it also presses
 //! play/pause twice through the session (never through the desktop's input).
+//! It prints the song's position twice, 3 s apart (`position:` lines).
 //! Start a player first (Spotify, or a public video in a separate browser
 //! profile).
 //!
@@ -32,6 +33,35 @@ fn reads_the_current_session() {
     let _ = writeln!(out, "watch: {watched:?}");
     let current = sessions.current();
     let _ = writeln!(out, "current: {current:?}");
+    // The song's position (11 December 2026): read twice, 3 s apart, to see
+    // whether the player moves it on by itself or only says when it changes.
+    for look in 0..2 {
+        if look > 0 {
+            std::thread::sleep(Duration::from_secs(3));
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        match sessions.current() {
+            Ok(Some(s)) => match s.timeline {
+                Some(t) => {
+                    let _ = writeln!(
+                        out,
+                        "position: {} ms of {} ms ({:?}), positionAt: {:?} ({} ms before now {now})",
+                        t.position_ms,
+                        t.duration_ms,
+                        s.state,
+                        t.at_unix_ms,
+                        t.at_unix_ms.map_or(-1, |at| now as i128 - i128::from(at)),
+                    );
+                }
+                None => {
+                    let _ = writeln!(out, "position: none (the player gives no timeline, or the track has no length)");
+                }
+            },
+            other => {
+                let _ = writeln!(out, "position: no session ({other:?})");
+            }
+        }
+    }
     let thumbnail = sessions.thumbnail();
     let small = thumbnail.as_deref().and_then(small_art);
     let _ = writeln!(

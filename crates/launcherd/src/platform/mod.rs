@@ -255,6 +255,19 @@ pub struct MediaSnapshot {
     pub can_next: bool,
     pub can_previous: bool,
     pub can_seek: bool,
+    /// Where the track is, when the player says (added 11 December 2026).
+    pub timeline: Option<Timeline>,
+}
+
+/// A track's position and length (Windows: the session's timeline
+/// properties). Only made when the track has a length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timeline {
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    /// When the player last set the position (unix ms); `None` when it gives
+    /// no time.
+    pub at_unix_ms: Option<u64>,
 }
 
 /// Called by the platform, on any thread, when the session, its track or its
