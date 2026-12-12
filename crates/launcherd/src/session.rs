@@ -67,9 +67,17 @@ pub fn record_path(paths: &ConfigPaths) -> PathBuf {
     paths.root.join("session.json")
 }
 
-/// A missing or unreadable file gives a fresh record; it is never fatal.
+/// A missing or unreadable file gives a fresh record; it is never fatal. An unreadable one is logged:
+/// a shell trial it held is lost (which safe default to use then is the owner's call, `docs/STATUS.md`).
 pub fn load_record(paths: &ConfigPaths) -> SessionRecord {
-    read_json(&record_path(paths)).ok().flatten().unwrap_or_default()
+    let path = record_path(paths);
+    match read_json(&path) {
+        Ok(record) => record.unwrap_or_default(),
+        Err(e) => {
+            eprintln!("launcherd: {} did not read ({e}); starting from a fresh session record", path.display());
+            SessionRecord::default()
+        }
+    }
 }
 
 pub fn save_record(paths: &ConfigPaths, record: &SessionRecord) -> std::io::Result<()> {
@@ -332,7 +340,7 @@ pub struct DaemonSession<C: SessionControl> {
     as_shell: bool,
     started: bool,
     now: Millis,
-    start_explorer: Box<dyn FnMut()>,
+    start_explorer: Box<dyn FnMut() -> Result<(), String>>,
 }
 
 impl<C: SessionControl> DaemonSession<C> {
@@ -341,7 +349,7 @@ impl<C: SessionControl> DaemonSession<C> {
         daemon: PathBuf,
         paths: Option<ConfigPaths>,
         as_shell: bool,
-        start_explorer: Box<dyn FnMut()>,
+        start_explorer: Box<dyn FnMut() -> Result<(), String>>,
     ) -> DaemonSession<C> {
         let record = paths.as_ref().map(load_record).unwrap_or_default();
         DaemonSession {
@@ -357,10 +365,13 @@ impl<C: SessionControl> DaemonSession<C> {
 
     /// Carries out the outcome's side effects; returns its messages and error.
     fn finish(&mut self, out: Outcome) -> (Vec<DaemonMessage>, Option<String>) {
-        if out.start_explorer {
-            (self.start_explorer)();
-        }
         let mut error = out.error;
+        if out.start_explorer
+            && let Err(e) = (self.start_explorer)()
+        {
+            eprintln!("launcherd: the desktop (Explorer) did not start: {e}");
+            error.get_or_insert(format!("The desktop did not start: {e}"));
+        }
         if let (Some(paths), Some(record)) = (&self.paths, self.manager.take_record())
             && let Err(e) = save_record(paths, &record)
         {
@@ -774,7 +785,10 @@ mod tests {
                 PathBuf::from(DAEMON),
                 Some(paths.clone()),
                 as_shell,
-                Box::new(move || started.set(started.get() + 1)),
+                Box::new(move || {
+                    started.set(started.get() + 1);
+                    Ok(())
+                }),
             )
         };
 
@@ -814,6 +828,35 @@ mod tests {
         assert_eq!(messages, [DaemonMessage::ShellMode { status: ShellModeStatus::Off }]);
         assert_eq!(started.get(), 1);
         assert!(!load_record(&paths).shell_trial);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_desktop_that_does_not_start_is_reported() {
+        use crate::supervisor::SessionHandler;
+
+        let dir = std::env::temp_dir().join(format!("tvl-session-explorer-{}", std::process::id()));
+        let paths = ConfigPaths::new(&dir);
+        // Settings: turn on and keep, so the next sign-in is a trial.
+        let mut h =
+            DaemonSession::new(ready_session(), PathBuf::from(DAEMON), Some(paths.clone()), false, Box::new(|| Ok(())));
+        h.tick(0);
+        assert_eq!(h.shell_mode(ShellModeRequest::Enable, 500).error, None);
+        assert_eq!(h.shell_mode(ShellModeRequest::Confirm, 1_000).error, None);
+        // The sign-in as the shell, unanswered, and Explorer will not start.
+        let mut ctl = ready_session();
+        ctl.winlogon_shell = Some(shell_command(Path::new(DAEMON)));
+        let mut h = DaemonSession::new(
+            ctl,
+            PathBuf::from(DAEMON),
+            Some(paths.clone()),
+            true,
+            Box::new(|| Err("explorer.exe was not found".into())),
+        );
+        h.tick(0);
+        let reply = h.tick(CONFIRM_WINDOW);
+        assert_eq!(reply.messages, [DaemonMessage::ShellMode { status: ShellModeStatus::Off }]);
+        assert_eq!(reply.error.as_deref(), Some("The desktop did not start: explorer.exe was not found"));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

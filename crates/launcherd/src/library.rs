@@ -11,7 +11,8 @@ use launcher_core::config::{ConfigPaths, read_json};
 use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp, InstalledKind};
 
 use crate::platform::AppScan;
-use crate::supervisor::save_rows;
+use crate::registry::{place_in_row, save_rows};
+use launcher_core::sentences;
 
 /// Shortcuts that are apps (no uninstallers or help pages), one per name
 /// (the first wins: the Start menu before the desktop), sorted by name.
@@ -78,11 +79,7 @@ pub fn add_app_files(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) 
     };
     paths.save_app(&app)?;
     if let Some(mut rows) = rows {
-        let at = row_id.and_then(|r| rows.rows.iter().position(|row| row.id == r)).unwrap_or(0);
-        match rows.rows.get_mut(at) {
-            Some(row) => row.apps.push(app.id.clone()),
-            None => rows = RowsFile::single_row(vec![app.id.clone()]),
-        }
+        place_in_row(&mut rows, &app.id, row_id);
         save_rows(paths, &rows)?;
     }
     Ok(app.id)
@@ -140,14 +137,9 @@ fn website_from_url_file(app: AppEntry) -> AppEntry {
 /// `addApp`: the answer, and whether the apps changed.
 pub fn add_app(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) -> (DaemonMessage, bool) {
     match add_app_files(paths, app, row_id) {
-        Ok(id) => (
-            DaemonMessage::AppAdded {
-                ok: true,
-                app_id: Some(id),
-                message: format!("{} is on the home screen now.", app.name),
-            },
-            true,
-        ),
+        Ok(id) => {
+            (DaemonMessage::AppAdded { ok: true, app_id: Some(id), message: sentences::catalog_added(&app.name) }, true)
+        }
         Err(e) => (
             DaemonMessage::AppAdded { ok: false, app_id: None, message: format!("{} was not added: {e}", app.name) },
             false,
@@ -171,14 +163,14 @@ pub fn add_entry(
         return failed("That app is not in Tenfoot's list.".into());
     };
     let Some(found) = find(entry, scan) else {
-        return failed(format!("{} is not on this PC. Install it first, then add it here.", entry.name));
+        return failed(sentences::catalog_not_on_this_pc(&entry.name));
     };
     let Some(app) = catalog::entry_app(entry, &found) else {
         return failed(format!("{} could not be added.", entry.name));
     };
     match add_app_files(paths, &app, Some(row_id)) {
         Ok(id) => {
-            let message = format!("{} is on the home screen now.", entry.name);
+            let message = sentences::catalog_added(&entry.name);
             let reply = CatalogReply::Done { entry_id: entry_id.to_string(), app_id: Some(id), message };
             (DaemonMessage::Catalog { reply }, true)
         }
@@ -189,7 +181,7 @@ pub fn add_entry(
 /// `catalog install`: Tenfoot installs nothing from the library yet.
 pub fn install(catalog: &Catalog, entry_id: &str) -> DaemonMessage {
     let name = catalog.find(entry_id).map_or("This app", |e| e.name.as_str());
-    let message = format!("Tenfoot does not install apps yet. Install {name} on this PC, then add it here.");
+    let message = sentences::catalog_no_installs(name);
     DaemonMessage::Catalog { reply: CatalogReply::Failed { entry_id: Some(entry_id.to_string()), message } }
 }
 

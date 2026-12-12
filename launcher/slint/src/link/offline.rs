@@ -23,6 +23,7 @@ use launcher_core::protocol::{
     InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, SessionState, ThemeRequest, UiMessage, UpdateRequest,
     UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
 };
+use launcher_core::sentences;
 use launcher_core::skin::SkinV1;
 use launcher_core::theme;
 use launcher_core::theme::share::{self, SharedLook};
@@ -391,18 +392,21 @@ impl OfflineLink {
             WifiRequest::Scan => {}
             WifiRequest::Connect { ssid, password } => {
                 let Some(n) = self.wifi.iter_mut().find(|n| n.ssid == *ssid) else {
-                    return self.answer(result(false, format!("{ssid} is out of reach. Scan again.")));
+                    return self.answer(result(false, sentences::wifi_out_of_reach(ssid)));
                 };
+                if n.secure && !n.known && password.as_deref().is_none_or(str::is_empty) {
+                    return self.answer(result(false, sentences::wifi_needs_password(ssid)));
+                }
                 let right = !n.secure || n.known || password.as_deref() == Some(SAMPLE_PASSWORD);
                 if !right {
-                    return self.answer(result(false, "The password is not right. Try again.".into()));
+                    return self.answer(result(false, sentences::wifi_wrong_password()));
                 }
                 n.known = true;
                 let ssid = n.ssid.clone();
                 for n in &mut self.wifi {
                     n.connected = n.ssid == ssid;
                 }
-                self.answer(result(true, format!("Connected to {ssid}.")));
+                self.answer(result(true, sentences::wifi_connected(&ssid)));
             }
             WifiRequest::Forget { ssid } => {
                 for n in self.wifi.iter_mut().filter(|n| n.ssid == *ssid) {
@@ -441,17 +445,21 @@ impl OfflineLink {
             CatalogRequest::Add { entry_id, .. } => match list.find(entry_id) {
                 Some(e) if e.kind == CatalogKind::Website || SAMPLE_PROGRAMS.contains(&e.id.as_str()) => {
                     self.config_changed(ConfigFile::Apps);
-                    let message = format!("{} is on the home screen now.", e.name);
+                    let message = sentences::catalog_added(&e.name);
                     CatalogReply::Done { entry_id: entry_id.clone(), app_id: Some(e.id.clone()), message }
                 }
-                _ => CatalogReply::Failed {
+                Some(e) => CatalogReply::Failed {
                     entry_id: Some(entry_id.clone()),
-                    message: "It is not on this PC. Install it first, then add it here.".into(),
+                    message: sentences::catalog_not_on_this_pc(&e.name),
+                },
+                None => CatalogReply::Failed {
+                    entry_id: Some(entry_id.clone()),
+                    message: "That app is not in Tenfoot's list.".into(),
                 },
             },
             CatalogRequest::Install { entry_id } => CatalogReply::Failed {
                 entry_id: Some(entry_id.clone()),
-                message: "Tenfoot does not install apps yet.".into(),
+                message: sentences::catalog_no_installs(list.find(entry_id).map_or("This app", |e| e.name.as_str())),
             },
         };
         self.answer(DaemonMessage::Catalog { reply });
@@ -621,7 +629,15 @@ impl DaemonLink for OfflineLink {
                     self.state(SessionState::Launching { app_id: app_id.clone() });
                 }
             }
-            UiMessage::Home | UiMessage::CloseApp { .. } => self.go_home(),
+            UiMessage::Home => self.go_home(),
+            // Like the daemon: only the app in front closes.
+            UiMessage::CloseApp { app_id } => {
+                if self.away.as_deref() == Some(app_id.as_str()) {
+                    self.go_home();
+                } else {
+                    self.answer(DaemonMessage::Notice { message: sentences::close_not_in_front() });
+                }
+            }
             UiMessage::Running => self.answer(DaemonMessage::Running { app_ids: Vec::new(), background: Vec::new() }),
             UiMessage::Display { text_scale, reduce_motion, lite } => {
                 let now = &mut self.display;
@@ -632,7 +648,23 @@ impl DaemonLink for OfflineLink {
                 self.answer(DaemonMessage::Display { text_scale, reduce_motion, lite });
             }
             UiMessage::Setup { id, .. } => self.answer(DaemonMessage::setup_ok(*id, &serde_json::Value::Null)),
-            UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } => self.config_changed(ConfigFile::Apps),
+            // Renames answer as the daemon does: refused for what the sample does not have.
+            UiMessage::RenameRow { row_id, .. } if !crate::data::sample_rows().iter().any(|r| &r.id == row_id) => {
+                self.answer(DaemonMessage::Notice {
+                    message: format!("The row was not renamed: there is no row called {row_id}."),
+                });
+            }
+            UiMessage::RenameApp { app_id, .. }
+                if !crate::data::sample_rows().iter().flat_map(|r| &r.tiles).any(|t| &t.id == app_id) =>
+            {
+                self.answer(DaemonMessage::Notice {
+                    message: format!("The tile was not renamed: there is no app called {app_id}."),
+                });
+            }
+            UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } | UiMessage::RenameApp { .. } => {
+                self.config_changed(ConfigFile::Apps)
+            }
+            UiMessage::RenameRow { .. } => self.config_changed(ConfigFile::Rows),
             // Like the daemon, a change to a row or tile the sample does not
             // have is refused with a notice and nothing changes.
             UiMessage::MoveRow { row_id, .. } | UiMessage::SetRowOrder { row_id, .. }
@@ -668,7 +700,7 @@ impl DaemonLink for OfflineLink {
                     Ok(()) => DaemonMessage::AppAdded {
                         ok: true,
                         app_id: Some(catalog::slug(&app.id)),
-                        message: format!("{} is on the home screen now.", app.name),
+                        message: sentences::catalog_added(&app.name),
                     },
                     Err(p) => DaemonMessage::AppAdded {
                         ok: false,
@@ -785,6 +817,37 @@ mod tests {
         inbox.borrow_mut().clear();
         l.send(&connect(SAMPLE_PASSWORD));
         assert!(matches!(inbox.borrow().front(), Some(DaemonMessage::WifiResult { ok: true, .. })));
+    }
+
+    /// Review (code quality #4): the offline link answers the way the daemon does, in its words.
+    #[test]
+    fn renames_closes_and_wifi_are_answered_as_the_daemon_answers() {
+        let (mut l, inbox, _) = link();
+        let take = |inbox: &Inbox| inbox.borrow_mut().drain(..).collect::<Vec<_>>();
+        l.send(&UiMessage::RenameRow { row_id: "watch".into(), title: "Films".into() });
+        assert_eq!(take(&inbox), [DaemonMessage::ConfigChanged { what: ConfigFile::Rows }]);
+        l.send(&UiMessage::RenameApp { app_id: "stremio".into(), name: "Films".into() });
+        assert_eq!(take(&inbox), [DaemonMessage::ConfigChanged { what: ConfigFile::Apps }]);
+        l.send(&UiMessage::RenameRow { row_id: "nope".into(), title: "x".into() });
+        assert!(matches!(&take(&inbox)[..], [DaemonMessage::Notice { .. }]), "an unknown row is refused");
+
+        l.send(&UiMessage::CloseApp { app_id: "stremio".into() });
+        assert_eq!(take(&inbox), [DaemonMessage::Notice { message: sentences::close_not_in_front() }]);
+        l.send(&UiMessage::Launch { app_id: "stremio".into() });
+        take(&inbox);
+        l.send(&UiMessage::CloseApp { app_id: "stremio".into() });
+        assert_eq!(states(&inbox), [SessionState::Returning, SessionState::Home], "the app in front closes");
+
+        l.send(&UiMessage::Wifi(WifiRequest::Connect { ssid: "Upstairs".into(), password: None }));
+        assert_eq!(
+            take(&inbox).first(),
+            Some(&DaemonMessage::WifiResult { ok: false, message: sentences::wifi_needs_password("Upstairs") })
+        );
+        l.send(&UiMessage::Wifi(WifiRequest::Connect { ssid: "Far away".into(), password: None }));
+        assert_eq!(
+            take(&inbox).first(),
+            Some(&DaemonMessage::WifiResult { ok: false, message: sentences::wifi_out_of_reach("Far away") })
+        );
     }
 
     #[test]

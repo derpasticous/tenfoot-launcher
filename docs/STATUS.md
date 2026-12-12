@@ -4,6 +4,23 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Code-quality review, daemon side (12 December 2026):**
+  - *Laptop test mode guards every window change:* raise, show/hide, borderless, maximise, minimize
+    and close touch only windows of programs the daemon started (`supervisor::touch_allowed`, tested),
+    and no key press is ever sent there (no F11, no key tap to take the front: `send_f11` answers
+    "laptop test: no synthetic input"). Needs a look in the next laptop test run.
+  - *The app and row files* live in `crates/launcherd/src/registry.rs` with one `place_in_row`; every
+    change reads `rows.json` first, so an unreadable one stops a new app (no app file without a tile)
+    and a removal (no tile left pointing at nothing) instead of reporting success. Tested.
+  - *Unreadable safety records are logged:* `session.json` (the shell trial) and the update record
+    (probation, going back after failed starts) still fall back to a fresh record, now with a line in
+    the log. **Owner's call:** whether an unreadable `session.json` should count as "trial pending"
+    when started as the shell. A desktop (Explorer) that does not start is now reported, not ignored.
+  - *One set of sentences:* Wi-Fi, the library and "close" words come from `launcher_core::sentences`
+    for both the daemon and the offline link; the offline link now answers renames with
+    `configChanged` (unknown ones with the daemon's notice), says "needs a password" for a secure
+    network with none, and refuses to close an app that is not in front, as the daemon does. Not done:
+    the offline link still sends no `network` status after a Wi-Fi change (review #4).
 - **Review fixes for hold-for-home (11 December 2026):** a hold whose release was lost (the secure
   desktop, Ctrl+Alt+Del, a modifier pressed meanwhile, another key) no longer makes the next Esc tap go
   home: a down more than 1.2 s after the last one is a new press, and a modifier or another key ends the

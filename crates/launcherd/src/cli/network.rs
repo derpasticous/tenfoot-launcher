@@ -5,7 +5,7 @@
 //! (a few seconds, longer than a control request may take), from Windows
 //! directly.
 
-use launcher_core::protocol::{ConnectionKind, CtlRequest, NetworkStatus, WifiNetwork, signal_bars};
+use launcher_core::protocol::{ConnectionKind, NetworkStatus, WifiNetwork, signal_bars};
 
 use crate::network::{error_message, tidy};
 use crate::platform::NetworkControl;
@@ -25,13 +25,13 @@ fn platform() -> Box<dyn NetworkControl> {
 
 #[cfg(windows)]
 fn from_daemon() -> Option<NetworkStatus> {
-    let response = crate::ipc::pipe::CtlClient::connect().ok()?.request(&CtlRequest::Status).ok()?;
+    let response =
+        crate::ipc::pipe::CtlClient::connect().ok()?.request(&launcher_core::protocol::CtlRequest::Status).ok()?;
     response.status.map(|s| s.network)
 }
 
 #[cfg(not(windows))]
 fn from_daemon() -> Option<NetworkStatus> {
-    let _ = CtlRequest::Status;
     None
 }
 
