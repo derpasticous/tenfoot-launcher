@@ -92,8 +92,9 @@ impl Split {
         state.set_playing_shown(playing.get_shown());
         state.set_playing_title(playing.get_title());
         state.set_playing_artist(playing.get_artist());
-        // Windows gives no position here: no progress line.
-        state.set_playing_progress(-1.0);
+        // The progress line counts only while it shows: catch up the time
+        // spent on other screens.
+        crate::data::catch_up_position(ctx.ui);
         let focused = ctx.ui.global::<crate::Focus>().get_focused();
         self.point_at(ctx, target(&focused));
     }

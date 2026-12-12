@@ -147,8 +147,9 @@ impl Guide {
         state.set_kicker_spoken(spoken.into());
         let name = self.player.and_then(|(r, c)| self.rows.get(r)?.tiles.get(c)).map(|t| t.name.clone());
         state.set_player_name(name.unwrap_or_default().into());
-        // Windows gives no position here: no progress line.
-        state.set_progress(-1.0);
+        // The progress line counts only while it shows: catch up the time
+        // spent on other screens.
+        crate::data::catch_up_position(ctx.ui);
     }
 
     fn release_back(&mut self, ctx: &mut Ctx) {

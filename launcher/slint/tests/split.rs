@@ -189,13 +189,17 @@ fn owners_top_line(app: &AppRc) {
     home.set_period("PM".into());
 }
 
-/// What plays in the owner's picture: DEMO data (Windows gives no position).
+/// What plays in the owner's picture: DEMO data (the line at 47 %, from the
+/// NowPlaying global's position).
 fn owners_song(app: &AppRc, shown: bool) {
     let a = app.borrow();
     let s = a.ui().global::<SplitState>();
     s.set_playing_title("Stillwater Tides".into());
     s.set_playing_artist("Klara Lind".into());
-    s.set_playing_progress(0.47);
+    let p = a.ui().global::<tenfoot_ui::NowPlaying>();
+    p.set_position_ms(47_000);
+    p.set_duration_ms(100_000);
+    p.set_since_ms(0);
     s.set_playing_shown(shown);
 }
 

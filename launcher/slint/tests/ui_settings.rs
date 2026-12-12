@@ -564,6 +564,51 @@ fn now_playing_switch_and_card() {
     common::settle();
     assert!(lavender.get_playing_progress() < 0.0, "no position: no line");
 
+    // Guide's and Split's lines follow the same position (the owner's designs
+    // draw one); Guide also says the times.
+    for shell in ["guide", "split"] {
+        app.borrow_mut().set_home(shell);
+        common::settle();
+        app.borrow_mut().show_view(shell, "");
+        common::settle();
+        let progress = || match shell {
+            "guide" => ui.global::<tenfoot_ui::GuideState>().get_progress(),
+            _ => ui.global::<tenfoot_ui::SplitState>().get_playing_progress(),
+        };
+        let near = |want: f32, why: &str| {
+            let got = progress();
+            assert!((got - want).abs() < 0.002, "{shell}, {why}: {got}, not {want}");
+        };
+        assert!(progress() < 0.0, "{shell}: no position, no line");
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        let placed = NowPlaying {
+            position_ms: Some(60_000),
+            duration_ms: Some(200_000),
+            position_at: Some(now),
+            ..song.clone()
+        };
+        app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(placed.clone()) });
+        common::settle();
+        near(0.3, "where the player said");
+        if shell == "guide" {
+            let g = ui.global::<tenfoot_ui::GuideState>();
+            assert_eq!((g.get_elapsed().as_str(), g.get_length().as_str()), ("1:00", "3:20"));
+        }
+        wait(3_000);
+        near(0.315, "3 s later");
+        if shell == "guide" {
+            assert_eq!(ui.global::<tenfoot_ui::GuideState>().get_elapsed(), "1:03", "the time moves with the line");
+        }
+        let paused = NowPlaying { playing: false, position_ms: Some(63_000), ..placed.clone() };
+        app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(paused) });
+        common::settle();
+        wait(5_000);
+        near(0.315, "paused");
+        app.borrow_mut().receive(DaemonMessage::NowPlaying { session: Some(song.clone()) });
+        common::settle();
+        assert!(progress() < 0.0, "{shell}: no position any more, no line");
+    }
+
     // Off again: the card goes.
     app.borrow_mut().set_home("living-room");
     common::settle();

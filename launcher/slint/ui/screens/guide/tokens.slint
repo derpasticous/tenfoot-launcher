@@ -49,6 +49,9 @@ export global GuideTokens {
     out property <length> track-width: 36.1 * Tokens.rem * banner-scale;
     out property <length> times-size: 1.55 * Tokens.rem * banner-scale;
     out property <length> times-baseline: 11.4 * Tokens.rem * banner-scale;
+    // The progress line moves on once a second while the song plays.
+    out property <duration> progress-tick: 1000ms;
+    out property <int> progress-tick-ms: root.progress-tick / 1ms;
     out property <length> hint-size: 1.85 * Tokens.rem * banner-scale;
     out property <length> hint-baseline: 10.7 * Tokens.rem * banner-scale;
     out property <length> hint-gap: 2 * Tokens.rem;
