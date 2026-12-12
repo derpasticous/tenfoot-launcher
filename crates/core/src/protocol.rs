@@ -833,6 +833,7 @@ pub enum ComponentId {
 #[serde(rename_all = "camelCase")]
 pub enum InstallChoice {
     Webview2,
+    Helium,
     Brave,
     Chrome,
     StremioService,

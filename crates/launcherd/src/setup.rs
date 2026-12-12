@@ -94,6 +94,7 @@ pub fn find_scripts_dir() -> Option<PathBuf> {
 pub fn installer_script(choice: InstallChoice) -> (&'static str, Vec<String>) {
     match choice {
         InstallChoice::Webview2 => ("Install-WebView2.ps1", Vec::new()),
+        InstallChoice::Helium => ("Install-Browser.ps1", vec!["-Browser".into(), "Helium".into()]),
         InstallChoice::Brave => ("Install-Browser.ps1", vec!["-Browser".into(), "Brave".into()]),
         InstallChoice::Chrome => ("Install-Browser.ps1", vec!["-Browser".into(), "Chrome".into()]),
         InstallChoice::StremioService => ("Install-StremioService.ps1", Vec::new()),

@@ -802,14 +802,14 @@ fn setup_offers_brave_beside_edge() {
         row.actions.iter().map(|a| (a.id.to_string(), a.text.to_string())).collect::<Vec<_>>()
     };
     let got = actions();
-    assert!(got.iter().any(|(id, text)| id == "install-brave" && text.contains("blocks ads")), "{got:?}");
-    choose(&app, "install-brave");
+    assert!(got.iter().any(|(id, text)| id == "install-helium" && text.contains("blocks ads")), "{got:?}");
+    choose(&app, "install-helium");
     assert!(
         sent(&app).iter().any(|m| matches!(
             m,
-            UiMessage::Setup { request: SetupRequest::Install { installer: InstallChoice::Brave }, .. }
+            UiMessage::Setup { request: SetupRequest::Install { installer: InstallChoice::Helium }, .. }
         )),
-        "Brave's installer is asked for"
+        "Helium's installer is asked for"
     );
 }
 

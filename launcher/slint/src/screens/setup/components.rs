@@ -35,6 +35,7 @@ pub fn about(id: ComponentId) -> (&'static str, &'static str) {
 fn installer_name(i: InstallChoice) -> &'static str {
     match i {
         InstallChoice::Webview2 => "WebView2",
+        InstallChoice::Helium => "Helium",
         InstallChoice::Brave => "Brave",
         InstallChoice::Chrome => "Chrome",
         InstallChoice::StremioService => "Stremio Service",
@@ -282,14 +283,19 @@ impl Components {
                     }
                 };
                 let mut actions = Vec::new();
-                // A browser is there but not Brave: offered, never pushed
-                // (website tiles use Brave once it is there; brother, 9 December).
-                if c.present && c.id == ComponentId::Browser && !c.installers.is_empty() && self.busy.is_none() {
+                // A browser is there but not the one website tiles prefer
+                // (Helium, then Brave): offered, never pushed.
+                if c.present
+                    && c.id == ComponentId::Browser
+                    && self.busy.is_none()
+                    && let Some(&i) = c.installers.first()
+                {
+                    let name = installer_name(i);
                     let text = match failure {
-                        Some(_) => "Try Brave again".to_string(),
-                        None => "Add Brave (blocks ads, recommended)".to_string(),
+                        Some(_) => format!("Try {name} again"),
+                        None => format!("Add {name} (blocks ads, recommended)"),
                     };
-                    actions.push(act("install-brave", text));
+                    actions.push(act(format!("install-{}", name_of(&i)), text));
                 }
                 if !c.present && !is_skipped && self.busy.is_none() {
                     for i in &c.installers {

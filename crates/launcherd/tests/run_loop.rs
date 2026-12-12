@@ -406,6 +406,29 @@ fn an_automatic_website_prefers_brave_over_edge() {
     assert_eq!(s.program, PathBuf::from(r"C:\Brave\brave.exe"));
 }
 
+/// Helium comes before Brave (owner's benchmark, 12 December 2026), but a
+/// site already signed in under Brave stays there.
+#[test]
+fn an_automatic_website_prefers_helium_and_keeps_a_brave_sign_in() {
+    let browsers = [
+        (BrowserKind::Edge, r"C:\Edge\msedge.exe"),
+        (BrowserKind::Brave, r"C:\Brave\brave.exe"),
+        (BrowserKind::Helium, r"C:\imput\Helium\Application\chrome.exe"),
+    ];
+    let apps = [website("youtube", BrowserChoice::Auto), website("netflix", BrowserChoice::Auto)];
+    let mut r = Rig::new("brave-signed-in", &apps, &browsers);
+    std::fs::create_dir_all(r.root.join("profiles").join("youtube-brave")).unwrap();
+    r.ctl(CtlRequest::Launch { app_id: "youtube".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Brave\brave.exe"), "signed in under Brave: stays in Brave");
+
+    let mut r = Rig::new("helium-first", &apps, &browsers);
+    r.ctl(CtlRequest::Launch { app_id: "netflix".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\imput\Helium\Application\chrome.exe"), "new: Helium");
+    assert!(s.args.iter().any(|a| a.ends_with("netflix-helium")), "{:?}", s.args);
+}
+
 /// Review #1: installing Brave must not sign the family out. A site that
 /// already has an Edge profile folder (signed in there) stays in Edge; a site
 /// never opened before gets Brave.

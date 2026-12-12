@@ -125,11 +125,11 @@ impl Mock {
         };
         vec![
             status(ComponentId::Webview2, true, Some("WebView2 131.0"), vec![InstallChoice::Webview2]),
-            // Edge is on every Windows; Brave is offered until it is added.
-            if self.installed.contains(&InstallChoice::Brave) {
-                status(ComponentId::Browser, true, Some("Brave, Edge"), vec![])
+            // Edge is on every Windows; Helium is offered until it is added.
+            if self.installed.contains(&InstallChoice::Helium) {
+                status(ComponentId::Browser, true, Some("Helium, Edge"), vec![])
             } else {
-                status(ComponentId::Browser, true, Some("Edge"), vec![InstallChoice::Brave])
+                status(ComponentId::Browser, true, Some("Edge"), vec![InstallChoice::Helium])
             },
             status(ComponentId::StremioService, true, None, vec![InstallChoice::StremioService]),
             status(ComponentId::Mpv, true, None, vec![InstallChoice::Mpv]),

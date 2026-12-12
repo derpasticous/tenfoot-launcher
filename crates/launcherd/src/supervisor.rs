@@ -632,6 +632,7 @@ impl<D: Desktop> Daemon<D> {
             BrowserChoice::Chrome => Some(BrowserKind::Chrome),
             BrowserChoice::Brave => Some(BrowserKind::Brave),
             BrowserChoice::Firefox => Some(BrowserKind::Firefox),
+            BrowserChoice::Helium => Some(BrowserKind::Helium),
         };
         if let Some(kind) = wanted {
             if let Some(path) = self.opts.browsers.get(&kind) {
@@ -639,11 +640,14 @@ impl<D: Desktop> Daemon<D> {
             }
             self.log(format!("{kind:?} is not installed; using another browser"));
         }
-        // Brave first once it is there (it blocks ads; brother, 9 December);
+        // Helium first once it is there (fastest, and its ad blocking keeps a
+        // weak processor nearly idle on busy sites: owner's benchmark,
+        // 12 December), then Brave (it blocks ads; brother, 9 December);
         // Edge, which every Windows has, stands in. But a site that already
         // has a profile folder in a browser (signed in there) stays in it, so
-        // installing Brave signs nobody out.
-        let order = [BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox];
+        // installing Helium or Brave signs nobody out.
+        let order =
+            [BrowserKind::Helium, BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox];
         let used = |kind: BrowserKind| {
             profile.is_some_and(|name| self.opts.profiles_root.join(format!("{name}-{}", kind_name(kind))).is_dir())
         };
@@ -655,7 +659,10 @@ impl<D: Desktop> Daemon<D> {
         if let Some(kind) = kind {
             return Ok((kind, self.opts.browsers[&kind].clone()));
         }
-        let line = missing_line("a web browser (Edge, Brave or Chrome)", "install Brave or Chrome, then try again");
+        let line = missing_line(
+            "a web browser (Edge, Helium, Brave or Chrome)",
+            "install Helium, Brave or Chrome, then try again",
+        );
         if self.opts.echo_log {
             println!("{line}");
         }
@@ -1673,6 +1680,7 @@ fn installed_browser(choice: BrowserChoice) -> Option<BrowserKind> {
         BrowserChoice::Chrome => Some(BrowserKind::Chrome),
         BrowserChoice::Brave => Some(BrowserKind::Brave),
         BrowserChoice::Firefox => Some(BrowserKind::Firefox),
+        BrowserChoice::Helium => Some(BrowserKind::Helium),
     }
 }
 
@@ -1683,6 +1691,7 @@ fn browser_name(kind: BrowserKind) -> &'static str {
         BrowserKind::Chrome => "Google Chrome",
         BrowserKind::Brave => "Brave",
         BrowserKind::Firefox => "Firefox",
+        BrowserKind::Helium => "Helium",
     }
 }
 
@@ -1697,11 +1706,13 @@ pub fn find_browsers() -> HashMap<BrowserKind, PathBuf> {
         .iter()
         .filter_map(|v| std::env::var_os(v).map(PathBuf::from))
         .collect();
-    let candidates: [(BrowserKind, &str); 4] = [
+    let candidates: [(BrowserKind, &str); 5] = [
         (BrowserKind::Edge, r"Microsoft\Edge\Application\msedge.exe"),
         (BrowserKind::Brave, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
         (BrowserKind::Chrome, r"Google\Chrome\Application\chrome.exe"),
         (BrowserKind::Firefox, r"Mozilla Firefox\firefox.exe"),
+        // Helium's program is chrome.exe too; its folder tells it apart.
+        (BrowserKind::Helium, r"imput\Helium\Application\chrome.exe"),
     ];
     let mut found = HashMap::new();
     for (kind, rel) in candidates {

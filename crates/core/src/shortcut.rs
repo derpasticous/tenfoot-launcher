@@ -152,8 +152,12 @@ pub fn parse_lnk(bytes: &[u8]) -> Option<ShellLink> {
 
 /// The browser a shortcut's program is (or forwards to: `*_proxy.exe`).
 fn browser_of(target: &str) -> Option<BrowserChoice> {
-    let file = target.trim().trim_matches('"').rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    let target = target.trim().trim_matches('"');
+    let file = target.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    // Helium's program is also chrome.exe: its folder tells it apart.
+    let helium = target.to_ascii_lowercase().replace('/', "\\").contains("\\imput\\helium\\");
     match file.as_str() {
+        "chrome.exe" | "chrome_proxy.exe" if helium => Some(BrowserChoice::Helium),
         "chrome.exe" | "chrome_proxy.exe" => Some(BrowserChoice::Chrome),
         "msedge.exe" | "msedge_proxy.exe" => Some(BrowserChoice::Edge),
         "brave.exe" | "brave_proxy.exe" => Some(BrowserChoice::Brave),
@@ -244,6 +248,8 @@ mod tests {
         let cases = [
             (r"C:\B\brave.exe", BrowserChoice::Brave),
             (r"C:\B\BRAVE_PROXY.EXE", BrowserChoice::Brave),
+            (r"C:\Users\a\AppData\Local\imput\Helium\Application\chrome_proxy.exe", BrowserChoice::Helium),
+            (r"C:\Program Files\Google\Chrome\Application\chrome.exe", BrowserChoice::Chrome),
             (r"C:\B\chrome.exe", BrowserChoice::Chrome),
             (r"C:\B\msedge.exe", BrowserChoice::Edge),
         ];

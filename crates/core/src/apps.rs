@@ -92,6 +92,7 @@ pub enum BrowserChoice {
     Chrome,
     Brave,
     Firefox,
+    Helium,
 }
 
 /// Plan §4.3 window modes.

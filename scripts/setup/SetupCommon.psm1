@@ -241,10 +241,11 @@ function Find-FirstFile([string[]]$Candidates) {
     return $null
 }
 
-function Find-BrowserExe([ValidateSet('Edge', 'Brave', 'Chrome')][string]$Name) {
+function Find-BrowserExe([ValidateSet('Edge', 'Helium', 'Brave', 'Chrome')][string]$Name) {
     $pf86 = ${env:ProgramFiles(x86)}
     switch ($Name) {
         'Edge' { return Find-FirstFile @("$pf86\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") }
+        'Helium' { return Find-FirstFile @("$env:LOCALAPPDATA\imput\Helium\Application\chrome.exe", "$env:ProgramFiles\imput\Helium\Application\chrome.exe") }
         'Brave' { return Find-FirstFile @("$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\Application\brave.exe", "$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe", "$pf86\BraveSoftware\Brave-Browser\Application\brave.exe") }
         'Chrome' { return Find-FirstFile @("$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "$pf86\Google\Chrome\Application\chrome.exe") }
     }

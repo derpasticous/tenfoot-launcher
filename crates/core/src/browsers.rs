@@ -18,6 +18,8 @@ pub enum BrowserKind {
     Chrome,
     Brave,
     Firefox,
+    /// Helium (imput): Chromium with ads and trackers blocked by default.
+    Helium,
 }
 
 /// How YouTube is kept on H.264 on the Wyse (spike 0.4 candidates).
@@ -78,10 +80,11 @@ pub fn kind_name(kind: BrowserKind) -> &'static str {
         BrowserKind::Chrome => "chrome",
         BrowserKind::Brave => "brave",
         BrowserKind::Firefox => "firefox",
+        BrowserKind::Helium => "helium",
     }
 }
 
-/// Edge, Chrome and Brave share Chromium's switches (plan §4.3).
+/// Edge, Chrome, Brave and Helium share Chromium's switches (plan §4.3).
 pub struct Chromium(pub BrowserKind);
 
 impl BrowserBackend for Chromium {

@@ -25,12 +25,12 @@ $detail = ''
 if ($wv2) { $detail = "WebView2 $wv2" }
 $items += New-Status 'webview2' $wv2 $detail @('webview2')
 
-# Every browser found, Brave first (website tiles prefer it). Brave is offered
-# while it is missing, even when Edge is there (it blocks ads).
-$found = @(foreach ($name in 'Brave', 'Edge', 'Chrome') { if (Find-BrowserExe $name) { $name } })
+# Every browser found, Helium first (website tiles prefer it, then Brave). Helium
+# is offered while it is missing, even when Edge is there (fastest, blocks ads).
+$found = @(foreach ($name in 'Helium', 'Brave', 'Edge', 'Chrome') { if (Find-BrowserExe $name) { $name } })
 # Assigned, not returned from an `if`: an empty list returned from `if` becomes $null.
 $offer = @()
-if ($found.Count -eq 0) { $offer = @('brave', 'chrome') } elseif ($found -notcontains 'Brave') { $offer = @('brave') }
+if ($found.Count -eq 0) { $offer = @('helium', 'brave', 'chrome') } elseif ($found -notcontains 'Helium') { $offer = @('helium') }
 $first = if ($found.Count -gt 0) { Find-BrowserExe $found[0] } else { $null }
 $items += New-Status 'browser' $first ($found -join ', ') $offer
 

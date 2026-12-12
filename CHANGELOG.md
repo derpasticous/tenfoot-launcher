@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Website apps now prefer Helium, a fast browser that blocks ads, and Setup offers to add it. Apps already signed in with another browser stay with it.
 - Choose what Tenfoot does when another program comes in front: let it (a shared PC) or keep the TV screen (a TV box).
 - Go to the desktop without closing Tenfoot: from Settings, General, or with Ctrl+Alt+D. Home brings Tenfoot back.
 - The Menu button on a tile opens its menu: rename the tile or its row, choose its picture, or remove it from home.

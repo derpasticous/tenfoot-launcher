@@ -204,7 +204,7 @@ export type IconsReply =
 
 export type ComponentId =
   | "webview2" | "browser" | "stremioService" | "mpv" | "vacuumTube" | "backWhenTv" | "graphicsDriver";
-export type InstallChoice = "webview2" | "brave" | "chrome" | "stremioService" | "mpv" | "vacuumTube" | "backWhenTv";
+export type InstallChoice = "webview2" | "helium" | "brave" | "chrome" | "stremioService" | "mpv" | "vacuumTube" | "backWhenTv";
 
 export interface ComponentStatus {
   id: ComponentId;
@@ -363,7 +363,7 @@ export type CatalogReply =
 
 // ---- App registry (crates/core/src/apps.rs, docs/contracts.md §1) ----
 
-export type BrowserChoice = "auto" | "edge" | "chrome" | "brave" | "firefox";
+export type BrowserChoice = "auto" | "edge" | "chrome" | "brave" | "firefox" | "helium";
 export type WindowMode = "app" | "fullscreen" | "kiosk";
 export type FullscreenMode = "auto" | "sendF11" | "maximiseOnly" | "off";
 export type UserAgent = "default" | "television" | { custom: string };

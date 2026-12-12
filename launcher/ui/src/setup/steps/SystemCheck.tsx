@@ -18,6 +18,7 @@ const ABOUT: Record<ComponentId, { name: string; what: string }> = {
 
 const INSTALLER_NAME: Record<InstallChoice, string> = {
   webview2: "WebView2",
+  helium: "Helium",
   brave: "Brave",
   chrome: "Chrome",
   stremioService: "Stremio Service",
