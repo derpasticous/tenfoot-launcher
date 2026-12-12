@@ -404,9 +404,10 @@ impl ConfigPaths {
     pub fn launches_file(&self) -> PathBuf {
         self.root.join("launches.json")
     }
-    /// The launch counts; none yet, or a file that cannot be read, is no counts.
-    pub fn load_launches(&self) -> crate::apps::LaunchCounts {
-        read_json(&self.launches_file()).ok().flatten().unwrap_or_default()
+    /// The launch counts; no file yet is no counts. A file that cannot be
+    /// read is an error, so the daemon never writes one count over it.
+    pub fn load_launches(&self) -> io::Result<crate::apps::LaunchCounts> {
+        Ok(read_json(&self.launches_file())?.unwrap_or_default())
     }
     /// Saved skins (`<name>.json`, each a `SkinV1`).
     pub fn skins_dir(&self) -> PathBuf {

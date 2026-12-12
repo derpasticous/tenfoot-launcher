@@ -305,7 +305,8 @@ fn unknown_app_and_second_launch_are_refused() {
     assert!(!r.ctl(CtlRequest::Launch { app_id: "nope".into() }).ok);
     r.ui(UiMessage::Launch { app_id: "nope".into() });
     assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::LaunchFailed { .. })));
-    assert!(r.ctl(CtlRequest::Launch { app_id: "game".into() }).ok);
+    let second = r.ctl(CtlRequest::Launch { app_id: "game".into() });
+    assert!(second.ok, "{:?}", second.message);
     assert!(!r.ctl(CtlRequest::Launch { app_id: "game".into() }).ok);
 }
 
@@ -697,12 +698,12 @@ fn launches_are_counted_and_a_row_orders_by_use() {
     let paths = ConfigPaths::new(&r.root);
     launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into(), "news".into()]))
         .unwrap();
-    assert_eq!(paths.load_launches().count("news"), 0, "nothing counted yet");
+    assert_eq!(paths.load_launches().unwrap().count("news"), 0, "nothing counted yet");
     assert!(r.ctl(CtlRequest::Launch { app_id: "news".into() }).ok);
-    assert_eq!(paths.load_launches().count("news"), 1);
-    assert_eq!(paths.load_launches().count("game"), 0);
+    assert_eq!(paths.load_launches().unwrap().count("news"), 1);
+    assert_eq!(paths.load_launches().unwrap().count("game"), 0);
     assert!(!r.ctl(CtlRequest::Launch { app_id: "nope".into() }).ok);
-    assert!(!paths.load_launches().counts.contains_key("nope"), "a refused launch is not counted");
+    assert!(!paths.load_launches().unwrap().counts.contains_key("nope"), "a refused launch is not counted");
 
     r.drain();
     r.ui(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::MostUsed });
@@ -723,8 +724,9 @@ fn the_recently_used_row_is_switched_and_fed_by_the_daemon() {
     let paths = ConfigPaths::new(&r.root);
     launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into(), "news".into()]))
         .unwrap();
-    assert!(r.ctl(CtlRequest::Launch { app_id: "game".into() }).ok);
-    assert_eq!(paths.load_launches().recent, ["game"], "the app just opened");
+    let second = r.ctl(CtlRequest::Launch { app_id: "game".into() });
+    assert!(second.ok, "{:?}", second.message);
+    assert_eq!(paths.load_launches().unwrap().recent, ["game"], "the app just opened");
 
     r.drain();
     let rows = || -> RowsFile { launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap() };
@@ -757,13 +759,13 @@ fn rows_are_added_removed_and_moved_by_the_daemon() {
     r.ui(UiMessage::AddRow { title: "  ".into(), app_id: None });
     assert!(refused(&mut r));
 
-    r.ui(UiMessage::MoveApp { app_id: "game".into(), row_id: "games".into(), index: None });
+    r.ui(UiMessage::MoveApp { app_id: "game".into(), row_id: "games".into(), index: None, by: None });
     assert!(changed(&mut r));
     assert_eq!((rows().rows[0].apps.clone(), rows().rows[1].apps.clone()), (vec!["news".into()], vec!["game".into()]));
-    r.ui(UiMessage::MoveApp { app_id: "nothing".into(), row_id: "games".into(), index: None });
+    r.ui(UiMessage::MoveApp { app_id: "nothing".into(), row_id: "games".into(), index: None, by: None });
     assert!(refused(&mut r));
 
-    r.ui(UiMessage::MoveRow { row_id: "games".into(), by: -1 });
+    r.ui(UiMessage::MoveRow { row_id: "games".into(), by: -1, past_hidden: false });
     assert!(changed(&mut r));
     assert_eq!(rows().rows[0].id, "games");
 
@@ -783,6 +785,70 @@ fn rows_are_added_removed_and_moved_by_the_daemon() {
         (now.rows[0].apps.clone(), now.rows[1].id.as_str(), now.rows[1].apps.clone()),
         (vec!["game".to_string()], "films", vec!["news".to_string()])
     );
+}
+
+/// Review #2/#3/#8: Move left/right is relative and resolved by the daemon
+/// against rows.json, past tiles whose app file does not load ("ghost"),
+/// so two quick presses move twice. Review #7: home's Move the row steps
+/// over rows home hides; the Rows list (no `pastHidden`) moves one place.
+#[test]
+fn tiles_and_rows_move_past_what_home_hides() {
+    use launcher_core::apps::{Row, RowOrder, RowsFile};
+    let mut r = Rig::new(
+        "move-by",
+        &[program("a", FullscreenMode::Auto), program("b", FullscreenMode::Auto), program("c", FullscreenMode::Auto)],
+        &[],
+    );
+    let paths = ConfigPaths::new(&r.root);
+    let row = |id: &str, apps: &[&str]| Row {
+        id: id.into(),
+        title: id.into(),
+        apps: apps.iter().map(|a| (*a).to_string()).collect(),
+        order: RowOrder::Own,
+    };
+    let mut file = RowsFile::single_row(vec!["a".into(), "ghost".into(), "b".into()]);
+    file.rows.push(row("empty", &[]));
+    file.rows.push(row("games", &["c"]));
+    launcher_core::config::write_json(&paths.rows_file(), &file).unwrap();
+    r.drain();
+    let rows = || -> RowsFile { launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap() };
+    let changed = |r: &mut Rig| r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    let refused = |r: &mut Rig| r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. }));
+    let by = |app: &str, by: i32| UiMessage::MoveApp {
+        app_id: app.into(),
+        row_id: "watch".into(),
+        index: None,
+        by: Some(by),
+    };
+
+    r.ui(by("b", -1));
+    assert!(changed(&mut r));
+    assert_eq!(rows().rows[0].apps, ["b", "ghost", "a"], "past the ghost, one shown tile");
+    r.ui(by("b", 1));
+    r.ui(by("b", 1));
+    assert!(refused(&mut r), "the second press finds it already last");
+    assert_eq!(rows().rows[0].apps, ["a", "ghost", "b"]);
+
+    let ids = || rows().rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+    r.ui(UiMessage::MoveRow { row_id: "watch".into(), by: 1, past_hidden: true });
+    assert!(changed(&mut r));
+    assert_eq!(ids(), ["empty", "games", "watch"], "past the empty row home hides");
+    r.ui(UiMessage::MoveRow { row_id: "watch".into(), by: -1, past_hidden: false });
+    assert!(changed(&mut r));
+    assert_eq!(ids(), ["empty", "watch", "games"], "the Rows list moves one place");
+}
+
+/// Review #12: a launches.json that does not read is left alone (not
+/// overwritten with one count). A missing file starts empty: see
+/// `launches_are_counted_and_a_row_orders_by_use`.
+#[test]
+fn a_launches_file_that_does_not_read_is_not_overwritten() {
+    let mut r = Rig::new("bad-launches", &[program("news", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    std::fs::write(paths.launches_file(), b"{ not json").unwrap();
+    assert!(r.ctl(CtlRequest::Launch { app_id: "news".into() }).ok, "the app still starts");
+    assert_eq!(std::fs::read(paths.launches_file()).unwrap(), b"{ not json");
+    assert!(paths.load_launches().is_err());
 }
 
 /// The owner's "adding our own apps doesn't add apps": a new app saved by the

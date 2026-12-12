@@ -477,6 +477,43 @@ impl RowsFile {
         Ok(())
     }
 
+    /// Moves an app one place along its row (`by` < 0 left, > 0 right),
+    /// past the next app that is `shown` (an app whose file does not load
+    /// stays in rows.json but is not on screen). Relative, so two quick
+    /// presses move it twice. At the end of the row nothing changes.
+    pub fn move_app_by(&mut self, app_id: &str, by: i32, shown: impl Fn(&str) -> bool) -> Result<(), String> {
+        let not_here = || format!("there is no tile called {app_id} on the home screen");
+        let row = self.rows.iter_mut().find(|r| r.apps.iter().any(|a| a == app_id)).ok_or_else(not_here)?;
+        let at = row.apps.iter().position(|a| a == app_id).ok_or_else(not_here)?;
+        let next = if by < 0 {
+            row.apps[..at].iter().rposition(|a| shown(a))
+        } else {
+            row.apps[at + 1..].iter().position(|a| shown(a)).map(|i| at + 1 + i)
+        };
+        let end = if by < 0 { "first" } else { "last" };
+        let to = next.ok_or_else(|| format!("it is already {end} in its row"))?;
+        row.apps.swap(at, to);
+        Ok(())
+    }
+
+    /// Moves a row up (`by` < 0) or down past the next row that home shows
+    /// (one with an app that is `shown`), stepping over the rows it hides;
+    /// with no such row that way nothing changes.
+    pub fn move_row_past_hidden(&mut self, id: &str, by: i32, shown: impl Fn(&str) -> bool) -> Result<(), String> {
+        let at = self.row_index(id)?;
+        let visible = |r: &Row| r.apps.iter().any(|a| shown(a));
+        let target = if by < 0 {
+            self.rows[..at].iter().rposition(visible)
+        } else {
+            self.rows[at + 1..].iter().position(visible).map(|i| at + 1 + i)
+        };
+        let end = if by < 0 { "at the top" } else { "at the bottom" };
+        let to = target.ok_or_else(|| format!("this row is already {end}"))?;
+        let row = self.rows.remove(at);
+        self.rows.insert(to, row);
+        Ok(())
+    }
+
     /// A row's order: my own or most used.
     pub fn set_order(&mut self, id: &str, order: RowOrder) -> Result<(), String> {
         let at = self.row_index(id)?;
@@ -564,6 +601,43 @@ mod tests {
         assert!(!serde_json::to_string(&old).unwrap().contains("recentlyUsed"));
         let on = RowsFile { recently_used: true, ..old };
         assert!(serde_json::to_string(&on).unwrap().contains(r#""recentlyUsed":true"#));
+    }
+
+    #[test]
+    fn tiles_move_one_shown_neighbour_at_a_time() {
+        // Review #3/#8: a tile whose app file does not load ("ghost") stays
+        // in rows.json but is not shown; Move left/right steps over it, and
+        // two quick presses move twice.
+        let shown = |id: &str| id != "ghost";
+        let mut r = rows(&[("watch", &["a", "ghost", "b", "c"])]);
+        r.move_app_by("b", -1, shown).unwrap();
+        assert_eq!(r.rows[0].apps, ["b", "ghost", "a", "c"]);
+        let mut r = rows(&[("watch", &["a", "ghost", "b", "c"])]);
+        r.move_app_by("a", 1, shown).unwrap();
+        r.move_app_by("a", 1, shown).unwrap();
+        assert_eq!(r.rows[0].apps, ["b", "ghost", "c", "a"], "twice");
+        let before = r.clone();
+        assert!(r.move_app_by("a", 1, shown).is_err(), "already last");
+        assert_eq!(r, before, "nothing changes at the end");
+        assert!(r.move_app_by("zzz", 1, shown).is_err());
+    }
+
+    #[test]
+    fn a_row_moves_past_the_rows_home_hides() {
+        // Review #7: home hides rows with no shown tile, so moving a row
+        // from home steps over them to the next row the person can see.
+        let shown = |id: &str| id != "ghost";
+        let mut r = rows(&[("watch", &["a"]), ("empty", &[]), ("only-ghost", &["ghost"]), ("games", &["d"])]);
+        r.move_row_past_hidden("watch", 1, shown).unwrap();
+        let ids: Vec<&str> = r.rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["empty", "only-ghost", "games", "watch"]);
+        let before = r.clone();
+        assert!(r.move_row_past_hidden("watch", 1, shown).is_err(), "already at the bottom");
+        assert_eq!(r, before);
+        r.move_row_past_hidden("watch", -1, shown).unwrap();
+        let ids: Vec<&str> = r.rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["empty", "only-ghost", "watch", "games"]);
+        assert!(r.move_row_past_hidden("watch", -1, shown).is_err(), "only hidden rows above");
     }
 
     #[test]

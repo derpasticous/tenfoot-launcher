@@ -152,7 +152,8 @@ pub fn config_rows(paths: &ConfigPaths) -> Result<ConfigRows, String> {
     let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
     // Order by use and Recently used: launches.json, read only (the daemon writes it).
     let wants_counts = rows.recently_used || rows.rows.iter().any(|r| r.order == RowOrder::MostUsed);
-    let counts = if wants_counts { paths.load_launches() } else { Default::default() };
+    // A file that does not read sorts nothing (the daemon logs it and leaves it alone).
+    let counts = if wants_counts { paths.load_launches().unwrap_or_default() } else { Default::default() };
     if rows.rows.iter().any(|r| r.order == RowOrder::MostUsed) {
         for row in &mut rows.rows {
             row.apps = row.ordered_apps(&counts);

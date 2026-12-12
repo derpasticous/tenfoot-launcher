@@ -92,19 +92,27 @@ pub enum UiMessage {
         row_id: String,
     },
     /// Rows your way: move a row one place up (`by` -1) or down (`by` 1).
+    /// `pastHidden` (from home's tile menu): step over the rows home hides
+    /// (no app that loads) and move past the next row it shows.
     #[serde(rename_all = "camelCase")]
     MoveRow {
         row_id: String,
         by: i32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        past_hidden: bool,
     },
     /// Rows your way: move a tile to `rowId` at `index` (the end when absent);
-    /// within its own row this reorders it.
+    /// within its own row this reorders it. With `by` (-1 left, 1 right) the
+    /// tile moves one place along its own row instead, past the next tile
+    /// that loads, resolved against the saved list (`index` is not used).
     #[serde(rename_all = "camelCase")]
     MoveApp {
         app_id: String,
         row_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        by: Option<i32>,
     },
     /// Order by use: a row in its own order or most used first (rows.json
     /// `order`; the counts are launches.json, written by the daemon).
@@ -2069,14 +2077,25 @@ mod tests {
                 r#"{"type":"addRow","title":"Games","appId":"news"}"#,
             ),
             (UiMessage::RemoveRow { row_id: "games".into() }, r#"{"type":"removeRow","rowId":"games"}"#),
-            (UiMessage::MoveRow { row_id: "games".into(), by: -1 }, r#"{"type":"moveRow","rowId":"games","by":-1}"#),
             (
-                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: Some(2) },
+                UiMessage::MoveRow { row_id: "games".into(), by: -1, past_hidden: false },
+                r#"{"type":"moveRow","rowId":"games","by":-1}"#,
+            ),
+            (
+                UiMessage::MoveRow { row_id: "games".into(), by: 1, past_hidden: true },
+                r#"{"type":"moveRow","rowId":"games","by":1,"pastHidden":true}"#,
+            ),
+            (
+                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: Some(2), by: None },
                 r#"{"type":"moveApp","appId":"news","rowId":"games","index":2}"#,
             ),
             (
-                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: None },
+                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: None, by: None },
                 r#"{"type":"moveApp","appId":"news","rowId":"games"}"#,
+            ),
+            (
+                UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: None, by: Some(-1) },
+                r#"{"type":"moveApp","appId":"news","rowId":"games","by":-1}"#,
             ),
             (
                 UiMessage::SetRowOrder { row_id: "games".into(), order: crate::apps::RowOrder::MostUsed },

@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review fixes for rows and tiles (11 December 2026):** Move left/right sends a relative `moveApp {by}`
+  that the daemon resolves against rows.json, stepping over tiles whose app file does not load, so two quick
+  presses move twice and a hidden ID no longer makes a move miss. In a "Most used first" row Move left/right
+  says "This row is sorted by use; choose In my own order to move tiles." and sends nothing. The tile menu
+  says "moved" or shows the new order only after `configChanged rows`, and shows the daemon's refusal as a
+  problem otherwise. Move the row up/down from a tile's menu steps over rows home hides (`pastHidden`); the
+  Rows list in Settings > Tiles shows every row, empty ones too, so there it still moves one place. A
+  launches.json that does not read is no longer overwritten with one count. Needs device test.
 - **Recently used row and every row in Settings > Tiles (11 December 2026, order-by-use follow-up):**
   Settings > Tiles has a Rows section: "Show a Recently used row" (off by default; `recentRow`, rows.json
   `recentlyUsed`) and every row, an empty one too ("Games: no tiles yet"), each opening its own actions

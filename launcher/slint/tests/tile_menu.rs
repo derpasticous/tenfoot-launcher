@@ -140,11 +140,12 @@ fn move_along_the_row(app: &AppRc) {
     assert_eq!(status(app), ("Stremio is already first in its row.".into(), false));
     assert_eq!(app.borrow().sent().len(), before, "nothing sent at the end of the row");
     press(app, "icons-move-right");
+    // Review #2/#3/#8: relative, resolved by the daemon against rows.json.
     assert_eq!(
         last_sent(app),
-        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "watch".into(), index: Some(1) })
+        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "watch".into(), index: None, by: Some(1) })
     );
-    assert_eq!(status(app), ("Stremio moved right.".into(), false));
+    assert_eq!(status(app), ("Stremio moved right.".into(), false), "said once the daemon answers");
     assert_eq!(focused(app), "icons-move-right", "OK again moves it on");
 }
 
@@ -160,7 +161,7 @@ fn move_to_another_row(app: &AppRc) {
     act(app, Action::Ok);
     assert_eq!(
         last_sent(app),
-        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "make-it-yours".into(), index: None })
+        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "make-it-yours".into(), index: None, by: None })
     );
     assert_eq!((view(app), focused(app)), ("menu".into(), "icons-move".into()));
     assert_eq!(status(app), ("Stremio is at the end of “Make it yours” now.".into(), false));
@@ -187,18 +188,40 @@ fn order_the_row_by_use(app: &AppRc) {
     assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::MostUsed }));
     assert!(most_used());
     assert_eq!(focused(app), "icons-row-order-used", "the choice keeps the focus");
+    // Review #2: a row sorted by use has no own order to move tiles in.
+    let before = app.borrow().sent().len();
+    press(app, "icons-move-left");
+    assert_eq!(status(app), ("This row is sorted by use; choose In my own order to move tiles.".into(), false));
+    assert_eq!(app.borrow().sent().len(), before, "nothing sent");
     press(app, "icons-row-order-own");
     assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::Own }));
     assert!(!most_used());
 }
 
 fn move_and_remove_the_row(app: &AppRc) {
+    use tenfoot_ui::data::{Row, sample_rows};
     let before = app.borrow().sent().len();
     press(app, "icons-row-up");
     assert_eq!(status(app), ("This row is already at the top.".into(), false));
     assert_eq!(app.borrow().sent().len(), before);
+    // Review #7: home hides an empty row, so it does not count as below.
+    let mut rows = sample_rows();
+    rows.truncate(1);
+    rows.push(Row { id: "games".into(), title: "Games".into(), tiles: vec![], most_used: false });
+    app.borrow_mut().set_rows_for_test(rows);
+    common::settle();
     press(app, "icons-row-down");
-    assert_eq!(last_sent(app), Some(UiMessage::MoveRow { row_id: "watch".into(), by: 1 }));
+    assert_eq!(status(app), ("This row is already at the bottom.".into(), false));
+    assert_eq!(app.borrow().sent().len(), before, "nothing sent");
+    app.borrow_mut().set_rows_for_test(sample_rows());
+    common::settle();
+    press(app, "icons-row-down");
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::MoveRow { row_id: "watch".into(), by: 1, past_hidden: true }),
+        "from a tile, the daemon steps over the rows home hides"
+    );
+    assert_eq!(status(app), ("The row moved down.".into(), false));
 
     press(app, "icons-remove-row");
     assert_eq!((view(app), focused(app)), ("remove-row".into(), "icons-remove-row-no".into()), "the safe answer");
@@ -316,9 +339,18 @@ fn empty_rows_are_listed_and_changed(app: &AppRc) {
     type_into(app, "icons-rename-row", "Play");
     assert_eq!(last_sent(app), Some(UiMessage::RenameRow { row_id: "games".into(), title: "Play".into() }));
     press(app, "icons-row-up");
-    assert_eq!(last_sent(app), Some(UiMessage::MoveRow { row_id: "games".into(), by: -1 }));
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::MoveRow { row_id: "games".into(), by: -1, past_hidden: false }),
+        "the list shows every row, so it moves one place"
+    );
     press(app, "icons-row-order-used");
     assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "games".into(), order: RowOrder::MostUsed }));
+    // Review #6: the offline daemon has no row "games" and refuses; the menu
+    // says so and does not show the order as chosen.
+    let (said, problem) = status(app);
+    assert!(problem && said.contains("was not changed"), "{said:?}");
+    assert!(!app.borrow().ui().global::<IconsState>().get_row_most_used());
 
     press(app, "icons-remove-row");
     assert_eq!((view(app), focused(app)), ("remove-row".into(), "icons-remove-row-no".into()), "the safe answer");

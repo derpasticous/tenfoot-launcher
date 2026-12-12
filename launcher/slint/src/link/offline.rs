@@ -633,6 +633,22 @@ impl DaemonLink for OfflineLink {
             }
             UiMessage::Setup { id, .. } => self.answer(DaemonMessage::setup_ok(*id, &serde_json::Value::Null)),
             UiMessage::SaveApp { .. } | UiMessage::DeleteApp { .. } => self.config_changed(ConfigFile::Apps),
+            // Like the daemon, a change to a row or tile the sample does not
+            // have is refused with a notice and nothing changes.
+            UiMessage::MoveRow { row_id, .. } | UiMessage::SetRowOrder { row_id, .. }
+                if !crate::data::sample_rows().iter().any(|r| &r.id == row_id) =>
+            {
+                self.answer(DaemonMessage::Notice {
+                    message: format!("The row was not changed: there is no row called {row_id}."),
+                });
+            }
+            UiMessage::MoveApp { app_id, .. }
+                if !crate::data::sample_rows().iter().flat_map(|r| &r.tiles).any(|t| &t.id == app_id) =>
+            {
+                self.answer(DaemonMessage::Notice {
+                    message: format!("The tile was not moved: there is no tile called {app_id} on the home screen."),
+                });
+            }
             UiMessage::SaveRows { .. }
             | UiMessage::AddRow { .. }
             | UiMessage::RemoveRow { .. }
