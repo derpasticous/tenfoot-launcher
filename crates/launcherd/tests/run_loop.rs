@@ -1237,6 +1237,63 @@ fn shell_settings_reset_and_code_files() {
 /// names, is kept in config.json, is answered and sent again on `ready`; the
 /// system keyboard opens through the platform (a fake: never the real one).
 #[test]
+fn a_setting_that_could_not_be_saved_is_not_shown_as_saved() {
+    use launcher_core::config::OnScreenKeyboard;
+    let mut r = Rig::new("uisettings-unsaved", &[], &[]);
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    // A first save writes config.json; then it is made read-only.
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: None,
+        code_asks: None,
+        show_now_playing: None,
+    });
+    r.drain();
+    let file = ConfigPaths::new(&r.root).config_file();
+    let mut locked = std::fs::metadata(&file).unwrap().permissions();
+    locked.set_readonly(true);
+    std::fs::set_permissions(&file, locked.clone()).unwrap();
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: Some(OnScreenKeyboard::Off),
+        home_widgets: None,
+        code_asks: None,
+        show_now_playing: Some(true),
+    });
+    r.ui(UiMessage::Display { text_scale: Some(2.0), reduce_motion: None, lite: None });
+    #[allow(clippy::permissions_set_readonly_false)]
+    locked.set_readonly(false);
+    std::fs::set_permissions(&file, locked).unwrap();
+    let m = r.drain();
+    assert!(
+        m.iter().any(|x| matches!(x, DaemonMessage::Notice { message } if message.contains("could not be saved"))),
+        "{m:?}"
+    );
+    let told = m.iter().rev().find_map(|x| match x {
+        DaemonMessage::UiSettings { on_screen_keyboard, show_now_playing, .. } => {
+            Some((*on_screen_keyboard, *show_now_playing))
+        }
+        _ => None,
+    });
+    assert_eq!(told, Some((OnScreenKeyboard::Tenfoot, false)), "the UI is told what is saved: {m:?}");
+    let scale = m.iter().rev().find_map(|x| match x {
+        DaemonMessage::Display { text_scale, .. } => Some(*text_scale),
+        _ => None,
+    });
+    assert_eq!(scale, Some(1.0), "the text size that was not saved is not shown: {m:?}");
+    // The next save does not carry the unsaved choice along.
+    r.ui(UiMessage::UiSettings {
+        on_screen_keyboard: None,
+        home_widgets: None,
+        code_asks: None,
+        show_now_playing: None,
+    });
+    let config = ConfigPaths::new(&r.root).load_config().unwrap();
+    assert_eq!(config.on_screen_keyboard, OnScreenKeyboard::Tenfoot);
+    assert!(!config.show_now_playing);
+    assert!((config.text_scale - 1.0).abs() < f64::EPSILON);
+}
+
+#[test]
 fn ui_settings_and_the_system_keyboard() {
     use launcher_core::admin::CodeAsks;
     use launcher_core::config::{HomeWidgets, OnScreenKeyboard, WidgetPlacement};

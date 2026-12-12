@@ -144,7 +144,7 @@ null = USB}, visualizer: {enabled}}`, **help** `{repo}`), `apps/`, `rows.json`, 
   lastFailure?, pending?: {from, to, rollback}, probationStarts, skip?}` (`update::Record`): an installer run
   not yet confirmed, and the version Tenfoot went back from (the automatic check leaves it alone). `lastCheck`:
   the last check that reached the release. `probationStarts`: starts of the new version with no ready screen
-  yet; at the third the daemon goes back to the previous version before anything else. The installer keeps itself and the installer of the version it
+  yet; after three such starts (at the fourth) the daemon goes back to the previous version before anything else. The installer keeps itself and the installer of the version it
   replaced in `<install folder>\versions\Tenfoot-Setup-<x.y.z>.exe`; "go back" runs the newest one older
   than the running version.
 - *Added 9 December 2026 (basic now playing, lead-approved):* `config.json` **showNowPlaying** (bool,

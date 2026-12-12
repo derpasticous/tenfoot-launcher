@@ -4,6 +4,27 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review of the last fixes (12 December 2026).**
+  - **Setup while its answers load:** Back leaves setup, and Home goes home once the service is not
+    answering (before that a first Home still opens the list of steps when they load, a second goes
+    home). "Continue without earlier answers" goes on from the first step and saves nothing that visit,
+    so answers it never got are never replaced. Test: `daemon_errors`.
+  - **Updates:** a new version goes back after three failed starts, at the fourth (was: at the third
+    start itself). The installer download keeps its per-read limit and also has a 4-hour total, so a
+    server that trickles for ever still ends. A last check or failure dated in the future (the clock was
+    once ahead) counts as due.
+  - **Settings not saved:** when config.json cannot be written, the daemon keeps the settings it had
+    (text size, keyboard, "Show what's playing", widgets), so the screen shows what is saved.
+  - **Weather:** a refresh asked for while one runs (a new town or unit) runs when that one ends.
+  - **This computer and Setup's System step:** an install given up on after 15 minutes may still be
+    running: nothing else from "add everything" starts, its progress makes the screen busy again (so it
+    is not started twice), and its end frees the screen and checks this computer again.
+  - **Themes:** in safe theme mode a skin alone is not Save's answer; the save's own answer says "Saved.
+    The new colours are used once safe mode ends." A theme code's length is counted in letters, as the
+    keyboard counts them.
+  - **Keyboard:** the field's three-line cap is three lines of its own font, measured, not a formula.
+    Needs device test at 2× text on the TV.
+
 - **Review of Settings when an answer never comes (12 December 2026).** Tests: `tests/settings_link.rs`.
   - **Settings code:** a new code or its removal that is never answered no longer locks the code view. It
     stops waiting when the link drops or after 30 s ("Tenfoot's helper did not answer … Please try again."),
@@ -41,7 +62,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     - The installer download has a time limit per read (a stall), not a total of 60 s, so a slow
       but steady connection can finish it. The manifest and its signature keep a total budget.
     - A new version whose daemon dies or hangs before its screen is ever ready goes back to the
-      previous version at its third start, before anything else (`probationStarts` in `state.json`).
+      previous version after three failed starts (at the fourth), before anything else (`probationStarts` in `state.json`).
     - A failed check (offline, a broken download) is tried again after 1, 2, 4, ... hours instead of
       a day. `launcherctl update check` fails when the download is still going after 15 minutes.
   - **Shell mode:**

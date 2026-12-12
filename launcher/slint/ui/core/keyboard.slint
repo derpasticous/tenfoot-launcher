@@ -186,12 +186,22 @@ export component OnScreenKeyboard inherits Rectangle {
                 padding-bottom: Tokens.space-m;
                 // At most three lines high: a longer text shows its end (the
                 // part being typed) and the start scrolls out of the top, so
-                // Done and Clear always stay on screen.
+                // Done and Clear always stay on screen. A line is measured in
+                // the field's own font (`one-line`), so the window holds three
+                // whole lines, not a sliver of a fourth.
                 field-window := Rectangle {
+                    property <length> most: Tokens.keyboard-field-lines * one-line.preferred-height;
                     clip: true;
-                    preferred-height: min(field-text.height, Tokens.keyboard-field-text-max);
+                    preferred-height: min(field-text.height, self.most);
                     min-height: self.preferred-height;
-                    max-height: Tokens.keyboard-field-text-max;
+                    max-height: self.most;
+                    one-line := Text {
+                        text: " ";
+                        visible: false;
+                        font-family: Tokens.font-body;
+                        font-size: Tokens.font-size-label;
+                        accessible-role: none;
+                    }
                     field-text := Text {
                         // A space keeps the empty field one line high.
                         text: Keyboard.shown == "" ? " " : Keyboard.shown;

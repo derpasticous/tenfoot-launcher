@@ -63,11 +63,18 @@ impl Computer {
             SetupRequest::SystemCheck => {
                 self.c.checked(parse::<Vec<ComponentStatus>>(result), CHECK_FAILED);
             }
-            SetupRequest::Install { .. } if self.c.installed(parse::<InstallResult>(result)).is_some() => {
-                let check = self.c.check();
-                self.ask(ctx, check);
-                if let Some(next) = self.c.install_next() {
-                    self.ask(ctx, next);
+            SetupRequest::Install { .. } => {
+                // Given up on after a while: it may still be running, so
+                // nothing else starts (its progress is followed again).
+                let unanswered = matches!(&result, Err(m) if m == super::NO_ANSWER);
+                if self.c.installed(parse::<InstallResult>(result)).is_some() {
+                    let check = self.c.check();
+                    self.ask(ctx, check);
+                    if unanswered {
+                        self.c.stop_queue();
+                    } else if let Some(next) = self.c.install_next() {
+                        self.ask(ctx, next);
+                    }
                 }
             }
             _ => {}
@@ -104,7 +111,11 @@ impl Computer {
                 self.answered(ctx, &request, result);
             }
             DaemonMessage::SetupEvent { event } => {
-                self.c.event(event);
+                // A followed install that ended: what this computer has now.
+                if self.c.event(event) {
+                    let check = self.c.check();
+                    self.ask(ctx, check);
+                }
                 self.show(ctx);
             }
             _ => {}
@@ -124,6 +135,7 @@ impl Computer {
                 }
                 SetupRequest::Install { .. } => {
                     self.c.installed(Err(super::NO_ANSWER.into()));
+                    self.c.stop_queue();
                 }
                 _ => {}
             }

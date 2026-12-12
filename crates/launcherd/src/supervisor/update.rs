@@ -479,8 +479,8 @@ impl<D: Desktop> Daemon<D> {
             && services.key.is_some()
             && services.downloads.is_some()
             && now >= FIRST_AUTOMATIC_CHECK_AFTER
-            && record.last_check.is_none_or(|t| unix_now.saturating_sub(t) >= CHECK_EVERY_SECS)
-            && record.last_failure.is_none_or(|t| unix_now.saturating_sub(t) >= retry_after(record.failed_checks));
+            && record.last_check.is_none_or(|t| waited(unix_now, t, CHECK_EVERY_SECS))
+            && record.last_failure.is_none_or(|t| waited(unix_now, t, retry_after(record.failed_checks)));
         if due {
             let _ = self.update_check(true);
             self.send_update_status();
@@ -521,4 +521,11 @@ impl<D: Desktop> Daemon<D> {
     pub fn updater(&self) -> &UpdateRun {
         &self.update
     }
+}
+
+/// At least `secs` have passed since `then`. A time in the future (the clock
+/// was once far ahead and is right again) counts as passed, so a wrong date
+/// never stops the automatic check.
+fn waited(now: u64, then: u64, secs: u64) -> bool {
+    then > now || now - then >= secs
 }

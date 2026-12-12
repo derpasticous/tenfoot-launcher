@@ -4,7 +4,8 @@
 //!
 //! Small bodies (the manifest and its signature) get a total time budget. The
 //! installer gets a time limit per read instead: a slow but steady link may
-//! take many minutes over it, and only a stall ends it.
+//! take many minutes over it, and a stall ends it. A generous total budget
+//! (hours) still ends a server that trickles a byte now and then for ever.
 
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use super::{Fetch, FetchError};
 pub struct UreqFetch {
     /// For small bodies: a total budget for the whole body.
     small: ureq::Agent,
-    /// For large bodies: no total budget, only a limit on each read.
+    /// For large bodies: a limit on each read and a generous total budget.
     large: ureq::Agent,
 }
 
@@ -28,11 +29,18 @@ pub struct Timeouts {
     pub small_body: Duration,
     /// Any single read of a large file (a stall).
     pub per_read: Duration,
+    /// The whole body of a large file: hours, so only a trickle that never
+    /// ends reaches it.
+    pub large_body: Duration,
 }
 
 impl Default for Timeouts {
     fn default() -> Timeouts {
-        Timeouts { small_body: Duration::from_secs(60), per_read: Duration::from_secs(60) }
+        Timeouts {
+            small_body: Duration::from_secs(60),
+            per_read: Duration::from_secs(60),
+            large_body: Duration::from_secs(4 * 60 * 60),
+        }
     }
 }
 
@@ -50,7 +58,7 @@ impl UreqFetch {
     pub fn with_timeouts(https_only: bool, timeouts: Timeouts) -> UreqFetch {
         UreqFetch {
             small: agent(https_only, Some(timeouts.small_body), None),
-            large: agent(https_only, None, Some(timeouts.per_read)),
+            large: agent(https_only, Some(timeouts.large_body), Some(timeouts.per_read)),
         }
     }
 }
@@ -174,7 +182,20 @@ mod tests {
     }
 
     fn short() -> Timeouts {
-        Timeouts { small_body: Duration::from_millis(600), per_read: Duration::from_millis(600) }
+        Timeouts {
+            small_body: Duration::from_millis(600),
+            per_read: Duration::from_millis(600),
+            large_body: Duration::from_secs(10),
+        }
+    }
+
+    #[test]
+    fn an_installer_that_trickles_for_ever_still_ends() {
+        // No read stalls, but the whole body takes longer than its total budget.
+        let url = trickle(30, 64 * 1024, Duration::from_millis(100));
+        let timeouts = Timeouts { large_body: Duration::from_millis(1200), ..short() };
+        let got = UreqFetch::with_timeouts(false, timeouts).get(&url, 4 * 1024 * 1024, &mut Vec::new(), &mut |_| {});
+        assert!(got.is_err(), "{got:?}");
     }
 
     #[test]

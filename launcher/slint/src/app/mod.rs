@@ -91,16 +91,29 @@ struct Launched {
 
 /// Lets one job run at a time across threads: `start` hands out a guard while
 /// none is held, and dropping the guard (the job's end, or its panic) frees it.
+/// A start refused while one runs is remembered: `take_again` says once that
+/// it should run when the running one has ended.
 #[derive(Default)]
-struct OneAtATime(std::sync::Arc<std::sync::atomic::AtomicBool>);
+struct OneAtATime {
+    busy: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    again: std::sync::atomic::AtomicBool,
+}
 
 struct Running(std::sync::Arc<std::sync::atomic::AtomicBool>);
 
 impl OneAtATime {
     fn start(&self) -> Option<Running> {
         use std::sync::atomic::Ordering;
-        let free = self.0.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_ok();
-        free.then(|| Running(self.0.clone()))
+        let free = self.busy.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_ok();
+        if !free {
+            self.again.store(true, Ordering::Release);
+        }
+        free.then(|| Running(self.busy.clone()))
+    }
+
+    /// A start was refused while one ran: true once.
+    fn take_again(&self) -> bool {
+        self.again.swap(false, std::sync::atomic::Ordering::AcqRel)
     }
 }
 
@@ -550,19 +563,24 @@ impl App {
         let Some(running) = self.weather_busy.start() else { return };
         let get = self.options.weather_get.unwrap_or(launcher_core::weather::http_get);
         std::thread::spawn(move || {
-            let _running = running;
             let town = paths.load_config().ok().map(|c| c.weather.is_some());
             let result = launcher_core::weather::refresh(&paths, launcher_core::weather::now_secs(), get);
             if let Err(e) = &result {
                 println!("weather: {e}");
             }
             let weather = result.ok().flatten();
+            // Free before the answer is handled, so a refresh asked for
+            // meanwhile (a new town or unit) can start from there.
+            drop(running);
             let _ = slint::invoke_from_event_loop(move || {
                 let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
                 if let Some(app) = app
                     && let Ok(mut app) = app.try_borrow_mut()
                 {
                     app.weather_arrived(town, weather);
+                    if app.weather_busy.take_again() {
+                        app.refresh_weather();
+                    }
                 }
             });
         });
@@ -1370,5 +1388,20 @@ mod tests {
         });
         assert!(moved.join().is_err());
         assert!(busy.start().is_some(), "a panic frees it too");
+    }
+
+    /// A refresh asked for while one runs is not lost (review of 12 December,
+    /// fixes #3): a new town or unit chosen during a refresh that already read
+    /// the old one is fetched once that refresh ends.
+    #[test]
+    fn a_refresh_asked_for_while_one_runs_runs_after_it() {
+        let busy = OneAtATime::default();
+        let first = busy.start().expect("the first starts");
+        assert!(!busy.take_again(), "nothing was asked for yet");
+        assert!(busy.start().is_none());
+        assert!(busy.start().is_none(), "asked twice: still one more run");
+        drop(first);
+        assert!(busy.take_again(), "the refresh asked for runs once the first ends");
+        assert!(!busy.take_again(), "once");
     }
 }

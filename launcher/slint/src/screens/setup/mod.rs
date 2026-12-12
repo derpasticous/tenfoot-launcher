@@ -84,6 +84,9 @@ struct Setup {
     /// The saved answers did not arrive (no daemon, or no answer in time):
     /// setup waits and asks again, and saves nothing over them.
     load_unanswered: bool,
+    /// Gone on without the saved answers ("Continue without earlier
+    /// answers"): nothing is saved this visit, so they are never replaced.
+    no_save: bool,
     /// Next was there when the step started (it then leaves the focus alone).
     ready_at_start: bool,
     next_shown: bool,
@@ -103,6 +106,7 @@ impl Default for Setup {
             resumed: false,
             load_error: false,
             load_unanswered: false,
+            no_save: false,
             ready_at_start: true,
             next_shown: true,
             scroll: 0.0,
@@ -153,6 +157,9 @@ impl Setup {
     }
 
     fn save(&mut self, ctx: &mut Ctx) {
+        if self.no_save {
+            return;
+        }
         let progress = self.progress.to_json();
         self.wizard_request(ctx, SetupRequest::SaveProgress { progress });
     }
@@ -303,6 +310,17 @@ impl Setup {
         self.wizard_request(ctx, SetupRequest::LoadProgress);
     }
 
+    /// "Continue without earlier answers": setup starts at its first step
+    /// and saves nothing this visit, so answers it never got stay as they are.
+    fn continue_without_answers(&mut self, ctx: &mut Ctx) {
+        self.io.pending.retain(|_, p| !(p.generation == 0 && matches!(p.request, SetupRequest::LoadProgress)));
+        self.load_unanswered = false;
+        self.no_save = true;
+        self.progress = Progress::default();
+        self.overview_after_load = false;
+        self.start_step(ctx);
+    }
+
     fn reply(&mut self, ctx: &mut Ctx, id: u64, result: Result<Value, String>) {
         let Some(pending) = self.io.pending.remove(&id) else { return };
         if pending.generation == 0 {
@@ -324,7 +342,7 @@ impl Setup {
             match local {
                 Local::Reply { id, result } => self.reply(ctx, id, result),
                 Local::Timeout(id) if self.waits_to_load(id) => self.load_not_answered(ctx),
-                Local::Timeout(id) => self.reply(ctx, id, Err("Tenfoot's helper did not answer.".into())),
+                Local::Timeout(id) => self.reply(ctx, id, Err(wiz::NO_ANSWER.into())),
                 Local::Event(event) => self.with_step(ctx, |s, w| s.event(w, &event)),
                 Local::Timer { generation, tag } if generation == self.io.generation => {
                     self.with_step(ctx, |s, w| s.timer(w, tag));
@@ -345,6 +363,11 @@ impl Setup {
         if self.load_error {
             banners.push(steps::line("Your earlier answers could not be read, so setup starts again.", steps::WARNING));
         }
+        if self.no_save && self.view != View::Loading {
+            let said = "Your earlier answers are not loaded, so the answers you give now are not saved.";
+            banners.push(steps::line(said, steps::WARNING));
+        }
+        state.set_offer_continue(self.view == View::Loading && self.load_unanswered);
         match self.view {
             View::Loading => {
                 state.set_view("loading".into());
@@ -504,6 +527,7 @@ impl Screen for Setup {
         self.step = None;
         self.load_error = false;
         self.load_unanswered = false;
+        self.no_save = false;
         self.resumed = false;
         self.scroll = 0.0;
         self.overview_after_load = false;
@@ -544,6 +568,7 @@ impl Screen for Setup {
         match item {
             "overview-continue" => self.go_to(ctx, &current),
             "overview-leave" => ctx.close(),
+            "loading-continue" if self.view == View::Loading => self.continue_without_answers(ctx),
             _ if item.starts_with("overview-") => {
                 let step = &item["overview-".len()..];
                 if progress::index_of(step).is_some() {
@@ -596,12 +621,17 @@ impl Screen for Setup {
                     w.nav = Some(Nav::Back);
                 }
             }),
-            View::Loading => {}
+            // While the answers load, Back leaves setup (nothing to go back to).
+            View::Loading => ctx.close(),
         }
     }
 
     fn home(&mut self, ctx: &mut Ctx) -> bool {
         match self.view {
+            // A first Home while the answers load opens the list of steps once
+            // they are there; a second one, or Home once the service is not
+            // answering, goes home: setup never holds the screen.
+            View::Loading if self.load_unanswered || self.overview_after_load => return false,
             View::Loading => self.overview_after_load = true,
             View::Step => self.open_overview(ctx),
             View::Overview => {

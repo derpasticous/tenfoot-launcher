@@ -28,6 +28,7 @@ fn daemon_errors() {
     setup_apps_says_why();
     setup_jellyfin_says_why();
     setup_never_saves_over_progress_it_did_not_get();
+    setup_loading_never_holds_the_screen();
 }
 
 /// A rig whose daemon never answers setup requests by itself.
@@ -172,4 +173,66 @@ fn setup_jellyfin_says_why() {
         "the reason is shown"
     );
     assert!(!shows(&r, "No Jellyfin server answered"), "not 'none answered'");
+}
+
+fn act(r: &Rig, action: Action) {
+    r.app.borrow_mut().action(action);
+    r.settled();
+}
+
+fn wait_past_the_timeout(r: &Rig) {
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(31));
+    r.settled();
+    r.settled();
+}
+
+/// While the saved answers do not come, setup never holds the screen: Back
+/// leaves it, Home goes home (at once once the service is not answering,
+/// on a second press before that), and "Continue without earlier answers"
+/// goes on without saving anything over them (review of 12 December, #1).
+fn setup_loading_never_holds_the_screen() {
+    // Back leaves setup while it loads.
+    let r = rig();
+    show(&r, "setup", "");
+    act(&r, Action::Back);
+    assert_ne!(r.app.borrow().current_screen(), "setup", "Back leaves setup while it loads");
+
+    // Home goes home once the service is not answering.
+    let r = rig();
+    show(&r, "setup", "");
+    wait_past_the_timeout(&r);
+    assert!(shows(&r, "not answering"));
+    act(&r, Action::Home);
+    assert_ne!(r.app.borrow().current_screen(), "setup", "Home goes home");
+
+    // Before that, a first Home waits for the list of steps, a second goes home.
+    let r = rig();
+    show(&r, "setup", "");
+    act(&r, Action::Home);
+    assert_eq!(r.app.borrow().current_screen(), "setup", "a first Home waits for the list of steps");
+    act(&r, Action::Home);
+    assert_ne!(r.app.borrow().current_screen(), "setup", "a second Home goes home");
+
+    // Continue without earlier answers: setup goes on and saves nothing.
+    let r = rig();
+    show(&r, "setup", "");
+    let saves_before = saves(&r);
+    assert!(!r.app.borrow_mut().focus("loading-continue"), "not offered while it is still loading");
+    wait_past_the_timeout(&r);
+    assert!(r.app.borrow_mut().focus("loading-continue"), "offered once the service is not answering");
+    r.settled();
+    act(&r, Action::Ok);
+    assert!(shows(&r, "are not saved"), "says the answers are not saved");
+    assert!(!shows(&r, "not answering"), "no longer waits");
+    assert!(r.app.borrow_mut().focus("welcome-skip"), "the first step is open");
+    r.settled();
+    act(&r, Action::Ok);
+    assert_eq!(saves(&r), saves_before, "nothing is saved over the answers it never got");
+    // A late answer is not taken any more.
+    let load = request_id(&r, |q| matches!(q, SetupRequest::LoadProgress));
+    let saved = serde_json::json!({"schema": 1, "current": "apps", "steps": {"welcome": "done"}});
+    r.model.borrow().say(DaemonMessage::setup_ok(load, &saved));
+    r.app.borrow_mut().pump();
+    r.settled();
+    assert!(!shows(&r, "Welcome back"), "a late answer does not move setup");
 }

@@ -77,21 +77,32 @@ impl Step for System {
                 }
             }
             SetupRequest::Install { .. } => {
+                // Given up on after a while: it may still be running, so the
+                // rest of "add everything" does not start (its progress is
+                // followed again).
+                let unanswered = matches!(&result, Err(m) if m == crate::screens::setup::wiz::NO_ANSWER);
                 let Some((id, ok)) = self.c.installed(parse::<InstallResult>(result)) else { return };
                 let key = name_of(&id);
                 w.update(|p| {
                     p.components.insert(key, if ok { "installed" } else { "failed" }.into());
                 });
                 self.check(w);
-                let next = self.c.install_next();
-                Self::send(w, next);
+                if unanswered {
+                    self.c.stop_queue();
+                } else {
+                    let next = self.c.install_next();
+                    Self::send(w, next);
+                }
             }
             _ => {}
         }
     }
 
-    fn event(&mut self, _w: &mut Wiz, event: &SetupEvent) {
-        self.c.event(event);
+    fn event(&mut self, w: &mut Wiz, event: &SetupEvent) {
+        // An install given up on that has now ended: check again.
+        if self.c.event(event) {
+            self.check(w);
+        }
     }
 
     fn can_next(&self, _p: &Progress) -> bool {

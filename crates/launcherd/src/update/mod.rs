@@ -52,7 +52,8 @@ pub const CHECK_EVERY_SECS: u64 = 24 * 60 * 60;
 /// After a failed check the automatic one tries again after an hour, then
 /// doubles the wait (at most a day).
 pub const RETRY_FIRST_SECS: u64 = 60 * 60;
-/// Starts of a new version without a ready screen before going back.
+/// Failed starts of a new version (no ready screen) before going back: the
+/// start after this many goes back to the previous version.
 pub const PROBATION_STARTS: u32 = 3;
 
 /// How long the automatic check waits after `failed` failures in a row.
@@ -561,7 +562,8 @@ pub fn start_kind(record: &mut Record, current: Version) -> StartKind {
     match (landed, pending.rollback) {
         (true, false) => {
             record.probation_starts = record.probation_starts.saturating_add(1);
-            if record.probation_starts >= PROBATION_STARTS {
+            // This start is counted too; the ones before it all failed.
+            if record.probation_starts > PROBATION_STARTS {
                 StartKind::ProbationFailed { from: pending.from }
             } else {
                 StartKind::Probation { from: pending.from }

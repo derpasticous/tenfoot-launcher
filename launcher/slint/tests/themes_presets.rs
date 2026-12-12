@@ -7,7 +7,7 @@
 
 mod common;
 
-use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
+use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::ThemesState;
@@ -188,4 +188,23 @@ fn only_the_saved_colours_answer_save() {
     common::settle();
     assert_eq!(status(&app), "Saved. The new colours are in use.");
     assert!(!changed(&app), "the saved look is in use");
+}
+
+/// Safe theme mode shows its own look whatever is saved (review of 12
+/// December, fixes #8): a reconnect's skin is not the save's answer, and the
+/// real answer says the colours are used once safe mode ends.
+#[test]
+fn a_save_in_safe_theme_mode_says_when_the_colours_apply() {
+    let replies = Replies::default();
+    let app = saving_a_draft(&replies);
+    let safe_skin = || DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: true };
+    app.borrow_mut().receive(safe_skin());
+    common::settle();
+    assert!(!status(&app).starts_with("Saved"), "a skin alone is not the answer: {}", status(&app));
+    assert!(changed(&app), "the changes stay");
+    // The save's own answer: the skin file changed, then the skin.
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Skin });
+    app.borrow_mut().receive(safe_skin());
+    common::settle();
+    assert_eq!(status(&app), "Saved. The new colours are used once safe mode ends.");
 }

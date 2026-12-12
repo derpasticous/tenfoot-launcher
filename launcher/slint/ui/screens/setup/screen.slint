@@ -170,6 +170,11 @@ export component SetupScreen inherits Rectangle {
             // out (something is always focused).
             if SetupState.view == "overview" || SetupState.view == "loading": HorizontalLayout {
                 alignment: end;
+                spacing: SetupTokens.gap;
+                if SetupState.offer-continue: SetupButton {
+                    fid: "loading-continue";
+                    text: "Continue without earlier answers";
+                }
                 SetupButton {
                     fid: "overview-leave";
                     text: "Leave setup for now";

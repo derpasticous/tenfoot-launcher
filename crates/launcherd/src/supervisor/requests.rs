@@ -196,6 +196,7 @@ impl<D: Desktop> Daemon<D> {
 
     /// Device display settings. Text sizes snap to `config::TEXT_SCALES`.
     pub(super) fn display(&mut self, text_scale: Option<f64>, reduce_motion: Option<bool>, lite: Option<bool>) {
+        let before = self.config.clone();
         if let Some(scale) = text_scale {
             self.config.text_scale = snap_text_scale(scale);
         }
@@ -205,7 +206,10 @@ impl<D: Desktop> Daemon<D> {
         if let Some(on) = lite {
             self.config.lite = on;
         }
-        self.save_config_and_tell();
+        if !self.save_config_and_tell() {
+            // Not saved: the screen is told what is saved, not the choice.
+            self.config = before;
+        }
         let display = self.display_message();
         self.send(display);
     }
@@ -219,6 +223,7 @@ impl<D: Desktop> Daemon<D> {
         code_asks: Option<admin::CodeAsks>,
         show_now_playing: Option<bool>,
     ) {
+        let before = self.config.clone();
         if let Some(keyboard) = keyboard {
             self.config.on_screen_keyboard = keyboard;
         }
@@ -234,7 +239,14 @@ impl<D: Desktop> Daemon<D> {
             all.extend(widgets);
             self.config.home_widgets = clean_home_widgets(all);
         }
-        self.save_config_and_tell();
+        if !self.save_config_and_tell() {
+            // Not saved: the screen is told what is saved, not the choice,
+            // and the next save does not carry it along.
+            if before.show_now_playing != self.config.show_now_playing {
+                self.services.media.send(MediaCommand::Show(before.show_now_playing));
+            }
+            self.config = before;
+        }
         let settings = self.ui_settings_message();
         self.send(settings);
     }
@@ -310,10 +322,18 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    pub(super) fn save_config_and_tell(&mut self) {
+    /// Saves `config.json` and tells the UI; false (after a notice) when it
+    /// could not be saved.
+    pub(super) fn save_config_and_tell(&mut self) -> bool {
         match self.opts.paths.save_config(&self.config) {
-            Ok(()) => self.config_changed(ConfigFile::Config),
-            Err(e) => self.notice(format!("The settings could not be saved ({e}).")),
+            Ok(()) => {
+                self.config_changed(ConfigFile::Config);
+                true
+            }
+            Err(e) => {
+                self.notice(format!("The settings could not be saved ({e})."));
+                false
+            }
         }
     }
 

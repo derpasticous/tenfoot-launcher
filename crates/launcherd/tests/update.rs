@@ -489,6 +489,29 @@ fn the_automatic_check_runs_at_most_daily_and_only_when_on() {
 }
 
 #[test]
+fn a_check_recorded_in_the_future_does_not_stop_the_automatic_one() {
+    // The clock was once far ahead (a wrong date, a dead clock battery) and is
+    // right again: a check or failure "in the future" counts as due.
+    let (mut r, _) = Rig::new("clock-back");
+    r.publish(CURRENT);
+    r.update(UpdateRequest::Settings { automatic: true });
+    r.wait(6 * 60_000);
+    assert_eq!(r.release.asked().len(), 2);
+    r.clock.fetch_sub(5 * DAY, Ordering::SeqCst);
+    r.wait(1_000);
+    assert_eq!(r.release.asked().len(), 4, "a last check in the future is due");
+    // The same for a failure recorded in the future.
+    r.release.set_offline(true);
+    r.clock.fetch_add(DAY, Ordering::SeqCst);
+    r.wait(1_000);
+    assert_eq!(r.release.asked().len(), 5);
+    r.release.set_offline(false);
+    r.clock.fetch_sub(5 * DAY, Ordering::SeqCst);
+    r.wait(1_000);
+    assert_eq!(r.release.asked().len(), 7, "a failure in the future is due");
+}
+
+#[test]
 fn an_automatic_update_installs_only_after_quiet_minutes_at_home() {
     let (mut r, _) = Rig::new("auto-install");
     r.publish(NEXT);
@@ -556,17 +579,17 @@ fn three_failed_starts_after_an_update_go_back_on_their_own() {
 }
 
 #[test]
-fn a_new_version_whose_daemon_keeps_dying_goes_back_at_the_third_start() {
-    // Two starts already ended before the screen was ready (the daemon died or hung).
+fn a_new_version_whose_daemon_keeps_dying_goes_back_after_three_failed_starts() {
+    // Three starts already ended before the screen was ready (the daemon died or hung).
     let record = Record {
         pending: Some(Pending { from: "0.0.9".into(), to: "0.1.0".into(), rollback: false }),
-        probation_starts: 2,
+        probation_starts: 3,
         ..Record::default()
     };
     let setup = Setup { record: Some(record), kept: vec![OLDER, CURRENT], ui_starts: false, threads: false };
     let (r, _) = Rig::with("rollback-daemon", setup);
     let runs = r.installer.runs();
-    assert_eq!(runs.len(), 1, "the third start goes back at once, before waiting for a screen");
+    assert_eq!(runs.len(), 1, "the fourth start goes back at once, before waiting for a screen");
     assert!(runs[0].0.to_string_lossy().contains("Tenfoot-Setup-0.0.9.exe"));
     assert!(r.d.exit_requested());
     let record = r.record();

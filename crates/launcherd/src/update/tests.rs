@@ -343,8 +343,12 @@ fn starts_that_never_reach_a_ready_screen_are_counted() {
     assert_eq!(start_kind(&mut r, V020), StartKind::Probation { from: "0.1.0".into() });
     assert_eq!(r.probation_starts, 1);
     assert_eq!(start_kind(&mut r, V020), StartKind::Probation { from: "0.1.0".into() });
-    assert_eq!(start_kind(&mut r, V020), StartKind::ProbationFailed { from: "0.1.0".into() });
+    // The third start may still reach a ready screen: only after three
+    // failed starts, at the fourth, does Tenfoot go back.
+    assert_eq!(start_kind(&mut r, V020), StartKind::Probation { from: "0.1.0".into() });
     assert_eq!(r.probation_starts, PROBATION_STARTS);
+    assert_eq!(start_kind(&mut r, V020), StartKind::ProbationFailed { from: "0.1.0".into() });
+    assert_eq!(r.probation_starts, PROBATION_STARTS + 1);
     // A start with nothing pending forgets the count.
     let mut r = Record { probation_starts: 2, ..Record::default() };
     assert_eq!(start_kind(&mut r, V010), StartKind::Normal);

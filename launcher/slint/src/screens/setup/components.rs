@@ -87,6 +87,9 @@ pub struct Components {
     driver_help: bool,
     /// "Add everything that is missing": the rest, one after another.
     queue: VecDeque<(ComponentId, InstallChoice)>,
+    /// An install no longer waited for (its answer timed out) reported it
+    /// is still running: its progress keeps the screen busy until it ends.
+    followed: bool,
 }
 
 impl Components {
@@ -120,6 +123,12 @@ impl Components {
         self.busy = Some((installer, InstallStage::Downloading));
         self.installing = Some(id);
         Some(SetupRequest::Install { installer })
+    }
+
+    /// The rest of "add everything" is not started (an install was given up
+    /// on and may still be running).
+    pub fn stop_queue(&mut self) {
+        self.queue.clear();
     }
 
     /// The next of "add everything", if any.
@@ -190,15 +199,41 @@ impl Components {
             }
         };
         self.busy = None;
+        self.followed = false;
         Some((id, ok))
     }
 
-    pub fn event(&mut self, event: &SetupEvent) {
-        if let SetupEvent::InstallProgress { installer, stage, .. } = event
-            && self.busy.is_some()
-        {
-            self.busy = Some((*installer, *stage));
+    /// An install's progress. An install given up on (its answer timed out)
+    /// that reports it is still running is followed again: the screen is busy
+    /// until it ends. True when such a followed install has ended (the screen
+    /// then checks this computer again).
+    pub fn event(&mut self, event: &SetupEvent) -> bool {
+        let SetupEvent::InstallProgress { installer, stage, .. } = event else { return false };
+        let running = !matches!(stage, InstallStage::Done | InstallStage::Failed);
+        if self.busy.is_none() && running {
+            let owner = self.items.iter().flatten().find(|c| c.installers.contains(installer)).map(|c| c.id);
+            if let Some(id) = owner {
+                self.installing = Some(id);
+                self.followed = true;
+                self.busy = Some((*installer, *stage));
+            }
+            return false;
         }
+        if self.busy.is_none() {
+            return false;
+        }
+        if self.followed && !running {
+            self.followed = false;
+            self.busy = None;
+            if let Some(id) = self.installing.take()
+                && *stage == InstallStage::Done
+            {
+                self.failures.remove(&name_of(&id));
+            }
+            return true;
+        }
+        self.busy = Some((*installer, *stage));
+        false
     }
 
     /// The lines over the rows: checking, a failed check, an install's progress.
@@ -331,6 +366,25 @@ mod tests {
 
     /// Tenfoot's screen is drawn without WebView2, so a missing WebView2 is
     /// neither shown nor added (a Tiny10 PC need not install it).
+    /// An install given up on that reports it is still running is followed
+    /// again, and its end is said once (review of 12 December, fixes #5).
+    #[test]
+    fn a_given_up_install_is_followed_again() {
+        let mut c = Components::default();
+        c.checked(Ok(vec![status(ComponentId::Mpv, false, vec![InstallChoice::Mpv])]), "");
+        assert!(c.select("install-mpv").is_some());
+        c.installed(Err("Tenfoot's helper did not answer.".into()));
+        assert!(!c.busy());
+        let progress =
+            |stage| SetupEvent::InstallProgress { installer: InstallChoice::Mpv, stage, message: String::new() };
+        assert!(!c.event(&progress(InstallStage::Installing)));
+        assert!(c.busy(), "still running: busy again");
+        assert_eq!(c.select("install-mpv"), None, "not started twice");
+        assert!(c.event(&progress(InstallStage::Done)), "its end is said");
+        assert!(!c.busy());
+        assert!(!c.event(&progress(InstallStage::Done)), "once");
+    }
+
     #[test]
     fn webview2_is_never_shown_or_added() {
         let mut c = Components::default();

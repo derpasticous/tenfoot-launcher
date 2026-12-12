@@ -253,9 +253,9 @@ export global Tokens {
     // still one line of its label.
     out property <length> keyboard-key-min: font-size-title * 1.3;
     out property <length> keyboard-field-border: hairline;
-    // The typed text shows at most three lines; past that its end shows (the
-    // part being typed), so a long text never pushes the keys off screen.
-    out property <length> keyboard-field-text-max: 3 * font-size-label * line-height;
+    // The typed text shows at most this many lines; past that its end shows
+    // (the part being typed), so a long text never pushes the keys off screen.
+    out property <int> keyboard-field-lines: 3;
 
     // ----- Settings -> Look and colours: the colour editor's swatches -----
     out property <[color]> swatches: [

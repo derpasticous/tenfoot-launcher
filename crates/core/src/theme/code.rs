@@ -65,13 +65,15 @@ pub fn decode(text: &str) -> Result<ThemeCodePayload, ThemeCodeError> {
 
 /// [`decode`], with a code for a removed shell as [`Decoded::RemovedShell`].
 pub fn decode_any(text: &str) -> Result<Decoded, ThemeCodeError> {
-    // Fail fast on a pasted novel before doing any work on it.
-    if text.len() > MAX_CODE_CHARS * 2 {
+    // Fail fast on a pasted novel before doing any work on it. Letters are
+    // counted, as the on-screen keyboard counts them (a letter is at most 4
+    // bytes, so the byte check first only skips counting a huge paste).
+    if text.len() > MAX_CODE_CHARS * 2 * 4 || text.chars().count() > MAX_CODE_CHARS * 2 {
         return Err(ThemeCodeError::TooLong);
     }
     let code: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let rest = strip_prefix(&code)?;
-    if code.len() > MAX_CODE_CHARS {
+    if code.chars().count() > MAX_CODE_CHARS {
         return Err(ThemeCodeError::TooLong);
     }
     // base64url uses '-' itself, so the checksum is whatever follows the last '-'.
@@ -295,6 +297,12 @@ mod tests {
         assert_eq!(decode(&longest), Err(ThemeCodeError::Damaged));
         // JSON of exactly the largest size is read (and here is not JSON).
         assert_eq!(decode(&raw_code("TVL1", &vec![b' '; MAX_JSON_BYTES])), Err(ThemeCodeError::Damaged));
+        // Letters are counted, not bytes, as the on-screen keyboard counts
+        // them (review of 12 December, fixes #9): text that is not a code is
+        // not called too long just for having accented letters.
+        assert_eq!(decode(&"é".repeat(MAX_CODE_CHARS / 2 + 10)), Err(ThemeCodeError::NotACode));
+        assert_eq!(decode(&"é".repeat(MAX_CODE_CHARS * 2)), Err(ThemeCodeError::NotACode));
+        assert_eq!(decode(&"é".repeat(MAX_CODE_CHARS * 2 + 1)), Err(ThemeCodeError::TooLong));
         // A checksum must be exactly eight hex digits, even when a ninth keeps its value.
         let (body, sum) = code.rsplit_once('-').unwrap();
         assert_eq!(decode(&format!("{body}-0{sum}")), Err(ThemeCodeError::Damaged));

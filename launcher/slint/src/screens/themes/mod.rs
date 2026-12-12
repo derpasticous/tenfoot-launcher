@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use launcher_core::icons::requests::BrowseWant;
-use launcher_core::protocol::{DaemonMessage, IconsRequest, ThemeRequest, UiMessage};
+use launcher_core::protocol::{ConfigFile, DaemonMessage, IconsRequest, ThemeRequest, UiMessage};
 use launcher_core::skin::{ColorRoles, SkinV1};
 use launcher_core::theme::presets::{preset_of, preset_skin, presets};
 use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
@@ -51,6 +51,7 @@ const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
 const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
+const SAVED_SAFE: &str = "Saved. The new colours are used once safe mode ends.";
 const UNSAVED: &str = "Save or undo your colour changes first.";
 /// The link to Tenfoot's service dropped while a change waited: it was lost.
 const LOST: &str = "That change was not made: Tenfoot lost touch with its service. Try again.";
@@ -140,6 +141,9 @@ struct Themes {
     /// The colours Save sent: only a skin with these answers it (another
     /// skin, as on a reconnect, is not the save's answer).
     saving: Option<ColorRoles>,
+    /// Safe theme mode sends no saved skin to match, so the save's answer
+    /// is the skin file changing (`configChanged skin`) while Save waits.
+    skin_file_changed: bool,
     paste_requests: i32,
     copy_requests: i32,
     /// Wallpapers by reference, loaded once (`None`: not on this computer).
@@ -367,6 +371,7 @@ impl Themes {
         let skin = named(self.shown(ctx));
         self.pending = Some(Pending::Save);
         self.saving = Some(skin.colors.clone());
+        self.skin_file_changed = false;
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
@@ -377,6 +382,7 @@ impl Themes {
         self.draft = None;
         self.pending = Some(Pending::Save);
         self.saving = Some(skin.colors.clone());
+        self.skin_file_changed = false;
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
 
@@ -792,11 +798,15 @@ impl Screen for Themes {
         match message {
             DaemonMessage::Skin { skin, shell, safe } => {
                 match self.pending.take() {
-                    // Safe theme mode shows its own look whatever is saved.
-                    Some(Pending::Save) if *safe || self.saved_now(skin.as_deref()) => {
+                    // Safe theme mode shows its own look whatever is saved: its
+                    // skin answers Save only after the skin file changed.
+                    Some(Pending::Save)
+                        if (*safe && self.skin_file_changed) || (!*safe && self.saved_now(skin.as_deref())) =>
+                    {
                         self.saving = None;
+                        self.skin_file_changed = false;
                         self.draft = None;
-                        self.say(SAVED, false);
+                        self.say(if *safe { SAVED_SAFE } else { SAVED }, false);
                     }
                     // Not the save's answer (a reconnect, another change): keep waiting.
                     Some(Pending::Save) => self.pending = Some(Pending::Save),
@@ -826,6 +836,9 @@ impl Screen for Themes {
                     other => self.pending = other,
                 }
                 self.show(ctx);
+            }
+            DaemonMessage::ConfigChanged { what: ConfigFile::Skin } if self.pending == Some(Pending::Save) => {
+                self.skin_file_changed = true;
             }
             DaemonMessage::Notice { message } => {
                 if let Some(Pending::ImportNotice { file }) = self.pending.take() {
@@ -858,6 +871,7 @@ impl Screen for Themes {
     /// colour changes stay, to be saved again.
     fn link_lost(&mut self, ctx: &mut Ctx) {
         self.saving = None;
+        self.skin_file_changed = false;
         if self.pending.take().is_some() {
             self.say(LOST, true);
             self.show(ctx);

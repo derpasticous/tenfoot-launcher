@@ -26,7 +26,8 @@ use std::time::Duration;
 use i_slint_backend_testing::mock_elapsed_time;
 use launcher_core::config::{ConfigPaths, OnScreenKeyboard};
 use launcher_core::protocol::{
-    Action, ComponentId, ComponentStatus, ConfigFile, DaemonMessage, InstallChoice, SetupRequest, UiMessage,
+    Action, ComponentId, ComponentStatus, ConfigFile, DaemonMessage, InstallChoice, InstallStage, SetupEvent,
+    SetupRequest, UiMessage,
 };
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{App, AppRc, Options};
@@ -236,6 +237,30 @@ fn an_install_with_no_answer_ends() {
     assert!(!idle(&app), "an install may take a while");
     wait(&app, Duration::from_secs(61));
     assert!(idle(&app), "after 15 minutes it is given up");
+}
+
+/// The install given up after 15 minutes may still be running on a slow PC
+/// (review of 12 December, fixes #5): its progress makes the view busy again,
+/// so the same install is not started twice, and its end frees it and checks.
+#[test]
+fn an_install_given_up_on_is_followed_when_it_reports() {
+    let replies = Replies::default();
+    let (app, _paths) = online(&replies, "install-late");
+    adding_brave(&app, &replies);
+    wait(&app, Duration::from_secs(15 * 60 + 1));
+    assert!(idle(&app), "given up after 15 minutes");
+    let progress = |stage| DaemonMessage::SetupEvent {
+        event: SetupEvent::InstallProgress { installer: InstallChoice::Brave, stage, message: String::new() },
+    };
+    app.borrow_mut().receive(progress(InstallStage::Installing));
+    common::settle();
+    assert!(!idle(&app), "the install still running keeps the view busy");
+    let before = checks_sent(&app);
+    replies.push("setup", vec![]);
+    app.borrow_mut().receive(progress(InstallStage::Done));
+    common::settle();
+    assert!(idle(&app), "its end frees the view");
+    assert_eq!(checks_sent(&app), before + 1, "and this computer is checked again");
 }
 
 #[test]
