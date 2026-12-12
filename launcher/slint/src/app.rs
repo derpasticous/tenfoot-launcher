@@ -364,12 +364,13 @@ impl App {
         self.read_rows(true);
     }
 
-    /// Reads the rows again. `fresh_recent`: the Recently used row takes the
-    /// latest launches too; otherwise (a file changed while the person may be
-    /// at home) it keeps its order until home starts again (review finding 7),
-    /// unless it was just switched on.
+    /// Reads the rows again. `fresh_recent`: the Recently used row and the
+    /// most-used rows take the latest launches too; otherwise (a file changed
+    /// while the person may be at home) they keep their order until home starts
+    /// again (review finding 7), unless just switched on.
     fn read_rows(&mut self, fresh_recent: bool) {
         let was_on = self.shared.recent_on;
+        let before = if fresh_recent { Vec::new() } else { self.shared.rows.clone() };
         let keep = |shared: &mut screens::Shared, on: bool, recent: Vec<String>| {
             shared.recent_on = on;
             if fresh_recent || !was_on || !on {
@@ -394,6 +395,8 @@ impl App {
         } else {
             self.shared.rows = data::build_rows(&[], &[], std::path::Path::new("."));
         }
+        // Most used first, like Recently used: the order holds until home starts again.
+        data::keep_most_used_order(&before, &mut self.shared.rows);
         data::show_rows(&self.ui, &self.shared.home_rows());
         self.for_all_screens(|s, ctx| s.data_changed(ctx));
     }

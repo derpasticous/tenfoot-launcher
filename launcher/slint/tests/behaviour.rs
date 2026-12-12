@@ -908,13 +908,29 @@ fn most_used_first_and_only_when_home_starts_again() {
     focus(&app, "tile-0-1");
     press(&app, Key::RightArrow);
     assert_eq!(first_row(), ["roku", "stremio"], "nothing moves while the person is at home");
+    // Another file change (a rename in the tile menu) reloads the rows, but a
+    // most-used row keeps its order until home starts again (like Recently used).
+    receive(&app, DaemonMessage::ConfigChanged { what: launcher_core::protocol::ConfigFile::Rows });
+    assert_eq!(first_row(), ["roku", "stremio"], "a reload of the rows leaves the order alone");
+    assert_eq!(focused(&app), "tile-0-2", "the focus stays where it was");
     press(&app, Key::Home);
     assert_eq!(first_row(), ["stremio", "roku"], "re-sorted when home starts again");
     assert_eq!(focused(&app), first_item(&app));
 
+    // A tile added while at home goes at the end; the others keep their places.
+    paths.save_app(&program("news", "News")).expect("an app file");
+    rows.rows[0].apps.push("news".into());
+    write_json(&paths.rows_file(), &rows).expect("rows.json");
+    counts(&[("roku", 9), ("stremio", 5), ("news", 7)]);
+    focus(&app, "tile-0-1");
+    receive(&app, DaemonMessage::ConfigChanged { what: launcher_core::protocol::ConfigFile::Rows });
+    assert_eq!(first_row(), ["stremio", "roku", "news"], "a new tile is added at the end");
+    press(&app, Key::Home);
+    assert_eq!(first_row(), ["roku", "news", "stremio"], "and sorted when home starts again");
+
     counts(&[("roku", 2), ("stremio", 2)]);
     press(&app, Key::Home);
-    assert_eq!(first_row(), ["stremio", "roku"], "a tie keeps the row's own order");
+    assert_eq!(first_row(), ["stremio", "roku", "news"], "a tie keeps the row's own order");
     let _ = std::fs::remove_dir_all(&joined.root);
 }
 

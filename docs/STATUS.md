@@ -30,9 +30,11 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     `a_position_where_the_count_says_is_not_sent_again`, `a_stream_of_events_settles_within_the_cap`,
     each seen failing without its fix), `data.rs` `a_position_without_a_time_counts_from_when_it_came`,
     `behaviour.rs` (Recently used after a rows reload), the One row and Living Room unit tests.
-  - Not changed: a "Most used first" row still re-sorts on any rows reload (same cause as the Recently used
-    one; left for a follow-up). Needs device test: Spotify, a browser and the Media Player app around pause
-    and play.
+  - Follow-up done: a "Most used first" row keeps the order it shows when the rows are read again (a rename,
+    a new tile at the end, a removed one dropped); it re-sorts only when home starts again, at startup, or
+    when the row is just switched to Most used first (`data::keep_most_used_order`; `behaviour.rs`
+    `most_used_first_and_only_when_home_starts_again`, seen failing without the fix, and a `data.rs` unit
+    test). Needs device test: Spotify, a browser and the Media Player app around pause and play.
 
 - **Accessibility review of tonight's screens (11 December 2026, rule 8):** a screen reader now hears
   "unavailable" on a button that waits (Check again during an install, and every disabled row, switch,

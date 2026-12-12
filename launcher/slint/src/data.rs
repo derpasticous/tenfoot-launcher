@@ -352,6 +352,31 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
 }
 
 /// Writes every row into HomeData.rows.
+/// Order by use while the person is at home: a most-used row that was already
+/// most-used keeps the order it shows now when the rows are read again (a rename,
+/// a new tile), so tiles never move under the focus. Its app tiles take the
+/// places they had; new ones go after them; other tiles (Settings) keep their
+/// slots. A row just switched to Most used first is left sorted, so the choice
+/// shows at once. Home starting again reads the rows fresh and sorts them.
+pub fn keep_most_used_order(old: &[Row], new: &mut [Row]) {
+    for row in new.iter_mut().filter(|r| r.most_used) {
+        let Some(before) = old.iter().find(|o| o.id == row.id && o.most_used) else { continue };
+        let slots: Vec<usize> = (0..row.tiles.len()).filter(|&i| row.tiles[i].action == TileAction::App).collect();
+        let mut apps: Vec<(usize, Tile)> = slots
+            .iter()
+            .enumerate()
+            .map(|(n, &i)| {
+                let was = before.tiles.iter().position(|t| t.action == TileAction::App && t.id == row.tiles[i].id);
+                (was.unwrap_or(before.tiles.len() + n), row.tiles[i].clone())
+            })
+            .collect();
+        apps.sort_by_key(|(key, _)| *key);
+        for (&slot, (_, tile)) in slots.iter().zip(apps) {
+            row.tiles[slot] = tile;
+        }
+    }
+}
+
 pub fn show_rows(ui: &AppWindow, rows: &[Row]) {
     ui.global::<HomeData>().set_rows(rows_model(ui, rows));
 }
@@ -633,6 +658,49 @@ pub fn catch_up_position(ui: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn app(id: &str) -> Tile {
+        Tile {
+            id: id.into(),
+            name: id.into(),
+            icon: TileIcon::Monogram(id.into()),
+            colors: TileColors::Plain,
+            action: TileAction::App,
+            running: false,
+        }
+    }
+
+    fn ids(row: &Row) -> Vec<&str> {
+        row.tiles.iter().map(|t| t.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_most_used_row_keeps_its_order_until_home_starts_again() {
+        let settings = Tile { action: TileAction::Screen("settings".into()), id: "settings".into(), ..app("settings") };
+        let row =
+            |tiles: Vec<Tile>, most_used: bool| Row { id: "watch".into(), title: "Watch".into(), tiles, most_used };
+        let old = [row(vec![app("a"), app("b"), settings.clone()], true)];
+        // Read again, sorted by the new counts, with a new tile and one removed.
+        let mut new = [row(vec![app("c"), app("b"), settings.clone()], true)];
+        keep_most_used_order(&old, &mut new);
+        assert_eq!(
+            ids(&new[0]),
+            ["b", "c", "settings"],
+            "known tiles first, in their old order; Settings keeps its slot"
+        );
+
+        // Just switched to Most used first: the sorted order shows at once.
+        let old = [row(vec![app("a"), app("b")], false)];
+        let mut new = [row(vec![app("b"), app("a")], true)];
+        keep_most_used_order(&old, &mut new);
+        assert_eq!(ids(&new[0]), ["b", "a"]);
+
+        // A row in its own order is never touched.
+        let old = [row(vec![app("a"), app("b")], true)];
+        let mut new = [row(vec![app("b"), app("a")], false)];
+        keep_most_used_order(&old, &mut new);
+        assert_eq!(ids(&new[0]), ["b", "a"]);
+    }
 
     #[test]
     fn a_position_without_a_time_counts_from_when_it_came() {
