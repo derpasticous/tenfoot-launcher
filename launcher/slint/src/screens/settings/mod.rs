@@ -583,6 +583,13 @@ impl Settings {
     }
 
     fn widgets_select(&mut self, ctx: &mut Ctx, item: &str) {
+        // The weather's town is chosen in General (the brother looked for it here).
+        if item == "widgets-weather-town" {
+            ctx.pop_back(WIDGETS_VIEW);
+            self.open_general(ctx);
+            ctx.focus_item(TOWN_FIELD);
+            return;
+        }
         if item == NOW_PLAYING {
             let on = !ctx.shared.show_now_playing;
             self.widgets_status = format!("What's playing: {}.", if on { "on" } else { "off" });
@@ -974,8 +981,11 @@ impl Screen for Settings {
                 self.searching = false;
                 self.places = places.clone();
                 self.show_town(ctx);
-                let status =
-                    if places.is_empty() { "No place with that name was found." } else { "Choose your place." };
+                let status = if places.is_empty() {
+                    "No place with that name was found. Try just the town name."
+                } else {
+                    "Choose your place."
+                };
                 state(ctx).set_weather_status(status.into());
             }
             DaemonMessage::Notice { message }

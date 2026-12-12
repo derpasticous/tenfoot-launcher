@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Weather wording and the any-PC driver help (11 December 2026, Saturday item 11):** home's weather
+  card says why it is empty: no town chosen ("Choose your town in Settings, General"), offline, or the
+  service did not answer (tries again every 30 minutes); back online, the forecast is asked at once. The
+  widgets view says "Where on the screen" (was "Place") and the Weather widget has "Choose the town",
+  which opens General's town field. "Columbus Ohio" (no comma) finds Columbus, Ohio: the town alone is
+  searched again and the places in the named state or country kept. Setup's missing-driver help names
+  this PC's own graphics adapter (it named the Wyse's chip for everyone). Tests: `weather.rs`,
+  `data.rs`, `ui_settings.rs`, `system.rs`. Not done: the empty card as a button to Settings.
 - **Browse in Add an app (11 December 2026, Saturday item 4):** "Choose the file" under the program's
   path opens an on-TV folder browser (remote, keyboard or mouse): the Start menu's shortcuts, the desktops,
   Program Files and Downloads first, then the drives and USB sticks; a folder opens, a program (.exe) or

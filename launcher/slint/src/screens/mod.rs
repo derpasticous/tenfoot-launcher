@@ -93,6 +93,8 @@ pub fn find(id: &str) -> Option<&'static ScreenDef> {
 pub struct Shared {
     pub rows: Vec<Row>,
     pub weather: Option<UiWeather>,
+    /// A town is chosen for the weather (`None`: not read yet).
+    pub weather_town: Option<bool>,
     pub display: Display,
     pub look: Option<Look>,
     /// The daemon's session state; an app is starting while this is `Launching`.

@@ -305,6 +305,18 @@ pub fn sample_weather() -> UiWeather {
     }
 }
 
+/// Why home has no weather yet, in words (Saturday item 11: the brother saw
+/// "once the TV is online" while online, and looked for a location setting).
+/// Tenfoot uses no Windows location: only the town chosen in Settings.
+pub fn weather_note(town: Option<bool>, online: Option<bool>) -> &'static str {
+    match (town, online) {
+        (Some(false), _) => "Choose your town in Settings, General, to see the weather here.",
+        (_, Some(false)) => "The weather will show here once the TV is online.",
+        (Some(true), Some(true)) => "The weather service did not answer. Tenfoot tries again every 30 minutes.",
+        _ => "The weather will show here soon.",
+    }
+}
+
 /// Writes the weather card's data; the icons are drawn in `ink` (the skin's
 /// text colour and the shell's sun and rain colours).
 pub fn show_weather(ui: &AppWindow, weather: Option<&UiWeather>, ink: &WeatherInk) {
@@ -509,5 +521,19 @@ mod tests {
         assert_eq!(rows[0].tiles.len(), 4);
         assert_eq!(rows[1].tiles[3].action, TileAction::Screen("themes".into()));
         assert_eq!(sample_weather().days.len(), 5);
+    }
+}
+
+#[cfg(test)]
+mod weather_note_tests {
+    use super::weather_note;
+
+    #[test]
+    fn the_note_says_why_there_is_no_weather() {
+        assert!(weather_note(Some(false), Some(true)).starts_with("Choose your town"), "no town, online");
+        assert!(weather_note(Some(false), Some(false)).starts_with("Choose your town"), "the town comes first");
+        assert!(weather_note(Some(true), Some(false)).contains("once the TV is online"));
+        assert!(weather_note(Some(true), Some(true)).contains("did not answer"));
+        assert!(weather_note(None, None).contains("soon"), "nothing known yet");
     }
 }

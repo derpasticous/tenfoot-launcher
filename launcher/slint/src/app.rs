@@ -25,7 +25,9 @@ use crate::icons::WeatherInk;
 use crate::link::{DaemonLink, Inbox};
 use crate::screens::{self, Command, Ctx, REGISTRY, Screen, Shared};
 use crate::skin::{self, Display, Look};
-use crate::{AppWindow, CoreInput, Focus, KeyData, Keyboard as KeyboardState, LivingRoomTokens, Nav, Tokens, Voice};
+use crate::{
+    AppWindow, CoreInput, Focus, HomeData, KeyData, Keyboard as KeyboardState, LivingRoomTokens, Nav, Tokens, Voice,
+};
 
 /// Plan §4.12: weather at most every 30 minutes.
 const WEATHER_EVERY: Duration = Duration::from_secs(30 * 60);
@@ -383,6 +385,9 @@ impl App {
         let (text, sun, rain) = self.weather_ink();
         let ink = WeatherInk { text: &text, sun: &sun, rain: &rain };
         data::show_weather(&self.ui, self.shared.weather.as_ref(), &ink);
+        let online = self.shared.network.as_ref().map(|n| n.internet);
+        let note = data::weather_note(self.shared.weather_town, online);
+        self.ui.global::<HomeData>().set_weather_note(note.into());
     }
 
     /// The now-playing card: what the daemon last said plays, while "Show
@@ -448,18 +453,24 @@ impl App {
         }
         let get = self.options.weather_get.unwrap_or(launcher_core::weather::http_get);
         std::thread::spawn(move || {
+            let town = paths.load_config().ok().map(|c| c.weather.is_some());
             let result = launcher_core::weather::refresh(&paths, launcher_core::weather::now_secs(), get);
-            if let Ok(Some(weather)) = result {
-                let _ = slint::invoke_from_event_loop(move || {
-                    let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
-                    if let Some(app) = app
-                        && let Ok(mut app) = app.try_borrow_mut()
-                    {
-                        app.shared.weather = Some(weather);
-                        app.show_weather();
-                    }
-                });
+            if let Err(e) = &result {
+                println!("weather: {e}");
             }
+            let weather = result.ok().flatten();
+            let _ = slint::invoke_from_event_loop(move || {
+                let app = CURRENT.with(|c| c.borrow().as_ref().and_then(std::rc::Weak::upgrade));
+                if let Some(app) = app
+                    && let Ok(mut app) = app.try_borrow_mut()
+                {
+                    app.shared.weather_town = town;
+                    if weather.is_some() {
+                        app.shared.weather = weather;
+                    }
+                    app.show_weather();
+                }
+            });
         });
     }
 
@@ -1479,8 +1490,14 @@ impl App {
                 self.ui.global::<crate::HomeData>().set_usb(!drives.is_empty());
             }
             DaemonMessage::Network { status } => {
+                let was_online = self.shared.network.as_ref().is_some_and(|n| n.internet);
                 self.shared.network = Some(status.clone());
                 data::show_network(&self.ui, Some(status));
+                self.show_weather();
+                // Back online with no forecast yet: ask now, not in up to 30 minutes.
+                if status.internet && !was_online && self.shared.weather.is_none() {
+                    self.refresh_weather();
+                }
             }
             DaemonMessage::UiSettings {
                 on_screen_keyboard,

@@ -554,7 +554,25 @@ pub fn search_places(
     if name.trim().chars().count() < 2 {
         return Err("type at least two letters of the place".into());
     }
-    parse_places(&fetch(&geocode_url(name, country))?)
+    let found = parse_places(&fetch(&geocode_url(name, country))?)?;
+    // "Columbus Ohio" or "Columbus, OH" finds nothing (the brother, 9 December
+    // 2026): the town alone, preferring places whose state, region or country
+    // starts with the rest.
+    let Some((town, rest)) = split_town(name).filter(|_| found.is_empty()) else { return Ok(found) };
+    let all = parse_places(&fetch(&geocode_url(town, country))?)?;
+    let rest = rest.to_lowercase();
+    let starts = |field: &Option<String>| field.as_deref().is_some_and(|f| f.to_lowercase().starts_with(&rest));
+    let matching: Vec<PlaceChoice> = all.iter().filter(|p| starts(&p.region) || starts(&p.country)).cloned().collect();
+    Ok(if matching.is_empty() { all } else { matching })
+}
+
+/// "Columbus, OH" → ("Columbus", "OH"); "Columbus Ohio" → ("Columbus", "Ohio");
+/// one word: nothing to split.
+fn split_town(name: &str) -> Option<(&str, &str)> {
+    let name = name.trim();
+    let (town, rest) = name.split_once(',').or_else(|| name.rsplit_once(' '))?;
+    let (town, rest) = (town.trim(), rest.trim());
+    (town.chars().count() >= 2 && !rest.is_empty()).then_some((town, rest))
 }
 
 /// One HTTPS GET with a short timeout, using the system's certificate store.
@@ -607,6 +625,29 @@ mod tests {
 
     fn berlin() -> WeatherPlace {
         WeatherPlace { name: "Berlin, Germany".into(), latitude: 52.52, longitude: 13.41 }
+    }
+
+    /// The brother typed "Columbus Ohio" and found nothing: the town alone is
+    /// searched, the places in Ohio kept; an unknown rest keeps them all.
+    #[test]
+    fn a_town_with_its_state_is_found() {
+        const COLUMBUS: &str = r#"{"results": [
+            {"id": 1, "name": "Columbus", "latitude": 39.9, "longitude": -83.0, "country_code": "US",
+             "country": "United States", "admin1": "Ohio"},
+            {"id": 2, "name": "Columbus", "latitude": 32.4, "longitude": -84.9, "country_code": "US",
+             "country": "United States", "admin1": "Georgia"}
+        ]}"#;
+        let fetch =
+            |url: &str| Ok(if url.contains("name=Columbus&") { COLUMBUS.to_string() } else { "{}".to_string() });
+        let regions = |name: &str| -> Vec<String> {
+            search_places(name, None, fetch).unwrap().into_iter().filter_map(|p| p.region).collect()
+        };
+        assert_eq!(regions("Columbus Ohio"), ["Ohio"]);
+        assert_eq!(regions("Columbus, ohio"), ["Ohio"]);
+        assert_eq!(regions("Columbus OH"), ["Ohio"], "OH starts Ohio");
+        assert_eq!(regions("Columbus Nowhere"), ["Ohio", "Georgia"], "all of them");
+        assert!(search_places("Nowhere", None, fetch).unwrap().is_empty(), "one word: no second try");
+        assert_eq!(split_town("  New York  City "), Some(("New York", "City")));
     }
 
     #[test]

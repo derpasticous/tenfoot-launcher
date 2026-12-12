@@ -271,7 +271,7 @@ component WeatherCard inherits Rectangle {
         padding-bottom: pad-side;
         spacing: 0;
         if !HomeData.has-weather: Text {
-            text: "The weather will show here once the TV is online.";
+            text: HomeData.weather-note;
             wrap: word-wrap;
             font-family: Tokens.font-body;
             font-size: Tokens.font-size-body;

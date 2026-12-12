@@ -318,7 +318,7 @@ component MiniLivingRoom inherits Rectangle {
                         }
 
                         Text {
-                            text: HomeData.has-weather ? HomeData.summary : "The weather will show here once the TV is online.";
+                            text: HomeData.has-weather ? HomeData.summary : HomeData.weather-note;
                             wrap: word-wrap;
                             font-family: look.font-body;
                             font-size: 1.5 * r * ts;

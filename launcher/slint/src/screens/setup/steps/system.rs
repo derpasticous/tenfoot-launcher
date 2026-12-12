@@ -52,8 +52,17 @@ fn stage_text(s: InstallStage) -> &'static str {
     }
 }
 
-const DRIVER_HELP: &str = "Tenfoot cannot add this driver by itself. On a computer with a keyboard, open Windows Update, \
-choose Optional updates and install the AMD display driver. If none is offered, get the driver for the AMD Radeon HD 8330E from amd.com.";
+/// How to get a missing graphics driver, naming this PC's own graphics
+/// adapter when the system check read it (never a particular test machine's).
+fn driver_help(adapter: Option<&str>) -> String {
+    let adapter = adapter.map(str::trim).filter(|a| !a.is_empty());
+    let what = adapter.map_or_else(|| "your graphics".to_string(), |a| format!("the {a}"));
+    format!(
+        "Tenfoot cannot add this driver by itself. On a computer with a keyboard, open Windows Update, choose \
+         Optional updates and install the display driver it offers. If none is offered, get the driver for {what} \
+         from the website of the computer's or the graphics card's maker."
+    )
+}
 
 #[derive(Default)]
 pub struct System {
@@ -256,12 +265,29 @@ impl Step for System {
                 r.state = state.into();
                 r.warn = !c.present;
                 if c.id == ComponentId::GraphicsDriver && self.driver_help && !c.present {
-                    r.help = DRIVER_HELP.into();
+                    r.help = driver_help(c.detail.as_deref()).into();
                 }
                 r.actions = model(actions);
                 r
             })
             .collect();
         s.state.set_rows(model(rows));
+    }
+}
+
+#[cfg(test)]
+mod driver_tests {
+    use super::driver_help;
+
+    /// Tenfoot is for any PC: the help names this PC's adapter, or none.
+    #[test]
+    fn the_driver_help_names_this_pcs_graphics_or_none() {
+        let named = driver_help(Some("Intel UHD Graphics 620"));
+        assert!(named.contains("the driver for the Intel UHD Graphics 620 from"), "{named}");
+        for nothing in [None, Some("  ")] {
+            let plain = driver_help(nothing);
+            assert!(plain.contains("the driver for your graphics from"), "{plain}");
+        }
+        assert!(!driver_help(None).contains("AMD"), "no particular maker");
     }
 }

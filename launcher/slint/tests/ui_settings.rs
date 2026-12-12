@@ -45,6 +45,7 @@ fn ui_settings() {
     now_playing_switch_and_card();
     close_tenfoot_from_general();
     shared_pc_or_tv_box_and_go_to_the_desktop();
+    the_weather_widget_leads_to_the_town();
     a_failed_town_search_says_why();
 }
 
@@ -559,6 +560,18 @@ fn shared_pc_or_tv_box_and_go_to_the_desktop() {
     choose(&app, "general-desktop");
     assert!(sent(&app).iter().any(|m| matches!(m, UiMessage::GoToDesktop)), "steps aside, does not close");
     assert!(!sent(&app).iter().any(|m| matches!(m, UiMessage::ExitToDesktop)));
+}
+
+/// Saturday item 11: the brother looked for the weather's town in the
+/// widgets view; its Weather section has a way to General's town field.
+fn the_weather_widget_leads_to_the_town() {
+    let app = common::app();
+    app.borrow_mut().show_view("settings", "widgets");
+    common::settle();
+    choose(&app, "widgets-weather-town");
+    assert_eq!(focused(&app), "general-weather-name", "General opens on the town field");
+    act(&app, Action::Back);
+    assert_eq!(focused(&app), "settings-general", "Back goes to the list, as from General");
 }
 
 // ----- Weather -----

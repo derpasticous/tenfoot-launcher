@@ -541,13 +541,20 @@ export component SettingsScreen inherits Rectangle {
                 }
 
                 ChoiceRow {
-                    text: "Place";
-                    hint: "A place another widget uses is marked as taken.";
+                    text: "Where on the screen";
+                    hint: "A spot another widget uses is marked as taken.";
                     fid-prefix: "widgets-place-" + w.id;
                     choices: w.places;
                     value: w.slot;
                     columns: 2;
                     stack: Tokens.large-text;
+                }
+
+                // The town is not set here (the brother looked for it here).
+                if w.id == "weather": SettingsButton {
+                    fid: "widgets-weather-town";
+                    text: "Choose the town";
+                    hint: "The weather is for the town chosen in General.";
                 }
             }
         }
