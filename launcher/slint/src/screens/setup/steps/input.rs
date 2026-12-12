@@ -132,6 +132,8 @@ impl Test {
 #[derive(Default)]
 pub struct Input {
     devices: Option<Vec<InputDevice>>,
+    /// Why the devices could not be listed (the daemon's sentence).
+    error: Option<String>,
     testing: Option<Test>,
 }
 
@@ -274,7 +276,11 @@ impl Step for Input {
     fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
         if matches!(request, SetupRequest::InputDevices) {
             let first = self.devices.is_none();
-            self.devices = Some(parse(result).unwrap_or_default());
+            // A failed list says why (code-quality review #5); only a list
+            // that worked and found nothing says nothing was found.
+            let found = parse(result);
+            self.error = found.as_ref().err().map(|e| format!("The remotes and controllers could not be listed: {e}"));
+            self.devices = Some(found.unwrap_or_default());
             if first && let Some(d) = self.devices.iter().flatten().next() {
                 w.soft_focus(&format!("test-{}", d.id));
             }
@@ -283,7 +289,10 @@ impl Step for Input {
 
     fn event(&mut self, w: &mut Wiz, event: &SetupEvent) {
         match event {
-            SetupEvent::DevicesChanged { devices } => self.devices = Some(devices.clone()),
+            SetupEvent::DevicesChanged { devices } => {
+                self.devices = Some(devices.clone());
+                self.error = None;
+            }
             SetupEvent::RawPress { press } => self.press(w, press),
             SetupEvent::InstallProgress { .. } => {}
         }
@@ -370,7 +379,9 @@ impl Step for Input {
             s.state.set_lines(model(vec![line("Looking for remotes, controllers and mice…", NORMAL)]));
             return;
         };
-        if devices.is_empty() {
+        if let Some(e) = &self.error {
+            s.state.set_lines(model(vec![line(e.clone(), WARNING)]));
+        } else if devices.is_empty() {
             s.state.set_lines(model(vec![line("No remote, controller or mouse was found.", WARNING)]));
         }
         let mut rows: Vec<_> = devices

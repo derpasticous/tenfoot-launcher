@@ -3,7 +3,7 @@
 
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
-import { StepHeading, StatusLine, StatusLines, SetupButton, ChoiceGrid, Start } from "../parts.slint";
+import { StepHeading, SetupStatusLine, StatusLines, SetupButton, ChoiceGrid, Start } from "../parts.slint";
 
 export component WeatherBody inherits VerticalLayout {
     spacing: SetupTokens.gap;
@@ -16,7 +16,7 @@ export component WeatherBody inherits VerticalLayout {
         text: SetupState.heading;
     }
 
-    if SetupState.text != "": StatusLine {
+    if SetupState.text != "": SetupStatusLine {
         text: SetupState.text;
     }
     ChoiceGrid {

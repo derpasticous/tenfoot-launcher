@@ -146,7 +146,12 @@ impl Step for Apps {
     fn reply(&mut self, w: &mut Wiz, request: &SetupRequest, result: Result<Value, String>) {
         match request {
             SetupRequest::SystemCheck => {
-                let list: Vec<ComponentStatus> = parse(result).unwrap_or_default();
+                // A failed check says why (code-quality review #5); only a
+                // check that worked and found nothing is an empty list.
+                let list: Vec<ComponentStatus> = parse(result).unwrap_or_else(|e| {
+                    self.message = Some(format!("The check of this PC did not finish: {e}"));
+                    Vec::new()
+                });
                 // First visit: suggest the TV app for YouTube when it is already installed.
                 let has_tube = list.iter().any(|c| c.id == ComponentId::VacuumTube && c.present);
                 self.components = Some(list);

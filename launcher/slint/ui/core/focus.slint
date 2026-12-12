@@ -6,7 +6,7 @@
 // are and draws the ring, which no screen can switch off: it is drawn here,
 // last, on top of the item's own content.
 
-import { Tokens, FocusStyle } from "../tokens.slint";
+import { MotionTokens, Tokens, FocusStyle } from "../tokens.slint";
 
 export global Focus {
     // The focused item's id (one item is always focused; set by the core).
@@ -172,7 +172,7 @@ export component Glide inherits Rectangle {
     y: root.to-y;
     animate x, y {
         duration: root.duration;
-        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        easing: MotionTokens.ease;
     }
     // The marker the walk reads; never drawn, never read aloud. It stays the
     // first child (the screen's children come after it).
@@ -192,7 +192,7 @@ export component Fade inherits Rectangle {
     opacity: root.to-opacity;
     animate opacity {
         duration: root.duration;
-        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        easing: MotionTokens.ease;
     }
     Text {
         visible: false;

@@ -106,7 +106,9 @@ pub struct Shared {
     pub weather_town: Option<bool>,
     pub display: Display,
     pub look: Option<Look>,
-    /// The daemon's session state; an app is starting while this is `Launching`.
+    /// The app being opened: set the moment its tile is chosen (before the
+    /// daemon answers) and cleared when it is in front, fails or Home is
+    /// pressed; "Opening ..." shows while it is set.
     pub launching: Option<String>,
     /// The active shell's home screen id.
     pub home: String,

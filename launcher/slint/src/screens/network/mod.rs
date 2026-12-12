@@ -95,14 +95,10 @@ pub fn describe(status: Option<&NetworkStatus>) -> (String, String, bool) {
     let Some(s) = status else {
         return ("Checking the connection…".into(), "This takes a moment.".into(), false);
     };
-    let headline = match s.kind {
-        ConnectionKind::Wired => "Connected by cable".to_string(),
-        ConnectionKind::Wifi => match &s.ssid {
-            Some(name) => format!("Connected to {name}"),
-            None => "Connected by Wi-Fi".to_string(),
-        },
-        ConnectionKind::None => "Not connected".to_string(),
-    };
+    // The home chip's words, with a capital (crate::data::network_words).
+    let (_, link) = crate::data::network_words(Some(s));
+    let mut first = link.chars();
+    let headline = first.next().map(|c| c.to_uppercase().chain(first).collect()).unwrap_or_default();
     let (line, warning) = match (s.kind, s.internet) {
         (ConnectionKind::None, _) if s.wifi_adapter => {
             ("Choose a Wi-Fi network below, or plug in a network cable.", true)
@@ -150,12 +146,7 @@ impl Network {
         s.set_headline(headline.into());
         s.set_subline(line.into());
         s.set_status_warning(warning);
-        let icon = match status.as_ref().map(|s| s.kind) {
-            Some(ConnectionKind::Wired) => icons::wired(),
-            Some(ConnectionKind::Wifi) => icons::wifi(signal_bars(status.as_ref().and_then(|s| s.signal).unwrap_or(0))),
-            Some(ConnectionKind::None) => icons::offline(),
-            None => icons::network(),
-        };
+        let (icon, _) = crate::data::network_words(status.as_ref());
         s.set_status_icon(icons::image(&icon));
         s.set_lock_icon(icons::image(&icons::lock()));
         let adapter = self.has_adapter(ctx);
@@ -476,5 +467,29 @@ mod tests {
         assert!(line.starts_with("No internet") && warning);
         let none = NetworkStatus::default();
         assert_eq!(describe(Some(&none)), ("Not connected".into(), "Plug in a network cable.".into(), true));
+    }
+
+    /// Code-quality review #10: the Network screen's headline is the home
+    /// chip's words, and both show the same icon.
+    #[test]
+    fn the_screen_and_the_home_chip_say_the_same() {
+        let statuses = [
+            NetworkStatus { kind: ConnectionKind::Wired, internet: true, ..NetworkStatus::default() },
+            NetworkStatus {
+                kind: ConnectionKind::Wifi,
+                ssid: Some("Home".into()),
+                signal: Some(40),
+                ..NetworkStatus::default()
+            },
+            NetworkStatus { kind: ConnectionKind::Wifi, ..NetworkStatus::default() },
+            NetworkStatus::default(),
+        ];
+        for status in &statuses {
+            let (headline, ..) = describe(Some(status));
+            let (chip_icon, _, chip_label, _) = crate::data::network_chip(Some(status));
+            let said = chip_label.trim_start_matches("Network: ").trim_end_matches(", no internet");
+            assert_eq!(headline.to_lowercase(), said.to_lowercase(), "{status:?}");
+            assert_eq!(crate::data::network_words(Some(status)).0, chip_icon);
+        }
     }
 }

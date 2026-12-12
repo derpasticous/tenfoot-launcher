@@ -21,6 +21,19 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     `configChanged` (unknown ones with the daemon's notice), says "needs a password" for a secure
     network with none, and refuses to close an app that is not in front, as the daemon does. Not done:
     the offline link still sends no `network` status after a Wi-Fi change (review #4).
+- **Code-quality review, UI side (12 December 2026, phase-end review):** every change from the tile
+  menu and Settings > Tiles (rename a tile or row, add, remove or move a row, move a tile to another row,
+  the Recently used switch) now waits for its `configChanged` before saying it is done, and a
+  `notice` counts as a refusal only while a change waits (a refused Recently used switch flips back);
+  the shown row order comes from rows.json alone. A daemon error is no longer shown as "nothing
+  found": Buttons and Setup's remotes step say why the devices could not be listed, Setup's apps
+  step why the check of this PC did not finish, Sign in why the Jellyfin search failed
+  (`tests/daemon_errors.rs`). Back home after an app whose tile is gone: the first item
+  (`races.rs`). The tile label colours come from the tokens, the shared move curve is
+  `MotionTokens.ease`, `check_tokens.py` flags `cubic-bezier(` outside tokens files, and the full
+  check now runs the token check on `launcher/slint` too. The home chip and the Network screen say
+  the connection from one `network_words`. Setup's own status line is `SetupStatusLine`.
+  Not done (owner's call): a `requestId` echoed by the daemon, so answers match requests exactly.
 - **Review fixes for hold-for-home (11 December 2026):** a hold whose release was lost (the secure
   desktop, Ctrl+Alt+Del, a modifier pressed meanwhile, another key) no longer makes the next Esc tap go
   home: a down more than 1.2 s after the last one is a new press, and a modifier or another key ends the

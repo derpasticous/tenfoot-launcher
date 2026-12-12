@@ -6,7 +6,7 @@ import { Label } from "../../../core/widgets.slint";
 import { CodeSlots } from "../../../core/controls.slint";
 import { SetupTokens } from "../tokens.slint";
 import { SetupState } from "../state.slint";
-import { BodyText, StepHeading, StatusLine, StatusLines, SetupButton } from "../parts.slint";
+import { BodyText, StepHeading, SetupStatusLine, StatusLines, SetupButton } from "../parts.slint";
 
 export component WelcomeBody inherits VerticalLayout {
     property <bool> saved: SetupState.code-phase == "saved";
@@ -28,7 +28,7 @@ export component WelcomeBody inherits VerticalLayout {
             min-width: SetupTokens.text-side-min;
             spacing: SetupTokens.gap;
             alignment: start;
-            if root.saved: StatusLine {
+            if root.saved: SetupStatusLine {
                 text: "Your code is saved.";
                 tone: 1;
             }

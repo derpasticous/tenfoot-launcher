@@ -179,13 +179,11 @@ struct Icons {
     from_home: bool,
     /// The rows listed in the Move view (every row but the tile's own).
     other_rows: Vec<String>,
-    /// The order just chosen for a row (its ID, most used), shown until a
-    /// tile's menu opens again: the rows reload before the home screen re-sorts.
-    chosen_order: Option<(String, bool)>,
     /// The Recently used row just switched (shown until the rows reload).
     chosen_recent: Option<bool>,
-    /// Row changes sent and not yet answered, oldest first: each is said
-    /// when `configChanged rows` arrives, or the daemon's refusal is shown.
+    /// Row and tile changes sent and not yet answered, oldest first: each
+    /// is said when its `configChanged` arrives, or the daemon's refusal is
+    /// shown (code-quality review #1: nothing is said before the answer).
     pending: std::collections::VecDeque<Pending>,
     described: Option<Described>,
     /// Choosing a picture or program file (the shared file browser).
@@ -197,12 +195,24 @@ struct Icons {
     bundled_images: Vec<Image>,
 }
 
-/// A row change waiting for the daemon's answer.
+/// A row or tile change waiting for the daemon's answer.
 struct Pending {
     /// What the status line says once it is done.
     said: String,
+    /// The file whose `configChanged` says it is saved (`apps` for a tile's
+    /// name, `rows` for everything else).
+    answer: ConfigFile,
     /// Order by use: the row and the order chosen, shown once it is saved.
     order: Option<(String, bool)>,
+    /// The Recently used switch as sent: put back if the daemon refuses.
+    recent: Option<bool>,
+}
+
+impl Pending {
+    /// A change to rows.json, said once saved.
+    fn rows(said: impl Into<String>) -> Pending {
+        Pending { said: said.into(), answer: ConfigFile::Rows, order: None, recent: None }
+    }
 }
 
 impl Default for Icons {
@@ -213,7 +223,6 @@ impl Default for Icons {
             row_id: None,
             from_home: false,
             other_rows: Vec::new(),
-            chosen_order: None,
             pending: Default::default(),
             chosen_recent: None,
             described: None,
@@ -382,7 +391,6 @@ impl Icons {
         let Some(id) = ctx.shared.rows.get(at).map(|r| r.id.clone()) else { return };
         self.tile_id = None;
         self.row_id = Some(id);
-        self.chosen_order = None;
         self.show_row(ctx);
         self.go(ctx, View::Row);
     }
@@ -407,16 +415,17 @@ impl Icons {
     fn select_row_item(&mut self, ctx: &mut Ctx, item: &str) -> bool {
         match item {
             RECENT => {
+                // The switch flips at once; the words wait for the answer.
                 let on = !self.chosen_recent.unwrap_or(ctx.shared.recent_on);
                 self.chosen_recent = Some(on);
-                ctx.send(UiMessage::RecentRow { on });
                 state(ctx).set_recent_on(on);
                 let said = if on {
                     "Recently used shows the last apps you opened, from the next time home opens."
                 } else {
                     "The Recently used row is off."
                 };
-                self.set_status(ctx, said, false);
+                let pending = Pending { recent: Some(on), ..Pending::rows(said) };
+                self.send_pending(ctx, UiMessage::RecentRow { on }, pending);
             }
             ADD_ROW => self.new_row_name(ctx),
             "icons-back" if self.view == View::Row => self.back_to_rows(ctx),
@@ -444,7 +453,6 @@ impl Icons {
                 let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
                 let first = ctx.shared.rows.iter().find(|r| r.id != row_id).map(|r| (r.id.clone(), r.title.clone()));
                 let Some((first_id, first_title)) = first else { return true };
-                ctx.send(UiMessage::RemoveRow { row_id });
                 let words = format!("The row “{title}” is removed. Its tiles are in “{first_title}” now.");
                 if self.tile_id.is_some() {
                     self.row_id = Some(first_id);
@@ -455,7 +463,7 @@ impl Icons {
                     self.go(ctx, View::Tiles);
                     ctx.focus_item(ADD_ROW);
                 }
-                self.set_status(ctx, &words, false);
+                self.send_pending(ctx, UiMessage::RemoveRow { row_id }, Pending::rows(words));
             }
             _ => {
                 let Some(at) = item.strip_prefix(ROWS_ITEM).and_then(|i| i.parse::<usize>().ok()) else {
@@ -510,7 +518,6 @@ impl Icons {
 
     fn open_tile(&mut self, ctx: &mut Ctx, id: &str) {
         self.tile_id = Some(id.to_string());
-        self.chosen_order = None;
         self.show_row(ctx);
         self.described = None;
         self.show_tiles(ctx);
@@ -541,16 +548,15 @@ impl Icons {
         s.set_row_most_used(self.most_used(ctx));
     }
 
-    /// Whether the tile's row is sorted by use (the order just chosen wins:
-    /// the offline rows do not keep it).
+    /// Whether the tile's row is sorted by use, as rows.json says (the rows
+    /// reload, with the order, before a change is said).
     fn most_used(&self, ctx: &Ctx) -> bool {
-        let chosen = self.chosen_order.as_ref().filter(|(row, _)| Some(row) == self.row_id.as_ref());
-        chosen.map_or_else(|| self.row(ctx).is_some_and(|r| r.most_used), |(_, used)| *used)
+        self.row(ctx).is_some_and(|r| r.most_used)
     }
 
-    /// Sends a row change; `said` shows once the daemon has saved it.
-    fn send_pending(&mut self, ctx: &mut Ctx, message: UiMessage, said: String, order: Option<(String, bool)>) {
-        self.pending.push_back(Pending { said, order });
+    /// Sends a row or tile change; its words show once the daemon has saved it.
+    fn send_pending(&mut self, ctx: &mut Ctx, message: UiMessage, pending: Pending) {
+        self.pending.push_back(pending);
         self.set_status(ctx, "", false);
         ctx.send(message);
     }
@@ -582,7 +588,7 @@ impl Icons {
         }
         let way = if by < 0 { "left" } else { "right" };
         let message = UiMessage::MoveApp { app_id, row_id, index: None, by: Some(by) };
-        self.send_pending(ctx, message, format!("{name} moved {way}."), None);
+        self.send_pending(ctx, message, Pending::rows(format!("{name} moved {way}.")));
     }
 
     /// Move the tile's row up (`by` -1) or down (1). From a tile's menu the
@@ -603,7 +609,8 @@ impl Icons {
             return;
         }
         let way = if by < 0 { "up" } else { "down" };
-        self.send_pending(ctx, UiMessage::MoveRow { row_id, by, past_hidden }, format!("The row moved {way}."), None);
+        let said = Pending::rows(format!("The row moved {way}."));
+        self.send_pending(ctx, UiMessage::MoveRow { row_id, by, past_hidden }, said);
     }
 
     /// Order by use: the row in the person's own order or most used first.
@@ -617,8 +624,8 @@ impl Icons {
         } else {
             "The row keeps your own order."
         };
-        let chosen = Some((row_id.clone(), most_used));
-        self.send_pending(ctx, UiMessage::SetRowOrder { row_id, order }, said.into(), chosen);
+        let pending = Pending { order: Some((row_id.clone(), most_used)), ..Pending::rows(said) };
+        self.send_pending(ctx, UiMessage::SetRowOrder { row_id, order }, pending);
     }
 
     /// Asks for a new row's name ("A new row", the home screen's Add a row).
@@ -995,13 +1002,13 @@ impl Screen for Icons {
                     let Some(row_id) = self.other_rows.get(i).cloned() else { return };
                     let title = ctx.shared.rows.iter().find(|r| r.id == row_id).map(|r| r.title.clone());
                     let name = self.tile_name(ctx);
-                    ctx.send(UiMessage::MoveApp { app_id, row_id: row_id.clone(), index: None, by: None });
+                    let message = UiMessage::MoveApp { app_id, row_id: row_id.clone(), index: None, by: None };
                     self.row_id = Some(row_id);
                     self.show_row(ctx);
                     self.go(ctx, View::Menu);
                     ctx.focus_item(MOVE);
-                    let title = title.unwrap_or_default();
-                    self.set_status(ctx, &format!("{name} is at the end of “{title}” now."), false);
+                    let said = format!("{name} is at the end of “{}” now.", title.unwrap_or_default());
+                    self.send_pending(ctx, message, Pending::rows(said));
                 } else if let Some(i) = item.strip_prefix("icons-entry-").and_then(|i| i.parse::<usize>().ok()) {
                     let View::Browse(want) = self.view else { return };
                     match self.browser.choose(i) {
@@ -1053,30 +1060,30 @@ impl Screen for Icons {
         match key {
             RENAME_TILE => {
                 let Some(app_id) = self.tile_id.clone() else { return };
-                ctx.send(UiMessage::RenameApp { app_id, name: name.clone() });
-                self.set_status(ctx, &format!("The tile is called {name} now."), false);
+                let said = format!("The tile is called {name} now.");
+                let pending = Pending { answer: ConfigFile::Apps, ..Pending::rows(said) };
+                self.send_pending(ctx, UiMessage::RenameApp { app_id, name }, pending);
             }
             RENAME_ROW => {
                 let Some(row_id) = self.row_id.clone() else { return };
-                ctx.send(UiMessage::RenameRow { row_id, title: name.clone() });
-                self.set_status(ctx, &format!("The row is called {name} now."), false);
+                let said = Pending::rows(format!("The row is called {name} now."));
+                self.send_pending(ctx, UiMessage::RenameRow { row_id, title: name }, said);
             }
             // "A new row" in the Move view: the tile starts it.
             NEW_ROW if self.view == View::Move => {
                 let Some(app_id) = self.tile_id.clone() else { return };
                 let tile = self.tile_name(ctx);
-                ctx.send(UiMessage::AddRow { title: name.clone(), app_id: Some(app_id) });
+                let said = Pending::rows(format!("{tile} is in the new row “{name}” now."));
                 self.go(ctx, View::Menu);
                 ctx.focus_item(MOVE);
-                self.set_status(ctx, &format!("{tile} is in the new row “{name}” now."), false);
+                self.send_pending(ctx, UiMessage::AddRow { title: name, app_id: Some(app_id) }, said);
             }
             // The home screen's Add a row: an empty row at the bottom.
             NEW_ROW => {
-                ctx.send(UiMessage::AddRow { title: name.clone(), app_id: None });
                 let words = format!(
                     "The row “{name}” is added at the bottom. To fill it, choose a tile, then Move to another row."
                 );
-                self.set_status(ctx, &words, false);
+                self.send_pending(ctx, UiMessage::AddRow { title: name, app_id: None }, Pending::rows(words));
             }
             _ => {}
         }
@@ -1085,20 +1092,23 @@ impl Screen for Icons {
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
         match message {
             DaemonMessage::Icons { reply } => self.reply(ctx, reply.clone()),
-            // A row change is said once it is saved (the rows have reloaded).
-            DaemonMessage::ConfigChanged { what: ConfigFile::Rows } => {
-                if let Some(done) = self.pending.pop_front() {
-                    if let Some((row, used)) = done.order {
-                        if Some(&row) == self.row_id.as_ref() {
-                            state(ctx).set_row_most_used(used);
-                        }
-                        self.chosen_order = Some((row, used));
-                    }
-                    self.set_status(ctx, &done.said, false);
+            // A change is said once it is saved (its file has reloaded).
+            DaemonMessage::ConfigChanged { what } if self.pending.front().is_some_and(|p| p.answer == *what) => {
+                let Some(done) = self.pending.pop_front() else { return };
+                if let Some((row, used)) = done.order
+                    && Some(&row) == self.row_id.as_ref()
+                {
+                    state(ctx).set_row_most_used(used);
                 }
+                self.set_status(ctx, &done.said, false);
             }
             // The daemon refused it: nothing changed, and the menu says why.
-            DaemonMessage::Notice { message } if self.pending.pop_front().is_some() => {
+            DaemonMessage::Notice { message } => {
+                let Some(refused) = self.pending.pop_front() else { return };
+                if refused.recent.is_some() {
+                    self.chosen_recent = None;
+                    state(ctx).set_recent_on(ctx.shared.recent_on);
+                }
                 self.set_status(ctx, message, true);
             }
             _ => {}

@@ -15,7 +15,7 @@
 // network widget) and "tile-<row>-<col>". src/screens/one_row/
 // turns the focused id into OneRowState.active-row/col.
 
-import { Tokens } from "../../tokens.slint";
+import { MotionTokens, Tokens } from "../../tokens.slint";
 import { Focusable, Glide, Fade } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, RowData, NowPlaying } from "../../core/data.slint";
@@ -376,7 +376,7 @@ export component OneRowScreen inherits Rectangle {
         opacity: self.open ? 1 : 0;
         animate opacity {
             duration: Tokens.motion-screen;
-            easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+            easing: MotionTokens.ease;
         }
         accessible-role: text;
         accessible-label: Nav.notice;

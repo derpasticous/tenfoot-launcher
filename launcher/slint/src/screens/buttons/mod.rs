@@ -593,10 +593,19 @@ impl Screen for Buttons {
             }
             DaemonMessage::SetupReply { id: WAKE, .. } => self.timer(ctx),
             DaemonMessage::SetupReply { id: TICK, .. } => self.tick(ctx),
-            DaemonMessage::SetupReply { id, ok: true, result: Some(result), .. }
-                if Some(*id) == self.devices_request =>
-            {
-                self.devices = serde_json::from_value(result.clone()).unwrap_or_default();
+            // The devices, or why they could not be listed (code-quality
+            // review #5: an error is not an empty list).
+            DaemonMessage::SetupReply { id, ok, result, message } if Some(*id) == self.devices_request => {
+                let found = match (ok, result) {
+                    (true, Some(r)) => serde_json::from_value(r.clone()).map_err(|e| e.to_string()),
+                    _ => Err(message.clone().unwrap_or_else(|| "the daemon gave no reason.".into())),
+                };
+                match found {
+                    Ok(devices) => self.devices = devices,
+                    Err(e) => {
+                        self.message = Some((format!("The remotes and controllers could not be listed: {e}"), true));
+                    }
+                }
                 self.refresh(ctx);
             }
             DaemonMessage::SetupEvent { event: SetupEvent::DevicesChanged { devices } } => {

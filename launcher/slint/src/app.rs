@@ -919,11 +919,8 @@ impl App {
         }
         self.close_keyboard(None);
         self.end_typing(false);
-        let Some(leaving) = self.stack.pop() else { return };
-        self.run_screen(leaving, |s, ctx| s.leave(ctx));
-        self.core.clear_back(leaving);
-        if self.captured == Some(leaving) {
-            self.captured = None;
+        if self.pop_screen().is_none() {
+            return;
         }
         if self.stack.len() == 1 {
             // Back on the home screen: the next visit asks for the code again.
@@ -935,11 +932,29 @@ impl App {
         // A home screen may ask for the item it had (`Screen::return_focus`).
         let back_to = self.return_focus(top);
         self.refresh_focus(back_to.is_none());
-        if let Some(id) = back_to {
-            let moved = self.core.focus(&id) || self.core.focus_first();
-            if moved {
-                self.focus_moved();
-            }
+        if back_to.is_some() {
+            self.focus_or_first(back_to);
+        }
+    }
+
+    /// Takes the top screen off the stack: it leaves, its Back handler and a
+    /// button capture it held go with it. The screen that left, if any.
+    fn pop_screen(&mut self) -> Option<&'static str> {
+        let leaving = self.stack.pop()?;
+        self.run_screen(leaving, |s, ctx| s.leave(ctx));
+        self.core.clear_back(leaving);
+        if self.captured == Some(leaving) {
+            self.captured = None;
+        }
+        Some(leaving)
+    }
+
+    /// The focus on `id`, or on the first item when there is none or it is
+    /// gone (a tile removed meanwhile).
+    fn focus_or_first(&mut self, id: Option<String>) {
+        let moved = id.is_some_and(|id| self.core.focus(&id)) || self.core.focus_first();
+        if moved {
+            self.focus_moved();
         }
     }
 
@@ -960,13 +975,7 @@ impl App {
         self.close_keyboard(None);
         self.end_typing(false);
         while self.stack.len() > 1 {
-            if let Some(leaving) = self.stack.pop() {
-                self.run_screen(leaving, |s, ctx| s.leave(ctx));
-                self.core.clear_back(leaving);
-                if self.captured == Some(leaving) {
-                    self.captured = None;
-                }
-            }
+            self.pop_screen();
         }
         // On the home screen: the next visit asks for the code again.
         self.shared.visit_ok = false;
@@ -1311,8 +1320,8 @@ impl App {
     /// screen (the setup wizard's sign-in step) returns to the item that opened it.
     fn came_back(&mut self) {
         let Some(launched) = self.launched.take() else { return };
-        self.refresh_focus(false);
         if launched.screen != self.top() {
+            self.refresh_focus(false);
             return;
         }
         let home = screens::find(launched.screen).is_some_and(|d| d.home);
@@ -1322,15 +1331,10 @@ impl App {
             // Back on the first item (not on the tile just opened): rows in
             // most-used order re-sort now.
             self.resort_rows();
-            self.refresh_focus(false);
         }
-        let moved = match target {
-            Some(id) => self.core.focus(&id),
-            None => self.core.focus_first(),
-        };
-        if moved {
-            self.focus_moved();
-        }
+        self.refresh_focus(false);
+        // The tile may be gone (removed while the app ran): the first item.
+        self.focus_or_first(target);
     }
 
     fn show_notice(&mut self, text: &str) {

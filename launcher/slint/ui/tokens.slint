@@ -275,3 +275,10 @@ export global Tokens {
     out property <color> sample-tile-action: #ffffff29;
     out property <color> sample-tile-text: #ffffff;
 }
+
+// The one curve every move and fade uses (fast out, gentle stop; plan §6.4).
+// A global of its own: Slint cannot hand an easing to Rust, and Tokens is
+// read from Rust (app.slint exports it; this one stays in the .slint files).
+export global MotionTokens {
+    out property <easing> ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
