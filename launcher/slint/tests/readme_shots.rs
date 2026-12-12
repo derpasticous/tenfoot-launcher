@@ -1,4 +1,4 @@
-//! Pictures for the repository's README: the three home shells with real
+//! Pictures for the repository's README: the five home shells with real
 //! apps of this PC and the icons Tenfoot itself finds for them, Living Room
 //! at 2x text and with the now-playing card, and the system screens shown in
 //! the README's gallery. Pictures go to shots/slint/readme/ or
@@ -36,7 +36,7 @@ use tenfoot_ui::HomeData;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::data::{config_rows, sample_rows};
 
-const SHELLS: [&str; 3] = ["living-room", "one-row", "lavender"];
+const SHELLS: [&str; 5] = ["living-room", "one-row", "lavender", "guide", "split"];
 
 /// (screen, view, picture name) over the default home with the README's rows.
 const SYSTEM: [(&str, &str, &str); 5] = [

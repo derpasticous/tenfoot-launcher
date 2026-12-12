@@ -27,6 +27,8 @@ PICTURES = [
     ("hero.jpg", "living-room.png", 1600),
     ("one-row.jpg", "one-row.png", 1280),
     ("lavender.jpg", "lavender.png", 1280),
+    ("guide.jpg", "guide.png", 1280),
+    ("split.jpg", "split.png", 1280),
     ("settings.jpg", "settings.png", 1280),
     ("themes-colours.jpg", "themes-colours.png", 1280),
     ("theme-code.jpg", "themes-share.png", 1280),
@@ -36,11 +38,13 @@ PICTURES = [
     ("now-playing.jpg", "now-playing.png", 1280),
 ]
 
-# The collage: the three home screens, the default one large.
+# The collage: the five home screens, the default one large.
 COLLAGE = [
     ("Living Room", "living-room.png"),
     ("Living Room, one row", "one-row.png"),
     ("Lavender", "lavender.png"),
+    ("Guide", "guide.png"),
+    ("Split", "split.png"),
 ]
 
 QUALITY = 85
@@ -76,15 +80,15 @@ def label_font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
 
 
 def collage() -> Image.Image:
-    """A large Living Room on the left, the other two in a column beside it.
+    """A large Living Room on the left, the other four in a 2 x 2 grid beside it.
 
-    The column is as tall as the large picture with its label, so the edges
+    The grid is as tall as the large picture with its label, so the edges
     line up."""
     gap, pad, label_h = 16, 24, 40
     small_w = 640
     small_h = round(small_w * 9 / 16)
     cell_h = small_h + label_h
-    grid_w = small_w
+    grid_w = small_w * 2 + gap
     grid_h = cell_h * 2 + gap
     big_h = grid_h - label_h
     big_w = round(big_h * 16 / 9)
@@ -99,7 +103,7 @@ def collage() -> Image.Image:
     draw.text((pad, pad + big_h + 8), name, fill=LABEL, font=font)
 
     for i, (name, file) in enumerate(COLLAGE[1:]):
-        col, row = 0, i
+        col, row = i % 2, i // 2
         x = pad + big_w + gap + col * (small_w + gap)
         y = pad + row * (cell_h + gap)
         sheet.paste(load(file).resize((small_w, small_h), Image.Resampling.LANCZOS), (x, y))

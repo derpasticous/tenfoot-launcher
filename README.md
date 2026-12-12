@@ -36,7 +36,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 - **Nothing to learn.** The same buttons do the same things on every screen and in every layout.
 - **Light on the hardware.** One native program, no web view, nothing moving when nothing changes. If it
   is smooth on a low-power thin client, it is smooth on almost anything.
-- **Yours to style.** Three home screens, a colour editor, and looks you can share as a short code.
+- **Yours to style.** Five home screens, ready-made colours, a colour editor, and looks you can share as a short code.
 
 ## Features
 
@@ -46,7 +46,7 @@ What is built today. What comes next is in the [roadmap](ROADMAP.md).
 
 | | |
 |---|---|
-| **Three home screens** | Whole layouts, not recolours: Living Room (the default), Living Room one row and Lavender. Each has its own movement and original artwork. |
+| **Five home screens** | Whole layouts, not recolours: Living Room (the default), Living Room one row, Lavender, Guide and Split. Each has its own movement and original artwork. |
 | **A look per home screen** | Each layout keeps its own colours, settings and widgets. Switch back and they return. |
 | **Colour editor** | Change any colour with a live preview. Tenfoot warns when text gets hard to read. |
 | **Theme codes** | Share a look as a short text code (`TVL2-…`). Paste one in and Tenfoot checks it, and raises the contrast if it is too low. |
@@ -112,15 +112,16 @@ All pictures come from Tenfoot's own screenshot test at 1920×1080
 through Tenfoot's app library. Tenfoot ships no brand logos: each icon is the one Tenfoot found itself, on
 the site's own page or inside the program, as it does on your PC.
 
-<img src="docs/images/home-screens.jpg" alt="The three home screens: Living Room large, with Living Room one row and Lavender beside it." width="100%">
+<img src="docs/images/home-screens.jpg" alt="The five home screens: Living Room large, with Living Room one row, Lavender, Guide and Split beside it." width="100%">
 
 | | |
 |---|---|
 | <img src="docs/images/one-row.jpg" alt="Living Room, one row: the clock and weather above a single row of large tiles."> **Living Room, one row.** The same calm room with one big row of apps. | <img src="docs/images/lavender.jpg" alt="Lavender: a deep purple screen with the focused app's name written large and rows of app names as plain words."> **Lavender.** The focused app's name written large; rows as plain words. |
+| <img src="docs/images/guide.jpg" alt="Guide: a list like a TV guide, each row's name in capitals over one line per app, the date, time and weather at the top."> **Guide.** One line per app, like a TV guide; the player sits beside the app that plays. | <img src="docs/images/split.jpg" alt="Split: a misty road photo on the left with the focused app's name, the apps in two columns by row on deep teal on the right."> **Split.** A photo with what plays on one side, your apps in two columns on the other. |
 | <img src="docs/images/now-playing.jpg" alt="The Living Room home screen with a now-playing card under the clock: a music note where the album art goes, the song and artist, and previous, pause and next buttons."> **Now playing.** What plays on the PC, with its buttons, on the home screen. | <img src="docs/images/large-text.jpg" alt="The Living Room home screen with text at twice the normal size."> **Large text at 2×.** The layout makes room; nothing is cut off. |
-| <img src="docs/images/themes-colours.jpg" alt="The colour editor: colour choices for the Living Room beside a live preview of the home screen."> **Colour editor.** Every colour with a live preview and contrast warnings. | <img src="docs/images/theme-code.jpg" alt="Share this look: buttons to show the theme code or save it to a file, beside a live preview."> **Theme codes.** Share a whole look as a short code. |
+| <img src="docs/images/themes-colours.jpg" alt="Look and colours: ready-made colour sets and colour choices for the Living Room beside a live preview of the home screen."> **Colours.** Ready-made sets, or every colour with a live preview and contrast warnings. | <img src="docs/images/theme-code.jpg" alt="Share this look: buttons to show the theme code or save it to a file, beside a live preview."> **Theme codes.** Share a whole look as a short code. |
 | <img src="docs/images/add-app.jpg" alt="The app library: categories on the left and a list of common TV apps to add."> **App library.** Search common TV apps and add them in one press. | <img src="docs/images/settings.jpg" alt="The Settings screen with a list of sections."> **Settings.** One list, reachable with the remote alone. |
-| <img src="docs/images/setup.jpg" alt="The setup wizard's look step with miniatures of the three home screens."> **Setup wizard.** Pick a look on the first start. | |
+| <img src="docs/images/setup.jpg" alt="The setup wizard's look step with miniatures of the home screens."> **Setup wizard.** Pick a look on the first start. | |
 
 ## Install
 
