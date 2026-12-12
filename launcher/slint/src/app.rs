@@ -94,6 +94,8 @@ pub struct App {
     stack: Vec<&'static str>,
     shared: Shared,
     link: Box<dyn DaemonLink>,
+    /// Offline mode: the sample rows.json as the daemon would keep it.
+    sample_rows: data::SampleRowsState,
     inbox: Inbox,
     next_id: u64,
     /// Focus id -> position on screen, for screen readers (`Focus.index-of`).
@@ -212,6 +214,7 @@ impl App {
             keys: KeyMap::default(),
             shared,
             link,
+            sample_rows: data::SampleRowsState::default(),
             inbox,
             next_id: 0,
             order: Rc::default(),
@@ -359,7 +362,10 @@ impl App {
 
     fn load_rows(&mut self) {
         if self.shared.offline {
-            self.shared.rows = data::sample_rows();
+            let loaded = self.sample_rows.rows();
+            self.shared.rows = loaded.rows;
+            self.shared.recent_on = loaded.recent_on;
+            self.shared.recent = loaded.recent;
         } else if let Some(paths) = &self.paths {
             match data::config_rows(paths) {
                 Ok(loaded) => {
@@ -826,6 +832,10 @@ impl App {
                             continue;
                         }
                         self.launch_started(from, app_id);
+                    }
+                    if self.shared.offline {
+                        // The sample's rows.json, as the daemon would write it.
+                        self.sample_rows.apply(&message);
                     }
                     self.link.send(&message);
                 }

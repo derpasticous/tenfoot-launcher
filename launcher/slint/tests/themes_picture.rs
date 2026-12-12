@@ -6,7 +6,8 @@
 
 mod common;
 
-use launcher_core::protocol::{Action, ThemeRequest, UiMessage};
+use launcher_core::icons::requests::IconsReply;
+use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::ThemesState;
 use tenfoot_ui::app::AppRc;
@@ -16,6 +17,7 @@ fn themes_picture() {
     common::init();
     own_picture_chosen_with_the_remote();
     unsaved_colours_are_never_thrown_away();
+    other_answers_arrive_while_a_folder_is_awaited();
 }
 
 fn act(app: &AppRc, action: Action) {
@@ -113,4 +115,41 @@ fn unsaved_colours_are_never_thrown_away() {
     choose(&app, "themes-undo");
     choose(&app, "themes-own-picture");
     assert!(state().get_browsing());
+}
+
+/// Review #10: while the picture browser waits for a folder, only the folder
+/// answer is the browser's; any other answer (here the theme code asked for
+/// just before) is still handled by the screen.
+fn other_answers_arrive_while_a_folder_is_awaited() {
+    let replies = tenfoot_ui::link::offline::Replies::default();
+    let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
+    app.borrow_mut().show_view("themes", "");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    let state = || ui.global::<ThemesState>();
+
+    // The theme code is asked for, and its answer is late ...
+    replies.push("theme", vec![]);
+    choose(&app, "themes-export");
+    assert_eq!(app.borrow().sent().last(), Some(&UiMessage::Theme(ThemeRequest::Export)));
+    // ... then the picture browser asks for the places, and that answer is late too.
+    replies.push("icons", vec![]);
+    choose(&app, "themes-own-picture");
+    assert!(state().get_browsing(), "the browser is open, waiting");
+    assert!(matches!(app.borrow().sent().last(), Some(UiMessage::Icons { .. })));
+
+    // The theme code arrives first: the screen shows it.
+    app.borrow_mut().receive(DaemonMessage::ThemeCode { code: "ABCD-EFGH".into() });
+    common::settle();
+    assert_eq!(state().get_code(), "ABCD-EFGH", "the code is shown, not swallowed by the waiting browser");
+
+    // Then the folder: the browser shows it.
+    let folder = tenfoot_ui::core::browser::sample_folder(launcher_core::icons::requests::BrowseWant::Picture, None);
+    let reply =
+        IconsReply::Folder { path: folder.path, parent: folder.parent, entries: folder.entries, more: folder.more };
+    app.borrow_mut().receive(DaemonMessage::Icons { reply });
+    common::settle();
+    assert_eq!(entries(&app), ["Open Pictures", "Open USB stick (E:)"]);
+    assert_eq!(focused(&app), "themes-picture-0");
 }
