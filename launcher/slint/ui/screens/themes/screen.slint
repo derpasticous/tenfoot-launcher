@@ -1,13 +1,12 @@
 // Settings -> Look and colours (launcher/ui/src/settings/themes/): choose the
-// look (shell), change its colours with a live preview, save, undo or reset,
-// and theme codes. The text size is Settings, General's alone (owner, 12
-// December 2026). Changes are a draft shown only in the
-// preview until Save sends them to the daemon (CLAUDE.md rule 1).
+// look (shell), change its colours (each change is used at once: the daemon
+// saves it, CLAUDE.md rule 1), undo them or reset, and theme codes. The text
+// size is Settings, General's alone (owner, 12 December 2026).
 // src/screens/themes/mod.rs fills ThemesState.
 //
 // Focus ids: "themes-back", "themes-shell-<shell id>", "themes-role-<role>",
 // "themes-swatch-<1..24>", "themes-lighter", "themes-darker",
-// "themes-save", "themes-undo", "themes-reset",
+// "themes-undo", "themes-reset",
 // "themes-export", "themes-copy", "themes-code-input", "themes-paste",
 // "themes-import", "themes-own-picture", "themes-look-picture",
 // "themes-picture-up", "themes-picture-<i>".
@@ -62,9 +61,9 @@ export global ThemesState {
     in property <string> role-name;
     // The swatch that is the role's colour now (0-based), or -1.
     in property <int> swatch-chosen: -1;
-    // The draft differs from the saved look.
-    in property <bool> changed;
-    // The line under Save (Saved, Not saved yet, an error).
+    // The colours differ from those Themes opened with: Undo shows.
+    in property <bool> can-undo;
+    // The line under the colours (changed, undone, an error).
     in property <string> status;
     in property <bool> status-warning;
     // Contrast problems, in plain words (never block saving).
@@ -384,7 +383,7 @@ component Swatch inherits Focusable {
 }
 
 // A message line that screen readers can read.
-// Read aloud when it changes ("Save or undo your colour changes first.").
+// Read aloud when it changes ("Colours changed. Undo puts them back.").
 component Status inherits Text {
     in property <bool> warning;
     accessible-role: AccessibleRole.text;
@@ -698,7 +697,7 @@ export component ThemesScreen inherits ScreenFrame {
 
             if ThemesState.warnings.length > 0: WarningPanel {
                 Text {
-                    text: "Some text may be hard to read. You can still save.";
+                    text: "Some text may be hard to read. Undo puts the colours back.";
                     wrap: word-wrap;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-body;
@@ -715,23 +714,19 @@ export component ThemesScreen inherits ScreenFrame {
                 }
             }
 
-            // ----- Save, undo, reset -----
+            // ----- Undo, reset (owner, 12 December 2026: colours apply at
+            // once, like every other setting; Undo brings back the colours
+            // Themes opened with) -----
             Rectangle {
                 height: ThemesTokens.heading-top - 2 * ThemesTokens.row-gap;
             }
 
-            HorizontalLayout {
-                spacing: ThemesTokens.row-gap;
+            if ThemesState.can-undo: HorizontalLayout {
                 alignment: start;
                 ThemeButton {
-                    fid: "themes-save";
-                    text: "Save";
-                    primary: true;
-                }
-
-                if ThemesState.changed: ThemeButton {
                     fid: "themes-undo";
-                    text: "Undo changes";
+                    text: "Undo colour changes";
+                    primary: true;
                 }
             }
 

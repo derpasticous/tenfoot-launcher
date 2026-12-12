@@ -95,25 +95,45 @@ fn own_picture_chosen_with_the_remote() {
     assert_eq!(state().get_picture_status(), "The look's own picture is back.");
 }
 
-/// Review #9: choosing a picture while colour changes are unsaved would throw
-/// them away: it is refused with a plain line, and nothing is sent.
+/// Review #9, with colours applied at once (owner, 12 December 2026): a new
+/// picture saves the look in use, so while a colour change is still on its
+/// way it waits, with a plain line, and nothing is sent; once the change is
+/// in, the browser opens.
 fn unsaved_colours_are_never_thrown_away() {
-    let app = common::app();
+    let replies = tenfoot_ui::link::offline::Replies::default();
+    let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
+    common::settle();
     app.borrow_mut().show_view("themes", "");
     common::settle();
     let ui = app.borrow().ui().clone_strong();
     let state = || ui.global::<ThemesState>();
+    replies.push("theme", vec![]);
     choose(&app, "themes-role-text");
     choose(&app, "themes-swatch-8");
     let before = wallpapers_sent(&app).len();
     choose(&app, "themes-own-picture");
     assert!(!state().get_browsing(), "the browser stays shut");
-    assert_eq!(state().get_picture_status(), "Save or undo your colour changes first.");
+    assert_eq!(state().get_picture_status(), "One moment: your colour change is still being saved.");
     assert_eq!(focused(&app), "themes-own-picture");
     assert_eq!(wallpapers_sent(&app).len(), before, "nothing sent");
 
-    // Once undone, the browser opens.
-    choose(&app, "themes-undo");
+    // The change is in (the daemon answers with the colours sent): the browser opens.
+    let sent = app
+        .borrow()
+        .sent()
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::Theme(ThemeRequest::Save { skin }) => Some(*skin),
+            _ => None,
+        })
+        .next_back()
+        .expect("the colour change");
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: sent.shell.clone(),
+        skin: Some(Box::new(sent)),
+        safe: false,
+    });
+    common::settle();
     choose(&app, "themes-own-picture");
     assert!(state().get_browsing());
 }

@@ -44,6 +44,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - An old forecast starts at today; a dropped link to Tenfoot's service never leaves a screen stuck waiting, shows a song that stopped, or says a change was saved when it was not.
 - Delete on the on-screen keyboard removes a whole emoji or accented letter; long theme codes are no longer cut short; voice never types into a password.
 - One text size, in Settings, General: Look and colours no longer has its own. If a saved theme had one, your text stays the same size.
+- Colours apply as you pick them, like every other setting: no Save button. "Undo colour changes" brings back the colours you had when you opened Look and colours.
 
 ## 0.1.4 (9 December 2026)
 

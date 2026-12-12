@@ -1,12 +1,17 @@
 //! Settings -> Look and colours (launcher/ui/src/settings/themes/): choose the
-//! look (shell), change its colours with a live preview, the text size, save,
-//! undo or reset, and theme codes. Owns ui/screens/themes/ and this folder.
+//! look (shell), change its colours, undo or reset them, and theme codes. Owns
+//! ui/screens/themes/ and this folder.
 //!
-//! Changes are a draft shown only in the preview until Save; every change goes
-//! to the daemon as `theme {save, reset, shell, export, import}` and comes back
-//! as `skin`, `themeCode` or `themeError` (docs/contracts.md §4). The daemon
-//! writes the files (CLAUDE.md rule 1). In offline mode (`--sample`, tests)
-//! the offline link answers in its place (src/link/offline.rs).
+//! Colours apply at once, like every other setting (owner, 12 December 2026):
+//! each pick goes to the daemon as `theme save` and is in use once its `skin`
+//! comes back. While one change waits for its answer, later picks are only
+//! shown in the editor; the latest of them is sent once that answer is in, so
+//! quick presses never flood the daemon. Undo brings back the colours Themes
+//! opened with (one place to go back to, whatever was tried since). Every
+//! request goes to the daemon as `theme {save, reset, shell, export, import}`
+//! and comes back as `skin`, `themeCode` or `themeError` (docs/contracts.md
+//! §4). The daemon writes the files (CLAUDE.md rule 1). In offline mode
+//! (`--sample`, tests) the offline link answers in its place (src/link/offline.rs).
 //!
 //! Per-shell looks (owner's request, 7 December 2026): each look keeps its own
 //! colours (the daemon remembers its saved skin), settings (its `shell.json`
@@ -48,9 +53,11 @@ const STEP: f64 = 0.05;
 /// The theme code box (a text field: OK asks the core for the text).
 const CODE_BOX: &str = "themes-code-input";
 
-const SAVED: &str = "Saved. The new colours are in use.";
-const SAVED_SAFE: &str = "Saved. The new colours are used once safe mode ends.";
-const UNSAVED: &str = "Save or undo your colour changes first.";
+const CHANGED: &str = "Colours changed. Undo puts them back.";
+const CHANGED_SAFE: &str = "Colours changed. They are used once safe mode ends.";
+const UNDONE: &str = "Your colours are back to how they were.";
+/// A new picture saves the look in use: it waits for a colour change in flight.
+const WAIT: &str = "One moment: your colour change is still being saved.";
 /// The link to Tenfoot's service dropped while a change waited: it was lost.
 const LOST: &str = "That change was not made: Tenfoot lost touch with its service. Try again.";
 const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
@@ -127,8 +134,14 @@ pub fn make() -> Box<dyn Screen> {
 
 #[derive(Default)]
 struct Themes {
-    /// The colours being edited; `None` = the saved look.
+    /// The latest colours picked and not yet confirmed by the daemon; `None` =
+    /// the look in use. Shown in the editor so quick presses build on each other.
     draft: Option<SkinV1>,
+    /// The look and colours Themes opened with (or that a new look, a reset or
+    /// an import brought): what Undo brings back.
+    opened: Option<(String, ColorRoles)>,
+    /// The change being sent is an Undo (its answer says so).
+    undoing: bool,
     /// The role being changed (an index of `ROLE_NAMES`).
     role: usize,
     /// A look card has the focus: the preview plays that look.
@@ -166,8 +179,42 @@ impl Themes {
         self.draft.clone().unwrap_or_else(|| self.active(ctx))
     }
 
-    fn changed(&self, ctx: &Ctx) -> bool {
-        self.draft.as_ref().is_some_and(|d| *d != self.active(ctx))
+    /// Whether the colours shown differ from those Themes opened with.
+    fn can_undo(&self, ctx: &Ctx) -> bool {
+        let shown = self.shown(ctx);
+        self.opened.as_ref().is_some_and(|(shell, colours)| *shell == shown.shell && *colours != shown.colors)
+    }
+
+    /// The baseline for Undo: the look in use now.
+    fn remember_opened(&mut self, ctx: &Ctx) {
+        let active = self.active(ctx);
+        self.opened = Some((active.shell, active.colors));
+    }
+
+    /// Sends the draft if nothing waits for an answer (otherwise it goes once
+    /// that answer is in). Nothing is sent when it is already the look in use.
+    fn send_draft(&mut self, ctx: &mut Ctx) {
+        if self.pending.is_some() {
+            return;
+        }
+        let Some(draft) = self.draft.clone() else { return };
+        if draft.colors == self.active(ctx).colors {
+            self.draft = None;
+            return;
+        }
+        let skin = named(draft);
+        self.pending = Some(Pending::Save);
+        self.saving = Some(skin.colors.clone());
+        self.skin_file_changed = false;
+        ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
+    }
+
+    /// The colour changes not confirmed are dropped: the colours in use show.
+    fn forget_changes(&mut self) {
+        self.draft = None;
+        self.saving = None;
+        self.skin_file_changed = false;
+        self.undoing = false;
     }
 
     /// Whether this skin is the one Save sent (its colours).
@@ -269,22 +316,44 @@ impl Themes {
         loaded
     }
 
-    fn edit(&mut self, ctx: &Ctx, change: impl FnOnce(&mut SkinV1)) {
+    /// A colour change: shown at once and sent (or sent after the change in flight).
+    fn edit(&mut self, ctx: &mut Ctx, change: impl FnOnce(&mut SkinV1)) {
         let mut skin = self.shown(ctx);
         change(&mut skin);
         self.draft = Some(skin);
+        self.undoing = false;
+        self.send_draft(ctx);
     }
 
-    fn set_colour(&mut self, ctx: &Ctx, value: launcher_core::skin::HexColor) {
+    fn set_colour(&mut self, ctx: &mut Ctx, value: launcher_core::skin::HexColor) {
         let role = self.role;
         self.edit(ctx, |s| *colour::role_mut(&mut s.colors, role) = value);
+    }
+
+    /// Undo: the colours Themes opened with come back (the look's picture
+    /// and settings stay as they are).
+    fn undo(&mut self, ctx: &mut Ctx) {
+        let Some((shell, colours)) = self.opened.clone() else { return };
+        let mut skin = self.shown(ctx);
+        if skin.shell != shell {
+            return;
+        }
+        skin.colors = colours;
+        self.draft = Some(skin);
+        self.undoing = true;
+        self.send_draft(ctx);
+        if self.pending.is_none() {
+            // Already the colours in use: nothing to send.
+            self.undoing = false;
+            self.say(UNDONE, false);
+        }
     }
 
     /// Writes everything into ThemesState.
     fn show(&mut self, ctx: &Ctx) {
         let active = self.active(ctx);
         let shown = self.shown(ctx);
-        let changed = self.changed(ctx);
+        let can_undo = self.can_undo(ctx);
         let state = ctx.ui.global::<ThemesState>();
 
         let cards: Vec<ShellCard> = shells()
@@ -326,7 +395,7 @@ impl Themes {
         let chosen = swatches.iter().position(|c| (c.red(), c.green(), c.blue()) == now);
         state.set_swatch_chosen(chosen.map_or(-1, |i| i as i32));
 
-        state.set_changed(changed);
+        state.set_can_undo(can_undo);
         let warnings: Vec<SharedString> = colour::contrast_warnings(&shown).into_iter().map(Into::into).collect();
         state.set_warnings(ModelRc::new(VecModel::from(warnings)));
         state.set_safe(ctx.shared.safe_theme);
@@ -337,12 +406,11 @@ impl Themes {
             .collect();
         state.set_presets(ModelRc::new(VecModel::from(sets)));
         state.set_preset(preset_of(&active).unwrap_or_default().into());
-        let (status, warning) =
-            if changed { ("Not saved yet.".to_string(), false) } else { self.message.clone().unwrap_or_default() };
+        let (status, warning) = self.message.clone().unwrap_or_default();
         state.set_status(status.into());
         state.set_status_warning(warning);
 
-        // The highlighted look plays in the preview; otherwise the draft.
+        // The highlighted look plays in the preview; otherwise the colours shown.
         self.show_options(ctx, &active.shell);
         let other = self.highlighted.as_ref().filter(|h| **h != active.shell).and_then(|h| Self::look_of(ctx, h));
         let (skin, caption) = match other {
@@ -350,7 +418,6 @@ impl Themes {
                 let caption = format!("Preview: {}", shell_name(&skin.shell));
                 (skin, caption)
             }
-            None if changed => (shown, "Preview of your changes (not saved yet)".to_string()),
             None => (shown, format!("Preview: {}", shell_name(&active.shell))),
         };
         let look = self.preview_look(ctx, &skin);
@@ -362,23 +429,13 @@ impl Themes {
         preview_look(ctx.ui, ctx.shared, skin, |reference| self.picture(reference))
     }
 
-    fn save(&mut self, ctx: &mut Ctx) {
-        let skin = named(self.shown(ctx));
-        self.pending = Some(Pending::Save);
-        self.saving = Some(skin.colors.clone());
-        self.skin_file_changed = false;
-        ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
-    }
-
-    /// A ready-made set, in use with one press: saved like the editor's Save.
+    /// A ready-made set, in use with one press, like any colour change.
     fn choose_preset(&mut self, ctx: &mut Ctx, id: &str) {
         let shell = self.active(ctx).shell;
         let Some(skin) = preset_skin(&shell, id) else { return };
-        self.draft = None;
-        self.pending = Some(Pending::Save);
-        self.saving = Some(skin.colors.clone());
-        self.skin_file_changed = false;
-        ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
+        self.draft = Some(skin);
+        self.undoing = false;
+        self.send_draft(ctx);
     }
 
     /// The look in use back to how it comes: colours, settings and widgets.
@@ -573,7 +630,10 @@ impl Screen for Themes {
         self.highlighted = None;
         self.message = None;
         self.pending = None;
+        self.saving = None;
+        self.undoing = false;
         self.role = 0;
+        self.remember_opened(ctx);
         let state = ctx.ui.global::<ThemesState>();
         state.set_code(SharedString::new());
         state.set_pasted(SharedString::new());
@@ -632,10 +692,10 @@ impl Screen for Themes {
                 let now = colour::role(&self.shown(ctx).colors, self.role).clone();
                 self.set_colour(ctx, colour::adjust_lightness(&now, step));
             }
-            "themes-save" => self.save(ctx),
             "themes-undo" => {
-                self.draft = None;
-                ctx.focus_item("themes-save");
+                self.undo(ctx);
+                // Undo goes away with nothing left to undo: the focus moves on.
+                ctx.focus_item("themes-reset");
             }
             "themes-reset" => self.reset(ctx),
             "themes-export" => self.export(ctx),
@@ -670,10 +730,12 @@ impl Screen for Themes {
                 ctx.send(UiMessage::Theme(ThemeRequest::CodeFiles));
                 self.files_say(ctx, "", false);
             }
-            // A new picture saves the look in use: unsaved colour changes
-            // would be lost, so they are saved or undone first.
-            OWN_PICTURE | LOOK_PICTURE if !self.browser.is_open() && self.changed(ctx) => {
-                self.picture_say(ctx, UNSAVED, true);
+            // A new picture saves the look in use: a colour change still on
+            // its way goes first, so neither replaces the other.
+            OWN_PICTURE | LOOK_PICTURE
+                if !self.browser.is_open() && (self.draft.is_some() || self.pending == Some(Pending::Save)) =>
+            {
+                self.picture_say(ctx, WAIT, true);
                 ctx.focus_item(item);
                 return;
             }
@@ -788,28 +850,42 @@ impl Screen for Themes {
             DaemonMessage::Skin { skin, shell, safe } => {
                 match self.pending.take() {
                     // Safe theme mode shows its own look whatever is saved: its
-                    // skin answers Save only after the skin file changed.
+                    // skin answers a change only after the skin file changed.
                     Some(Pending::Save)
                         if (*safe && self.skin_file_changed) || (!*safe && self.saved_now(skin.as_deref())) =>
                     {
-                        self.saving = None;
+                        let sent = self.saving.take();
                         self.skin_file_changed = false;
-                        self.draft = None;
-                        self.say(if *safe { SAVED_SAFE } else { SAVED }, false);
+                        // Later picks waited for this answer: the latest goes now.
+                        if self.draft.as_ref().is_some_and(|d| Some(&d.colors) != sent.as_ref()) {
+                            self.send_draft(ctx);
+                        } else {
+                            self.draft = None;
+                        }
+                        if self.pending.is_none() {
+                            let said = match (self.undoing, *safe) {
+                                (true, _) => UNDONE,
+                                (false, true) => CHANGED_SAFE,
+                                (false, false) => CHANGED,
+                            };
+                            self.undoing = false;
+                            self.say(said, false);
+                        }
                     }
-                    // Not the save's answer (a reconnect, another change): keep waiting.
+                    // Not the change's answer (a reconnect, another change): keep waiting.
                     Some(Pending::Save) => self.pending = Some(Pending::Save),
                     Some(Pending::Reset) => {
                         self.draft = None;
+                        self.remember_opened(ctx);
                         let name = shell_name(shell);
                         self.say(format!("{name} is back to how it comes: its colours, settings and widgets."), false);
                     }
                     Some(Pending::Shell) => {
                         self.draft = None;
+                        self.remember_opened(ctx);
                         self.say(NEW_LOOK, false);
                     }
                     Some(Pending::Wallpaper { own }) => {
-                        self.draft = None;
                         let said =
                             if own { "Your picture is the background now." } else { "The look's own picture is back." };
                         self.picture_say(ctx, said, false);
@@ -817,6 +893,7 @@ impl Screen for Themes {
                     }
                     Some(p @ (Pending::Import | Pending::ImportFile)) => {
                         self.draft = None;
+                        self.remember_opened(ctx);
                         let file = p == Pending::ImportFile;
                         let name = skin.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| shell_name(shell));
                         self.import_say(ctx, file, &format!("The theme \"{name}\" is now in use."), false);
@@ -824,6 +901,8 @@ impl Screen for Themes {
                     }
                     other => self.pending = other,
                 }
+                // A colour picked while another request waited goes now.
+                self.send_draft(ctx);
                 self.show(ctx);
             }
             DaemonMessage::ConfigChanged { what: ConfigFile::Skin } if self.pending == Some(Pending::Save) => {
@@ -848,6 +927,12 @@ impl Screen for Themes {
                     Some(Pending::Import) => self.share_say(ctx, message, true),
                     Some(Pending::ImportFile) => self.files_say(ctx, message, true),
                     Some(Pending::Wallpaper { .. }) => self.picture_say(ctx, message, true),
+                    // A refused colour change: the colours in use stay, and
+                    // the picks that waited behind it go with it.
+                    Some(Pending::Save) => {
+                        self.forget_changes();
+                        self.say(message.clone(), true);
+                    }
                     _ => self.say(message.clone(), true),
                 }
                 self.show(ctx);
@@ -856,15 +941,15 @@ impl Screen for Themes {
         }
     }
 
-    /// The link dropped: what waited for an answer was lost with it. The
-    /// colour changes stay, to be saved again.
+    /// The link dropped: what waited for an answer was lost with it, and the
+    /// editor shows the colours in use again.
     fn link_lost(&mut self, ctx: &mut Ctx) {
-        self.saving = None;
-        self.skin_file_changed = false;
-        if self.pending.take().is_some() {
+        let waited = self.pending.take().is_some();
+        self.forget_changes();
+        if waited {
             self.say(LOST, true);
-            self.show(ctx);
         }
+        self.show(ctx);
     }
 
     fn skin_changed(&mut self, ctx: &mut Ctx, _look: &crate::skin::Look) {

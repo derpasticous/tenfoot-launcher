@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Colours apply at once, with an Undo (owner, 12 December).** Look and colours has no Save button:
+  each colour, Lighter/Darker press or ready-made set goes to the daemon as `theme save` and is in
+  use once its `skin` comes back ("Colours changed. Undo puts them back."). While one change waits,
+  later picks show in the editor only and the latest is sent once the answer is in (no flood of
+  saves). "Undo colour changes" brings back the colours Themes opened with (a new look, a reset or
+  an import sets a new starting point); the picture and settings stay. A refused change or a dropped
+  link shows the colours in use again. A new picture waits while a colour change is on its way. No
+  message changed. Needs device test: quick Lighter presses on the Wyse.
 - **One text size (owner, 12 December).** The text size is Settings, General's alone. Look and
   colours no longer has a "Text size" choice, and a theme's own `textScale` is not applied
   (`Tokens.text-scale` = the person's size, raised to the small-screen floor). Saved themes always

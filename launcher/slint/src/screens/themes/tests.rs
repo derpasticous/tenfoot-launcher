@@ -13,9 +13,9 @@ use i_slint_backend_testing::{TestingBackend, TestingBackendOptions, mock_elapse
 use launcher_core::protocol::Action;
 use slint::{ComponentHandle, Model};
 
+use crate::ThemesState;
 use crate::app::{AppRc, Options};
 use crate::skin::Display;
-use crate::{ThemesState, Tokens};
 
 fn settle() {
     for _ in 0..4 {
@@ -80,35 +80,29 @@ fn themes_screen() {
         app.borrow_mut().set_display(Display { text_scale: scale, reduce_motion: false, lite: false });
         app.borrow_mut().show_view("themes", "");
         settle();
-        let real = app.borrow().ui().global::<Tokens>().get_color_background();
 
         // The other look, highlighted, plays in the preview.
         reach(&app, "themes-shell-lavender");
         shot(&app, &out, &format!("look-other-{label}"));
         assert!(app.borrow().ui().global::<ThemesState>().get_caption().contains("Lavender"));
 
-        // A colour change shows in the preview only, with warnings in words.
+        // A colour change is used at once (offline: the offline link answers
+        // as the daemon), with warnings in words and Undo.
         choose(&app, "themes-role-text");
         choose(&app, "themes-swatch-8");
         let ui = app.borrow().ui().clone_strong();
         let state = ui.global::<ThemesState>();
-        assert!(state.get_changed());
-        assert_eq!(state.get_status(), "Not saved yet.");
+        assert!(state.get_can_undo());
+        assert_eq!(state.get_status(), "Colours changed. Undo puts them back.");
         assert!(state.get_warnings().iter().any(|w| w.starts_with("Text on the background is hard to read")));
-        assert_eq!(app.borrow().ui().global::<Tokens>().get_color_background(), real, "the real look stays");
-        assert_eq!(state.get_caption(), "Preview of your changes (not saved yet)");
         shot(&app, &out, &format!("colours-{label}"));
         reach(&app, "themes-lighter");
         shot(&app, &out, &format!("warnings-{label}"));
 
-        // Undo, then a colour again, then Save (offline: the offline link answers as the daemon).
+        // Undo brings the colours Themes opened with back.
         choose(&app, "themes-undo");
-        assert!(!app.borrow().ui().global::<ThemesState>().get_changed());
-        choose(&app, "themes-role-text");
-        choose(&app, "themes-swatch-8");
-        assert!(app.borrow().ui().global::<ThemesState>().get_changed());
-        choose(&app, "themes-save");
-        assert_eq!(app.borrow().ui().global::<ThemesState>().get_status(), "Saved. The new colours are in use.");
+        assert!(!app.borrow().ui().global::<ThemesState>().get_can_undo());
+        assert_eq!(app.borrow().ui().global::<ThemesState>().get_status(), "Your colours are back to how they were.");
 
         // Theme codes: show mine, then use one, then a damaged one.
         choose(&app, "themes-export");

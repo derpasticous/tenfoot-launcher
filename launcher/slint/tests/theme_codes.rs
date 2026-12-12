@@ -89,11 +89,10 @@ fn settings_apply_at_once_and_each_look_keeps_its_own(app: &AppRc) {
     assert_eq!(get(app, |s| s.get_options_status()), "Saved. Row names: Hidden.");
     assert!(!app.borrow().ui().global::<LivingRoomState>().get_row_names(), "the home screen hides them at once");
 
-    // A colour of the Living Room's own, saved (the skin's: the Themes screen
-    // itself draws in the Neutral system palette).
+    // A colour of the Living Room's own, used at once (the skin's: the Themes
+    // screen itself draws in the Neutral system palette).
     choose(app, "themes-role-background");
     choose(app, "themes-swatch-3");
-    choose(app, "themes-save");
     let saved = app.borrow().ui().global::<tenfoot_ui::Tokens>().get_skin_color_background();
 
     // Away to Lavender: its own colours, its own setting.

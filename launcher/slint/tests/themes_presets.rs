@@ -1,6 +1,6 @@
 //! Ready-made colours (plan, "More themes"): three sets per home screen in
 //! Themes, chosen with one press, saved like the colour editor's Save
-//! (`theme save`, the daemon writes it); the set in use shows as chosen and
+//! (`theme save`, the daemon writes it, like any colour change); the set in use shows as chosen and
 //! "Reset" brings the screen's own colours back. Offline link, remote only.
 //!
 //!   cargo test -p tenfoot-ui --test themes_presets
@@ -126,87 +126,166 @@ fn each_screen_has_its_own_sets() {
     }
 }
 
-// ----- Review of 12 December 2026: Save waits for its own answer -----
+// ----- Colours apply at once, with an Undo (owner, 12 December 2026) -----
+
+const CHANGED: &str = "Colours changed. Undo puts them back.";
+const UNDONE: &str = "Your colours are back to how they were.";
 
 fn status(app: &AppRc) -> String {
     app.borrow().ui().global::<ThemesState>().get_status().to_string()
 }
 
-fn changed(app: &AppRc) -> bool {
-    app.borrow().ui().global::<ThemesState>().get_changed()
+fn can_undo(app: &AppRc) -> bool {
+    app.borrow().ui().global::<ThemesState>().get_can_undo()
 }
 
-/// Themes with a colour changed and Save pressed; the daemon's answer is held back.
-fn saving_a_draft(replies: &Replies) -> AppRc {
+/// The text role's colour as the editor shows it.
+fn shown_text_colour(app: &AppRc) -> String {
+    let rows = app.borrow().ui().global::<ThemesState>().get_role_rows();
+    let item = rows.iter().flat_map(|r| r.items.iter().collect::<Vec<_>>()).find(|i| i.key == "text").expect("text");
+    format!("{:?}", item.colour)
+}
+
+fn themes_with(replies: &Replies) -> AppRc {
     common::init();
     let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
     common::settle();
     open(&app);
-    choose(&app, "themes-role-text");
-    choose(&app, "themes-swatch-8");
-    assert!(changed(&app), "a draft");
-    replies.push("theme", vec![]);
-    choose(&app, "themes-save");
-    assert_eq!(saved(&app).len(), 1, "Save sent");
     app
 }
 
-/// The skin the daemon sends on `ready` or for some other change: the
-/// screen's own colours, not the ones saved.
-fn other_skin(app: &AppRc) {
-    app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
-    common::settle();
+/// A colour picked is sent at once and used once the daemon has it; there is
+/// no Save button.
+#[test]
+fn a_colour_is_used_as_soon_as_it_is_picked() {
+    let app = themes_with(&Replies::default());
+    let items: Vec<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
+    assert!(!items.iter().any(|id| id == "themes-save"), "no Save button: {items:?}");
+    assert!(!can_undo(&app), "nothing to undo yet");
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert_eq!(saved(&app).len(), 1, "sent as it was picked");
+    assert_eq!(status(&app), CHANGED);
+    assert!(can_undo(&app));
 }
 
-/// The link dropped while Save waited (the save is lost with it): the
-/// reconnect's skin is not taken for the answer and the changes stay.
+/// Undo brings back the colours Themes opened with, after any number of changes.
 #[test]
-fn a_save_lost_with_the_link_keeps_the_changes() {
-    let replies = Replies::default();
-    let app = saving_a_draft(&replies);
-    app.borrow_mut().link_lost();
-    common::settle();
-    other_skin(&app);
-    assert_ne!(status(&app), "Saved. The new colours are in use.");
-    assert!(changed(&app), "the changes are still there to save again");
+fn undo_brings_back_the_colours_themes_opened_with() {
+    let app = themes_with(&Replies::default());
+    let before = launcher_core::theme::safe_skin("living-room").colors;
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    choose(&app, "themes-lighter");
+    choose(&app, "themes-role-background");
+    choose(&app, "themes-swatch-3");
+    choose(&app, "themes-undo");
+    assert_eq!(saved(&app).last().map(|s| s.colors.clone()), Some(before), "the opening colours are sent back");
+    assert_eq!(status(&app), UNDONE);
+    assert!(!can_undo(&app), "nothing left to undo");
+    assert_ne!(focused(&app), "", "the focus stays on the screen");
 }
 
-/// A skin that is not the one sent does not answer Save; the one sent does.
+/// Quick presses do not flood the daemon: while one change waits for its
+/// answer, only the latest colours go next, once that answer is in.
 #[test]
-fn only_the_saved_colours_answer_save() {
+fn quick_changes_send_the_latest_after_each_answer() {
     let replies = Replies::default();
-    let app = saving_a_draft(&replies);
-    other_skin(&app);
-    assert_ne!(status(&app), "Saved. The new colours are in use.", "not the answer");
-    assert!(changed(&app), "the changes stay");
-    let sent = saved(&app).pop().expect("the saved skin");
+    let app = themes_with(&replies);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    let first = saved(&app);
+    assert_eq!(first.len(), 1);
+    let picked = shown_text_colour(&app);
+    choose(&app, "themes-lighter");
+    choose(&app, "themes-lighter");
+    assert_eq!(saved(&app).len(), 1, "nothing more while the first waits");
+    assert_ne!(shown_text_colour(&app), picked, "the editor shows the latest pick");
+    // The first answer arrives: the latest colours go next (one more message).
+    let sent = first[0].clone();
     app.borrow_mut().receive(DaemonMessage::Skin {
         shell: sent.shell.clone(),
         skin: Some(Box::new(sent)),
         safe: false,
     });
     common::settle();
-    assert_eq!(status(&app), "Saved. The new colours are in use.");
-    assert!(!changed(&app), "the saved look is in use");
+    let all = saved(&app);
+    assert_eq!(all.len(), 2, "the latest colours, once");
+    assert_ne!(all[1].colors, all[0].colors);
+    assert_eq!(status(&app), CHANGED);
 }
 
-/// Safe theme mode shows its own look whatever is saved (review of 12
-/// December, fixes #8): a reconnect's skin is not the save's answer, and the
-/// real answer says the colours are used once safe mode ends.
+/// The link dropped while a change waited: the change is lost and the
+/// screen shows the colours in use, not the lost ones.
 #[test]
-fn a_save_in_safe_theme_mode_says_when_the_colours_apply() {
+fn a_change_lost_with_the_link_shows_the_colours_in_use() {
     let replies = Replies::default();
-    let app = saving_a_draft(&replies);
+    let app = themes_with(&replies);
+    let in_use = shown_text_colour(&app);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    app.borrow_mut().link_lost();
+    common::settle();
+    app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
+    common::settle();
+    assert!(status(&app).starts_with("That change was not made"), "{}", status(&app));
+    assert_eq!(shown_text_colour(&app), in_use, "the colours in use, not the lost ones");
+}
+
+/// A skin that is not the one sent (a reconnect, another change) does not
+/// answer the change; the one sent does.
+#[test]
+fn only_the_colours_sent_answer_a_change() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
+    common::settle();
+    assert_ne!(status(&app), CHANGED, "not the answer");
+    let sent = saved(&app).pop().expect("the change");
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: sent.shell.clone(),
+        skin: Some(Box::new(sent)),
+        safe: false,
+    });
+    common::settle();
+    assert_eq!(status(&app), CHANGED);
+}
+
+/// A refused change shows the daemon's words and the colours in use.
+#[test]
+fn a_refused_change_shows_the_colours_in_use() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    let in_use = shown_text_colour(&app);
+    replies.push("theme", vec![DaemonMessage::ThemeError { message: "The colours could not be saved.".into() }]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert_eq!(status(&app), "The colours could not be saved.");
+    assert_eq!(shown_text_colour(&app), in_use);
+}
+
+/// Safe theme mode shows its own look whatever is saved: a reconnect's skin
+/// is not the change's answer, and the real answer says when the colours apply.
+#[test]
+fn a_change_in_safe_theme_mode_says_when_the_colours_apply() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
     let safe_skin = || DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: true };
     app.borrow_mut().receive(safe_skin());
     common::settle();
-    assert!(!status(&app).starts_with("Saved"), "a skin alone is not the answer: {}", status(&app));
-    assert!(changed(&app), "the changes stay");
-    // The save's own answer: the skin file changed, then the skin.
+    assert!(!status(&app).starts_with("Colours changed"), "a skin alone is not the answer: {}", status(&app));
     app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Skin });
     app.borrow_mut().receive(safe_skin());
     common::settle();
-    assert_eq!(status(&app), "Saved. The new colours are used once safe mode ends.");
+    assert_eq!(status(&app), "Colours changed. They are used once safe mode ends.");
 }
 
 /// One text size (owner, 12 December 2026): Themes has no text size of its
