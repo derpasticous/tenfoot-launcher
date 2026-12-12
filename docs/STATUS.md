@@ -14,6 +14,15 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Tested in core, `run_loop.rs`, `tile_menu.rs` and `behaviour.rs` (real daemon). Needs device test.
 Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
 
+- **Ready-made colours (11 December 2026, "More themes" cheap fill-in):** Settings > Look and colours
+  has a "Ready-made colours" row under Colours with three sets for the look in use: Midnight, Ember and
+  High contrast for Living Room and One row; Deep violet, Rose dusk and High contrast for Lavender. The
+  sets are data (`crates/core/src/theme/presets.rs`): 13 colours laid over the look's own skin (its fonts,
+  picture and settings stay). One press saves the set like the colour editor's Save (`theme save`, the
+  daemon writes it), the row shows the set in use, and Reset brings the look's own colours back. A core
+  test checks every set against the contrast floor (text 7:1, labels 4.5:1, the focus ring 3:1 on its
+  inner ring, the background and the strong surface); `tests/themes_presets.rs` chooses one with the
+  remote. Needs device test: how the sets look on the TV, and the row at large text.
 - **One file browser for all (11 December 2026, plan item 10):** Add an app's Browse, the Tiles screen's
   picture or program, and Themes' background picture use one browser: `src/core/browser.rs` (the folder,
   Up, what OK does, the offline sample folders) and `FileBrowser` in `ui/core/browser.slint` (where it is,
