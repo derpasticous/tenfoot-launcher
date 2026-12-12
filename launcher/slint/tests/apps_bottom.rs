@@ -49,7 +49,7 @@ fn row(id: &str, title: &str, names: &[&str]) -> Row {
             running: false,
         })
         .collect();
-    Row { id: id.into(), title: title.into(), tiles }
+    Row { id: id.into(), title: title.into(), tiles, most_used: false }
 }
 
 /// A full first row (more than 8 apps), then two short ones.
