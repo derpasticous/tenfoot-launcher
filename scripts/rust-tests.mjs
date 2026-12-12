@@ -42,7 +42,7 @@ for (const line of build.stdout.split("\n")) {
   }
 }
 // The long ones first, so none of them ends the run alone.
-const slow = (p) => (/ (contract|behaviour|ui_settings|lavender|one_row)$/.test(p.name) ? 0 : 1);
+const slow = (p) => (/ (contract_\w+|stress|memory|behaviour|ui_settings|lavender|one_row)$/.test(p.name) ? 0 : 1);
 programs.sort((a, b) => slow(a) - slow(b));
 console.log(`${programs.length} test programs, ${jobs} at a time.`);
 

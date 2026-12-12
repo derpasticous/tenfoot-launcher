@@ -35,7 +35,7 @@ const steps = [
   ["Spike 0.1 page build (needed by the Tauri build)", "npm run --silent build:spike01-ui"],
   ["Launcher UI build (embedded by tv-launcher)", "npm run --silent build:ui"],
   ["Clippy, warnings as errors", "cargo clippy --workspace --all-targets -- -D warnings"],
-  ["Rust tests", "cargo test --workspace --quiet"],
+  ["Rust tests (every test program at once)", "node scripts/rust-tests.mjs"],
   ["Oxlint", "npx oxlint --deny-warnings"],
   ["TypeScript type check (spike 0.1)", "npx tsc --noEmit -p spikes/0.1-home-screen/ui/tsconfig.json"],
   ["TypeScript type check (launcher UI)", "npx tsc --noEmit -p launcher/ui/tsconfig.json"],

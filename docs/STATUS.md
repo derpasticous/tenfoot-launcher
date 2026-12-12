@@ -121,7 +121,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     now also checks `.slint` files.
   - Screen registry with one folder per screen; placeholders for every screen
     (`launcher/slint/README.md`).
-  - Slint contract test (`cargo test -p tenfoot-ui --test contract`) over every screen, full and Lite.
+  - Slint contract test (`launcher/slint/tests/contract_*.rs`, six programs run side by side) over every screen, full and Lite.
     Screenshots: `cargo test -p tenfoot-ui --test shots -- --ignored` writes them to `shots/slint/`.
   - Screen readers: `accessible-delegate-focus` is wired to the focused item. Not yet tried with
     Narrator or NVDA: needs device test.

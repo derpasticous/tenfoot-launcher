@@ -25,9 +25,10 @@
 //! Input is driven from inside the program: the core's entry points and Slint
 //! window events dispatched to the app's own window. Nothing reaches the desktop.
 //!
-//!   cargo test -p tenfoot-ui --test contract
+//! Split into the contract_keys, _sizes, _text, _focus_bold, _focus_lift and _mouse test programs
+//! (one process each), so they run side by side.
 
-mod common;
+#![allow(dead_code)]
 
 use std::path::Path;
 
@@ -39,67 +40,26 @@ use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::{Focus, FocusStyle, Tokens};
 
-use common::checks::*;
+use crate::common;
+use crate::common::checks::*;
 
 /// Items measured per view for Focus Appearance (the first, then spread out).
-const APPEARANCE_SAMPLES: usize = 4;
+pub const APPEARANCE_SAMPLES: usize = 4;
 
 /// The smallest and largest text sizes (`config::TEXT_SCALES`).
-const EXTREMES: [(&str, f64); 2] = [("0.75x", 0.75), ("2x", 2.0)];
+pub const EXTREMES: [(&str, f64); 2] = [("0.75x", 0.75), ("2x", 2.0)];
 
 /// The text sizes the clipped-text check runs at.
-const CLIP_SCALES: [f64; 3] = [0.75, 1.5, 2.0];
+pub const CLIP_SCALES: [f64; 3] = [0.75, 1.5, 2.0];
 
 /// The properties Lite may animate (plan §6.4 rule 1: transform and opacity).
-const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
-
-#[test]
-fn shell_contract() {
-    common::init();
-    let app = common::app();
-    let mut failures = Vec::new();
-    lite_animates_only_position_scale_and_opacity(&mut failures);
-    for (mode, lite) in common::MODES {
-        for (screen, view) in common::views() {
-            let name = format!("{} ({mode})", common::label(screen, view));
-            common::show(&app, screen, view, common::display(lite, 1.0));
-            check_view(&app, &name, screen, view, lite, &mut failures);
-        }
-    }
-    // Large text in the setup wizard, whose body scrolls between a fixed
-    // header and footer: every item still reachable and wholly in view.
-    for (screen, view) in common::views().into_iter().filter(|(s, _)| *s == SETUP) {
-        let name = format!("{} (1.5x)", common::label(screen, view));
-        common::show(&app, screen, view, common::display(false, 1.5));
-        check_view(&app, &name, screen, view, false, &mut failures);
-    }
-    // The smallest and the largest text size (owner, 7 December 2026): every
-    // screen and every home shell, every item reachable, one item focused.
-    for (label, scale) in EXTREMES {
-        for (screen, view) in common::views() {
-            let name = format!("{} ({label})", common::label(screen, view));
-            common::show(&app, screen, view, common::display(false, scale));
-            check_view(&app, &name, screen, view, false, &mut failures);
-        }
-    }
-    for (screen, view) in common::views() {
-        for scale in CLIP_SCALES {
-            no_clipped_text(&app, screen, view, scale, &mut failures);
-        }
-    }
-    text_never_under_the_floor(&app, &mut failures);
-    focus_appearance(&app, &mut failures);
-    mouse_rules(&app, &mut failures);
-    heartbeat_follows_the_session(&app, &mut failures);
-
-    assert!(failures.is_empty(), "{} contract failures:\n  {}", failures.len(), failures.join("\n  "));
-}
+pub const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
 
 /// WCAG 2.2 Focus Appearance in every focus style, every view, full and
 /// Lite, on a sample of items per view; then the Living Room's first row
 /// (a dark, a purple and the white YouTube tile) on the light test skin.
-fn focus_appearance(app: &AppRc, failures: &mut Vec<String>) {
-    for (style_name, style) in common::FOCUS_STYLES {
+pub fn focus_appearance(app: &AppRc, styles: &[&str], failures: &mut Vec<String>) {
+    for (style_name, style) in common::FOCUS_STYLES.into_iter().filter(|(n, _)| styles.contains(n)) {
         common::set_focus_style(app, style);
         for (mode, lite) in common::MODES {
             for (screen, view) in common::views() {
@@ -130,7 +90,7 @@ fn focus_appearance(app: &AppRc, failures: &mut Vec<String>) {
     common::set_focus_style(app, FocusStyle::Bold);
 }
 
-fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<String>) {
+pub fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<String>) {
     if !common::focus(app, id) {
         failures.push(format!("{name}: {id} cannot take the focus"));
         return;
@@ -156,7 +116,7 @@ fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<String>) 
 /// 8, visual redesign §3.1): no text under 0.75 rem and no label (nor any
 /// larger role) under 1 rem at the smallest sizes; nothing grows below 1x;
 /// the clock is fixed at every size.
-fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
+pub fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
     let ui = app.borrow().ui().clone_strong();
     let t = ui.global::<Tokens>();
     // (name, size, its floor)
@@ -199,7 +159,7 @@ fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
 }
 
 /// Every `animate` in the UI moves only position, scale or opacity.
-fn lite_animates_only_position_scale_and_opacity(failures: &mut Vec<String>) {
+pub fn lite_animates_only_position_scale_and_opacity(failures: &mut Vec<String>) {
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
     let mut files = Vec::new();
     slint_files(&ui, &mut files);
@@ -226,7 +186,7 @@ fn lite_animates_only_position_scale_and_opacity(failures: &mut Vec<String>) {
     }
 }
 
-fn slint_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+pub fn slint_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -239,24 +199,24 @@ fn slint_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 
 // ----- The mouse -----
 
-fn dispatch(app: &AppRc, event: WindowEvent) {
+pub fn dispatch(app: &AppRc, event: WindowEvent) {
     let ui = app.borrow().ui().clone_strong();
     ui.window().dispatch_event(event);
     common::settle();
 }
 
-fn center_of(app: &AppRc, id: &str) -> Option<LogicalPosition> {
+pub fn center_of(app: &AppRc, id: &str) -> Option<LogicalPosition> {
     let item = app.borrow().items().into_iter().find(|i| i.id == id)?;
     let (x, y) = item.rect.center();
     Some(LogicalPosition::new(x, y))
 }
 
-fn pointer_home_shown(app: &AppRc) -> bool {
+pub fn pointer_home_shown(app: &AppRc) -> bool {
     let ui = app.borrow().ui().clone_strong();
     ui.global::<Focus>().get_pointer() && ElementHandle::find_by_accessible_label(&ui, "Home").next().is_some()
 }
 
-fn mouse_rules(app: &AppRc, failures: &mut Vec<String>) {
+pub fn mouse_rules(app: &AppRc, failures: &mut Vec<String>) {
     common::show(app, "living-room", "", common::display(false, 1.0));
     let items = app.borrow().items();
     let Some(target) = items.iter().find(|i| i.id.starts_with("tile-") && i.id.ends_with("-1")).map(|i| i.id.clone())
@@ -341,7 +301,7 @@ fn mouse_rules(app: &AppRc, failures: &mut Vec<String>) {
 
 /// The heartbeat runs whenever the daemon's session is not `app`, whether
 /// the window is visible or not (the Wyse restart-loop fix).
-fn heartbeat_follows_the_session(app: &AppRc, failures: &mut Vec<String>) {
+pub fn heartbeat_follows_the_session(app: &AppRc, failures: &mut Vec<String>) {
     let states = [
         (SessionState::Home, true),
         (SessionState::Launching { app_id: "stremio".into() }, true),

@@ -150,8 +150,8 @@ front; Alt+Tab or Ctrl+Alt+D still reaches the desktop."
             .into();
         let tv_box = s.shared.screen_mode == Some(ScreenMode::TvBox);
         screen.actions = model(vec![
-            SetupAct { pressed: !tv_box, ..act("startup-shared", "Let it (shared PC)") },
-            SetupAct { pressed: tv_box, ..act("startup-tvbox", "Keep Tenfoot in front (TV box)") },
+            SetupAct { pressed: !tv_box, ..act("startup-shared", "Let it") },
+            SetupAct { pressed: tv_box, ..act("startup-tvbox", "Keep Tenfoot in front") },
         ]);
         let mut updates = row("Check for Tenfoot updates every day");
         updates.about = "Tenfoot looks for a new version once a day and says when one is ready. \
