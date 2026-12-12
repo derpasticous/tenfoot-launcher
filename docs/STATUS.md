@@ -4,6 +4,20 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review of Settings when an answer never comes (12 December 2026).** Tests: `tests/settings_link.rs`.
+  - **Settings code:** a new code or its removal that is never answered no longer locks the code view. It
+    stops waiting when the link drops or after 30 s ("Tenfoot's helper did not answer … Please try again."),
+    and a new visit to Settings always types the code. Only a second new code waits for the first.
+  - **This computer:** a check or an install that is never answered ends (30 s for a check, 15 minutes for
+    an install, as in Setup) or when the link drops, so Check and the install buttons work again.
+  - **How each app fills the screen:** the apps are read again when the daemon says they changed, so a
+    change saves the app as it is now (a rename made meanwhile is kept). A refused save shows the app as
+    its file is. General and the shell-mode day count read the window's own config folder.
+  - **Switches shown before the daemon confirms them** (the code's switches, the on-screen keyboard, "Show
+    what's playing", the temperature unit): they show what is saved again when the link drops or the
+    daemon could not save them, and two quick presses turn a switch twice.
+  - Needs device test: the code view and This computer while launcherd is restarted.
+
 - **Review of the updater, shell mode, Wi-Fi and the app files (12 December 2026).**
   - **Updates:**
     - The installer download has a time limit per read (a stall), not a total of 60 s, so a slow

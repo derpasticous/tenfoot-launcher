@@ -240,6 +240,7 @@ impl App {
             keyboard: config.as_ref().map(|c| c.on_screen_keyboard).unwrap_or_default(),
             home_widgets: config.as_ref().map(|c| c.home_widgets.clone()).unwrap_or_default(),
             shell_options: config.as_ref().map(|c| c.shell_options.clone()).unwrap_or_default(),
+            paths: paths.clone(),
             ..Shared::default()
         };
         let app = App {

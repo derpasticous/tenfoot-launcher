@@ -63,7 +63,10 @@ impl Settings {
     }
 
     pub(super) fn type_digit(&mut self, ctx: &mut Ctx, digit: char) {
-        if self.typed.len() >= CODE_LENGTH || self.saving.is_some() {
+        // Only a second new code waits for the first to be saved; the code
+        // that opens Settings or its section never waits.
+        let new_code = matches!(self.code_for, CodeFor::NewFirst | CodeFor::NewAgain(_));
+        if self.typed.len() >= CODE_LENGTH || (new_code && self.saving.is_some()) {
             return;
         }
         self.typed.push(digit);
@@ -97,7 +100,7 @@ impl Settings {
                 self.show(ctx, "code");
             }
             CodeFor::NewAgain(first) if first == typed => {
-                let id = ctx.setup(SetupRequest::SetAdminCode { code: typed.clone() });
+                let id = setup_request(ctx, SetupRequest::SetAdminCode { code: typed.clone() });
                 self.saving = Some(Saving::Code(id, typed));
                 self.code_status = "Saving the new code…".into();
                 ctx.pop_back(CODE_VIEW);
@@ -156,6 +159,7 @@ impl Settings {
     /// Turns one switch on or off and tells the daemon. Only reachable behind
     /// the code, so turning one off has asked for it.
     pub(super) fn flip(&mut self, ctx: &mut Ctx, which: &str) {
+        // From the switches as shown, so a second quick press turns it back.
         let mut a = self.asks(ctx);
         let switch = match which {
             "settings" => &mut a.settings,
@@ -183,7 +187,7 @@ impl Settings {
                 self.ask(ctx, CodeFor::NewFirst, CodeReturn::Section);
             }
             "code-remove" if self.saving.is_none() => {
-                let id = ctx.setup(SetupRequest::ClearAdminCode);
+                let id = setup_request(ctx, SetupRequest::ClearAdminCode);
                 self.saving = Some(Saving::Removal(id));
                 self.code_status = "Removing the code…".into();
                 self.show_code_asks(ctx);
@@ -196,11 +200,28 @@ impl Settings {
         }
     }
 
-    /// The daemon's answer to a new code or its removal.
-    pub(super) fn code_saved(&mut self, ctx: &mut Ctx, id: u64, ok: bool) {
+    /// No answer came to a new code or its removal (the link dropped, or
+    /// it took too long): it is not waited for, and the code can be changed
+    /// again. Whether it was saved, config.json tells (`configChanged`).
+    pub(super) fn code_unanswered(&mut self, ctx: &mut Ctx) {
+        let Some(saving) = self.saving.take() else { return };
+        self.code_status = match saving {
+            Saving::Code(..) => format!("{NO_ANSWER} The new code may not be saved. Please try again."),
+            Saving::Removal(_) => format!("{NO_ANSWER} The code may not be removed. Please try again."),
+        };
+        self.show_code_asks(ctx);
+    }
+
+    /// The daemon's answer to a new code or its removal (`unanswered`: the
+    /// screen's own, when the daemon's did not come in time).
+    pub(super) fn code_saved(&mut self, ctx: &mut Ctx, id: u64, ok: bool, unanswered: bool) {
         let Some(saving) = self.saving.clone() else { return };
         let (Saving::Code(want, _) | Saving::Removal(want)) = saving;
         if want != id {
+            return;
+        }
+        if unanswered {
+            self.code_unanswered(ctx);
             return;
         }
         self.saving = None;

@@ -12,14 +12,8 @@ impl Settings {
         self.checks = None;
         let s = state(ctx);
         s.set_weather_status("".into());
-        self.apps = Some(if ctx.shared.offline {
-            sample_apps()
-        } else {
-            launcher_core::config::ConfigPaths::from_env()
-                .and_then(|p| p.load_apps().ok())
-                .map(|(a, _)| a)
-                .unwrap_or_default()
-        });
+        self.apps = Some(load_apps(ctx));
+        self.fullscreen_saving = false;
         self.show_display(ctx);
         self.show_weather(ctx);
         self.show_town(ctx);
@@ -42,8 +36,9 @@ impl Settings {
 
     // ----- The on-screen keyboard -----
 
+    /// The choice made here until the daemon confirms it, else the saved one.
     pub(super) fn show_keyboard(&self, ctx: &Ctx) {
-        state(ctx).set_keyboard(keyboard::value_of(ctx.shared.keyboard).into());
+        state(ctx).set_keyboard(keyboard::value_of(self.keyboard.unwrap_or(ctx.shared.keyboard)).into());
     }
 
     /// The look in use, by name: the "Look and colours" row's value.
@@ -52,9 +47,10 @@ impl Settings {
         state(ctx).set_look_name(name.into());
     }
 
-    pub(super) fn choose_keyboard(&self, ctx: &mut Ctx, value: &str) {
+    pub(super) fn choose_keyboard(&mut self, ctx: &mut Ctx, value: &str) {
         if let Some(choice) = keyboard::from_value(value) {
-            state(ctx).set_keyboard(value.into());
+            self.keyboard = Some(choice);
+            self.show_keyboard(ctx);
             ctx.send(UiMessage::UiSettings {
                 on_screen_keyboard: Some(choice),
                 home_widgets: None,
@@ -133,7 +129,7 @@ impl Settings {
         let shell = match &self.shell {
             Some(ShellModeStatus::PendingConfirm { .. }) => "pending",
             Some(ShellModeStatus::On { .. }) => "on",
-            _ if ctx.shared.offline || days_of_use() < SHELL_MODE_AFTER_DAYS => "later",
+            _ if ctx.shared.offline || days_of_use(ctx) < SHELL_MODE_AFTER_DAYS => "later",
             _ => "off",
         };
         s.set_shell(shell.into());
@@ -205,11 +201,14 @@ impl Settings {
         ctx.focus_item("general-weather-find");
     }
 
+    /// Shown at once; the app's file is re-read when the daemon says it
+    /// changed, or when it refuses the change (`reload_apps`).
     pub(super) fn choose_fullscreen(&mut self, ctx: &mut Ctx, app_id: &str, mode: &str) {
         let Some(mode) = mode_from(mode) else { return };
         let Some(app) = self.apps.iter_mut().flatten().find(|a| a.id == app_id) else { return };
         app.fullscreen = mode;
         let app = Box::new(app.clone());
+        self.fullscreen_saving = true;
         ctx.send(UiMessage::SaveApp { app });
         self.show_apps(ctx);
     }

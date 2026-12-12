@@ -62,7 +62,7 @@ impl Settings {
             .collect();
         s.set_widgets(model(widgets));
         s.set_widgets_status(self.widgets_status.as_str().into());
-        s.set_show_now_playing(ctx.shared.show_now_playing);
+        s.set_show_now_playing(self.now_playing.unwrap_or(ctx.shared.show_now_playing));
     }
 
     /// Turns a widget on or off, or moves it, and tells the daemon.
@@ -93,7 +93,9 @@ impl Settings {
             return;
         }
         if item == NOW_PLAYING {
-            let on = !ctx.shared.show_now_playing;
+            // From the switch as shown, so a second quick press turns it back.
+            let on = !self.now_playing.unwrap_or(ctx.shared.show_now_playing);
+            self.now_playing = Some(on);
             self.widgets_status = format!("What's playing: {}.", if on { "on" } else { "off" });
             ctx.send(UiMessage::UiSettings {
                 on_screen_keyboard: None,

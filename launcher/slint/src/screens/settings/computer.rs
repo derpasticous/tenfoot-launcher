@@ -38,11 +38,13 @@ impl Computer {
     }
 
     fn ask(&mut self, ctx: &mut Ctx, request: SetupRequest) {
-        let id = ctx.setup(request.clone());
         if !ctx.shared.offline {
+            // Answered by the daemon, or failed after a while (`setup_request`).
+            let id = super::setup_request(ctx, request.clone());
             self.pending.insert(id, request);
             return;
         }
+        ctx.setup(request.clone());
         // Offline: answered at once by Setup's pretend daemon.
         let answer = match &request {
             SetupRequest::SystemCheck => Some(Ok(serde_json::to_value(self.mock.components()).unwrap_or_default())),
@@ -107,6 +109,26 @@ impl Computer {
             }
             _ => {}
         }
+    }
+
+    /// The link dropped: what was asked is not answered now, so a check is
+    /// said to have failed and an install no longer keeps the view busy.
+    pub fn link_lost(&mut self, ctx: &mut Ctx) {
+        if self.pending.is_empty() {
+            return;
+        }
+        for request in std::mem::take(&mut self.pending).into_values() {
+            match request {
+                SetupRequest::SystemCheck => {
+                    self.c.checked(Err(super::NO_ANSWER.into()), CHECK_FAILED);
+                }
+                SetupRequest::Install { .. } => {
+                    self.c.installed(Err(super::NO_ANSWER.into()));
+                }
+                _ => {}
+            }
+        }
+        self.show(ctx);
     }
 
     pub fn show(&self, ctx: &Ctx) {

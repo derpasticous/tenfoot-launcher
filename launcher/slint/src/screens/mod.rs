@@ -150,6 +150,9 @@ pub struct Shared {
     /// Kept here, not only on the tiles, so a tile that comes back with a
     /// reload of the rows gets its flag again.
     pub running: std::collections::BTreeSet<String>,
+    /// The config folder the window reads (`--config-dir`, or the usual
+    /// one); `None` offline. Screens read files here, never another folder.
+    pub paths: Option<launcher_core::config::ConfigPaths>,
 }
 
 /// The code in offline mode (`--sample`, tests, screenshots), as the React
