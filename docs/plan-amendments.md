@@ -1584,3 +1584,9 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     temporary folder, not system-wide): Wikipedia 727 MB, 5.8 s; YouTube 886 MB, 8.3 s; CNN 1098 MB,
     33.6 s. Least memory on the ad-heavy page, but no ad blocker of its own (most CPU there).
     Memory and CPU per browser therefore trade places by site; no single winner on the laptop.
+11. **Speedometer 3.1 (browserbench.org; owner's desktop, 12 December 2026; GPU off, fresh profile;
+    higher is faster):** Helium 40.4 and 40.4, Edge 39.8, Chrome 38.9, Brave 36.8 and 37.2,
+    Waterfox 6.7.10 30.5 (headless, via WebDriver BiDi), Min 1.35.7 29.6 (a visible window: Electron
+    cannot run headless; its engine is Chromium 150). Repeat runs agree within 1 %. Reading: Helium
+    is the fastest of all here, about 9 % ahead of Brave; Waterfox and Min are about 20-25 % slower.
+    MotionMark (graphics) was not run: no GPU stress tests on the build machine. Repeat on the Wyse.
