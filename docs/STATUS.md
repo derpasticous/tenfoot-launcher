@@ -4,6 +4,13 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Nothing runs when nothing changes, daemon messages (12 December 2026, code-quality review #13):**
+  the UI rebuilds the screens' data once per daemon message and only when what they show changed
+  (`app/daemon.rs`). A repeated `nowPlaying` does nothing at all; one that only moves the song's
+  position updates the position the progress line counts from and nothing else (no rebuild, no new
+  look at the focusable items); a repeated `display`, `running` or `shellSettings` changes nothing.
+  Test: `tests/rebuilds.rs` (counts rebuilds and looks; failed on the old handler). **Needs device
+  test:** CPU on the Wyse with music playing while home is in front, before and after.
 - **Code-quality review, daemon side (12 December 2026):**
   - *Laptop test mode guards every window change:* raise, show/hide, borderless, maximise, minimize
     and close touch only windows of programs the daemon started (`supervisor::touch_allowed`, tested),
