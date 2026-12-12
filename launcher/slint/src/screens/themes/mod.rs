@@ -20,13 +20,15 @@
 //! "options" (the look's own settings), "files" (theme code files).
 
 mod colour;
+mod picture;
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use launcher_core::protocol::{DaemonMessage, ThemeRequest, UiMessage};
+use launcher_core::icons::requests::{BrowseWant, EntryKind};
+use launcher_core::protocol::{DaemonMessage, IconsReply, IconsRequest, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
@@ -54,6 +56,13 @@ const NEW_LOOK: &str = "The new look is in use, with its own colours, settings a
 const OPTION: &str = "themes-opt-";
 /// A theme code file: "themes-file-<index>".
 const FILE: &str = "themes-file-";
+/// An entry of the picture browser: "themes-picture-<index>".
+const PICTURE: &str = "themes-picture-";
+/// The picture browser's back handler (Back leaves it, not the screen).
+const BROWSING: &str = "themes-browsing";
+const OWN_PICTURE: &str = "themes-own-picture";
+const LOOK_PICTURE: &str = "themes-look-picture";
+const PICTURE_UP: &str = "themes-picture-up";
 
 /// What each look is like, in Themes and in the setup wizard's Look step.
 pub(crate) fn description(shell: &str) -> &'static str {
@@ -94,6 +103,10 @@ enum Pending {
     ImportNotice {
         file: bool,
     },
+    /// `wallpaper`: the person's own picture (true) or the look's own.
+    Wallpaper {
+        own: bool,
+    },
 }
 
 /// Whether the daemon's sentence after an import says it changed something.
@@ -122,6 +135,9 @@ struct Themes {
     pictures: HashMap<String, Option<Image>>,
     /// The files in `theme-codes`, as the daemon listed them.
     files: Vec<String>,
+    /// Choosing a background picture: the folder shown (`None`: waiting).
+    browsing: bool,
+    folder: Option<picture::Folder>,
 }
 
 impl Themes {
@@ -300,6 +316,7 @@ impl Themes {
         let warnings: Vec<SharedString> = colour::contrast_warnings(&shown).into_iter().map(Into::into).collect();
         state.set_warnings(ModelRc::new(VecModel::from(warnings)));
         state.set_safe(ctx.shared.safe_theme);
+        state.set_own_picture(active.wallpaper.reference.starts_with("user:"));
         let (status, warning) =
             if changed { ("Not saved yet.".to_string(), false) } else { self.message.clone().unwrap_or_default() };
         state.set_status(status.into());
@@ -358,6 +375,76 @@ impl Themes {
         ctx.ui.global::<ThemesState>().set_code(text.into());
         let said = "This is your theme code. Type it on another TV, or copy it. The dashes only help reading: you can leave them out.";
         self.export_say(ctx, said, false);
+    }
+
+    fn picture_say(&self, ctx: &Ctx, text: &str, warning: bool) {
+        let state = ctx.ui.global::<ThemesState>();
+        state.set_picture_status(text.into());
+        state.set_picture_warning(warning);
+    }
+
+    /// The picture browser: a folder (`None`: the places), listed by the daemon.
+    fn browse(&mut self, ctx: &mut Ctx, path: Option<String>) {
+        if !self.browsing {
+            self.browsing = true;
+            ctx.push_back(BROWSING);
+        }
+        self.folder = None;
+        self.picture_say(ctx, "Looking…", false);
+        self.show_folder(ctx);
+        if ctx.shared.offline {
+            self.folder = Some(picture::sample_folder(path.as_deref()));
+            self.folder_shown(ctx);
+        } else {
+            ctx.send(UiMessage::Icons { request: IconsRequest::Browse { path, want: BrowseWant::Picture } });
+        }
+    }
+
+    fn show_folder(&self, ctx: &Ctx) {
+        let state = ctx.ui.global::<ThemesState>();
+        state.set_browsing(self.browsing);
+        let folder = self.folder.as_ref();
+        state.set_browse_up(folder.is_some_and(|f| f.parent.is_some()));
+        state.set_browse_place(folder.and_then(|f| f.path.clone()).unwrap_or_default().into());
+        let labels: Vec<SharedString> =
+            folder.map(|f| f.entries.iter().map(|e| picture::label(e).into()).collect()).unwrap_or_default();
+        state.set_browse_entries(ModelRc::new(VecModel::from(labels)));
+    }
+
+    /// A folder arrived: shown, with the focus on its first item.
+    fn folder_shown(&mut self, ctx: &mut Ctx) {
+        let empty = self.folder.as_ref().is_some_and(|f| f.entries.is_empty());
+        self.picture_say(ctx, if empty { "There are no pictures here." } else { "" }, false);
+        self.show_folder(ctx);
+        let up = self.folder.as_ref().is_some_and(|f| f.parent.is_some());
+        ctx.focus_item(if up {
+            PICTURE_UP
+        } else if empty {
+            OWN_PICTURE
+        } else {
+            "themes-picture-0"
+        });
+    }
+
+    fn leave_browse(&mut self, ctx: &mut Ctx) {
+        if self.browsing {
+            ctx.pop_back(BROWSING);
+        }
+        self.browsing = false;
+        self.folder = None;
+        self.show_folder(ctx);
+        ctx.focus_item(OWN_PICTURE);
+    }
+
+    fn browse_entry(&mut self, ctx: &mut Ctx, index: usize) {
+        let Some(e) = self.folder.as_ref().and_then(|f| f.entries.get(index)).cloned() else { return };
+        if e.kind != EntryKind::Picture {
+            return self.browse(ctx, Some(e.path));
+        }
+        self.leave_browse(ctx);
+        self.pending = Some(Pending::Wallpaper { own: true });
+        self.picture_say(ctx, &format!("Putting {} in…", e.name), false);
+        ctx.send(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(e.path) }));
     }
 
     fn import(&mut self, ctx: &mut Ctx) {
@@ -435,9 +522,17 @@ pub(crate) fn preview_look(
     }
 }
 
-/// A wallpaper by its reference (`bundled:<id>`), loaded, or None.
+/// A wallpaper by its reference (`bundled:<id>`, or the person's own
+/// `user:<file>` in the config folder's `wallpapers`), loaded, or None.
 pub(crate) fn load_wallpaper(reference: &str) -> Option<Image> {
-    bundled_wallpaper(reference).and_then(|p| Image::load_from_path(&p).ok())
+    bundled_wallpaper(reference).or_else(|| user_wallpaper(reference)).and_then(|p| Image::load_from_path(&p).ok())
+}
+
+/// `user:<file>` as a file of the config folder's `wallpapers`, if it is there.
+fn user_wallpaper(reference: &str) -> Option<PathBuf> {
+    let file = reference.strip_prefix("user:").filter(|f| !f.contains(['/', '\\']) && !f.contains(".."))?;
+    let path = launcher_core::config::ConfigPaths::from_env()?.wallpapers_dir().join(file);
+    path.is_file().then_some(path)
 }
 
 /// `bundled:<id>` as a file of themes/default/wallpapers, if it is there.
@@ -464,6 +559,10 @@ impl Screen for Themes {
         state.set_export_warning(false);
         state.set_files_status(SharedString::new());
         state.set_files_warning(false);
+        self.browsing = false;
+        self.folder = None;
+        self.show_folder(ctx);
+        self.picture_say(ctx, "", false);
         show_tiles(ctx);
         self.show(ctx);
         self.show_files(ctx);
@@ -488,7 +587,16 @@ impl Screen for Themes {
         self.draft = None;
         self.highlighted = None;
         self.pending = None;
+        self.browsing = false;
+        self.folder = None;
         ctx.ui.global::<ThemesState>().set_pasted(SharedString::new());
+    }
+
+    fn back(&mut self, ctx: &mut Ctx, key: &str) {
+        if key == BROWSING {
+            self.browsing = false;
+            self.leave_browse(ctx);
+        }
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
@@ -537,7 +645,30 @@ impl Screen for Themes {
                 ctx.send(UiMessage::Theme(ThemeRequest::CodeFiles));
                 self.files_say(ctx, "", false);
             }
+            OWN_PICTURE => {
+                if self.browsing {
+                    self.leave_browse(ctx);
+                } else {
+                    self.browse(ctx, None);
+                }
+                return;
+            }
+            LOOK_PICTURE => {
+                self.pending = Some(Pending::Wallpaper { own: false });
+                ctx.send(UiMessage::Theme(ThemeRequest::Wallpaper { file: None }));
+            }
+            PICTURE_UP => {
+                let parent = self.folder.as_ref().and_then(|f| f.parent.clone());
+                if let Some(parent) = parent {
+                    self.browse(ctx, Some(parent).filter(|p| !p.is_empty()));
+                }
+                return;
+            }
             _ => {
+                if let Some(n) = item.strip_prefix(PICTURE).and_then(|n| n.parse::<usize>().ok()) {
+                    self.browse_entry(ctx, n);
+                    return;
+                }
                 if let Some(rest) = item.strip_prefix(OPTION) {
                     self.choose_option(ctx, rest);
                 } else if let Some(file) = item.strip_prefix(FILE).and_then(|n| n.parse::<usize>().ok()) {
@@ -603,6 +734,24 @@ impl Screen for Themes {
             }
             return;
         }
+        // The picture browser's folders (the Tiles screen asks the same lister).
+        if self.browsing && self.folder.is_none() {
+            match message {
+                DaemonMessage::Icons { reply: IconsReply::Folder { path, parent, entries, .. } } => {
+                    self.folder =
+                        Some(picture::Folder { path: path.clone(), parent: parent.clone(), entries: entries.clone() });
+                    self.folder_shown(ctx);
+                }
+                DaemonMessage::Icons { reply: IconsReply::Failed { message, .. } } => {
+                    self.folder = Some(picture::Folder::default());
+                    self.show_folder(ctx);
+                    self.picture_say(ctx, message, true);
+                    ctx.focus_item(OWN_PICTURE);
+                }
+                _ => {}
+            }
+            return;
+        }
         if self.pending.is_none() && !matches!(message, DaemonMessage::Skin { .. }) {
             return;
         }
@@ -621,6 +770,13 @@ impl Screen for Themes {
                     Some(Pending::Shell) => {
                         self.draft = None;
                         self.say(NEW_LOOK, false);
+                    }
+                    Some(Pending::Wallpaper { own }) => {
+                        self.draft = None;
+                        let said =
+                            if own { "Your picture is the background now." } else { "The look's own picture is back." };
+                        self.picture_say(ctx, said, false);
+                        ctx.focus_item(OWN_PICTURE);
                     }
                     Some(p @ (Pending::Import | Pending::ImportFile)) => {
                         self.draft = None;
@@ -651,6 +807,7 @@ impl Screen for Themes {
                     Some(Pending::Export | Pending::ExportFile) => self.export_say(ctx, message, true),
                     Some(Pending::Import) => self.share_say(ctx, message, true),
                     Some(Pending::ImportFile) => self.files_say(ctx, message, true),
+                    Some(Pending::Wallpaper { .. }) => self.picture_say(ctx, message, true),
                     _ => self.say(message.clone(), true),
                 }
                 self.show(ctx);

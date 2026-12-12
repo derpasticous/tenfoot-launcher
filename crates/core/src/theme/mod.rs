@@ -335,6 +335,67 @@ pub fn wallpaper_file(
     }
 }
 
+/// The largest picture file taken as a wallpaper.
+pub const MAX_WALLPAPER_BYTES: u64 = 40 << 20;
+
+/// The person's own picture as the background (Saturday item 10): checks the
+/// file is a JPG, PNG or WebP picture, copies it into `wallpapers/` and makes
+/// the active skin use it (`user:<file>`), with the accent taken from the
+/// picture. `None`: back to the look's own picture. Returns a plain sentence.
+pub fn set_user_wallpaper(paths: &ConfigPaths, file: Option<&Path>) -> Result<String, String> {
+    let mut skin = load_active_skin(paths, false).skin;
+    let own = safe_skin(&skin.shell);
+    let said = match file {
+        None => {
+            skin.wallpaper = own.wallpaper;
+            skin.colors.accent = own.colors.accent;
+            skin.colors.on_accent = own.colors.on_accent;
+            "The look's own picture is back.".to_string()
+        }
+        Some(file) => {
+            let name = copy_wallpaper(paths, file)?;
+            skin.wallpaper.reference = format!("user:{name}");
+            skin.wallpaper.accent = crate::skin::AccentMode::Auto;
+            let bytes = std::fs::read(paths.wallpapers_dir().join(&name))
+                .map_err(|e| format!("The picture could not be read ({e})."))?;
+            accent::apply_auto_accent(&mut skin, &bytes).map_err(|_| "This file is not a picture.".to_string())?;
+            "Your picture is the background now.".to_string()
+        }
+    };
+    if skin.name == own.name {
+        skin.name = share::my_colours_name(&own.name);
+    }
+    let name = save_skin(paths, &skin)?;
+    set_active_skin(paths, &name)?;
+    Ok(said)
+}
+
+/// Copies a checked picture into `wallpapers/` under a name made from its
+/// own; returns that name.
+fn copy_wallpaper(paths: &ConfigPaths, file: &Path) -> Result<String, String> {
+    let ext = file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    let ext = match ext.as_str() {
+        "jpg" | "jpeg" => "jpg",
+        "png" => "png",
+        "webp" => "webp",
+        _ => return Err("Choose a JPG, PNG or WebP picture.".into()),
+    };
+    let size = std::fs::metadata(file).map_err(|_| "That picture is not there any more.".to_string())?.len();
+    if size > MAX_WALLPAPER_BYTES {
+        return Err("That picture is too large (more than 40 MB).".into());
+    }
+    let bytes = std::fs::read(file).map_err(|e| format!("The picture could not be read ({e})."))?;
+    // Decoded once (with the accent code's size limits) before it is kept.
+    accent::accent_from_image(&bytes, &crate::skin::HexColor::parse("#000000").expect("a colour"))
+        .map_err(|_| "This file is not a picture.".to_string())?;
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("picture");
+    let name = format!("{}.{ext}", slug(stem));
+    let dir = paths.wallpapers_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("The picture could not be kept ({e})."))?;
+    std::fs::write(dir.join(&name), &bytes).map_err(|e| format!("The picture could not be kept ({e})."))?;
+    Ok(name)
+}
+
 /// A file or folder name from free text: lower case `a-z0-9-`, 1–40 characters.
 pub fn slug(text: &str) -> String {
     let mut out = String::new();
@@ -379,6 +440,45 @@ mod tests {
         s.name = "Grandma's Blue!".into();
         s.colors.accent = HexColor::parse("#7fb2ff").unwrap();
         s
+    }
+
+    /// A small picture file, warm orange.
+    fn photo(dir: &Path, name: &str) -> PathBuf {
+        let img = image::RgbImage::from_fn(64, 36, |x, _| image::Rgb([230, (120 + x) as u8, 60]));
+        fs::create_dir_all(dir).unwrap();
+        let path = dir.join(name);
+        img.save(&path).unwrap();
+        path
+    }
+
+    /// Saturday item 10: the person's own picture as the background.
+    #[test]
+    fn own_picture_becomes_the_wallpaper() {
+        let paths = temp("own-picture");
+        let pics = paths.root.join("usb");
+        let file = photo(&pics, "Beach Day.png");
+        let said = set_user_wallpaper(&paths, Some(&file)).unwrap();
+        assert_eq!(said, "Your picture is the background now.");
+        let skin = load_active_skin(&paths, false).skin;
+        assert_eq!(skin.wallpaper.reference, "user:beach-day.png");
+        assert_eq!(skin.wallpaper.accent, crate::skin::AccentMode::Auto);
+        assert!(paths.wallpapers_dir().join("beach-day.png").is_file(), "copied into Tenfoot's own folder");
+        let own = safe_skin("living-room");
+        assert_ne!(skin.colors.accent, own.colors.accent, "the accent comes from the picture");
+        assert!(validate_skin(&skin).is_ok(), "the contrast floor holds");
+
+        // Not a picture: refused, nothing changes.
+        fs::write(pics.join("notes.txt"), "hello").unwrap();
+        fs::write(pics.join("fake.jpg"), "not really").unwrap();
+        for bad in ["notes.txt", "fake.jpg", "missing.png"] {
+            assert!(set_user_wallpaper(&paths, Some(&pics.join(bad))).is_err(), "{bad} refused");
+        }
+        assert_eq!(load_active_skin(&paths, false).skin.wallpaper.reference, "user:beach-day.png");
+
+        // Back to the look's own picture.
+        set_user_wallpaper(&paths, None).unwrap();
+        assert_eq!(load_active_skin(&paths, false).skin.wallpaper.reference, own.wallpaper.reference);
+        let _ = fs::remove_dir_all(&paths.root);
     }
 
     #[test]

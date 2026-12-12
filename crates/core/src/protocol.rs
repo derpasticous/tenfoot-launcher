@@ -226,6 +226,14 @@ pub enum ThemeRequest {
     ImportFile {
         file: String,
     },
+    /// The person's own picture as the background (Saturday item 10): the
+    /// daemon checks it, copies it into `wallpapers/` and saves the active
+    /// skin with `user:<file>` and the automatic accent. `None`: back to the
+    /// look's own picture. Answered like `save`.
+    Wallpaper {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file: Option<String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1632,6 +1640,11 @@ mod tests {
                 UiMessage::Theme(ThemeRequest::ResetShell { shell: "lavender".into() }),
                 r#"{"type":"theme","action":"resetShell","shell":"lavender"}"#,
             ),
+            (
+                UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(r"E:\Holiday\beach.jpg".into()) }),
+                r#"{"type":"theme","action":"wallpaper","file":"E:\\Holiday\\beach.jpg"}"#,
+            ),
+            (UiMessage::Theme(ThemeRequest::Wallpaper { file: None }), r#"{"type":"theme","action":"wallpaper"}"#),
             (
                 UiMessage::ShellSettings {
                     shell: "lavender".into(),

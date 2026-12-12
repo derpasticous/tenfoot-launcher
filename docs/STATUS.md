@@ -4,6 +4,15 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Your own picture as the background (11 December 2026, Saturday item 10):** Themes > Background
+  picture > "Use my own picture" opens a folder-and-USB browser (the daemon's `icons browse` lister,
+  pictures only), Up a folder, Back leaves it; a picture sends `theme wallpaper`, and the daemon checks
+  it (JPG/PNG/WebP, at most 40 MB, decodes), copies it into `wallpapers/` and saves the skin with the
+  accent taken from the picture. "Use the look's own picture" goes back. Tested in `theme/mod.rs`,
+  `run_loop.rs` and `themes_picture.rs`. Not done: the one shared file browser of the plan (Add an app,
+  Tiles and Themes each still have their own list; `themes/picture.rs` is the smallest to grow into it),
+  and a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
+  phone photo on low-spec graphics (load time, memory).
 - **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
   notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
   installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until

@@ -8,7 +8,8 @@
 // "themes-swatch-<1..24>", "themes-lighter", "themes-darker",
 // "themes-text-<1|1.25|1.5>", "themes-save", "themes-undo", "themes-reset",
 // "themes-export", "themes-copy", "themes-code-input", "themes-paste",
-// "themes-import".
+// "themes-import", "themes-own-picture", "themes-look-picture",
+// "themes-picture-up", "themes-picture-<i>".
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
@@ -102,6 +103,16 @@ export global ThemesState {
     // The line under the export buttons (the code shown, saved, or why not).
     in property <string> export-status;
     in property <bool> export-warning;
+    // Background picture (Saturday item 10): the person's own picture is the
+    // wallpaper now; the picture browser is open, its folder, Up, and entries
+    // ("Open <folder>" / "Use <picture>").
+    in property <bool> own-picture;
+    in property <bool> browsing;
+    in property <bool> browse-up;
+    in property <string> browse-place;
+    in property <[string]> browse-entries;
+    in property <string> picture-status;
+    in property <bool> picture-warning;
 }
 
 // A button of the themes screen (themes.css .themes-button): a panel;
@@ -518,6 +529,70 @@ export component ThemesScreen inherits ScreenFrame {
 
             NoteRow {
                 text: "Each look keeps its own colours, settings and widgets. Switch back, and they come back.";
+            }
+
+            // ----- Background picture (your own, from a folder or USB stick) -----
+            Rectangle {
+                height: ThemesTokens.heading-top - ThemesTokens.row-gap;
+            }
+
+            Section {
+                title: "Background picture";
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-own-picture";
+                    text: ThemesState.browsing ? "Stop choosing" : "Use my own picture";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            if ThemesState.own-picture && !ThemesState.browsing: HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-look-picture";
+                    text: "Use the look's own picture";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            Status {
+                text: ThemesState.picture-status;
+                warning: ThemesState.picture-warning;
+            }
+
+            if ThemesState.browsing && ThemesState.browse-place != "": Label {
+                text: ThemesState.browse-place;
+                wrap: char-wrap;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+
+            if ThemesState.browsing && ThemesState.browse-up: HorizontalLayout {
+                alignment: start;
+                ThemeButton {
+                    fid: "themes-picture-up";
+                    text: "Up a folder";
+                    fixed-width: Tokens.large-text ? root.controls-w : 0;
+                }
+            }
+
+            if ThemesState.browsing: VerticalLayout {
+                spacing: ThemesTokens.row-gap;
+                for e[i] in ThemesState.browse-entries: HorizontalLayout {
+                    alignment: start;
+                    ThemeButton {
+                        fid: "themes-picture-" + i;
+                        text: e;
+                        fixed-width: root.controls-w;
+                    }
+                }
+            }
+
+            if !ThemesState.browsing: NoteRow {
+                text: "A photo from this computer or a USB stick. Tenfoot keeps a copy and picks a matching colour for the focus.";
             }
 
             // ----- The look's own settings -----

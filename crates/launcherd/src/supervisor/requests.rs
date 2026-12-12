@@ -137,6 +137,9 @@ impl<D: Desktop> Daemon<D> {
                 theme::save_skin(&paths, &skin).and_then(|name| theme::set_active_skin(&paths, &name)).map(|_| None)
             }
             ThemeRequest::Shell { shell } => theme::set_shell(&paths, &shell).map(|_| None),
+            ThemeRequest::Wallpaper { file } => {
+                theme::set_user_wallpaper(&paths, file.as_deref().map(std::path::Path::new)).map(|_| None)
+            }
             ThemeRequest::Import { code } => theme::import_code(&paths, &code).map(|(_, message)| Some(message)),
             ThemeRequest::Export => {
                 let message = match theme::export_code(&paths) {
