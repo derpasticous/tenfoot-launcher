@@ -10,6 +10,7 @@ use std::rc::Rc;
 use i_slint_backend_testing::ElementHandle;
 use i_slint_core::accessibility::AccessibleStringProperty;
 use i_slint_core::item_tree::ItemRc;
+use i_slint_core::items::AccessibleRole;
 use i_slint_core::window::WindowInner;
 use launcher_core::protocol::{Action, UiMessage};
 use slint::ComponentHandle;
@@ -223,7 +224,7 @@ pub fn setup_home(app: &AppRc, name: &str, before: usize, failures: &mut Vec<Str
 /// A name Label (`full-text-elsewhere`) may end in an ellipsis or break a
 /// word longer than a whole line; the Label still reports `clipped` if what
 /// it draws does not fit or a word breaks because it was squeezed. What it
-/// shortened must be said in full: one of the screen's focusable items has
+/// shortened must be said in full: one of the screen's focusable items, or a labelled group, has
 /// the whole text in its accessible label (`said_in_full`).
 pub fn no_clipped_text(app: &AppRc, screen: &str, view: &str, scale: f64, failures: &mut Vec<String>) {
     let clipped = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -274,7 +275,11 @@ pub fn said_in_full(app: &AppRc, text: &str) -> bool {
     root.visit_descendants(|item| {
         let id = item.accessible_string_property(AccessibleStringProperty::Id).unwrap_or_default();
         let label = item.accessible_string_property(AccessibleStringProperty::Label).unwrap_or_default();
-        if !id.is_empty() && label.contains(text) {
+        // A focusable item, or a labelled group a screen reader reads while
+        // browsing (a now-playing banner that is no focus stop). Plain text
+        // does not count: its own label is the whole text even when shortened.
+        let said = !id.is_empty() || item.accessible_role() == AccessibleRole::Groupbox;
+        if said && label.contains(text) {
             return ControlFlow::Break(());
         }
         ControlFlow::Continue(())
