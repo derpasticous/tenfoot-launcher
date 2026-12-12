@@ -19,6 +19,7 @@ import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
+import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { NoteRow, Section, StateChip, StatusLine } from "../../core/controls.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
@@ -37,12 +38,6 @@ export struct PictureData {
 
 export struct PictureRow {
     items: [PictureData],
-}
-
-export struct EntryData {
-    // "Drive", "USB stick", "Folder", "Picture", "Program"
-    kind: string,
-    name: string,
 }
 
 export struct SwatchData {
@@ -79,14 +74,8 @@ export global IconsState {
 
     in property <[PictureRow]> bundled;
 
-    // The folder browser.
-    in property <bool> folder-loaded;
-    in property <string> where;
-    in property <string> only;
-    in property <bool> has-up;
-    in property <[EntryData]> entries;
-    in property <string> empty;
-    in property <bool> more;
+    // The shared file browser (core/browser.slint).
+    in property <BrowserData> browser;
 
     // The crop preview.
     in property <bool> has-preview;
@@ -515,62 +504,15 @@ export component IconsScreen inherits SettingsFrame {
         if IconsState.view == "browse": VerticalLayout {
             spacing: SettingsTokens.gap-m;
             alignment: start;
-            if !IconsState.folder-loaded: Hint {
-                text: "Looking…";
+            FileBrowser {
+                data: IconsState.browser;
+                up-id: "icons-up";
+                entry-id: "icons-entry-";
             }
-            if IconsState.folder-loaded: Hint {
-                text: IconsState.where;
-            }
-            if IconsState.folder-loaded: Hint {
-                text: IconsState.only;
-            }
+
             HorizontalLayout {
                 alignment: start;
                 ActionList {
-                    if IconsState.folder-loaded && IconsState.has-up: Action {
-                        fid: "icons-up";
-                        text: "Up one folder";
-                    }
-                    for e[i] in IconsState.entries: Focusable {
-                        fid: "icons-entry-" + i;
-                        label: e.kind + ": " + e.name;
-                        radius: Tokens.radius-card;
-                        Rectangle {
-                            min-height: IconsTokens.action-min-height;
-                            border-radius: Tokens.radius-card;
-                            background: Tokens.color-surface-strong;
-                            HorizontalLayout {
-                                padding-left: SettingsTokens.pad-x;
-                                padding-right: SettingsTokens.pad-x;
-                                padding-top: SettingsTokens.option-pad-y;
-                                padding-bottom: SettingsTokens.option-pad-y;
-                                spacing: SettingsTokens.gap-m;
-                                Label {
-                                    min-width: max(IconsTokens.kind-width, self.preferred-width);
-                                    horizontal-stretch: 0;
-                                    wrap: no-wrap;
-                                    text: e.kind;
-                                    font-size: Tokens.font-size-body;
-                                    color: Tokens.color-text-muted;
-                                    vertical-alignment: center;
-                                }
-
-                                Label {
-                                    horizontal-stretch: 1;
-                                    text: e.name;
-                                    font-size: Tokens.font-size-label;
-                                    font-weight: Tokens.font-weight-strong;
-                                    vertical-alignment: center;
-                                }
-                            }
-                        }
-                    }
-                    if IconsState.folder-loaded && IconsState.empty != "": Hint {
-                        text: IconsState.empty;
-                    }
-                    if IconsState.more: Hint {
-                        text: "This folder is very full; only the first 400 are shown.";
-                    }
                     Action {
                         fid: "icons-back";
                         text: "Back";

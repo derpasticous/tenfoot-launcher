@@ -4,6 +4,13 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **One file browser for all (11 December 2026, plan item 10):** Add an app's Browse, the Tiles screen's
+  picture or program, and Themes' background picture use one browser: `src/core/browser.rs` (the folder,
+  Up, what OK does, the offline sample folders) and `FileBrowser` in `ui/core/browser.slint` (where it is,
+  what is shown, Up one folder, each entry's kind, name and what OK does, in the theme's colours). Each
+  screen keeps only when it opens, what it asks for and what the chosen file does; the focus ids are the
+  screens' own as before. Tested in `core/browser.rs`, `add_app.rs`, `tile_menu.rs` and
+  `themes_picture.rs`. The Tiles screen's offline answers still come from its own mock of the daemon.
 - **Brave offered and preferred (11 December 2026, brother's request of 9 December):** Setup's
   "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
   whenever Brave is missing (before, only when no browser was found, which never happens on Windows).
@@ -32,9 +39,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   pictures only), Up a folder, Back leaves it; a picture sends `theme wallpaper`, and the daemon checks
   it (JPG/PNG/WebP, at most 40 MB, decodes), copies it into `wallpapers/` and saves the skin with the
   accent taken from the picture. "Use the look's own picture" goes back. Tested in `theme/mod.rs`,
-  `run_loop.rs` and `themes_picture.rs`. Not done: the one shared file browser of the plan (Add an app,
-  Tiles and Themes each still have their own list; `themes/picture.rs` is the smallest to grow into it),
-  and a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
+  `run_loop.rs` and `themes_picture.rs`. Not done: a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
   phone photo on low-spec graphics (load time, memory).
 - **What's new (11 December 2026, rest of Saturday item 12):** `CHANGELOG.md` at the root (0.1.0 to
   0.1.4 and Unreleased, plain words). Settings, Updates has a "What's new" row (after an update:
@@ -68,9 +73,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Program Files and Downloads first, then the drives and USB sticks; a folder opens, a program (.exe) or
   shortcut (.lnk) fills in the path and the focus goes to Add. The daemon lists the folders (`icons
   browse` with `want: program`). Tested in `add_app.rs` (sample folders); the real folders: needs device
-  test. Not done: the Windows Open window for mouse users (the browser serves both); the one shared
-  file browser in `core/` for Browse, tile pictures and backgrounds (plan item 10): Browse has its own list
-  view for now, over the same daemon listing as Tiles.
+  test. Not done: the Windows Open window for mouse users (the browser serves both).
 - **The tile menu (11 December 2026, Saturday list items 5 and 7):** the Menu button on a home tile (the
   remote's Menu key, the keyboard's menu key, a controller's Start) opens that tile's page in Settings >
   Tiles (was "Icons"): Rename, Rename the row, the picture and colour as before, and Remove from home

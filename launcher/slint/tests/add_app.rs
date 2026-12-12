@@ -309,7 +309,7 @@ fn state_view(app: &AppRc) -> String {
 }
 
 fn entry_count(app: &AppRc) -> usize {
-    app.borrow().ui().global::<AddAppState>().get_browse_entries().row_count()
+    app.borrow().ui().global::<AddAppState>().get_browser().entries.row_count()
 }
 
 fn back_and_home(app: &AppRc) {

@@ -20,6 +20,7 @@ import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
 import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TextRow } from "../../core/controls.slint";
+import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { AddAppTokens } from "tokens.slint";
 
 export { AddAppTokens }
@@ -69,11 +70,8 @@ export global AddAppState {
     in property <string> prog-name;
     // What the typed file is ("A program", "A shortcut", or a problem).
     in property <string> prog-kind;
-    // The file browser: where it is, Up, the entries, more than shown.
-    in property <string> browse-where;
-    in property <bool> browse-up;
-    in property <[LibEntry]> browse-entries;
-    in property <bool> browse-more;
+    // The shared file browser (core/browser.slint).
+    in property <BrowserData> browser;
     // The tile a website or program would get: its name and letters.
     in property <string> tile-name;
     in property <string> tile-letters;
@@ -348,35 +346,15 @@ export component AddAppScreen inherits ConsoleFrame {
 
     // ----- Choosing the program's file, folder by folder -----
     if AddAppState.view == "browse": Section {
-        NoteRow {
-            text: "Choose a program (.exe) or a shortcut (.lnk). A folder opens when you press OK; Back goes to the form.";
-        }
-
-        StatusLine {
-            text: AddAppState.browse-where;
-            waiting: AddAppState.browse-where == "Looking…";
-        }
-
         StatusLine {
             text: AddAppState.message;
             warning: AddAppState.message-warning;
         }
 
-        if AddAppState.browse-up: HorizontalLayout {
-            alignment: start;
-            PlainButton {
-                fid: "add-browse-up";
-                text: "Up one folder";
-            }
-        }
-
-        for e[i] in AddAppState.browse-entries: EntryRow {
-            fid: "add-browse-" + i;
-            entry: e;
-        }
-
-        if AddAppState.browse-more: NoteRow {
-            text: "This folder has more than can be shown. Open a folder inside it.";
+        FileBrowser {
+            data: AddAppState.browser;
+            up-id: "add-browse-up";
+            entry-id: "add-browse-";
         }
     }
 
