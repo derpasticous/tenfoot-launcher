@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Split",
+  "shell": "split",
+  "colors": {
+    "background": "#0d252a",
+    "surface": "#0f292e",
+    "surfaceStrong": "#122d33",
+    "text": "#f7f4e8",
+    "textMuted": "#c8f8dc",
+    "accent": "#b9f2c8",
+    "onAccent": "#0b2226",
+    "focus": "#b9f2c8",
+    "focusInner": "#0d252a",
+    "scrim": "#00000080",
+    "warning": "#ffb4a8",
+    "selected": "#b9f2c8",
+    "onSelected": "#0b2226"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0, "card": 0.3, "dock": 0.3 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": false },
+  "shellTokens": {}
+}

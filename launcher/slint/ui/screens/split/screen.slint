@@ -1,0 +1,535 @@
+// Split: the owner's Split home screen design (11 December 2026), built as
+// their picture shows it. A photo the whole height of the left side, with
+// what plays at its foot (a mint "Now playing", the title in a serif, the
+// artist, a progress line); on the right, on deep teal, the clock big at the
+// top left and the weather at the top right, the rows as categories (a mint
+// name over a line, the apps in two columns under it, thin lines between
+// the lines of apps), and a line across the bottom with "Add an app" and
+// "Settings" at the right.
+//
+// The focused app takes the owner's focus style: a mint fill with dark bold
+// text (the skin's `selected` and `on-selected`), a dark gap and the mint
+// ring the core draws around it.
+//
+// While nothing plays (or "Show what's playing" is off), the foot of the
+// photo names the focused app and its row instead.
+//
+// Widgets in slots (src/core/widgets.rs): "left" (big; the time) and
+// "right" (small; the weather).
+//
+// Focus ids: "tile-<row>-<col>" (rows as shown: no Settings or "Add an app"
+// tile, empty rows left out), "split-add-app", "split-settings" and
+// "split-network" (when the network status is placed on the top line).
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, RowData, TileData } from "../../core/data.slint";
+import { SplitTokens } from "tokens.slint";
+
+export { SplitTokens }
+
+export global SplitState {
+    // The rows as shown (src/screens/split/mod.rs `shown_rows`).
+    in property <[RowData]> rows;
+    // The focused app's row; -1 while the focus is off the rows.
+    in property <int> active-row: 0;
+    // The focused app and its row (the photo's foot while nothing plays).
+    in property <string> focus-name;
+    in property <string> focus-row;
+    // No apps at all: one line of help where the rows would be.
+    in property <bool> empty;
+    // The widget in each place on the top line ("" = empty).
+    in property <string> slot-left: "clock";
+    in property <string> slot-right: "weather";
+    // "Weather in Springfield" (screen readers).
+    in property <string> weather-label: "Weather";
+    // What plays (basic now playing, Windows media sessions).
+    in property <bool> playing-shown: false;
+    in property <string> playing-title;
+    in property <string> playing-artist;
+    // 0 to 1; below 0 (what the daemon gives today) hides the progress line.
+    in property <float> playing-progress: -1;
+    // The photo on the left (a small bundled JPEG; THIRD-PARTY in
+    // themes/default/LICENSES.md).
+    out property <image> backdrop: @image-url("backdrop.jpg");
+}
+
+// The focus fill fades; only opacity moves.
+component Fade inherits Rectangle {
+    in property <bool> shown;
+    opacity: root.shown ? 1 : 0;
+    animate opacity {
+        duration: Tokens.motion-focus;
+        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+}
+
+// One app in the grid: its name; focused, the mint fill under dark bold
+// text (both fade). A thin line under it when another line of apps follows.
+component Cell inherits Focusable {
+    in property <TileData> tile;
+    in property <bool> divided;
+    property <bool> on: self.has-focus;
+    property <length> text-w: root.width - 2 * SplitTokens.cell-pad-x;
+    radius: Tokens.radius-tile;
+
+    Rectangle {
+        min-height: max(SplitTokens.cell-height, plain.preferred-height + 2 * SplitTokens.cell-pad-y);
+        preferred-height: self.min-height;
+
+        Fade {
+            shown: root.on;
+            background: Tokens.color-selected;
+        }
+
+        Fade {
+            shown: !root.on;
+            plain := Label {
+                x: SplitTokens.cell-pad-x;
+                y: (parent.height - self.height) / 2;
+                width: root.text-w;
+                height: self.preferred-height;
+                text: root.tile.name;
+                font-family: SplitTokens.font;
+                font-size: SplitTokens.name-size;
+                font-weight: SplitTokens.weight-medium;
+                color: Tokens.color-text;
+                max-lines: 2;
+                full-text-elsewhere: true;
+            }
+        }
+
+        Fade {
+            shown: root.on;
+            Label {
+                x: SplitTokens.cell-pad-x;
+                y: (parent.height - self.height) / 2;
+                width: root.text-w;
+                height: self.preferred-height;
+                text: root.tile.name;
+                font-family: SplitTokens.font;
+                font-size: SplitTokens.name-size;
+                font-weight: SplitTokens.weight-bold;
+                color: Tokens.color-on-selected;
+                max-lines: 2;
+                full-text-elsewhere: true;
+            }
+        }
+
+        if root.divided: Rectangle {
+            y: parent.height - self.height;
+            height: SplitTokens.line-width;
+            background: SplitTokens.divider;
+        }
+    }
+}
+
+// One row as a category: its name in mint over a line, its apps in two
+// columns. Each app reports where it is when it takes the focus (the
+// screen scrolls the categories to keep it in view).
+component Category inherits VerticalLayout {
+    in property <RowData> row-data;
+    in property <int> row-index;
+    in property <bool> first;
+    in property <length> column-w;
+    property <int> n: SplitTokens.columns;
+    property <int> lines: ceil(root.row-data.tiles.length / root.n);
+    callback report(length /* y */, length /* height */);
+    padding-top: root.first ? 0 : SplitTokens.category-gap;
+    spacing: 0;
+    alignment: start;
+
+    Label {
+        text: root.row-data.title;
+        font-family: SplitTokens.font;
+        font-size: SplitTokens.category-size;
+        font-weight: SplitTokens.weight-medium;
+        color: Tokens.color-text-muted;
+        // A row name longer than its line is shortened; its first app says
+        // it in full.
+        max-lines: 1;
+        full-text-elsewhere: true;
+    }
+
+    Rectangle {
+        height: SplitTokens.line-width;
+        background: SplitTokens.line;
+    }
+
+    Rectangle {
+        height: SplitTokens.after-line;
+    }
+
+    for j in root.lines: HorizontalLayout {
+        spacing: SplitTokens.column-gap;
+        alignment: start;
+        for k in min(root.n, root.row-data.tiles.length - root.n * j): Cell {
+            property <int> i: root.n * j + k;
+            width: root.column-w;
+            tile: root.row-data.tiles[self.i];
+            divided: j < root.lines - 1;
+            fid: "tile-" + root.row-index + "-" + self.i;
+            label: (self.i == 0 ? root.row-data.title + ": " : "") + (self.tile.running ? self.tile.name + ", still open" : self.tile.name);
+            function tell() {
+                if self.has-focus {
+                    root.report(self.absolute-position.y, self.height);
+                }
+            }
+            changed has-focus => {
+                tell();
+            }
+            changed height => {
+                tell();
+            }
+            init => {
+                tell();
+            }
+        }
+    }
+}
+
+// A word at the bottom (or the network status on the top line), with its
+// icon: plain text; focused, the mint fill under dark text.
+component Item inherits Focusable {
+    in property <string> text;
+    // "plus", "gear" or "" (no icon).
+    in property <string> icon;
+    in property <length> font-size: SplitTokens.footer-size;
+    property <bool> on: self.has-focus;
+    property <length> icon-w: root.icon == "plus" ? SplitTokens.plus-size : root.icon == "gear" ? SplitTokens.gear-size : 0;
+    property <length> text-w: probe.preferred-width + Tokens.clip-tolerance;
+    radius: Tokens.radius-tile;
+    label: root.text;
+
+    Rectangle {
+        min-width: 2 * SplitTokens.cell-pad-x + root.icon-w + (root.icon == "" ? 0 : SplitTokens.icon-gap) + root.text-w;
+        preferred-width: self.min-width;
+        min-height: max(SplitTokens.footer-height, probe.preferred-height + 2 * Tokens.space-xs);
+        preferred-height: self.min-height;
+
+        Fade {
+            shown: root.on;
+            background: Tokens.color-selected;
+        }
+
+        if root.icon == "plus": Path {
+            x: SplitTokens.cell-pad-x;
+            y: (parent.height - self.height) / 2;
+            width: SplitTokens.plus-size;
+            height: SplitTokens.plus-size;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 12 2 L 12 22 M 2 12 L 22 12";
+            stroke: root.on ? Tokens.color-on-selected : Tokens.color-text;
+            stroke-width: SplitTokens.icon-stroke;
+            fill: transparent;
+            accessible-role: none;
+        }
+
+        if root.icon == "gear": Image {
+            x: SplitTokens.cell-pad-x;
+            y: (parent.height - self.height) / 2;
+            width: SplitTokens.gear-size;
+            height: SplitTokens.gear-size;
+            source: HomeData.gear-icon;
+            colorize: root.on ? Tokens.color-on-selected : Tokens.color-text;
+            accessible-role: none;
+        }
+
+        Text {
+            x: parent.width - SplitTokens.cell-pad-x - root.text-w;
+            y: (parent.height - self.height) / 2;
+            width: root.text-w;
+            height: self.preferred-height;
+            text: root.text;
+            font-family: SplitTokens.font;
+            font-size: root.font-size;
+            font-weight: SplitTokens.weight-medium;
+            color: root.on ? Tokens.color-on-selected : Tokens.color-text;
+            accessible-role: none;
+        }
+
+        probe := Text {
+            visible: false;
+            text: root.text;
+            font-family: SplitTokens.font;
+            font-size: root.font-size;
+            font-weight: SplitTokens.weight-medium;
+            accessible-role: none;
+        }
+    }
+}
+
+// One widget on the top line: big at the left, small at the right.
+component TopWidget inherits HorizontalLayout {
+    in property <string> widget;
+    in property <bool> big;
+    property <length> size: root.big ? SplitTokens.clock-size : SplitTokens.small-size;
+    property <int> weight: root.big ? SplitTokens.weight-bold : SplitTokens.weight-medium;
+    property <float> tracking: root.big ? SplitTokens.clock-tracking : 0;
+    alignment: root.big ? start : end;
+    if root.widget == "clock": Text {
+        text: HomeData.time + " " + HomeData.period;
+        font-family: SplitTokens.font;
+        font-size: root.size;
+        font-weight: root.weight;
+        letter-spacing: root.tracking * self.font-size;
+        color: Tokens.color-text;
+    }
+    if root.widget == "date": Text {
+        text: HomeData.date-short;
+        font-family: SplitTokens.font;
+        font-size: root.size;
+        font-weight: root.weight;
+        letter-spacing: root.tracking * self.font-size;
+        color: Tokens.color-text;
+    }
+    if root.widget == "weather" && HomeData.has-weather: Text {
+        text: HomeData.condition != "" ? HomeData.temperature + ", " + HomeData.condition : HomeData.temperature;
+        font-family: SplitTokens.font;
+        font-size: root.size;
+        font-weight: root.weight;
+        letter-spacing: root.tracking * self.font-size;
+        color: Tokens.color-text;
+        accessible-label: SplitState.weather-label + ": " + HomeData.temperature + ", " + HomeData.summary;
+    }
+    if root.widget == "network": Item {
+        fid: "split-network";
+        text: HomeData.network-text != "" ? HomeData.network-text : "Network";
+        label: HomeData.network-label;
+        font-size: root.big ? SplitTokens.category-size : SplitTokens.small-size;
+    }
+}
+
+// The foot of the photo: what plays, or (while nothing plays) the focused
+// app and its row.
+component Foot inherits VerticalLayout {
+    property <bool> playing: SplitState.playing-shown;
+    alignment: end;
+    spacing: 0;
+
+    Label {
+        text: root.playing ? "Now playing" : SplitState.focus-row;
+        font-family: SplitTokens.font;
+        font-size: SplitTokens.kicker-size;
+        font-weight: SplitTokens.weight-semibold;
+        color: Tokens.color-text-muted;
+        max-lines: 1;
+    }
+
+    Rectangle {
+        height: SplitTokens.kicker-gap;
+    }
+
+    Label {
+        text: root.playing ? SplitState.playing-title : SplitState.focus-name;
+        font-family: SplitTokens.serif;
+        font-size: SplitTokens.title-size;
+        font-weight: SplitTokens.weight-semibold;
+        color: Tokens.color-text;
+        max-lines: 2;
+    }
+
+    if root.playing && SplitState.playing-artist != "": Rectangle {
+        height: SplitTokens.artist-gap;
+    }
+    if root.playing && SplitState.playing-artist != "": Label {
+        text: SplitState.playing-artist;
+        font-family: SplitTokens.font;
+        font-size: SplitTokens.artist-size;
+        font-weight: SplitTokens.weight-medium;
+        color: Tokens.color-text;
+        max-lines: 1;
+    }
+
+    if root.playing && SplitState.playing-progress >= 0: Rectangle {
+        height: SplitTokens.progress-gap + SplitTokens.progress-thick;
+        Rectangle {
+            y: parent.height - self.height;
+            height: SplitTokens.progress-thick;
+            background: Tokens.color-selected.with-alpha(SplitTokens.progress-rest);
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(SplitState.playing-progress, 0, 1);
+                background: Tokens.color-selected;
+            }
+        }
+    }
+}
+
+export component SplitScreen inherits Rectangle {
+    property <length> safe-x: SplitTokens.safe-x;
+    property <length> right: self.width - root.safe-x;
+    property <length> guide-w: root.right - SplitTokens.guide-x;
+    property <length> column-w: (root.guide-w - (SplitTokens.columns - 1) * SplitTokens.column-gap) / SplitTokens.columns;
+    // The bottom line: its items' bottom edge, the same in every state.
+    property <length> footer-y: self.height - SplitTokens.footer-bottom - footer.preferred-height;
+    property <length> line-y: root.footer-y - SplitTokens.footer-line-gap - SplitTokens.line-width;
+    // The categories' window: from the first one's place to above the line.
+    property <length> rows-h: max(SplitTokens.cell-height, root.line-y - Tokens.space-s - SplitTokens.rows-top);
+    property <length> active-y;
+    property <length> active-h;
+    property <length> shift: 0;
+    background: Tokens.color-background;
+
+    function fit-rows() {
+        if SplitState.active-row >= 0 {
+            if root.active-h > root.rows-h {
+                root.shift = root.active-y + (root.active-h - root.rows-h) / 2;
+            } else if root.active-y + root.active-h - root.shift > root.rows-h {
+                root.shift = root.active-y + root.active-h - root.rows-h;
+            } else if root.active-y < root.shift {
+                root.shift = root.active-y;
+            }
+        }
+        root.shift = max(0, min(root.shift, column.preferred-height - root.rows-h));
+    }
+    changed active-y => {
+        fit-rows();
+    }
+    changed active-h => {
+        fit-rows();
+    }
+    changed rows-h => {
+        fit-rows();
+    }
+
+    // The categories come first in the tree, so Home lands on the first app.
+    // The clip reaches a little past their window, so the ring shows whole.
+    Rectangle {
+        x: SplitTokens.guide-x - SplitTokens.spill;
+        y: SplitTokens.rows-top - SplitTokens.spill;
+        width: root.guide-w + 2 * SplitTokens.spill;
+        height: root.rows-h + 2 * SplitTokens.spill;
+        clip: true;
+        Glide {
+            to-x: SplitTokens.spill;
+            to-y: SplitTokens.spill - root.shift;
+            duration: Tokens.motion-screen;
+            width: root.guide-w;
+            height: column.preferred-height;
+            column := VerticalLayout {
+                alignment: start;
+                spacing: 0;
+                for rd[r] in SplitState.rows: Category {
+                    row-data: rd;
+                    row-index: r;
+                    first: r == 0;
+                    column-w: root.column-w;
+                    report(y, h) => {
+                        // Where the app is in the column, whatever the scroll.
+                        root.active-y = y - column.absolute-position.y;
+                        root.active-h = h;
+                    }
+                }
+            }
+        }
+
+        if SplitState.empty: Label {
+            x: SplitTokens.spill;
+            y: SplitTokens.spill;
+            width: root.guide-w;
+            height: self.preferred-height;
+            text: "Add your first app and it will show up here.";
+            font-family: SplitTokens.font;
+            font-size: SplitTokens.category-size;
+            font-weight: SplitTokens.weight-medium;
+            color: Tokens.color-text-muted;
+        }
+    }
+
+    // The bottom line: a line across, "Add an app" and "Settings" at the
+    // right (their words end at the safe area; the fill reaches past them).
+    Rectangle {
+        x: SplitTokens.guide-x;
+        y: root.line-y;
+        width: root.guide-w;
+        height: SplitTokens.line-width;
+        background: SplitTokens.line;
+    }
+
+    footer := HorizontalLayout {
+        x: root.right + SplitTokens.cell-pad-x - self.preferred-width;
+        y: root.footer-y;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: SplitTokens.footer-gap;
+        Item {
+            fid: "split-add-app";
+            text: "Add an app";
+            icon: "plus";
+        }
+
+        Item {
+            fid: "split-settings";
+            text: "Settings";
+            icon: "gear";
+        }
+    }
+
+    // The photo, the whole height of the left side, darker at its foot.
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: SplitTokens.panel-width;
+        height: root.height;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: SplitState.backdrop;
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            background: @linear-gradient(180deg, SplitTokens.shade.with-alpha(0) 0%, SplitTokens.shade.with-alpha(0) SplitTokens.shade-top-at * 100%, SplitTokens.shade.with-alpha(SplitTokens.shade-middle) SplitTokens.shade-middle-at * 100%, SplitTokens.shade.with-alpha(SplitTokens.shade-bottom) 100%);
+        }
+
+        Foot {
+            x: SplitTokens.np-x;
+            y: SplitTokens.safe-y;
+            width: parent.width - SplitTokens.np-x - SplitTokens.np-right;
+            height: parent.height - SplitTokens.safe-y - SplitTokens.np-bottom;
+        }
+    }
+
+    // The top line: the big widget at the left, the small one at the right.
+    property <length> big-baseline: max(SplitTokens.clock-baseline, SplitTokens.safe-y + big-probe.font-metrics.cap-height);
+    property <length> small-baseline: max(SplitTokens.small-baseline, SplitTokens.safe-y + small-probe.font-metrics.cap-height);
+    big-probe := Text {
+        visible: false;
+        text: "X";
+        font-family: SplitTokens.font;
+        font-size: SplitTokens.clock-size;
+        font-weight: SplitTokens.weight-bold;
+        accessible-role: none;
+    }
+
+    small-probe := Text {
+        visible: false;
+        text: "X";
+        font-family: SplitTokens.font;
+        font-size: SplitTokens.small-size;
+        font-weight: SplitTokens.weight-medium;
+        accessible-role: none;
+    }
+
+    if SplitState.slot-left != "": TopWidget {
+        x: SplitTokens.guide-x;
+        y: root.big-baseline - big-probe.font-metrics.ascent;
+        width: root.guide-w * 0.6;
+        height: big-probe.preferred-height;
+        widget: SplitState.slot-left;
+        big: true;
+    }
+
+    if SplitState.slot-right != "": TopWidget {
+        x: root.right - self.width;
+        y: root.small-baseline - small-probe.font-metrics.ascent;
+        width: root.guide-w * 0.4;
+        height: small-probe.preferred-height;
+        widget: SplitState.slot-right;
+    }
+}

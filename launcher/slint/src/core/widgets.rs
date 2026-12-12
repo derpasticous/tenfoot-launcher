@@ -50,6 +50,7 @@ pub fn shell_slots(shell: &str) -> Option<&'static ShellSlots> {
         "lavender" => Some(&crate::screens::lavender::SLOTS),
         "guide" => Some(&crate::screens::guide::SLOTS),
         "one-row" => Some(&crate::screens::living_room::SLOTS),
+        "split" => Some(&crate::screens::split::SLOTS),
         _ => None,
     }
 }
