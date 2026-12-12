@@ -4,6 +4,17 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Review fixes, daemon side (12 December 2026).** The running apps are said whenever they change
+  (an app starts, ends or is closed), not only after `ready`, so "Still open" stays true; a new UI
+  always hears `nowPlaying`, `null` too, so an old song card never stays. Adding or removing an app
+  checks the changed `rows.json` before the app file is written or deleted (both change, or
+  neither), and the first app in a file with no rows keeps its Recently used choice. In the laptop
+  test, raising a window never attaches to another program's input queue. Tests: `run_loop`
+  `the_running_apps_are_said_whenever_they_change`, `a_new_ui_is_told_when_nothing_plays`;
+  `registry` `a_rows_json_that_would_not_save_stops_the_change_first`,
+  `a_first_row_keeps_the_files_other_choices`; `window_list`
+  `the_laptop_test_never_attaches_to_another_programs_input`. Needs device test: "Still open" after
+  an app closes itself.
 - **Nothing runs when nothing changes, daemon messages (12 December 2026, code-quality review #13):**
   the UI rebuilds the screens' data once per daemon message and only when what they show changed
   (`app/daemon.rs`). A repeated `nowPlaying` does nothing at all; one that only moves the song's

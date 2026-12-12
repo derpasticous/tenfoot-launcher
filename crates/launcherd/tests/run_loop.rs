@@ -245,6 +245,43 @@ fn an_app_that_closes_itself_returns_home() {
     );
 }
 
+/// Review 12 December, #2: the UI's "Still open" follows the daemon's running
+/// set, so a change to it is said without being asked (launch and exit).
+#[test]
+fn the_running_apps_are_said_whenever_they_change() {
+    let running = |m: &[DaemonMessage]| -> Vec<Vec<String>> {
+        m.iter()
+            .filter_map(|x| match x {
+                DaemonMessage::Running { app_ids, .. } => Some(app_ids.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut r = Rig::new("runningsaid", &[program("game", FullscreenMode::Auto)], &[]);
+    r.ctl(CtlRequest::Launch { app_id: "game".into() });
+    let pid = r.app_pid("game");
+    r.d.desktop_mut().open_sized(50, pid, "game.exe", 1024, 768);
+    r.wait(1_000);
+    let m = r.drain();
+    assert_eq!(running(&m), vec![vec!["game".to_string()]], "said once when it starts: {m:?}");
+    r.wait(2_000);
+    assert!(running(&r.drain()).is_empty(), "nothing changed, nothing said");
+    r.d.desktop_mut().end_tree("game", 0);
+    r.wait(1_000);
+    let m = r.drain();
+    assert_eq!(running(&m), vec![Vec::<String>::new()], "said once when it ends: {m:?}");
+}
+
+/// Review 12 December, #7: a UI that starts again after the music stopped is
+/// told that nothing plays, so an old song card never stays.
+#[test]
+fn a_new_ui_is_told_when_nothing_plays() {
+    let mut r = Rig::new("nothingplays", &[], &[]);
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    let m = r.drain();
+    assert!(m.contains(&DaemonMessage::NowPlaying { session: None }), "{m:?}");
+}
+
 #[test]
 fn a_launcher_process_that_exits_after_starting_its_game_is_not_an_exit() {
     let mut r = Rig::new("handover", &[program("launcher", FullscreenMode::Auto)], &[]);
@@ -1496,7 +1533,8 @@ fn now_playing_follows_the_setting_and_home() {
     assert_eq!(*r.d.state(), State::Home);
     assert!(got(&commands).ends_with(&[MediaCommand::AtHome(true)]));
 
-    // Off: the worker hears it; once it says nothing plays, a new UI hears nothing.
+    // Off: the worker hears it; once it says nothing plays, a new UI hears
+    // that nothing plays (review 12 December, #7: no old card stays).
     r.ui(UiMessage::UiSettings {
         on_screen_keyboard: None,
         home_widgets: None,
@@ -1508,5 +1546,7 @@ fn now_playing_follows_the_setting_and_home() {
     r.d.handle(Incoming::JobDone(JobDone { messages: vec![none], ..JobDone::default() }), r.now);
     r.drain();
     r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
-    assert!(!r.drain().iter().any(|m| matches!(m, DaemonMessage::NowPlaying { .. })));
+    let m = r.drain();
+    assert!(m.contains(&DaemonMessage::NowPlaying { session: None }), "{m:?}");
+    assert!(!m.iter().any(|m| matches!(m, DaemonMessage::NowPlaying { session: Some(_) })));
 }

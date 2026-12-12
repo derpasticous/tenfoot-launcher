@@ -1,12 +1,14 @@
 //! The app and row files: the daemon's writes to `apps/` and `rows.json` (also used by
-//! `launcherctl apps`). Every change reads `rows.json` first, so a file that does not read stops it
-//! before anything is written, instead of leaving an app with no tile or a tile with no app.
+//! `launcherctl apps`). Every change reads `rows.json` and checks the changed rows first, so a file
+//! that does not read, or would not save, stops it before anything is written, instead of leaving
+//! an app with no tile or a tile with no app.
 
 use launcher_core::apps::{AppEntry, RowsFile};
 use launcher_core::config::{ConfigPaths, read_json, write_json};
 
 /// Puts `id` at the end of `row_id` (the first row when absent or unknown); with no rows at all it
-/// becomes the only row. An app already in a row keeps its place.
+/// becomes the only row, and the file's other choices (the Recently used row) stay. An app already
+/// in a row keeps its place.
 pub fn place_in_row(rows: &mut RowsFile, id: &str, row_id: Option<&str>) {
     if rows.rows.iter().any(|r| r.apps.iter().any(|a| a == id)) {
         return;
@@ -14,7 +16,7 @@ pub fn place_in_row(rows: &mut RowsFile, id: &str, row_id: Option<&str>) {
     let at = row_id.and_then(|r| rows.rows.iter().position(|row| row.id == r)).unwrap_or(0);
     match rows.rows.get_mut(at) {
         Some(row) => row.apps.push(id.to_string()),
-        None => *rows = RowsFile::single_row(vec![id.to_string()]),
+        None => rows.rows = RowsFile::single_row(vec![id.to_string()]).rows,
     }
 }
 
@@ -31,12 +33,14 @@ pub fn save_app_files(paths: &ConfigPaths, app: &AppEntry) -> Result<(), String>
     let is_new = !paths.app_file(&app.id).exists();
     let rows =
         if is_new { read_rows(paths).map_err(|e| format!("its tile could not be put in a row ({e})"))? } else { None };
-    paths.save_app(app)?;
-    let Some(mut rows) = rows else { return Ok(()) };
+    let Some(mut rows) = rows else { return paths.save_app(app) };
     if rows.rows.iter().any(|r| r.apps.contains(&app.id)) {
-        return Ok(());
+        return paths.save_app(app);
     }
     place_in_row(&mut rows, &app.id, None);
+    // Checked before the app file is written: both are written, or neither.
+    check_rows(&rows).map_err(|e| format!("its tile could not be put in a row ({e})"))?;
+    paths.save_app(app)?;
     save_rows(paths, &rows)
 }
 
@@ -47,12 +51,16 @@ pub fn remove_app_files(paths: &ConfigPaths, id: &str) -> Result<(), String> {
     if !file.exists() {
         return Err(format!("there is no app called {id}"));
     }
-    let rows = read_rows(paths)?;
-    std::fs::remove_file(&file).map_err(|e| e.to_string())?;
-    if let Some(mut rows) = rows {
+    let mut rows = read_rows(paths)?;
+    if let Some(rows) = &mut rows {
         for row in &mut rows.rows {
             row.apps.retain(|a| a != id);
         }
+        // Checked before the file goes: both change, or neither.
+        check_rows(rows)?;
+    }
+    std::fs::remove_file(&file).map_err(|e| e.to_string())?;
+    if let Some(rows) = rows {
         save_rows(paths, &rows)?;
     }
     Ok(())
@@ -92,8 +100,13 @@ pub fn edit_rows_shown(
     save_rows(paths, &rows)
 }
 
+/// Whether `rows` would save (`save_rows` checks the same), as a sentence.
+pub fn check_rows(rows: &RowsFile) -> Result<(), String> {
+    rows.validate().map_err(|p| format!("rows.json would not be valid: {}", p.join("; ")))
+}
+
 pub fn save_rows(paths: &ConfigPaths, rows: &RowsFile) -> Result<(), String> {
-    rows.validate().map_err(|p| p.join("; "))?;
+    check_rows(rows)?;
     write_json(&paths.rows_file(), rows).map_err(|e| e.to_string())
 }
 
@@ -156,6 +169,34 @@ mod tests {
         let rows: RowsFile = read_json(&paths.rows_file()).unwrap().unwrap();
         assert!(rows.rows.iter().all(|r| r.apps.is_empty()));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Review 12 December, #5: a rows.json that reads but would not save (a row
+    /// with no title, edited by hand) stops the change before the app file
+    /// is written or removed.
+    #[test]
+    fn a_rows_json_that_would_not_save_stops_the_change_first() {
+        let (dir, paths) = paths("invalid");
+        let invalid = r#"{"schema":1,"rows":[{"id":"watch","title":"","apps":["kodi"]}]}"#;
+        std::fs::write(paths.rows_file(), invalid).unwrap();
+        assert!(save_app_files(&paths, &app("vlc")).is_err());
+        assert!(!paths.app_file("vlc").exists(), "no app file without a tile");
+        paths.save_app(&app("kodi")).unwrap();
+        assert!(remove_app_files(&paths, "kodi").is_err());
+        assert!(paths.app_file("kodi").exists(), "no tile left pointing at nothing");
+        assert_eq!(std::fs::read_to_string(paths.rows_file()).unwrap(), invalid, "rows.json left alone");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Review 12 December, #5: the first app in a file with no rows keeps the
+    /// file's other choices (the Recently used row).
+    #[test]
+    fn a_first_row_keeps_the_files_other_choices() {
+        let mut rows = RowsFile { rows: vec![], recently_used: true, ..RowsFile::single_row(vec![]) };
+        place_in_row(&mut rows, "d", None);
+        assert_eq!(rows.rows.len(), 1);
+        assert_eq!(rows.rows[0].apps, ["d"]);
+        assert!(rows.recently_used, "Recently used stays on");
     }
 
     #[test]

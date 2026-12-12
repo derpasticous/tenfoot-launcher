@@ -287,6 +287,9 @@ pub struct Daemon<D: Desktop> {
     update: update::UpdateRun,
     /// What the media worker last said plays (sent again to a new UI).
     now_playing: Option<NowPlaying>,
+    /// The running apps as last said to the UI (`None` before a UI is
+    /// ready); a change is said at the next tick (review 12 December, #2).
+    running_said: Option<Vec<String>>,
     /// Tenfoot stepped aside for the desktop (`desktop.rs`).
     aside: Option<desktop::Aside>,
     /// Shared PC: the other window seen in front at the last tick.
@@ -342,6 +345,7 @@ impl<D: Desktop> Daemon<D> {
             voice: crate::voice::VoiceRun::default(),
             update: update::UpdateRun::default(),
             now_playing: None,
+            running_said: None,
             aside: None,
             aside_seen: None,
         };
@@ -850,10 +854,29 @@ impl<D: Desktop> Daemon<D> {
         self.network.as_ref()
     }
 
-    fn running_message(&self) -> DaemonMessage {
+    /// The apps that run now, without the UI, sorted so two looks compare.
+    fn running_apps(&self) -> Vec<String> {
         // Not `self.status()`: that also asks for the session state, which may be slow.
-        let app_ids = self.desk.running().into_iter().filter(|a| a != UI_KEY).collect();
-        DaemonMessage::Running { app_ids, background: Vec::new() }
+        let mut app_ids: Vec<String> = self.desk.running().into_iter().filter(|a| a != UI_KEY).collect();
+        app_ids.sort();
+        app_ids
+    }
+
+    /// Says which apps run, and remembers it so the tick says only changes.
+    fn send_running(&mut self) {
+        let app_ids = self.running_apps();
+        self.running_said = Some(app_ids.clone());
+        self.send(DaemonMessage::Running { app_ids, background: Vec::new() });
+    }
+
+    /// Says the running apps again when they changed since the UI last heard
+    /// (an app started, ended or was closed), so "Still open" stays true.
+    fn say_running_changes(&mut self) {
+        if let Some(said) = &self.running_said
+            && *said != self.running_apps()
+        {
+            self.send_running();
+        }
     }
 
     /// One message from the pipe servers, the input thread or a job.
@@ -897,17 +920,16 @@ impl<D: Desktop> Daemon<D> {
                 self.log(format!("the launcher screen is ready ({shell})"));
                 self.last_heartbeat = Some(now);
                 self.feed(Event::UiReady, now);
-                let running = self.running_message();
-                self.send(running);
+                self.send_running();
                 let skin = self.skin_message();
                 self.send(skin);
                 let display = self.display_message();
                 self.send(display);
                 let settings = self.ui_settings_message();
                 self.send(settings);
-                if let Some(session) = self.now_playing.clone() {
-                    self.send(DaemonMessage::NowPlaying { session: Some(session) });
-                }
+                // Always, `None` too: a UI that starts again after the music
+                // stopped must not keep the old song (review 12 December, #7).
+                self.send(DaemonMessage::NowPlaying { session: self.now_playing.clone() });
                 let shells = self.shell_settings_message();
                 self.send(shells);
                 self.send_input_map();
@@ -925,10 +947,7 @@ impl<D: Desktop> Daemon<D> {
                 }
             }
             UiMessage::Home => self.feed(Event::HomePressed, now),
-            UiMessage::Running => {
-                let running = self.running_message();
-                self.send(running);
-            }
+            UiMessage::Running => self.send_running(),
             UiMessage::SaveApp { app } => match save_app_files(&self.opts.paths, &app) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
                 Err(e) => self.notice(format!("There was a problem saving the app {}: {e}", app.name)),
@@ -1389,6 +1408,7 @@ impl<D: Desktop> Daemon<D> {
         }
 
         self.feed(Event::Tick, now);
+        self.say_running_changes();
 
         // Stepped aside for the desktop, or back (`desktop.rs`).
         self.check_aside(&windows, foreground, now);

@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use launcher_core::protocol::{DaemonMessage, WifiNetwork, WifiRequest};
+use launcher_core::sentences;
 
 use crate::ipc::{Incoming, JobDone};
 use crate::platform::{NetworkControl, WifiError};
@@ -70,8 +71,6 @@ pub fn tidy(networks: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
 }
 
 /// The plain sentence for a failed request about `ssid`.
-use launcher_core::sentences;
-
 pub fn error_message(error: &WifiError, ssid: &str) -> String {
     match error {
         WifiError::NoAdapter => "This TV has no Wi-Fi. Use a network cable.".into(),

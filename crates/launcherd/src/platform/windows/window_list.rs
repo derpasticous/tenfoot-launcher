@@ -220,7 +220,8 @@ impl WindowSystem for WinWindows {
             let front = GetForegroundWindow();
             let front_thread = if front.is_null() { 0 } else { GetWindowThreadProcessId(front, std::ptr::null_mut()) };
             let me = GetCurrentThreadId();
-            let attached = front_thread != 0 && front_thread != me && AttachThreadInput(me, front_thread, 1) != 0;
+            let attached =
+                may_attach(self.no_synthetic_input, front_thread, me) && AttachThreadInput(me, front_thread, 1) != 0;
             BringWindowToTop(h);
             SetForegroundWindow(h);
             if attached {
@@ -258,6 +259,14 @@ impl WindowSystem for WinWindows {
     }
 }
 
+/// Whether `raise` may attach to the front window's input queue for a moment:
+/// never in the laptop test (review 12 December, #8), where the front window
+/// is a program Tenfoot did not start (and a hung one would hang the daemon),
+/// and never to no thread or to our own.
+fn may_attach(no_synthetic_input: bool, front_thread: u32, me: u32) -> bool {
+    !no_synthetic_input && front_thread != 0 && front_thread != me
+}
+
 /// Sends one press and release of [`UNASSIGNED_VK`].
 fn tap_unassigned_key() {
     let key = |flags| INPUT {
@@ -267,4 +276,17 @@ fn tap_unassigned_key() {
     let inputs = [key(0), key(KEYEVENTF_KEYUP)];
     // SAFETY: a live array of two INPUT structs with their size passed.
     unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_laptop_test_never_attaches_to_another_programs_input() {
+        assert!(may_attach(false, 7, 3), "another thread in front: attach");
+        assert!(!may_attach(true, 7, 3), "laptop test: never");
+        assert!(!may_attach(false, 0, 3), "no window in front");
+        assert!(!may_attach(false, 3, 3), "our own thread");
+    }
 }

@@ -11,7 +11,7 @@ use launcher_core::config::{ConfigPaths, read_json};
 use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp, InstalledKind};
 
 use crate::platform::AppScan;
-use crate::registry::{place_in_row, save_rows};
+use crate::registry::{check_rows, place_in_row, save_rows};
 use launcher_core::sentences;
 
 /// Shortcuts that are apps (no uninstallers or help pages), one per name
@@ -77,9 +77,16 @@ pub fn add_app_files(paths: &ConfigPaths, app: &AppEntry, row_id: Option<&str>) 
         Ok(rows) => rows,
         Err(e) => return Err(format!("rows.json could not be read: {e}")),
     };
-    paths.save_app(&app)?;
-    if let Some(mut rows) = rows {
+    // The new rows are checked before the app file is written: both, or neither.
+    let rows = rows.map(|mut rows| {
         place_in_row(&mut rows, &app.id, row_id);
+        rows
+    });
+    if let Some(rows) = &rows {
+        check_rows(rows)?;
+    }
+    paths.save_app(&app)?;
+    if let Some(rows) = rows {
         save_rows(paths, &rows)?;
     }
     Ok(app.id)
