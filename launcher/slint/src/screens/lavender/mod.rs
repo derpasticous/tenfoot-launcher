@@ -96,7 +96,7 @@ pub(crate) fn shown_rows(rows: &[Row]) -> Vec<Row> {
 
 impl Lavender {
     fn show(&mut self, ctx: &mut Ctx) {
-        self.rows = shown_rows(&ctx.shared.rows);
+        self.rows = shown_rows(&ctx.shared.home_rows());
         let state = ctx.ui.global::<LavenderState>();
         state.set_rows(rows_model(ctx.ui, &self.rows));
         state.set_empty(self.rows.is_empty());

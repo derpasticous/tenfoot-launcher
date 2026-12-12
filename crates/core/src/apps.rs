@@ -246,7 +246,14 @@ pub enum TileSize {
 pub struct RowsFile {
     pub schema: u32,
     pub rows: Vec<Row>,
+    /// An automatic "Recently used" row first at home (the last apps opened,
+    /// from launches.json). Off by default; written only when on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub recently_used: bool,
 }
+
+/// How many recently opened apps launches.json keeps (the row shows 8).
+pub const RECENT_KEPT: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -286,6 +293,10 @@ impl RowOrder {
 pub struct LaunchCounts {
     pub schema: u32,
     pub counts: std::collections::BTreeMap<String, u64>,
+    /// The apps last opened, newest first, at most [`RECENT_KEPT`] (the
+    /// Recently used row). Old files have none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recent: Vec<String>,
 }
 
 impl LaunchCounts {
@@ -297,6 +308,9 @@ impl LaunchCounts {
     pub fn add(&mut self, app_id: &str) {
         self.schema = APP_SCHEMA_VERSION;
         *self.counts.entry(app_id.to_string()).or_insert(0) += 1;
+        self.recent.retain(|id| id != app_id);
+        self.recent.insert(0, app_id.to_string());
+        self.recent.truncate(RECENT_KEPT);
     }
 }
 
@@ -383,6 +397,7 @@ impl RowsFile {
         RowsFile {
             schema: APP_SCHEMA_VERSION,
             rows: vec![Row { id: "watch".into(), title: "Watch".into(), apps, order: RowOrder::Own }],
+            recently_used: false,
         }
     }
 
@@ -490,6 +505,7 @@ mod tests {
                     order: RowOrder::Own,
                 })
                 .collect(),
+            recently_used: false,
         }
     }
 
@@ -522,6 +538,32 @@ mod tests {
         assert_eq!(read.count("c"), 2);
         assert_eq!(read.count("x"), 0);
         assert_eq!(serde_json::from_str::<LaunchCounts>("{}").unwrap(), LaunchCounts::default());
+    }
+
+    /// The automatic Recently used row: launches.json keeps the last apps
+    /// opened, newest first (an app opened again moves to the front); rows.json
+    /// says whether the row shows, written only when on. Old files read as off.
+    #[test]
+    fn recently_used_apps_newest_first() {
+        let mut counts = LaunchCounts::default();
+        for id in ["a", "b", "c", "a"] {
+            counts.add(id);
+        }
+        assert_eq!(counts.recent, ["a", "c", "b"]);
+        assert_eq!(counts.count("a"), 2, "counting still works");
+        for i in 0..(RECENT_KEPT + 5) {
+            counts.add(&format!("app-{i}"));
+        }
+        assert_eq!(counts.recent.len(), RECENT_KEPT, "only the last few are kept");
+        assert_eq!(counts.recent[0], format!("app-{}", RECENT_KEPT + 4));
+        let old: LaunchCounts = serde_json::from_str(r#"{"schema":1,"counts":{"c":2}}"#).unwrap();
+        assert!(old.recent.is_empty());
+
+        let old: RowsFile = serde_json::from_str(r#"{"schema":1,"rows":[]}"#).unwrap();
+        assert!(!old.recently_used);
+        assert!(!serde_json::to_string(&old).unwrap().contains("recentlyUsed"));
+        let on = RowsFile { recently_used: true, ..old };
+        assert!(serde_json::to_string(&on).unwrap().contains(r#""recentlyUsed":true"#));
     }
 
     #[test]
@@ -728,7 +770,7 @@ mod tests {
         assert!(app.validate().unwrap_err()[0].contains("newer launcher"));
 
         let row = |title: &str| Row { id: "watch".into(), title: title.into(), apps: vec![], order: RowOrder::Own };
-        let rows = |title: &str| RowsFile { schema: 1, rows: vec![row(title)] };
+        let rows = |title: &str| RowsFile { schema: 1, rows: vec![row(title)], recently_used: false };
         assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS)).validate(), Ok(()));
         assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS + 1)).validate().unwrap_err().len(), 1);
         assert_eq!(rows(" ").validate().unwrap_err().len(), 1);

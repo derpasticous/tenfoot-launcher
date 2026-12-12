@@ -113,6 +113,11 @@ pub enum UiMessage {
         row_id: String,
         order: crate::apps::RowOrder,
     },
+    /// The automatic Recently used row on or off (rows.json `recentlyUsed`;
+    /// its apps are launches.json's `recent`, written by the daemon).
+    RecentRow {
+        on: bool,
+    },
     /// Feature B.
     Autolaunch(AutolaunchRequest),
     /// Feature D.
@@ -2077,6 +2082,7 @@ mod tests {
                 UiMessage::SetRowOrder { row_id: "games".into(), order: crate::apps::RowOrder::MostUsed },
                 r#"{"type":"setRowOrder","rowId":"games","order":"mostUsed"}"#,
             ),
+            (UiMessage::RecentRow { on: true }, r#"{"type":"recentRow","on":true}"#),
         ]);
     }
 

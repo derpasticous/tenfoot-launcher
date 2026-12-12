@@ -151,7 +151,7 @@ impl PackScreen {
     }
 
     fn show(&mut self, ctx: &mut Ctx) {
-        self.rows = shown_rows(&ctx.shared.rows);
+        self.rows = shown_rows(&ctx.shared.home_rows());
         let mut host = self.host.borrow_mut();
         host.set("rows", bridge::rows(&rows_model(ctx.ui, &self.rows)));
         if let Some(w) = &ctx.shared.weather {

@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Recently used row and every row in Settings > Tiles (11 December 2026, order-by-use follow-up):**
+  Settings > Tiles has a Rows section: "Show a Recently used row" (off by default; `recentRow`, rows.json
+  `recentlyUsed`) and every row, an empty one too ("Games: no tiles yet"), each opening its own actions
+  (Rename the row, In my own order or Most used first, Move up or down, Remove the row asked once with
+  Keep it focused), and Add a row. When on, home shows "Recently used" first: the last 8 apps opened,
+  newest first (launches.json `recent`, written by the daemon), re-sorted only when home starts again,
+  never under the focus. It is not a rows.json row; its tiles' menu works on the app and its own row.
+  Tested in core, `run_loop.rs`, `tile_menu.rs` and `behaviour.rs` (real daemon). Needs device test.
 - **One file browser for all (11 December 2026, plan item 10):** Add an app's Browse, the Tiles screen's
   picture or program, and Themes' background picture use one browser: `src/core/browser.rs` (the folder,
   Up, what OK does, the offline sample folders) and `FileBrowser` in `ui/core/browser.slint` (where it is,
@@ -17,7 +25,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   screen shows a most-used row most opened first, ties keeping their own order, and re-sorts only when
   home starts again from its first item (Home), never under the focus (back from an app, the tile just
   opened keeps its place until the next Home). Tested in core, `run_loop.rs`, `tile_menu.rs` and
-  `behaviour.rs` (real daemon). Not done: an automatic "Recently used" row (skipped). Needs device test.
+  `behaviour.rs` (real daemon). Needs device test.
 - **Brave offered and preferred (11 December 2026, brother's request of 9 December):** Setup's
   "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
   whenever Brave is missing (before, only when no browser was found, which never happens on Windows).
@@ -38,7 +46,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Add a row tile (behind the settings code when adding apps asks) names an empty row; the Living Room
   hides empty rows, so the note says to fill it with Move to another row. The daemon writes rows.json
   (`addRow`, `removeRow`, `moveRow`, `moveApp`). Tested in `run_loop.rs`, `tile_menu.rs` and core.
-  Not done: an empty row cannot be renamed or removed from the tile menu (it has no tile); a row ID in
+  An empty row is renamed or removed in Settings > Tiles' Rows section. Not done: a row ID in
   rows.json with no app file can make one Move left or right look like nothing happened. Needs device
   test.
 - **Your own picture as the background (11 December 2026, Saturday item 10):** Themes > Background

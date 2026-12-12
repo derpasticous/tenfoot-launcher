@@ -66,7 +66,7 @@ fn tile_of(rows: &[Row], app: &str) -> Option<String> {
 
 impl OneRow {
     fn show(&mut self, ctx: &mut Ctx) {
-        self.rows = shown_rows(&ctx.shared.rows);
+        self.rows = shown_rows(&ctx.shared.home_rows());
         let state = ctx.ui.global::<OneRowState>();
         state.set_rows(rows_model(ctx.ui, &self.rows));
         state.set_empty(living_room::is_empty_home(&self.rows));

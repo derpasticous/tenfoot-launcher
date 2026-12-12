@@ -937,6 +937,12 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::SetRowOrder { row_id, order } => {
                 self.edit_rows("The row's order was not changed", |rows| rows.set_order(&row_id, order));
             }
+            UiMessage::RecentRow { on } => {
+                self.edit_rows("The Recently used row was not changed", |rows| {
+                    rows.recently_used = on;
+                    Ok(())
+                });
+            }
             UiMessage::Autolaunch(request) => {
                 let reply = self.handler.autolaunch(request, now);
                 self.forward(reply);

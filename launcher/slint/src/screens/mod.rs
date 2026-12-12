@@ -91,7 +91,12 @@ pub fn find(id: &str) -> Option<&'static ScreenDef> {
 /// What every screen can read (the React stores of core/data/store.ts).
 #[derive(Default)]
 pub struct Shared {
+    /// The person's rows (rows.json), without the Recently used row.
     pub rows: Vec<Row>,
+    /// The Recently used row is on (rows.json `recentlyUsed`).
+    pub recent_on: bool,
+    /// Its apps, newest first (launches.json `recent`); read when the rows load.
+    pub recent: Vec<String>,
     pub weather: Option<UiWeather>,
     /// A town is chosen for the weather (`None`: not read yet).
     pub weather_town: Option<bool>,
@@ -144,6 +149,33 @@ pub const OFFLINE_CODE: &str = "1234";
 impl Shared {
     pub fn find_tile(&self, id: &str) -> Option<&Tile> {
         self.rows.iter().flat_map(|r| r.tiles.iter()).find(|t| t.id == id)
+    }
+
+    /// The rows a home screen shows: the Recently used row first when it is
+    /// on and has apps (copies of their tiles, so a running app shows there
+    /// too), then the person's rows.
+    pub fn home_rows(&self) -> Vec<Row> {
+        let mut rows = Vec::with_capacity(self.rows.len() + 1);
+        if self.recent_on {
+            let tiles: Vec<Tile> = self
+                .recent
+                .iter()
+                .filter_map(|id| self.find_tile(id))
+                .filter(|t| t.action == TileAction::App)
+                .take(crate::data::RECENT_SHOWN)
+                .cloned()
+                .collect();
+            if !tiles.is_empty() {
+                rows.push(Row {
+                    id: crate::data::RECENT_ROW.into(),
+                    title: "Recently used".into(),
+                    tiles,
+                    most_used: false,
+                });
+            }
+        }
+        rows.extend(self.rows.iter().cloned());
+        rows
     }
 
     /// One of a shell's own settings: what is stored if its `shell.json`

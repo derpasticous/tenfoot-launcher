@@ -35,7 +35,7 @@ use crate::core::browser::{Chosen, FileBrowser, First};
 use crate::data::TileAction;
 use crate::{IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
-pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row"];
+pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row", "row"];
 
 /// `tile=<app id>/<row id>`: one tile's menu, from a home screen.
 pub const TILE_VIEW: &str = "tile=";
@@ -45,6 +45,10 @@ const RENAME_ROW: &str = "icons-rename-row";
 pub const ADD_ROW_VIEW: &str = "add-row";
 const NEW_ROW: &str = "icons-to-new-row";
 const MOVE: &str = "icons-move";
+/// Settings > Tiles: the Recently used row's switch, a row of the list, Add a row.
+const RECENT: &str = "icons-recent";
+const ROWS_ITEM: &str = "icons-rows-";
+const ADD_ROW: &str = "icons-add-row";
 
 /// A view of this screen opened from a home screen (the tile menu, Add a
 /// row): Back from it goes home, not to Settings.
@@ -98,6 +102,8 @@ enum View {
     Move,
     /// Remove the tile's row: asked once.
     RemoveRow,
+    /// One row chosen in Settings > Tiles' list of rows (also an empty one).
+    Row,
 }
 
 impl View {
@@ -112,6 +118,7 @@ impl View {
             View::Remove => "remove",
             View::Move => "move",
             View::RemoveRow => "remove-row",
+            View::Row => "row",
         }
     }
 
@@ -119,7 +126,7 @@ impl View {
     fn parent(&self) -> Option<View> {
         match self {
             View::Tiles => None,
-            View::Menu => Some(View::Tiles),
+            View::Menu | View::Row => Some(View::Tiles),
             View::Remove => Some(View::Menu),
             View::Crop(_, want) => Some(View::Browse(*want)),
             _ => Some(View::Menu),
@@ -175,6 +182,8 @@ struct Icons {
     /// The order just chosen for a row (its ID, most used), shown until a
     /// tile's menu opens again: the rows reload before the home screen re-sorts.
     chosen_order: Option<(String, bool)>,
+    /// The Recently used row just switched (shown until the rows reload).
+    chosen_recent: Option<bool>,
     described: Option<Described>,
     /// Choosing a picture or program file (the shared file browser).
     browser: FileBrowser,
@@ -194,6 +203,7 @@ impl Default for Icons {
             from_home: false,
             other_rows: Vec::new(),
             chosen_order: None,
+            chosen_recent: None,
             described: None,
             browser: FileBrowser::default(),
             crop: Crop::default(),
@@ -340,6 +350,109 @@ impl Icons {
         }
         let rows = rows_of(tiles, per_row(Self::text_scale(ctx), 5));
         s.set_tiles(model(rows.into_iter().map(|items| TileRow { items: model(items) }).collect()));
+        // Every row, an empty one too: choose it to rename, move or remove it.
+        let labels: Vec<slint::SharedString> = ctx
+            .shared
+            .rows
+            .iter()
+            .map(|r| match r.tiles.iter().filter(|t| t.action == TileAction::App).count() {
+                0 => format!("{}: no tiles yet", r.title).into(),
+                1 => format!("{}: 1 tile", r.title).into(),
+                n => format!("{}: {n} tiles", r.title).into(),
+            })
+            .collect();
+        s.set_rows(model(labels));
+        s.set_recent_on(self.chosen_recent.unwrap_or(ctx.shared.recent_on));
+    }
+
+    /// A row of Settings > Tiles' list: its own view, with the row actions.
+    fn open_row(&mut self, ctx: &mut Ctx, at: usize) {
+        let Some(id) = ctx.shared.rows.get(at).map(|r| r.id.clone()) else { return };
+        self.tile_id = None;
+        self.row_id = Some(id);
+        self.chosen_order = None;
+        self.show_row(ctx);
+        self.go(ctx, View::Row);
+    }
+
+    /// Where Back goes: removing a row asks from the view it was chosen in.
+    fn parent_view(&self) -> Option<View> {
+        match (&self.view, &self.tile_id) {
+            (View::RemoveRow, None) => Some(View::Row),
+            (view, _) => view.parent(),
+        }
+    }
+
+    /// Back to the list of tiles and rows, the focus on the row just used.
+    fn back_to_rows(&mut self, ctx: &mut Ctx) {
+        let at = self.row_id.as_deref().and_then(|id| ctx.shared.rows.iter().position(|r| r.id == id));
+        self.go(ctx, View::Tiles);
+        ctx.focus_item(&at.map_or_else(|| ADD_ROW.to_string(), |i| format!("{ROWS_ITEM}{i}")));
+    }
+
+    /// The items about a row (from a tile's menu or the list of rows) and
+    /// the list's own: they need no tile. True when `item` was one of them.
+    fn select_row_item(&mut self, ctx: &mut Ctx, item: &str) -> bool {
+        match item {
+            RECENT => {
+                let on = !self.chosen_recent.unwrap_or(ctx.shared.recent_on);
+                self.chosen_recent = Some(on);
+                ctx.send(UiMessage::RecentRow { on });
+                state(ctx).set_recent_on(on);
+                let said = if on {
+                    "Recently used shows the last apps you opened, from the next time home opens."
+                } else {
+                    "The Recently used row is off."
+                };
+                self.set_status(ctx, said, false);
+            }
+            ADD_ROW => self.new_row_name(ctx),
+            "icons-back" if self.view == View::Row => self.back_to_rows(ctx),
+            RENAME_ROW => {
+                let initial = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
+                ctx.request_text(TextRequest {
+                    key: RENAME_ROW.into(),
+                    mode: TextMode::Text,
+                    title: "Name of the row".into(),
+                    initial,
+                });
+            }
+            "icons-row-order-own" => self.set_order(ctx, RowOrder::Own),
+            "icons-row-order-used" => self.set_order(ctx, RowOrder::MostUsed),
+            "icons-row-up" => self.move_row(ctx, -1),
+            "icons-row-down" => self.move_row(ctx, 1),
+            "icons-remove-row" => self.go(ctx, View::RemoveRow),
+            "icons-remove-row-no" => {
+                if let Some(parent) = self.parent_view() {
+                    self.go(ctx, parent);
+                }
+            }
+            "icons-remove-row-yes" => {
+                let Some(row_id) = self.row_id.clone() else { return true };
+                let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
+                let first = ctx.shared.rows.iter().find(|r| r.id != row_id).map(|r| (r.id.clone(), r.title.clone()));
+                let Some((first_id, first_title)) = first else { return true };
+                ctx.send(UiMessage::RemoveRow { row_id });
+                let words = format!("The row “{title}” is removed. Its tiles are in “{first_title}” now.");
+                if self.tile_id.is_some() {
+                    self.row_id = Some(first_id);
+                    self.show_row(ctx);
+                    self.go(ctx, View::Menu);
+                } else {
+                    self.row_id = None;
+                    self.go(ctx, View::Tiles);
+                    ctx.focus_item(ADD_ROW);
+                }
+                self.set_status(ctx, &words, false);
+            }
+            _ => {
+                let Some(at) = item.strip_prefix(ROWS_ITEM).and_then(|i| i.parse::<usize>().ok()) else {
+                    return false;
+                };
+                self.open_row(ctx, at);
+            }
+        }
+        true
     }
 
     fn go(&mut self, ctx: &mut Ctx, next: View) {
@@ -366,6 +479,7 @@ impl Icons {
                 ctx.focus_item(&first);
             }
             View::RemoveRow => ctx.focus_item("icons-remove-row-no"),
+            View::Row => ctx.focus_item(RENAME_ROW),
             View::Bundled => {
                 self.show_bundled(ctx);
                 if let Some((name, ..)) = BUNDLED.first() {
@@ -721,6 +835,7 @@ impl Icons {
             "remove" => self.go(ctx, View::Remove),
             "move" => self.go(ctx, View::Move),
             "remove-row" => self.go(ctx, View::RemoveRow),
+            "row" => self.open_row(ctx, 0),
             _ => {}
         }
     }
@@ -733,6 +848,7 @@ impl Screen for Icons {
         self.row_id = None;
         self.from_home = false;
         self.other_rows.clear();
+        self.chosen_recent = None;
         self.described = None;
         self.browser.close();
         self.crop = Crop::default();
@@ -763,13 +879,16 @@ impl Screen for Icons {
             self.open_tile(ctx, &id);
             return;
         }
+        if self.select_row_item(ctx, item) {
+            return;
+        }
         let Some(app_id) = self.tile_id.clone() else { return };
         let clamp = |v: f64| v.clamp(0.0, 1.0);
         let crop = self.crop;
         match item {
             "icons-back" if self.view == View::Menu => self.leave_menu(ctx),
             "icons-back" => {
-                if let Some(parent) = self.view.parent() {
+                if let Some(parent) = self.parent_view() {
                     self.go(ctx, parent);
                 }
             }
@@ -779,37 +898,10 @@ impl Screen for Icons {
                 title: "Name of the tile".into(),
                 initial: self.tile_name(ctx),
             }),
-            RENAME_ROW => {
-                let initial = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
-                ctx.request_text(TextRequest {
-                    key: RENAME_ROW.into(),
-                    mode: TextMode::Text,
-                    title: "Name of the row".into(),
-                    initial,
-                });
-            }
             "icons-move-left" => self.move_along(ctx, app_id, -1),
             "icons-move-right" => self.move_along(ctx, app_id, 1),
             MOVE => self.go(ctx, View::Move),
             NEW_ROW => self.new_row_name(ctx),
-            "icons-row-order-own" => self.set_order(ctx, RowOrder::Own),
-            "icons-row-order-used" => self.set_order(ctx, RowOrder::MostUsed),
-            "icons-row-up" => self.move_row(ctx, -1),
-            "icons-row-down" => self.move_row(ctx, 1),
-            "icons-remove-row" => self.go(ctx, View::RemoveRow),
-            "icons-remove-row-no" => self.go(ctx, View::Menu),
-            "icons-remove-row-yes" => {
-                let Some(row_id) = self.row_id.clone() else { return };
-                let title = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
-                let first = ctx.shared.rows.iter().find(|r| r.id != row_id).map(|r| (r.id.clone(), r.title.clone()));
-                let Some((first_id, first_title)) = first else { return };
-                ctx.send(UiMessage::RemoveRow { row_id });
-                self.row_id = Some(first_id);
-                self.show_row(ctx);
-                self.go(ctx, View::Menu);
-                let words = format!("The row “{title}” is removed. Its tiles are in “{first_title}” now.");
-                self.set_status(ctx, &words, false);
-            }
             "icons-remove" => self.go(ctx, View::Remove),
             "icons-remove-no" => self.go(ctx, View::Menu),
             "icons-remove-yes" => {
@@ -912,7 +1004,9 @@ impl Screen for Icons {
         }
         if self.view == View::Menu {
             self.leave_menu(ctx);
-        } else if let Some(parent) = self.view.parent() {
+        } else if self.view == View::Row {
+            self.back_to_rows(ctx);
+        } else if let Some(parent) = self.parent_view() {
             self.go(ctx, parent);
         }
     }

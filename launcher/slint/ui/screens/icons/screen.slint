@@ -4,7 +4,7 @@
 // {request}`) and fills IconsState from the replies; this file only draws it.
 //
 // Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour",
-// "remove", "move" (to another row), "remove-row".
+// "remove", "move" (to another row), "remove-row", "row" (one row from the list of rows).
 // Focus ids (as in React): "settings-back" (the page's Back), "icons-tile-<app id>",
 // "icons-bundled", "icons-file", "icons-program", "icons-colour", "icons-reset",
 // "icons-back", "icons-bundled-<name>", "icons-up", "icons-entry-<index>",
@@ -13,7 +13,8 @@
 // "icons-colour-auto", "icons-colour-<swatch token>". Rows your way: "icons-move-left",
 // "icons-move-right", "icons-move", "icons-to-row-<index>", "icons-to-new-row",
 // "icons-row-up", "icons-row-down", "icons-remove-row", "icons-remove-row-yes|no",
-// "icons-row-order-own", "icons-row-order-used".
+// "icons-row-order-own", "icons-row-order-used". The list of rows: "icons-recent"
+// (the Recently used row's switch), "icons-rows-<index>", "icons-add-row".
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
@@ -21,7 +22,7 @@ import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
 import { BrowserData, FileBrowser } from "../../core/browser.slint";
-import { NoteRow, Section, StateChip, StatusLine } from "../../core/controls.slint";
+import { NoteRow, Section, StateChip, StatusLine, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
 
@@ -74,6 +75,10 @@ export global IconsState {
     in property <bool> can-remove-row;
     // The row is in most-used order (else the person's own order).
     in property <bool> row-most-used;
+    // Every row, an empty one too ("Watch: 3 tiles"), and whether the
+    // automatic Recently used row is on.
+    in property <[string]> rows;
+    in property <bool> recent-on;
 
     in property <[PictureRow]> bundled;
 
@@ -231,7 +236,7 @@ export component IconsScreen inherits SettingsFrame {
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
-        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" || IconsState.view == "row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
 
         if IconsState.view == "tiles": NoteRow {
@@ -276,6 +281,72 @@ export component IconsScreen inherits SettingsFrame {
                     min-width: IconsTokens.choice-min;
                     preferred-width: IconsTokens.choice-min;
                     horizontal-stretch: 1;
+                }
+            }
+        }
+
+        // ----- The rows, an empty one too, and the Recently used row -----
+        if IconsState.view == "tiles": ActionList {
+            Strong {
+                text: "Rows";
+            }
+
+            ToggleRow {
+                fid: "icons-recent";
+                text: "Show a Recently used row";
+                hint: "The last 8 apps you opened, first at home.";
+                on: IconsState.recent-on;
+            }
+
+            for title[i] in IconsState.rows: Action {
+                fid: "icons-rows-" + i;
+                text: title;
+            }
+            Action {
+                fid: "icons-add-row";
+                text: "Add a row";
+            }
+        }
+
+        // ----- One row from the list: its own actions -----
+        if IconsState.view == "row": VerticalLayout {
+            alignment: start;
+            ActionList {
+                Action {
+                    fid: "icons-rename-row";
+                    text: "Rename the row";
+                }
+
+                Action {
+                    fid: "icons-row-order-own";
+                    text: "In my own order";
+                    pressed: !IconsState.row-most-used;
+                }
+
+                Action {
+                    fid: "icons-row-order-used";
+                    text: "Most used first";
+                    pressed: IconsState.row-most-used;
+                }
+
+                Action {
+                    fid: "icons-row-up";
+                    text: "Move the row up";
+                }
+
+                Action {
+                    fid: "icons-row-down";
+                    text: "Move the row down";
+                }
+
+                if IconsState.can-remove-row: Action {
+                    fid: "icons-remove-row";
+                    text: "Remove the row";
+                }
+                Action {
+                    fid: "icons-back";
+                    text: "Back";
+                    quiet: true;
                 }
             }
         }

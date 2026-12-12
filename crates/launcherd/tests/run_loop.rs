@@ -713,6 +713,29 @@ fn launches_are_counted_and_a_row_orders_by_use() {
     assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })), "an unknown row is refused");
 }
 
+/// The Recently used row: launches.json keeps the apps opened, newest first,
+/// and `recentRow` switches the row on and off in rows.json.
+#[test]
+fn the_recently_used_row_is_switched_and_fed_by_the_daemon() {
+    use launcher_core::apps::RowsFile;
+    let mut r =
+        Rig::new("recent", &[program("game", FullscreenMode::Auto), program("news", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into(), "news".into()]))
+        .unwrap();
+    assert!(r.ctl(CtlRequest::Launch { app_id: "game".into() }).ok);
+    assert_eq!(paths.load_launches().recent, ["game"], "the app just opened");
+
+    r.drain();
+    let rows = || -> RowsFile { launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap() };
+    assert!(!rows().recently_used, "off by default");
+    r.ui(UiMessage::RecentRow { on: true });
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Rows }));
+    assert!(rows().recently_used);
+    r.ui(UiMessage::RecentRow { on: false });
+    assert!(!rows().recently_used);
+}
+
 #[test]
 fn rows_are_added_removed_and_moved_by_the_daemon() {
     use launcher_core::apps::RowsFile;
@@ -791,7 +814,8 @@ fn a_new_app_gets_a_place_in_the_rows() {
     r.ui(UiMessage::SaveApp { app: Box::new(program("radio", FullscreenMode::Auto)) });
     assert!(!paths.rows_file().exists());
     // A rows.json with no rows: the new app starts the first row.
-    launcher_core::config::write_json(&paths.rows_file(), &RowsFile { schema: 1, rows: vec![] }).unwrap();
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile { schema: 1, rows: vec![], recently_used: false })
+        .unwrap();
     r.ui(UiMessage::SaveApp { app: Box::new(program("music", FullscreenMode::Auto)) });
     let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
     assert_eq!(rows.rows[0].apps, ["music"]);
