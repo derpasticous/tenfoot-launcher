@@ -1590,3 +1590,25 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     cannot run headless; its engine is Chromium 150). Repeat runs agree within 1 %. Reading: Helium
     is the fastest of all here, about 9 % ahead of Brave; Waterfox and Min are about 20-25 % slower.
     MotionMark (graphics) was not run: no GPU stress tests on the build machine. Repeat on the Wyse.
+12. **Heavy load (owner's desktop, 12 December 2026, 17:00-17:20):** each browser started normally
+    (as Tenfoot starts them) with a fresh profile, no other browser running (checked before each
+    run), 7 heavy pages at once (Wikipedia, CNN, Reddit, GitHub, BBC News, Amazon, Weather), 60 s to
+    settle, then private memory and CPU of the whole process tree over 60 s:
+
+    | | memory | CPU while sitting there | CPU while loading |
+    |---|---|---|---|
+    | **Helium** | 880 MB | **0.1 %** | **16 s** |
+    | Brave | **867 MB** | 14.6 % | 108 s |
+    | Edge | 997 MB | 17.0 % | 124 s |
+    | Chrome | 1054 MB | 15.4 % | 120 s |
+    | Waterfox | 2069 MB | 0.1 % | 31 s |
+
+    Control: one blank page leaves Brave at 0.1 % CPU (114 MB) and Helium at 0 % (188 MB), so the
+    15 % is the pages' own ads, trackers and autoplaying clips, which Helium's built-in uBlock
+    Origin stops and Brave's default Shields did not. Brave and Helium use the same memory; Waterfox
+    twice as much. Min would not start from this script; not measured. A playing YouTube video was
+    dropped from the test: Helium does not autoplay a video it was started with, which made the
+    first two rounds unfair. **Reading: on a weak processor like the Wyse's, Helium is the strongest
+    candidate for the default** (fastest on Speedometer, same memory as Brave, almost no CPU on
+    ad-heavy sites). Before switching: Widevine (DRM) in Helium, auto-update, silent install, and
+    the same test on the Wyse with a warmed profile and video.
