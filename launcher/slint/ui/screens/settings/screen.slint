@@ -4,12 +4,14 @@
 // state; this file only draws it.
 //
 // Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks",
-// "voice" (voice.slint), "updates" and "whats-new" (updates.slint).
+// "voice" (voice.slint), "updates" and "whats-new" (updates.slint), "computer"
+// (computer.slint).
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
 //            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
-//            "settings-widgets", "settings-voice", "settings-setup", "settings-close"
+//            "settings-widgets", "settings-voice", "settings-updates", "settings-computer",
+//            "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-now-playing", "widgets-on-<widget>",
 //            "widgets-place-<widget>-<slot>"
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
@@ -29,8 +31,9 @@ import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, Note } from "controls.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
 import { UpdatesState, UpdatesView, WhatsNewView } from "updates.slint";
+import { ComputerState, ComputerView } from "computer.slint";
 
-export { SettingsTokens, VoiceSettings, UpdatesState }
+export { SettingsTokens, VoiceSettings, UpdatesState, ComputerState }
 
 export struct PlaceData {
     name: string,
@@ -208,7 +211,7 @@ component ShellPanel inherits Section {
 
 export component SettingsScreen inherits Rectangle {
     property <string> view: SettingsState.view;
-    property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates" || view == "whats-new";
+    property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates" || view == "whats-new" || view == "computer";
     // Where you are on the rail: the section open, or on the list the
     // section of the row that has the focus.
     property <string> focused: Focus.focused;
@@ -231,7 +234,7 @@ export component SettingsScreen inherits Rectangle {
     }
 
     if root.view != "code": SettingsFrame {
-        title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : root.view == "whats-new" ? "What's new" : "Settings";
+        title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : root.view == "whats-new" ? "What's new" : root.view == "computer" ? "This computer" : "Settings";
         back: root.section;
         rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" || root.view == "whats-new" ? "updates" : root.list-here;
 
@@ -304,6 +307,12 @@ export component SettingsScreen inherits Rectangle {
                 text: "Updates";
                 hint: "New versions of Tenfoot, and going back to the one before";
                 value: UpdatesState.current;
+            }
+
+            PushRow {
+                fid: "settings-computer";
+                text: "This computer";
+                hint: "Browsers, players and helpers Tenfoot uses; add what is missing";
             }
         }
 
@@ -507,6 +516,9 @@ export component SettingsScreen inherits Rectangle {
         // ----- Updates (updates.slint) -----
         if root.view == "updates": UpdatesView { }
         if root.view == "whats-new": WhatsNewView { }
+
+        // ----- This computer (computer.slint) -----
+        if root.view == "computer": ComputerView { }
 
         // ----- Home screen widgets -----
         if root.view == "widgets": Section {
