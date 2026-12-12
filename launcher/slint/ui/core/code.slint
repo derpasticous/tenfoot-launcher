@@ -1,0 +1,164 @@
+// The 4-digit code entry. controls.slint re-exports it and has the design
+// rules.
+
+import { Tokens } from "../tokens.slint";
+import { Focusable } from "focus.slint";
+import { Label, TopEdge } from "widgets.slint";
+import { ControlTokens, StatusLine } from "basics.slint";
+
+// One key of the code's number pad.
+component CodeKey inherits Focusable {
+    in property <string> text;
+    in property <bool> word;
+    label: text;
+    radius: Tokens.radius-control;
+    min-height: ControlTokens.key-height;
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        background: Tokens.color-surface-strong;
+        HorizontalLayout {
+            padding: ControlTokens.key-pad;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-family: root.word ? Tokens.font-body : Tokens.font-display;
+                font-size: root.word ? Tokens.font-size-label : Tokens.font-size-title;
+                font-weight: Tokens.font-weight-strong;
+                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
+        }
+    }
+}
+
+// The four slots of a code: a dot for each digit typed, a marker under the
+// next one (so you see which comes next), said as "2 of 4 numbers typed".
+export component CodeSlots inherits HorizontalLayout {
+    in property <int> typed;
+    spacing: ControlTokens.gap-m;
+    alignment: start;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.typed + " of 4 numbers typed";
+    for i in 4: Rectangle {
+        width: ControlTokens.code-box;
+        height: self.width;
+        border-radius: Tokens.radius-control;
+        background: Tokens.color-surface-strong;
+        border-width: Tokens.hairline;
+        border-color: i < root.typed ? Tokens.color-text-muted : Tokens.color-hairline;
+        Text {
+            text: i < root.typed ? "•" : "";
+            font-family: Tokens.font-display;
+            font-size: Tokens.font-size-title;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        // The next slot's marker: muted, a short bar near the bottom.
+        if i == root.typed: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - Tokens.space-s;
+            width: ControlTokens.code-marker;
+            height: ControlTokens.code-marker-height;
+            border-radius: self.height / 2;
+            background: Tokens.color-text-muted;
+        }
+    }
+}
+
+// The 4-digit settings code: what to type, four slots that fill as digits
+// are typed, the warning after a wrong code (its room kept, so nothing
+// jumps), and a number pad as wide as its card. The remote's number buttons
+// type too (the screen gets them as actions). With 2x text the pad stands to
+// the right. Key ids `<fid-prefix>-<digit>`, `<fid-prefix>-delete`, and
+// `<fid-prefix>-cancel` when `cancel-text` is set. The prompt is the card's
+// title (TaskFrame); `hint` is a line of help under the slots.
+export component CodeEntry inherits HorizontalLayout {
+    in property <string> hint;
+    in property <int> typed;
+    in property <string> message;
+    in property <string> fid-prefix: "code";
+    // "" = no Cancel key (the startup code screen cannot be left).
+    in property <string> cancel-text;
+    property <bool> has-cancel: cancel-text != "";
+    property <[string]> keys: has-cancel ? ["1", "2", "3", "4", "5", "6", "7", "8", "9", "cancel", "0", "delete"] : ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "delete"];
+    // As wide as a task card's inside, unless the card makes it wider.
+    preferred-width: ControlTokens.card-width - 2 * ControlTokens.card-pad;
+    spacing: ControlTokens.card-gap;
+    if !ControlTokens.code-wide: VerticalLayout {
+        spacing: ControlTokens.card-gap;
+        alignment: start;
+        if root.hint != "": Label {
+            text: root.hint;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+        }
+        CodeSlots {
+            typed: root.typed;
+        }
+
+        StatusLine {
+            text: root.message;
+            warning: true;
+            keep: true;
+            accessible-live-region: assertive;
+        }
+
+        GridLayout {
+            spacing: ControlTokens.gap-m;
+            for key[i] in root.keys: CodeKey {
+                row: i < 9 ? floor(i / 3) : 3;
+                col: i < 9 ? mod(i, 3) : root.has-cancel ? i - 9 : i - 8;
+                // Three equal columns, whatever the words on the keys.
+                horizontal-stretch: 1;
+                preferred-width: 0;
+                fid: root.fid-prefix + "-" + key;
+                text: key == "cancel" ? root.cancel-text : key == "delete" ? "Delete" : key;
+                word: key == "cancel" || key == "delete";
+            }
+        }
+    }
+    if ControlTokens.code-wide: VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: ControlTokens.card-gap;
+        alignment: start;
+        if root.hint != "": Label {
+            text: root.hint;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+        }
+        CodeSlots {
+            typed: root.typed;
+        }
+
+        StatusLine {
+            text: root.message;
+            warning: true;
+            keep: true;
+            accessible-live-region: assertive;
+        }
+    }
+    if ControlTokens.code-wide: GridLayout {
+        horizontal-stretch: 0;
+        spacing: ControlTokens.gap-m;
+        for key[i] in root.keys: CodeKey {
+            row: i < 9 ? floor(i / 3) : 3;
+            col: i < 9 ? mod(i, 3) : root.has-cancel ? i - 9 : i - 8;
+            width: ControlTokens.wide-key;
+            fid: root.fid-prefix + "-" + key;
+            text: key == "cancel" ? root.cancel-text : key == "delete" ? "Delete" : key;
+            word: key == "cancel" || key == "delete";
+        }
+    }
+}
