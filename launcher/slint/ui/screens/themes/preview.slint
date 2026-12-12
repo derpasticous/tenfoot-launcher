@@ -32,7 +32,6 @@ export struct PreviewLook {
     scrim-strength: float,
     font-body: string,
     font-display: string,
-    text-scale: float,
     radius-tile: float,
     radius-card: float,
     radius-dock: float,
@@ -164,7 +163,7 @@ component MiniLivingRoom inherits Rectangle {
     // Living Room, one row: the first row's apps only, with no panel around them.
     in property <bool> one-row;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: look.text-scale * user-scale;
+    property <float> ts: user-scale;
     property <bool> large: ts >= 1.25;
     property <length> inset: 3.6 * r;
     property <length> pad-side: 1.6 * r;
@@ -440,7 +439,7 @@ component MiniLavender inherits Rectangle {
     in property <length> r;
     in property <[RowData]> rows;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: look.text-scale * user-scale;
+    property <float> ts: user-scale;
     background: look.background;
     clip: true;
     Rectangle {
@@ -532,7 +531,7 @@ component MiniGuide inherits Rectangle {
     in property <length> r;
     in property <[RowData]> rows;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: look.text-scale * user-scale;
+    property <float> ts: user-scale;
     property <length> side: 4.8 * r;
     background: look.background;
     clip: true;
@@ -657,7 +656,7 @@ component MiniSplit inherits Rectangle {
     in property <length> r;
     in property <[RowData]> rows;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: look.text-scale * user-scale;
+    property <float> ts: user-scale;
     property <length> guide-x: 41.7 * r;
     property <length> guide-w: self.width - guide-x - 4.8 * r;
     background: look.background;
@@ -746,7 +745,7 @@ component MiniFallback inherits Rectangle {
     in property <PreviewLook> look;
     in property <length> r;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: look.text-scale * user-scale;
+    property <float> ts: user-scale;
     background: look.background;
     clip: true;
     if look.has-wallpaper: Image {

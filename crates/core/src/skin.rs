@@ -89,7 +89,10 @@ pub struct SkinV1 {
     pub shell: String,
     pub colors: ColorRoles,
     pub fonts: Fonts,
-    /// Multiplies every text size: 1.0 normal, 1.25 large, 1.5 larger (max 2.0).
+    /// No longer used (owner, 12 December 2026: one text size, Settings,
+    /// General). Kept so older files and theme codes still load; a saved
+    /// theme always has 1, and an older theme's size moves into the one text
+    /// size once (`theme::fold_skin_text_scale`).
     pub text_scale: f64,
     pub radii: Radii,
     pub wallpaper: Wallpaper,

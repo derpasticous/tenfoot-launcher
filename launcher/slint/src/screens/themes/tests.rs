@@ -101,10 +101,11 @@ fn themes_screen() {
         reach(&app, "themes-lighter");
         shot(&app, &out, &format!("warnings-{label}"));
 
-        // Undo, then a text size, then Save (offline: the offline link answers as the daemon).
+        // Undo, then a colour again, then Save (offline: the offline link answers as the daemon).
         choose(&app, "themes-undo");
         assert!(!app.borrow().ui().global::<ThemesState>().get_changed());
-        choose(&app, if scale > 1.0 { "themes-text-1.5" } else { "themes-text-1.25" });
+        choose(&app, "themes-role-text");
+        choose(&app, "themes-swatch-8");
         assert!(app.borrow().ui().global::<ThemesState>().get_changed());
         choose(&app, "themes-save");
         assert_eq!(app.borrow().ui().global::<ThemesState>().get_status(), "Saved. The new colours are in use.");

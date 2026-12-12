@@ -106,8 +106,9 @@ export global Tokens {
     out property <int> font-weight-strong: 650;
     out property <float> line-height: 1.25;
 
-    // ----- Text size: the skin's scale times the owner's (setup screen) -----
-    in property <float> skin-text-scale: 1;
+    // ----- Text size: one control, Settings, General (owner, 12 December
+    // 2026). A look keeps its own proportions in its tokens; a theme has no
+    // text size of its own. -----
     in property <float> user-text-scale: 1;
     // The smallest text Tenfoot draws, in screen pixels, whatever the screen
     // (owner, 12 December 2026: on small screens bigger text, less fits). At
@@ -117,7 +118,7 @@ export global Tokens {
     // a 480-line picture. Below it the text scale is raised, so shells switch
     // to their large-text layouts (fewer tiles on screen, the rest scroll).
     out property <length> font-size-least: 12px;
-    out property <float> text-scale: max(skin-text-scale * user-text-scale, font-size-least / rem);
+    out property <float> text-scale: max(user-text-scale, font-size-least / rem);
     // Large text (1.25x and up) switches shells to their compact layouts.
     out property <bool> large-text: text-scale >= 1.25;
     // Six type roles (visual redesign §3.1), each with one job:

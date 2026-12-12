@@ -146,7 +146,6 @@ fn mirrored() -> Vec<(&'static str, &'static str, Eval)> {
         Tokens."scrim-strength" => |t| t.get_scrim_strength();
         Tokens."font-body" => |t| t.get_font_body();
         Tokens."font-display" => |t| t.get_font_display();
-        Tokens."skin-text-scale" => |t| t.get_skin_text_scale();
         Tokens."user-text-scale" => |t| t.get_user_text_scale();
         Tokens."skin-radius-tile" => |t| t.get_skin_radius_tile();
         Tokens."skin-radius-card" => |t| t.get_skin_radius_card();

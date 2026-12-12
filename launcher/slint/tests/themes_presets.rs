@@ -208,3 +208,28 @@ fn a_save_in_safe_theme_mode_says_when_the_colours_apply() {
     common::settle();
     assert_eq!(status(&app), "Saved. The new colours are used once safe mode ends.");
 }
+
+/// One text size (owner, 12 December 2026): Themes has no text size of its
+/// own, and a theme that still carries one (an older file or code) does not
+/// change how big the text is: only Settings, General does.
+#[test]
+fn a_theme_has_no_text_size_of_its_own() {
+    common::init();
+    let app = tenfoot_ui::offline_app(Default::default(), common::SIZE).expect("the window");
+    common::settle();
+    open(&app);
+    let items: Vec<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
+    assert!(!items.iter().any(|id| id.starts_with("themes-text-")), "no text size in Themes: {items:?}");
+
+    let scale = || app.borrow().ui().global::<tenfoot_ui::Tokens>().get_text_scale();
+    let before = scale();
+    let mut big = launcher_core::theme::safe_skin("living-room");
+    big.text_scale = 1.5;
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: "living-room".into(),
+        skin: Some(Box::new(big)),
+        safe: false,
+    });
+    common::settle();
+    assert_eq!(scale(), before, "the theme's own size is not applied");
+}

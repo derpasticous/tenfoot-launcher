@@ -39,7 +39,9 @@ Each section names the code that is the source of truth; the tests named there p
 
 - `SkinV1` (`version: 1`): `name`, `shell`, `colors` (11 roles: background, surface, surfaceStrong, text,
   textMuted, accent, onAccent, focus, focusInner, scrim, warning; `#rrggbb[aa]`), `fonts` (body, display:
-  bundled open-licensed family names), `textScale` 1.0–2.0, `radii` (tile, card, dock; rem 0–4),
+  bundled open-licensed family names), `textScale` 1.0–2.0 (no longer applied since 12 December 2026:
+  one text size, the config's `textScale`; saved themes always write 1, and the daemon moves an older
+  active theme's size into the config's once at start), `radii` (tile, card, dock; rem 0–4),
   `wallpaper` (`ref`: `none` (background colour only) | `bundled:<id>` | `pack:<file>` | `user:<file>`, no `..`, `\`, `:` or leading `/`;
   `accent: auto|manual`), `sounds` (off by default), `motion` (focusMs ≤ 150, screenMs ≤ 200,
   focusScale 1.0–1.06, shadows), `shellTokens` (≤ 64, names from the shell's `shell.json`, values a colour or
@@ -298,8 +300,9 @@ browser = `--app` + `--start-fullscreen`; profiles `profiles/<id or shared name>
   too) and `ACTION_EVENT` (`"tvl-action"`, the window event that carries the actions the daemon forwards).
   `core/input.ts` `setRemappedKeys(vks)` is fed from the daemon's `inputMap` message: those keys are left
   to the daemon's remapping.
-- **Text size:** `useDisplay().textScaleTotal` is the device's `textScale` times the skin's own
-  `textScale`; use it, not either one alone, to size anything computed in script.
+- **Text size:** (React build, retired) `useDisplay().textScaleTotal` was the device's `textScale`
+  times the skin's own. In the Slint build the device's `textScale` is the only text size
+  (`Tokens.user-text-scale`, raised to the small-screen floor in `Tokens.text-scale`).
 - **Display:** `?shell=`, `?lite=1`, `?reduceMotion=1`, `?text=1.5` in the preview; `<html data-mode=lite|full
   data-motion data-pointer data-shell>`.
 - **Contract test:** `scripts/shell-contract.mjs` (run by `npm run shots`) on every shell in full and Lite

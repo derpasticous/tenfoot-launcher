@@ -1,12 +1,13 @@
 // Settings -> Look and colours (launcher/ui/src/settings/themes/): choose the
-// look (shell), change its colours with a live preview, the text size, save,
-// undo or reset, and theme codes. Changes are a draft shown only in the
+// look (shell), change its colours with a live preview, save, undo or reset,
+// and theme codes. The text size is Settings, General's alone (owner, 12
+// December 2026). Changes are a draft shown only in the
 // preview until Save sends them to the daemon (CLAUDE.md rule 1).
 // src/screens/themes/mod.rs fills ThemesState.
 //
 // Focus ids: "themes-back", "themes-shell-<shell id>", "themes-role-<role>",
 // "themes-swatch-<1..24>", "themes-lighter", "themes-darker",
-// "themes-text-<1|1.25|1.5>", "themes-save", "themes-undo", "themes-reset",
+// "themes-save", "themes-undo", "themes-reset",
 // "themes-export", "themes-copy", "themes-code-input", "themes-paste",
 // "themes-import", "themes-own-picture", "themes-look-picture",
 // "themes-picture-up", "themes-picture-<i>".
@@ -61,13 +62,6 @@ export global ThemesState {
     in property <string> role-name;
     // The swatch that is the role's colour now (0-based), or -1.
     in property <int> swatch-chosen: -1;
-    // The draft's text size ("1", "1.25", "1.5").
-    in property <string> text-size: "1";
-    out property <[ChoiceData]> text-sizes: [
-        { value: "1", label: "Normal" },
-        { value: "1.25", label: "Large" },
-        { value: "1.5", label: "Larger" },
-    ];
     // The draft differs from the saved look.
     in property <bool> changed;
     // The line under Save (Saved, Not saved yet, an error).
@@ -719,23 +713,6 @@ export component ThemesScreen inherits ScreenFrame {
                     font-size: Tokens.font-size-body;
                     color: Tokens.color-text;
                 }
-            }
-
-            // ----- Text size -----
-            Rectangle {
-                height: ThemesTokens.heading-top - ThemesTokens.row-gap;
-            }
-
-            Section {
-                title: "Text size";
-            }
-
-            // In a row; one under the other with large text, so they fit the column.
-            ChoiceRow {
-                fid-prefix: "themes-text";
-                choices: ThemesState.text-sizes;
-                value: ThemesState.text-size;
-                stack: Tokens.large-text;
             }
 
             // ----- Save, undo, reset -----

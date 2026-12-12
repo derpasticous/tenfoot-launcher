@@ -103,7 +103,8 @@ fn unsaved_colours_are_never_thrown_away() {
     common::settle();
     let ui = app.borrow().ui().clone_strong();
     let state = || ui.global::<ThemesState>();
-    choose(&app, "themes-text-1.25");
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
     let before = wallpapers_sent(&app).len();
     choose(&app, "themes-own-picture");
     assert!(!state().get_browsing(), "the browser stays shut");

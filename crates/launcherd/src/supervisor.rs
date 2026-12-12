@@ -371,6 +371,13 @@ impl<D: Desktop> Daemon<D> {
             d.log(why);
         }
         d.catalog = Arc::new(catalog);
+        // One text size (owner, 12 December 2026): an older saved theme's
+        // own size moves into Settings, General's once, before it is read.
+        match launcher_core::theme::fold_skin_text_scale(&d.opts.paths) {
+            Ok(Some(scale)) => d.log(format!("the theme's own text size moved into the text size ({scale})")),
+            Ok(None) => {}
+            Err(e) => d.log(format!("the theme's own text size could not be moved: {e}")),
+        }
         d.reload();
         d.apply(effects, now);
         d

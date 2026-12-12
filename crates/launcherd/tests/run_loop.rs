@@ -1689,3 +1689,40 @@ fn now_playing_follows_the_setting_and_home() {
     assert!(m.contains(&DaemonMessage::NowPlaying { session: None }), "{m:?}");
     assert!(!m.iter().any(|m| matches!(m, DaemonMessage::NowPlaying { session: Some(_) })));
 }
+
+/// One text size (owner, 12 December 2026): an older saved theme with its
+/// own text size starts with that size moved into Settings, General's, so the
+/// UI is told the same overall size and the theme keeps none of its own.
+#[test]
+fn an_older_themes_text_size_moves_into_the_one_text_size_at_start() {
+    let root = std::env::temp_dir().join(format!("tvl-runloop-fold-text-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let paths = ConfigPaths::new(&root);
+    let mut skin = launcher_core::theme::safe_skin("living-room");
+    skin.name = "Big blue".into();
+    let name = launcher_core::theme::save_skin(&paths, &skin).unwrap();
+    skin.text_scale = 1.5;
+    launcher_core::config::write_json(&launcher_core::theme::skin_file(&paths, &name), &skin).unwrap();
+    let mut config = paths.load_config().unwrap();
+    config.active_skin = name.clone();
+    paths.save_config(&config).unwrap();
+
+    let opts = Options {
+        paths: ConfigPaths::new(&root),
+        profiles_root: root.join("profiles"),
+        ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
+        browsers: HashMap::new(),
+        echo_log: false,
+    };
+    let (out_tx, out_rx) = channel();
+    let mut d = Daemon::new(FakeDesktop::new(), opts, out_tx, Box::new(NoSession), 0);
+    d.handle(Incoming::Ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() }), 0);
+    let said: Vec<DaemonMessage> = out_rx.try_iter().collect();
+    assert!(
+        said.iter().any(|m| matches!(m, DaemonMessage::Display { text_scale, .. } if *text_scale == 1.5)),
+        "{said:?}"
+    );
+    assert_eq!(paths.load_config().unwrap().text_scale, 1.5);
+    assert_eq!(launcher_core::theme::load_saved_skin(&paths, &name).unwrap().text_scale, 1.0);
+    let _ = std::fs::remove_dir_all(&root);
+}

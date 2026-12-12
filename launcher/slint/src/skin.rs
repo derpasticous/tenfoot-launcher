@@ -194,7 +194,6 @@ pub fn apply(ui: &AppWindow, look: &Look, assets: Option<&Path>) -> Vec<String> 
     }
     t.set_font_body(skin.fonts.body.as_str().into());
     t.set_font_display(skin.fonts.display.as_str().into());
-    t.set_skin_text_scale(skin.text_scale as f32);
     t.set_skin_radius_tile(skin.radii.tile as f32);
     t.set_skin_radius_card(skin.radii.card as f32);
     t.set_skin_radius_dock(skin.radii.dock as f32);
@@ -336,7 +335,9 @@ mod tests {
             "radius-tile" | "radius-card" | "radius-dock" => format!("skin-{name}"),
             "motion-focus" | "motion-screen" => format!("skin-{name}"),
             "focus-scale" => "skin-focus-scale".to_string(),
-            "text-scale" => "skin-text-scale".to_string(),
+            // The React build's skin text scale has no Slint token since
+            // 12 December 2026 (one text size): nothing to compare.
+            "text-scale" => String::new(),
             other => other.to_string(),
         };
         let mut checked = 0;

@@ -113,6 +113,12 @@ pub fn skin_file(paths: &ConfigPaths, name: &str) -> PathBuf {
 /// that file name. The same skin saved twice keeps one file; a different skin
 /// with the same name gets `-2`, `-3` ...
 pub fn save_skin(paths: &ConfigPaths, skin: &SkinV1) -> Result<String, String> {
+    // One text size, in Settings, General (owner, 12 December 2026): a saved
+    // theme never carries a size of its own, whatever a code or an older
+    // file said.
+    let mut own = skin.clone();
+    own.text_scale = 1.0;
+    let skin = &own;
     validate_skin(skin).map_err(|p| format!("This theme cannot be used: {}.", p.join("; ")))?;
     let base = slug(&skin.name);
     for n in 1..1_000 {
@@ -130,6 +136,32 @@ pub fn save_skin(paths: &ConfigPaths, skin: &SkinV1) -> Result<String, String> {
         return Ok(name);
     }
     Err("There are too many saved themes with this name.".into())
+}
+
+/// Moves an older saved theme's own text size into the one text size (Settings,
+/// General), once: the theme is saved with 1 first, then the settings with
+/// the two sizes multiplied (snapped to a size the control offers), so the
+/// person's text stays as big as it was. Returns the new size when it moved.
+/// The theme goes first: a power cut between the two loses the theme's part
+/// rather than counting it twice.
+pub fn fold_skin_text_scale(paths: &ConfigPaths) -> Result<Option<f64>, String> {
+    let mut config = load_config(paths)?;
+    if config.active_skin == DEFAULT_SKIN || !crate::apps::is_valid_id(&config.active_skin) {
+        return Ok(None);
+    }
+    let path = skin_file(paths, &config.active_skin);
+    let Ok(Some(mut skin)) = read_json::<SkinV1>(&path) else {
+        return Ok(None);
+    };
+    if skin.text_scale == 1.0 || !skin.text_scale.is_finite() {
+        return Ok(None);
+    }
+    let factor = skin.text_scale;
+    skin.text_scale = 1.0;
+    write_json(&path, &skin).map_err(|e| format!("The theme could not be saved ({e})."))?;
+    config.text_scale = crate::config::snap_text_scale(config.text_scale * factor);
+    save_config(paths, &config)?;
+    Ok(Some(config.text_scale))
 }
 
 fn load_config(paths: &ConfigPaths) -> Result<crate::config::Config, String> {
@@ -526,6 +558,40 @@ mod tests {
         let path = dir.join(name);
         img.save(&path).unwrap();
         path
+    }
+
+    /// Owner, 12 December 2026: one text size (Settings, General). A theme
+    /// never carries a text size of its own: saving or importing one keeps 1.
+    #[test]
+    fn a_saved_theme_has_no_text_size_of_its_own() {
+        let paths = temp("no-skin-text");
+        let mut skin = blue();
+        skin.text_scale = 1.5;
+        let name = save_skin(&paths, &skin).unwrap();
+        assert_eq!(load_saved_skin(&paths, &name).unwrap().text_scale, 1.0);
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+
+    /// An older saved theme with its own text size: the size moves into the
+    /// one text size once, so the person's text stays as big as it was.
+    #[test]
+    fn an_older_themes_text_size_moves_into_the_one_text_size() {
+        let paths = temp("fold-text");
+        let mut skin = blue();
+        skin.text_scale = 1.25;
+        let name = save_skin(&paths, &blue()).unwrap();
+        // Written as an older Tenfoot did, with the theme's own size.
+        write_json(&skin_file(&paths, &name), &skin).unwrap();
+        let config = Config { text_scale: 1.25, active_skin: name.clone(), ..Config::default() };
+        paths.save_config(&config).unwrap();
+
+        assert_eq!(fold_skin_text_scale(&paths).unwrap(), Some(1.5));
+        assert_eq!(paths.load_config().unwrap().text_scale, 1.5, "1.25 x 1.25, the nearest size");
+        assert_eq!(load_saved_skin(&paths, &name).unwrap().text_scale, 1.0);
+        // Once only.
+        assert_eq!(fold_skin_text_scale(&paths).unwrap(), None);
+        assert_eq!(paths.load_config().unwrap().text_scale, 1.5);
+        let _ = fs::remove_dir_all(&paths.root);
     }
 
     /// Saturday item 10: the person's own picture as the background.

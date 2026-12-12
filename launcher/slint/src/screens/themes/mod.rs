@@ -44,8 +44,6 @@ pub const VIEWS: &[&str] = &["", "colours", "share", "options", "files"];
 
 /// How much one Lighter or Darker press changes (HSL lightness).
 const STEP: f64 = 0.05;
-/// The text size buttons: focus id suffix and scale.
-const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
 
 /// The theme code box (a text field: OK asks the core for the text).
 const CODE_BOX: &str = "themes-code-input";
@@ -328,9 +326,6 @@ impl Themes {
         let chosen = swatches.iter().position(|c| (c.red(), c.green(), c.blue()) == now);
         state.set_swatch_chosen(chosen.map_or(-1, |i| i as i32));
 
-        let size =
-            TEXT_SIZES.iter().min_by(|a, b| (a.1 - shown.text_scale).abs().total_cmp(&(b.1 - shown.text_scale).abs()));
-        state.set_text_size(size.map_or("1", |(id, _)| *id).into());
         state.set_changed(changed);
         let warnings: Vec<SharedString> = colour::contrast_warnings(&shown).into_iter().map(Into::into).collect();
         state.set_warnings(ModelRc::new(VecModel::from(warnings)));
@@ -543,7 +538,6 @@ pub(crate) fn preview_look(
         scrim_strength: f32::from(scrim.alpha()) / 128.0,
         font_body: skin.fonts.body.as_str().into(),
         font_display: skin.fonts.display.as_str().into(),
-        text_scale: skin.text_scale as f32,
         radius_tile: skin.radii.tile as f32,
         radius_card: skin.radii.card as f32,
         radius_dock: skin.radii.dock as f32,
@@ -728,11 +722,6 @@ impl Screen for Themes {
                     if let Some(c) = n.parse::<usize>().ok().and_then(|n| swatches.row_data(n.wrapping_sub(1))) {
                         let now = colour::role(&self.shown(ctx).colors, self.role).clone();
                         self.set_colour(ctx, colour::with_alpha_of((c.red(), c.green(), c.blue()), &now));
-                    }
-                } else if let Some(size) = item.strip_prefix("themes-text-") {
-                    if let Some((_, scale)) = TEXT_SIZES.iter().find(|(id, _)| *id == size) {
-                        let scale = *scale;
-                        self.edit(ctx, |s| s.text_scale = scale);
                     }
                 } else {
                     return;

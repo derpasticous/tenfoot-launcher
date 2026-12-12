@@ -4,6 +4,17 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **One text size (owner, 12 December).** The text size is Settings, General's alone. Look and
+  colours no longer has a "Text size" choice, and a theme's own `textScale` is not applied
+  (`Tokens.text-scale` = the person's size, raised to the small-screen floor). Saved themes always
+  write 1; at start the daemon moves an older active theme's size into the one text size once
+  (`theme::fold_skin_text_scale`: the theme is rewritten first, then the settings with the two sizes
+  multiplied and snapped), so nobody's text shrinks or grows. Theme codes with a size still load; the
+  size is dropped. Every built-in look already had 1, so nothing changes on screen. Tests: core
+  `a_saved_theme_has_no_text_size_of_its_own`, `an_older_themes_text_size_moves_into_the_one_text_size`;
+  `run_loop` `an_older_themes_text_size_moves_into_the_one_text_size_at_start`; `themes_presets`
+  `a_theme_has_no_text_size_of_its_own`.
+
 - **A shared browser profile is "Still open" on one tile (owner, 12 December).** Website apps that
   share one browser profile (a named shared profile, or the person's own profile for an installed
   web app) run in one browser, whose processes count for each of them. The daemon keeps only the
