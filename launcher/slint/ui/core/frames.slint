@@ -1,0 +1,278 @@
+// The screen frames (console, task) and the scroll fades. controls.slint
+// re-exports them and has the design rules.
+
+import { Tokens } from "../tokens.slint";
+import { Focus } from "focus.slint";
+import { Label, TopEdge, CheckMark } from "widgets.slint";
+import { ControlTokens, Glyph, PlainButton, RailEntry } from "basics.slint";
+
+// The rail of a ConsoleFrame: where you are, never focusable.
+component Rail inherits Rectangle {
+    in property <string> title;
+    in property <[RailEntry]> entries;
+    in property <string> current;
+    background: Tokens.color-background;
+    accessible-role: none;
+    // The rail's edge: a hairline, structure only.
+    Rectangle {
+        x: parent.width - Tokens.hairline;
+        y: 0;
+        width: Tokens.hairline;
+        height: parent.height;
+        background: Tokens.color-hairline;
+    }
+
+    VerticalLayout {
+        padding-left: ControlTokens.rail-pad;
+        padding-right: ControlTokens.rail-pad;
+        padding-top: ControlTokens.pane-pad-top;
+        spacing: ControlTokens.rail-gap;
+        alignment: start;
+        if root.title != "": Label {
+            text: root.title;
+            font-size: Tokens.font-size-micro;
+            color: Tokens.color-text-muted;
+        }
+        if root.title != "": Rectangle {
+            height: Tokens.space-xs;
+        }
+        for e in root.entries: entry := Rectangle {
+            property <bool> here: e.id == root.current;
+            border-radius: Tokens.radius-control;
+            background: self.here ? Tokens.color-selected : transparent;
+            accessible-role: AccessibleRole.text;
+            accessible-label: self.here ? e.label + ", you are here" : e.label;
+            HorizontalLayout {
+                padding-left: ControlTokens.rail-item-pad-x;
+                padding-right: ControlTokens.rail-item-pad-x;
+                padding-top: ControlTokens.rail-item-pad-y;
+                padding-bottom: ControlTokens.rail-item-pad-y;
+                spacing: Tokens.space-s;
+                VerticalLayout {
+                    alignment: center;
+                    Glyph {
+                        kind: e.glyph;
+                        ink: entry.here ? Tokens.color-on-selected : Tokens.color-text-muted;
+                    }
+                }
+
+                Label {
+                    horizontal-stretch: 1;
+                    text: Tokens.large-text ? e.short : e.label;
+                    wrap: word-wrap;
+                    font-family: Tokens.font-display;
+                    font-size: ControlTokens.rail-font;
+                    font-weight: entry.here ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+                    color: entry.here ? Tokens.color-on-selected : Tokens.color-text-muted;
+                    vertical-alignment: center;
+                }
+
+                if entry.here: VerticalLayout {
+                    alignment: center;
+                    CheckMark { }
+                }
+            }
+        }
+    }
+}
+
+// The continuation cue (redesign §3.5): the bottom of a scrolling area fades
+// into the background, so the next row peeks out instead of being cut off.
+// A static picture (scripts/make_system_art.py); a shell sets `colorize` to
+// its own surface colour.
+export component ScrollFade inherits Image {
+    source: @image-url("art/fade-neutral.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The same cue at the top of a list that has scrolled: the row above peeks.
+export component ScrollFadeUp inherits Image {
+    source: @image-url("art/fade-neutral-up.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The same cue at the ends of a row that runs past its left or right edge.
+export component ScrollFadeLeft inherits Image {
+    source: @image-url("art/fade-neutral-left.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+export component ScrollFadeRight inherits Image {
+    source: @image-url("art/fade-neutral-right.png");
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The frame of a list-style system screen (redesign §3.5): the rail on the
+// left (none when `rail` is empty), and on the right a header row (Back, the
+// title, an optional action) over the screen's sections. The core scrolls
+// the pane (Focus.scroll-y) so the focused item stays in view; the rail
+// stays put. While more lies below, the fade sits at the bottom.
+export component ConsoleFrame inherits Rectangle {
+    in property <string> title;
+    in property <bool> back: true;
+    in property <string> back-fid;
+    in property <string> back-text: "Back";
+    // An action at the right of the header ("Scan again"); "" = none.
+    in property <string> action-fid;
+    in property <string> action-text;
+    in property <bool> action-disabled;
+    in property <[RailEntry]> rail;
+    in property <string> rail-title;
+    in property <string> rail-current;
+    out property <length> rail-width: root.rail.length == 0 ? 0 : root.width * ControlTokens.rail-share;
+    // The pane's inner width (for screens that lay out columns).
+    out property <length> pane-width: root.width - root.rail-width - 2 * ControlTokens.pane-pad-x;
+    background: Tokens.color-background;
+    accessible-role: none;
+    clip: true;
+
+    pane := VerticalLayout {
+        x: root.rail-width;
+        y: -Focus.scroll-y;
+        width: root.width - root.rail-width;
+        height: max(root.height, self.preferred-height);
+        padding-top: ControlTokens.pane-pad-top;
+        padding-bottom: ControlTokens.pane-pad-bottom;
+        padding-left: ControlTokens.pane-pad-x;
+        padding-right: ControlTokens.pane-pad-x;
+        spacing: ControlTokens.section-gap;
+        alignment: start;
+        HorizontalLayout {
+            spacing: Tokens.space-l;
+            if root.back: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                PlainButton {
+                    fid: root.back-fid;
+                    text: root.back-text;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.title;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+            }
+
+            if root.action-fid != "": VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                PlainButton {
+                    fid: root.action-fid;
+                    text: root.action-text;
+                    disabled: root.action-disabled;
+                }
+            }
+        }
+
+        @children
+    }
+
+    if root.rail.length > 0: Rail {
+        x: 0;
+        y: 0;
+        width: root.rail-width;
+        height: root.height;
+        title: root.rail-title;
+        entries: root.rail;
+        current: root.rail-current;
+    }
+
+    // What scrolled away above peeks out of a fade too.
+    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+        x: root.rail-width;
+        y: 0;
+        width: root.width - root.rail-width;
+        height: Tokens.fade-height;
+    }
+    if pane.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
+        x: root.rail-width;
+        y: root.height - self.height;
+        width: root.width - root.rail-width;
+        height: Tokens.fade-height;
+    }
+}
+
+// The frame of a one-task screen (redesign §3.5): a centred card with a
+// small name over it (`eyebrow`, the screen's name), one instruction
+// (`title`), the screen's content, the actions at its bottom right. A
+// `warning` card has the warning colour on its edge (a wrong code). It
+// scrolls like a ConsoleFrame when it is taller than the window (2x text).
+export component TaskFrame inherits Rectangle {
+    in property <string> eyebrow;
+    in property <string> title;
+    in property <bool> warning;
+    in property <length> card-width: ControlTokens.card-width;
+    background: Tokens.color-background;
+    accessible-role: none;
+    clip: true;
+
+    column := VerticalLayout {
+        y: -Focus.scroll-y;
+        height: max(root.height, self.preferred-height);
+        padding-top: Tokens.space-xl;
+        padding-bottom: Tokens.space-xl;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: min(root.width - 2 * Tokens.space-xxl, root.card-width);
+                border-radius: Tokens.radius-dock;
+                background: Tokens.color-surface;
+                border-width: root.warning ? ControlTokens.warning-edge : 0;
+                border-color: Tokens.color-warning;
+                VerticalLayout {
+                    padding: ControlTokens.card-pad;
+                    spacing: ControlTokens.card-gap;
+                    if root.eyebrow != "" || root.title != "": VerticalLayout {
+                        spacing: Tokens.space-xs;
+                        if root.eyebrow != "": Text {
+                            text: root.eyebrow;
+                            wrap: word-wrap;
+                            font-family: Tokens.font-body;
+                            font-size: Tokens.font-size-body;
+                            color: Tokens.color-text-muted;
+                        }
+                        if root.title != "": Text {
+                            text: root.title;
+                            wrap: word-wrap;
+                            font-family: Tokens.font-display;
+                            font-size: Tokens.font-size-title;
+                            font-weight: Tokens.font-weight-strong;
+                            color: Tokens.color-text;
+                        }
+                    }
+                    @children
+                }
+
+                if !root.warning: TopEdge {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    radius: Tokens.radius-dock;
+                }
+            }
+        }
+    }
+
+    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: Tokens.fade-height;
+    }
+    if column.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        height: Tokens.fade-height;
+    }
+}

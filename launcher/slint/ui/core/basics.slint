@@ -1,0 +1,386 @@
+// The controls' tokens, data and small parts, shared by the rows, the frames
+// and the code entry. controls.slint re-exports them and has the design rules.
+
+import { Tokens } from "../tokens.slint";
+import { Focusable } from "focus.slint";
+import { Label, TopEdge, CheckMark } from "widgets.slint";
+
+// The controls' sizes, from Tokens: a little more compact than the shared
+// spacing (the settings pages' chrome; text keeps the shared sizes).
+export global ControlTokens {
+    out property <float> compact: 0.82;
+    // Above this text size (1.75x and 2x) a ChoiceRow's options stand one
+    // under the other: side by side they would be cut short. Values move
+    // under their labels too.
+    out property <float> stack-above-scale: 1.5;
+    out property <bool> stacked: Tokens.text-scale > stack-above-scale;
+    // An option's label (a row title someone typed can be long) wraps to at
+    // most this many lines, then ends in an ellipsis; the option says it all.
+    out property <int> option-max-lines: 3;
+    out property <length> pad-x: Tokens.space-l * compact;
+    out property <length> pad-y: Tokens.space-m * compact;
+    out property <length> option-pad-y: Tokens.space-s * compact;
+    out property <length> gap-xs: Tokens.space-xs;
+    out property <length> gap-s: Tokens.space-s * compact;
+    out property <length> gap-m: Tokens.space-m * compact;
+    out property <length> gap-l: Tokens.space-l * compact;
+    // The On / Off pill of a toggle.
+    out property <length> pill-pad-x: Tokens.space-l * compact;
+    out property <length> pill-pad-y: Tokens.space-xs;
+    out property <length> pill-radius: Tokens.radius-dock;
+    // A text field's edge, and its least width (40 % of a settings column).
+    out property <length> field-border: Tokens.hairline;
+    out property <length> field-width: 96 * Tokens.rem * 0.76 * 0.4;
+
+    // ----- Rows (redesign §3.5) -----
+    // A row's padding top and bottom, the gap between rows of a section and
+    // the gap between sections (sections read as groups: 4x the row gap).
+    out property <length> row-pad-y: Tokens.space-s;
+    out property <length> row-gap: Tokens.space-s;
+    out property <length> section-gap: Tokens.space-xl;
+    // The widest a value preview gets before it wraps.
+    out property <length> value-max: 26 * Tokens.rem * max(1, Tokens.text-scale);
+    // The note row's glyph and a status chip's dots.
+    out property <length> note-glyph: max(Tokens.glyph-size, Tokens.font-size-body);
+    out property <length> dots-pad-x: Tokens.space-s;
+    out property <length> dots-pad-y: Tokens.space-xs * 0.5;
+
+    // ----- The console frame -----
+    // The rail: a quarter of the window, 30 % with large text (short names).
+    out property <float> rail-share: Tokens.large-text ? 0.30 : 0.25;
+    out property <length> rail-pad: Tokens.space-l;
+    out property <length> rail-item-pad-x: Tokens.space-s;
+    out property <length> rail-item-pad-y: Tokens.large-text ? Tokens.space-xs : Tokens.space-s;
+    out property <length> rail-gap: Tokens.space-xs;
+    out property <length> rail-font: Tokens.font-size-label;
+    // The pane's margins (the safe area owns the outer 3 %).
+    out property <length> pane-pad-x: Tokens.space-xxl;
+    out property <length> pane-pad-top: Tokens.space-xl;
+    out property <length> pane-pad-bottom: Tokens.space-xxl;
+
+    // ----- The task card (code entry, capture, a question) -----
+    out property <length> card-width: (code-wide ? 80 : Tokens.large-text ? 52 : 40) * Tokens.rem;
+    out property <length> card-pad: Tokens.space-xl;
+    out property <length> card-gap: Tokens.space-l;
+    // The warning edge of a card after a wrong code.
+    out property <length> warning-edge: 2 * Tokens.hairline;
+
+    // The code: square slots 1.6 x the title size; the keys fill the card.
+    out property <length> code-box: Tokens.font-size-title * 2;
+    out property <length> code-marker: Tokens.font-size-title * 0.7;
+    out property <length> code-marker-height: 3 * Tokens.hairline;
+    out property <length> key-pad: Tokens.space-m * compact;
+    out property <length> key-height: Tokens.keyboard-key-height;
+    // Side by side (prompt left, keys right) above this text size.
+    out property <bool> code-wide: Tokens.text-scale > stack-above-scale;
+    // A key of the pad beside the slots (2x text): wide enough for "Delete".
+    out property <length> wide-key: 6 * Tokens.rem * Tokens.text-scale;
+    out property <length> keypad-width: 96 * Tokens.rem * 0.76 * 0.45 * compact * max(1, Tokens.text-scale);
+}
+
+// One option of a ChoiceRow. `disabled`: still reachable (OK says why), but
+// drawn as unavailable (a place another widget takes).
+export struct ChoiceData {
+    value: string,
+    label: string,
+    disabled: bool,
+}
+
+// One place on a ConsoleFrame's rail: its glyph (Glyph.kind), its name, and
+// a shorter name for large text.
+export struct RailEntry {
+    id: string,
+    glyph: string,
+    label: string,
+    short: string,
+}
+
+// The rails the system screens share.
+export global Rails {
+    // Settings and the screens it opens (Buttons, Network, Icons, Look).
+    out property <[RailEntry]> settings: [
+        { id: "general", glyph: "general", label: "General", short: "General" },
+        { id: "network", glyph: "network", label: "Network", short: "Network" },
+        { id: "buttons", glyph: "buttons", label: "Buttons", short: "Buttons" },
+        { id: "icons", glyph: "icons", label: "Tiles", short: "Tiles" },
+        { id: "themes", glyph: "look", label: "Look and colours", short: "Look" },
+        { id: "widgets", glyph: "widgets", label: "Home screen widgets", short: "Widgets" },
+        { id: "code", glyph: "code", label: "Settings code", short: "Code" },
+        { id: "voice", glyph: "voice", label: "Voice", short: "Voice" },
+        { id: "updates", glyph: "updates", label: "Updates", short: "Updates" },
+    ];
+    // Add an app: where a new tile can come from.
+    out property <[RailEntry]> add-app: [
+        { id: "library", glyph: "library", label: "Tenfoot's app list", short: "App list" },
+        { id: "installed", glyph: "pc", label: "Apps on this PC", short: "This PC" },
+        { id: "website", glyph: "website", label: "A website", short: "Website" },
+        { id: "program", glyph: "program", label: "A program or shortcut", short: "Program" },
+    ];
+}
+
+// An original line glyph on a 24-unit grid (redesign §3.9): drawn paths,
+// never a font glyph or an emoji. `kind` picks one; unknown kinds draw the
+// chevron. Decoration only: screen readers skip it.
+export component Glyph inherits Path {
+    in property <string> kind;
+    in property <length> size: Tokens.glyph-size;
+    in property <color> ink: Tokens.color-text-muted;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.ink;
+    stroke-width: root.size * Tokens.glyph-stroke-share;
+    fill: transparent;
+    accessible-role: none;
+    commands: root.kind == "general" ? "M 3 7 L 7 7 M 11 7 L 21 7 M 3 17 L 13 17 M 17 17 L 21 17 M 11 7 A 2 2 0 1 1 7 7 A 2 2 0 1 1 11 7 M 17 17 A 2 2 0 1 1 13 17 A 2 2 0 1 1 17 17"
+        : root.kind == "widgets" ? "M 4 4 L 10 4 L 10 10 L 4 10 Z M 14 4 L 20 4 L 20 10 L 14 10 Z M 4 14 L 10 14 L 10 20 L 4 20 Z M 14 14 L 20 14 L 20 20 L 14 20 Z"
+        : root.kind == "buttons" ? "M 8.5 2.5 L 15.5 2.5 Q 18 2.5 18 5 L 18 19 Q 18 21.5 15.5 21.5 L 8.5 21.5 Q 6 21.5 6 19 L 6 5 Q 6 2.5 8.5 2.5 Z M 14.5 9 A 2.5 2.5 0 1 1 9.5 9 A 2.5 2.5 0 1 1 14.5 9 M 10.5 15 A 0.75 0.75 0 1 1 9 15 A 0.75 0.75 0 1 1 10.5 15 M 15 15 A 0.75 0.75 0 1 1 13.5 15 A 0.75 0.75 0 1 1 15 15 M 10.5 18.25 A 0.75 0.75 0 1 1 9 18.25 A 0.75 0.75 0 1 1 10.5 18.25 M 15 18.25 A 0.75 0.75 0 1 1 13.5 18.25 A 0.75 0.75 0 1 1 15 18.25"
+        : root.kind == "network" ? "M 2.5 9.5 Q 12 1.5 21.5 9.5 M 5.75 13 Q 12 7.5 18.25 13 M 9 16.5 Q 12 14 15 16.5 M 13 19.75 A 1 1 0 1 1 11 19.75 A 1 1 0 1 1 13 19.75"
+        : root.kind == "icons" ? "M 3.5 5 L 20.5 5 L 20.5 19 L 3.5 19 Z M 3.5 16 L 9 10.5 L 13 14.5 L 15.5 12 L 20.5 17 M 17.5 8.75 A 1.5 1.5 0 1 1 14.5 8.75 A 1.5 1.5 0 1 1 17.5 8.75"
+        : root.kind == "look" ? "M 15 8.5 A 4 4 0 1 1 7 8.5 A 4 4 0 1 1 15 8.5 M 20 15 A 4 4 0 1 1 12 15 A 4 4 0 1 1 20 15 M 12 15.5 A 4 4 0 1 1 4 15.5 A 4 4 0 1 1 12 15.5"
+        : root.kind == "code" ? "M 5.5 11 L 18.5 11 L 18.5 20.5 L 5.5 20.5 Z M 8.5 11 L 8.5 8 A 3.5 3.5 0 0 1 15.5 8 L 15.5 11 M 12 14.5 L 12 17"
+        : root.kind == "voice" ? "M 12 3 A 3 3 0 0 1 15 6 L 15 11 A 3 3 0 0 1 9 11 L 9 6 A 3 3 0 0 1 12 3 Z M 5.5 11 A 6.5 6.5 0 0 0 18.5 11 M 12 17.5 L 12 21 M 8.5 21 L 15.5 21"
+        : root.kind == "updates" ? "M 12 3 L 12 14 M 7.5 9.5 L 12 14 L 16.5 9.5 M 4 15 L 4 20 L 20 20 L 20 15"
+        : root.kind == "setup" ? "M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 17.5 2.5 L 17.5 7 L 13 7"
+        : root.kind == "home" ? "M 3.5 11.5 L 12 4 L 20.5 11.5 M 6 9.5 L 6 20 L 18 20 L 18 9.5"
+        : root.kind == "info" ? "M 20.5 12 A 8.5 8.5 0 1 1 3.5 12 A 8.5 8.5 0 1 1 20.5 12 M 12 11 L 12 17 M 12.9 7.75 A 0.9 0.9 0 1 1 11.1 7.75 A 0.9 0.9 0 1 1 12.9 7.75"
+        : root.kind == "warning" ? "M 12 3.5 L 21 19.5 L 3 19.5 Z M 12 9.5 L 12 14 M 12.9 16.75 A 0.9 0.9 0 1 1 11.1 16.75 A 0.9 0.9 0 1 1 12.9 16.75"
+        : root.kind == "cable" ? "M 9 3 L 9 7 M 15 3 L 15 7 M 6.5 7 L 17.5 7 L 17.5 10.5 A 5.5 5.5 0 0 1 6.5 10.5 Z M 12 16 L 12 21"
+        : root.kind == "library" ? "M 4 4.5 L 10 4.5 L 10 10.5 L 4 10.5 Z M 13.5 6 L 20 6 M 13.5 9 L 18 9 M 4 13.5 L 10 13.5 L 10 19.5 L 4 19.5 Z M 13.5 15 L 20 15 M 13.5 18 L 18 18"
+        : root.kind == "pc" ? "M 3 4 L 21 4 L 21 15.5 L 3 15.5 Z M 8.5 20 L 15.5 20 M 12 15.5 L 12 20"
+        : root.kind == "website" ? "M 20.5 12 A 8.5 8.5 0 1 1 3.5 12 A 8.5 8.5 0 1 1 20.5 12 M 3.5 12 L 20.5 12 M 12 3.5 Q 6.5 12 12 20.5 M 12 3.5 Q 17.5 12 12 20.5"
+        : root.kind == "program" ? "M 6 3 L 14 3 L 19 8 L 19 21 L 6 21 Z M 14 3 L 14 8 L 19 8 M 9.5 13 L 15.5 13 M 9.5 16.5 L 13.5 16.5"
+        : root.kind == "plus" ? "M 12 5 L 12 19 M 5 12 L 19 12"
+        : root.kind == "dots" ? "M 7 12 A 1.5 1.5 0 1 1 4 12 A 1.5 1.5 0 1 1 7 12 M 13.5 12 A 1.5 1.5 0 1 1 10.5 12 A 1.5 1.5 0 1 1 13.5 12 M 20 12 A 1.5 1.5 0 1 1 17 12 A 1.5 1.5 0 1 1 20 12"
+        : root.kind == "back" ? "M 15 5 L 8 12 L 15 19"
+        : "M 9 5 L 16 12 L 9 19";
+}
+
+// A group's title.
+export component SectionHeader inherits Text {
+    wrap: word-wrap;
+    font-family: Tokens.font-display;
+    font-size: Tokens.font-size-title;
+    font-weight: Tokens.font-weight-strong;
+    color: Tokens.color-text;
+}
+
+// A section of a pane: its title, a hairline rule to the pane's edge, then
+// its rows `row-gap` apart. Put sections `section-gap` apart (the pane does).
+export component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: ControlTokens.row-gap;
+    alignment: start;
+    if root.title != "": HorizontalLayout {
+        spacing: Tokens.space-m;
+        padding-bottom: Tokens.space-xs;
+        SectionHeader {
+            text: root.title;
+            horizontal-stretch: 0;
+            max-width: self.preferred-width;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: Tokens.space-l;
+            Rectangle {
+                height: Tokens.hairline;
+                background: Tokens.color-hairline;
+            }
+        }
+    }
+    @children
+}
+
+// A chip that only shows a state (not a button): "Connected", "In use",
+// "Done". `chosen` wears the chosen grammar (fill, check); otherwise quiet.
+export component StateChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> chosen: true;
+    border-radius: Tokens.radius-control;
+    background: root.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: Tokens.space-s;
+        padding-right: Tokens.space-s;
+        padding-top: Tokens.space-xs;
+        padding-bottom: Tokens.space-xs;
+        spacing: Tokens.space-xs;
+        if root.chosen: VerticalLayout {
+            alignment: center;
+            CheckMark { }
+        }
+        Label {
+            text: root.text;
+            wrap: no-wrap;
+            font-size: Tokens.font-size-body;
+            font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+            color: root.chosen ? Tokens.color-on-selected : Tokens.color-text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A status line. `waiting`: something is on its way (a three-dot chip, the
+// words in the text colour); `warning`: a problem (warning colour). Read
+// aloud when it changes. Empty text draws nothing but keeps no room; give it
+// `keep` to keep one line of room so nothing jumps.
+export component StatusLine inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> waiting;
+    in property <bool> warning;
+    in property <bool> keep;
+    spacing: Tokens.space-s;
+    alignment: start;
+    min-height: root.keep ? Tokens.font-size-body * Tokens.line-height : 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: polite;
+    if root.waiting && root.text != "": VerticalLayout {
+        alignment: start;
+        Rectangle {
+            border-radius: Tokens.radius-dock;
+            background: Tokens.color-surface-strong;
+            HorizontalLayout {
+                padding-left: ControlTokens.dots-pad-x;
+                padding-right: ControlTokens.dots-pad-x;
+                padding-top: ControlTokens.dots-pad-y;
+                padding-bottom: ControlTokens.dots-pad-y;
+                Glyph {
+                    kind: "dots";
+                    size: Tokens.font-size-body * Tokens.line-height - 2 * ControlTokens.dots-pad-y;
+                    ink: Tokens.color-text;
+                }
+            }
+        }
+    }
+    if root.warning && root.text != "": VerticalLayout {
+        alignment: start;
+        Glyph {
+            kind: "warning";
+            size: Tokens.font-size-body * Tokens.line-height;
+            ink: Tokens.color-warning;
+        }
+    }
+    if root.text != "": Label {
+        horizontal-stretch: 1;
+        text: root.text;
+        font-size: Tokens.font-size-body;
+        font-weight: root.warning ? Tokens.font-weight-strong : Tokens.font-weight-regular;
+        color: root.warning ? Tokens.color-warning : Tokens.color-text;
+    }
+}
+
+// Quiet words that explain (never a control): an info glyph and body text on
+// the surface, no top edge. Replaces a paragraph floating between rows.
+export component NoteRow inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph: "info";
+    border-radius: Tokens.radius-card;
+    background: Tokens.color-surface;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: ControlTokens.pad-x;
+        padding-right: ControlTokens.pad-x;
+        padding-top: ControlTokens.row-pad-y;
+        padding-bottom: ControlTokens.row-pad-y;
+        spacing: Tokens.space-m;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            Glyph {
+                kind: root.glyph;
+                size: ControlTokens.note-glyph;
+                ink: Tokens.color-text-muted;
+            }
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+        }
+    }
+}
+
+// A state shown as a row, not a button: what it is about (`text`, at label
+// size; may be empty), then its status lines (the children). The rows'
+// surface and padding without a top edge or focus, so a status never floats
+// between rows as a loose paragraph.
+export component StatusRow inherits Rectangle {
+    in property <string> text;
+    border-radius: Tokens.radius-card;
+    background: Tokens.color-surface;
+    VerticalLayout {
+        padding-left: ControlTokens.pad-x;
+        padding-right: ControlTokens.pad-x;
+        padding-top: ControlTokens.row-pad-y;
+        padding-bottom: ControlTokens.row-pad-y;
+        spacing: Tokens.space-xs;
+        if root.text != "": Label {
+            text: root.text;
+            font-size: Tokens.font-size-label;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+        }
+        @children
+    }
+}
+
+// A chosen value shown on a row (visual redesign §3.3): body size, muted, a
+// preview of the value and not a second button.
+export component ValueText inherits Label {
+    wrap: no-wrap;
+    font-size: Tokens.font-size-body;
+    color: Tokens.color-text-muted;
+    horizontal-alignment: right;
+}
+
+// A plain button (no accent: the focus ring is the affordance; a primary
+// action wins by its place and its words).
+export component PlainButton inherits Focusable {
+    in property <string> text;
+    in property <bool> disabled;
+    enabled: !root.disabled;
+    label: text;
+    radius: Tokens.radius-control;
+    Rectangle {
+        border-radius: Tokens.radius-control;
+        background: root.disabled ? transparent : Tokens.color-surface-strong;
+        border-width: root.disabled ? Tokens.hairline : 0;
+        border-color: Tokens.color-hairline;
+        HorizontalLayout {
+            padding-left: Tokens.space-l;
+            padding-right: Tokens.space-l;
+            padding-top: ControlTokens.row-pad-y;
+            padding-bottom: ControlTokens.row-pad-y;
+            Label {
+                text: root.text;
+                wrap: no-wrap;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        if !root.disabled: TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            radius: Tokens.radius-control;
+        }
+    }
+}
+
+// Actions at the bottom right of a card or a pane, in the order given.
+export component Actions inherits HorizontalLayout {
+    spacing: Tokens.space-m;
+    alignment: end;
+}
