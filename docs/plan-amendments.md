@@ -1493,3 +1493,26 @@ The rest of its list was fixed the same night (see `docs/STATUS.md`).
 - **Dates: each look its own.** Each owner design keeps its date as drawn; Living Room and One row
   share one format.
 - **Small screens:** bigger text, less fits (see `docs/handoff/screen-sizes.md`).
+
+## Browser choice and too-old browsers (brother's report and owner, 12 December 2026)
+
+Report: a website app (Catflix) on the brother's PC opened in Edge and showed "Something went wrong!
+WebAssembly.instantiateStreaming(): invalid value type 'externref', enable with
+--experimental-wasm-reftypes". That means a Chromium older than 96 (late 2021): a Tiny10 Edge whose
+updates are off. The site also opened pop-ups that could not be left with the remote.
+
+Owner's decision: Auto stays the default, made smarter, and a per-tile choice overrides it.
+
+1. **Auto skips browsers that are too old.** Read each browser's version (file version of the exe);
+   Chromium-based under 96 or Firefox under 100 do not count. Order among the rest: Brave (blocks
+   ads), Chrome, Edge, Firefox. An app already signed in to a browser keeps it unless that browser is
+   too old.
+2. **The tile's menu gets "Browser":** Auto (recommended), Brave, Chrome, Edge, Firefox (only those
+   installed). It sets `browser` in the app file (`BrowserChoice`, already in the format and obeyed;
+   no screen sets it yet). Say plainly that another browser has its own sign-in.
+3. **Every browser too old:** a `MISSING:` line at startup and a plain message on This computer and
+   when the app opens: "This PC's browsers are too old for this site. How to fix: add Brave in
+   Settings, This computer."
+4. **Pop-ups:** holding Back (or Esc) in a website app should come back to the app's own window
+   before going home; pop-up windows that take the screen should be closed or sent behind it.
+   Needs a device test with the brother's site.
