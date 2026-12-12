@@ -36,7 +36,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
-use launcher_core::browsers::{BrowserKind, WebLaunch, backend};
+use launcher_core::browsers::{BrowserKind, WebLaunch, backend, kind_name};
 use launcher_core::config::{Config, ConfigPaths, ScreenMode, write_json};
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
@@ -587,8 +587,9 @@ impl<D: Desktop> Daemon<D> {
     // ----- apps ---------------------------------------------------------------
 
     /// The browser for a website tile. A missing choice is never a failure:
-    /// the first installed of Edge, Brave, Chrome, Firefox stands in.
-    fn pick_browser(&mut self, choice: BrowserChoice) -> Result<(BrowserKind, PathBuf), String> {
+    /// another installed browser stands in. `profile` is the tile's profile
+    /// folder name (`None` for the person's own profile).
+    fn pick_browser(&mut self, choice: BrowserChoice, profile: Option<&str>) -> Result<(BrowserKind, PathBuf), String> {
         let wanted = match choice {
             BrowserChoice::Auto => self.config.default_browser,
             BrowserChoice::Edge => Some(BrowserKind::Edge),
@@ -603,11 +604,20 @@ impl<D: Desktop> Daemon<D> {
             self.log(format!("{kind:?} is not installed; using another browser"));
         }
         // Brave first once it is there (it blocks ads; brother, 9 December);
-        // Edge, which every Windows has, stands in.
-        for kind in [BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox] {
-            if let Some(path) = self.opts.browsers.get(&kind) {
-                return Ok((kind, path.clone()));
-            }
+        // Edge, which every Windows has, stands in. But a site that already
+        // has a profile folder in a browser (signed in there) stays in it, so
+        // installing Brave signs nobody out.
+        let order = [BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox];
+        let used = |kind: BrowserKind| {
+            profile.is_some_and(|name| self.opts.profiles_root.join(format!("{name}-{}", kind_name(kind))).is_dir())
+        };
+        let kind = order
+            .into_iter()
+            .filter(|kind| self.opts.browsers.contains_key(kind))
+            .find(|&kind| used(kind))
+            .or_else(|| order.into_iter().find(|kind| self.opts.browsers.contains_key(kind)));
+        if let Some(kind) = kind {
+            return Ok((kind, self.opts.browsers[&kind].clone()));
         }
         let line = missing_line("a web browser (Edge, Brave or Chrome)", "install Brave or Chrome, then try again");
         if self.opts.echo_log {
@@ -628,7 +638,14 @@ impl<D: Desktop> Daemon<D> {
                             return Err(format!("This web app needs {}, which is not installed.", browser_name(kind)));
                         }
                     },
-                    _ => self.pick_browser(*browser)?,
+                    _ => {
+                        let folder = match profile {
+                            ProfileMode::Separate => Some(app.id.as_str()),
+                            ProfileMode::Shared(name) => Some(name.as_str()),
+                            ProfileMode::UserProfile(_) => None,
+                        };
+                        self.pick_browser(*browser, folder)?
+                    }
                 };
                 let monitor = self.desk.tv_monitor();
                 let screen = (monitor.width.max(640) as u32, monitor.height.max(480) as u32);
@@ -1225,6 +1242,9 @@ impl<D: Desktop> Daemon<D> {
         }
         if let Some(what) = done.changed {
             self.config_changed(what);
+        }
+        if let Some(prepared) = done.wallpaper {
+            self.wallpaper_ready(prepared);
         }
     }
 

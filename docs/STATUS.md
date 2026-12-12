@@ -31,8 +31,9 @@ Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
 - **Brave offered and preferred (11 December 2026, brother's request of 9 December):** Setup's
   "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
   whenever Brave is missing (before, only when no browser was found, which never happens on Windows).
-  Website tiles on Automatic use Brave first, then Edge, Chrome, Firefox. A site signed in under Edge
-  asks once more in Brave (its own profile folder). Tested in `run_loop.rs` and `ui_settings.rs`.
+  Website tiles on Automatic use Brave first, then Edge, Chrome, Firefox. A site that already has a
+  profile folder in another browser (signed in there) stays in that browser, so installing Brave signs
+  nobody out; only sites never opened go to Brave. Tested in `run_loop.rs` and `ui_settings.rs`.
   **Settings, This computer** (same day) shows the same rows after Setup, without Skip: Add / Try
   again, "Show me how" for the graphics driver, install progress, and Check again. Setup's System step
   and this view share `launcher/slint/src/screens/setup/components.rs`. Tested in `this_computer.rs`
@@ -57,10 +58,16 @@ Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
   test.
 - **Your own picture as the background (11 December 2026, Saturday item 10):** Themes > Background
   picture > "Use my own picture" opens a folder-and-USB browser (the daemon's `icons browse` lister,
-  pictures only), Up a folder, Back leaves it; a picture sends `theme wallpaper`, and the daemon checks
-  it (JPG/PNG/WebP, at most 40 MB, decodes), copies it into `wallpapers/` and saves the skin with the
-  accent taken from the picture. "Use the look's own picture" goes back. Tested in `theme/mod.rs`,
-  `run_loop.rs` and `themes_picture.rs`. Not done: a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
+  pictures only), Up a folder, Back leaves it; a picture sends `theme wallpaper`, and a daemon
+  worker checks it (JPG/PNG/WebP, at most 40 MB read with a bounded reader, no network paths, decoded
+  once), scales anything over 3840×2160 down (aspect kept) and keeps it in `wallpapers/` under a name
+  made from its content (`picture-<hash>`; temp file and rename, so it never replaces another picture);
+  the run loop then updates the active skin, with the accent from the picture. A skin the person saved
+  is updated in place (no new "(my colours)-N" per picture). "Use the look's own picture" goes back and
+  keeps an accent chosen by hand. With unsaved colour changes, both are refused ("Save or undo your
+  colour changes first."). Tested in `theme/mod.rs`, `run_loop.rs` and `themes_picture.rs`; the Themes
+  screen taking other messages while the browser waits for a folder is not covered (offline mode
+  answers folders on the screen itself). Not done: a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
   phone photo on low-spec graphics (load time, memory).
 - **What's new (11 December 2026, rest of Saturday item 12):** `CHANGELOG.md` at the root (0.1.0 to
   0.1.4 and Unreleased, plain words). Settings, Updates has a "What's new" row (after an update:

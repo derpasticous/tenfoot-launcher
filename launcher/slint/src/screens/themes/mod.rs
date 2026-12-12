@@ -50,6 +50,7 @@ const TEXT_SIZES: [(&str, f64); 3] = [("1", 1.0), ("1.25", 1.25), ("1.5", 1.5)];
 const CODE_BOX: &str = "themes-code-input";
 
 const SAVED: &str = "Saved. The new colours are in use.";
+const UNSAVED: &str = "Save or undo your colour changes first.";
 const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
 
 /// The look's own settings: "themes-opt-<option>-<value>".
@@ -640,6 +641,13 @@ impl Screen for Themes {
                 ctx.send(UiMessage::Theme(ThemeRequest::CodeFiles));
                 self.files_say(ctx, "", false);
             }
+            // A new picture saves the look in use: unsaved colour changes
+            // would be lost, so they are saved or undone first.
+            OWN_PICTURE | LOOK_PICTURE if !self.browser.is_open() && self.changed(ctx) => {
+                self.picture_say(ctx, UNSAVED, true);
+                ctx.focus_item(item);
+                return;
+            }
             OWN_PICTURE => {
                 if self.browser.is_open() {
                     self.leave_browse(ctx);
@@ -729,18 +737,21 @@ impl Screen for Themes {
             }
             return;
         }
-        // The picture browser's folders (the shared browser; the daemon's lister).
-        if self.browser.is_open() && self.browser.folder().is_none() {
-            if let DaemonMessage::Icons { reply } = message {
-                match self.browser.reply(reply) {
-                    Some(Answer::Shown) => self.folder_shown(ctx),
-                    Some(Answer::Failed(said)) => {
-                        self.show_folder(ctx);
-                        self.picture_say(ctx, &said, true);
-                        ctx.focus_item(OWN_PICTURE);
-                    }
-                    None => {}
+        // The picture browser's folders (the shared browser; the daemon's
+        // lister). Only the folder replies are taken here: anything else (a
+        // new skin, a notice) is handled as usual.
+        if let DaemonMessage::Icons { reply } = message
+            && self.browser.is_open()
+            && self.browser.folder().is_none()
+        {
+            match self.browser.reply(reply) {
+                Some(Answer::Shown) => self.folder_shown(ctx),
+                Some(Answer::Failed(said)) => {
+                    self.show_folder(ctx);
+                    self.picture_say(ctx, &said, true);
+                    ctx.focus_item(OWN_PICTURE);
                 }
+                None => {}
             }
             return;
         }
