@@ -187,7 +187,12 @@ mod tests {
     #[test]
     fn an_app_is_found_where_it_is_shown() {
         let mut rows = sample_rows();
-        rows.push(Row { id: "more".into(), title: "More".into(), tiles: rows[0].tiles[1..3].to_vec() });
+        rows.push(Row {
+            id: "more".into(),
+            title: "More".into(),
+            tiles: rows[0].tiles[1..3].to_vec(),
+            most_used: false,
+        });
         rows[2].tiles[0].id = "roku-2".into();
         let shown = shown_rows(&rows);
         assert_eq!(tile_of(&shown, "youtube").as_deref(), Some("tile-0-2"));

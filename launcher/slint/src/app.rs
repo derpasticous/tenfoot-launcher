@@ -377,6 +377,15 @@ impl App {
         self.for_all_screens(|s, ctx| s.data_changed(ctx));
     }
 
+    /// Order by use: reloads the rows when one is in most-used order, so the
+    /// latest launch counts apply. Called only where home starts from its
+    /// first item, so tiles never move under the focus.
+    fn resort_rows(&mut self) {
+        if self.shared.rows.iter().any(|r| r.most_used) {
+            self.load_rows();
+        }
+    }
+
     fn weather_ink(&self) -> (String, String, String) {
         let hex = |c: slint::Color| format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue());
         let text = hex(self.ui.global::<Tokens>().get_color_text());
@@ -932,6 +941,8 @@ impl App {
         }
         // On the home screen: the next visit asks for the code again.
         self.shared.visit_ok = false;
+        // Home starts from the first item: rows in most-used order re-sort now.
+        self.resort_rows();
         let home = self.home_id();
         if self.stack.first() != Some(&home) {
             self.stack = vec![home];
@@ -1278,6 +1289,12 @@ impl App {
         let home = screens::find(launched.screen).is_some_and(|d| d.home);
         let target = if launched.back_to_item || !home { launched.item } else { None };
         let target = if home { target.or_else(|| self.return_focus(launched.screen)) } else { target };
+        if home && target.is_none() {
+            // Back on the first item (not on the tile just opened): rows in
+            // most-used order re-sort now.
+            self.resort_rows();
+            self.refresh_focus(false);
+        }
         let moved = match target {
             Some(id) => self.core.focus(&id),
             None => self.core.focus_first(),

@@ -255,6 +255,61 @@ pub struct Row {
     pub title: String,
     /// App IDs in display order. An ID with no app file is skipped when shown.
     pub apps: Vec<String>,
+    /// "My own" (the order above) or "most used" (owner, 9 December). Old
+    /// files have no field and read as my own; it is written only when chosen.
+    #[serde(default, skip_serializing_if = "RowOrder::is_own")]
+    pub order: RowOrder,
+}
+
+/// How a row's tiles are ordered on the home screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RowOrder {
+    /// The order the person gave them (moved in the tile menu).
+    #[default]
+    Own,
+    /// Most opened first (`launches.json`); ties and apps never opened keep
+    /// their own order.
+    MostUsed,
+}
+
+impl RowOrder {
+    pub fn is_own(&self) -> bool {
+        *self == RowOrder::Own
+    }
+}
+
+/// `launches.json`: how often each app was started, written by the daemon
+/// only, kept in the config folder and never sent anywhere.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LaunchCounts {
+    pub schema: u32,
+    pub counts: std::collections::BTreeMap<String, u64>,
+}
+
+impl LaunchCounts {
+    pub fn count(&self, app_id: &str) -> u64 {
+        self.counts.get(app_id).copied().unwrap_or(0)
+    }
+
+    /// One more start of `app_id`.
+    pub fn add(&mut self, app_id: &str) {
+        self.schema = APP_SCHEMA_VERSION;
+        *self.counts.entry(app_id.to_string()).or_insert(0) += 1;
+    }
+}
+
+impl Row {
+    /// The app IDs as the home screen shows them: as saved, or most used
+    /// first (a stable sort, so ties keep their own order).
+    pub fn ordered_apps(&self, counts: &LaunchCounts) -> Vec<String> {
+        let mut apps = self.apps.clone();
+        if self.order == RowOrder::MostUsed {
+            apps.sort_by_key(|id| std::cmp::Reverse(counts.count(id)));
+        }
+        apps
+    }
 }
 
 /// True for an ID that is safe as a file and folder name on every platform.
@@ -325,7 +380,10 @@ impl AppEntry {
 impl RowsFile {
     /// One row called "Watch" holding the given apps: the Living Room default.
     pub fn single_row(apps: Vec<String>) -> RowsFile {
-        RowsFile { schema: APP_SCHEMA_VERSION, rows: vec![Row { id: "watch".into(), title: "Watch".into(), apps }] }
+        RowsFile {
+            schema: APP_SCHEMA_VERSION,
+            rows: vec![Row { id: "watch".into(), title: "Watch".into(), apps, order: RowOrder::Own }],
+        }
     }
 
     /// Checks row IDs and titles. Returns every problem, in plain words.
@@ -358,7 +416,7 @@ impl RowsFile {
         let base = crate::catalog::slug(title);
         let base = if base == "app" { "row".to_string() } else { base };
         let id = crate::catalog::unique_id(&base, |id| self.rows.iter().any(|r| r.id == id));
-        self.rows.push(Row { id: id.clone(), title: title.to_string(), apps: Vec::new() });
+        self.rows.push(Row { id: id.clone(), title: title.to_string(), apps: Vec::new(), order: RowOrder::Own });
         Ok(id)
     }
 
@@ -404,6 +462,13 @@ impl RowsFile {
         Ok(())
     }
 
+    /// A row's order: my own or most used.
+    pub fn set_order(&mut self, id: &str, order: RowOrder) -> Result<(), String> {
+        let at = self.row_index(id)?;
+        self.rows[at].order = order;
+        Ok(())
+    }
+
     fn row_index(&self, id: &str) -> Result<usize, String> {
         self.rows.iter().position(|r| r.id == id).ok_or_else(|| format!("there is no row called {id}"))
     }
@@ -422,6 +487,7 @@ mod tests {
                     id: (*id).into(),
                     title: (*id).into(),
                     apps: apps.iter().map(|a| (*a).to_string()).collect(),
+                    order: RowOrder::Own,
                 })
                 .collect(),
         }
@@ -432,6 +498,32 @@ mod tests {
     }
 
     /// Rows your way: add, remove (apps kept), move rows and apps.
+    /// Order by use (owner, 9 December): an old rows.json reads as "my own";
+    /// "most used" is written only when chosen; the sort is stable for ties
+    /// and keeps apps never opened in their own order at the end.
+    #[test]
+    fn a_row_in_most_used_order() {
+        let old: Row = serde_json::from_str(r#"{"id":"watch","title":"Watch","apps":["a","b"]}"#).unwrap();
+        assert_eq!(old.order, RowOrder::Own);
+        assert!(!serde_json::to_string(&old).unwrap().contains("order"));
+        let mut r = rows(&[("watch", &["a", "b", "c", "d"])]);
+        r.set_order("watch", RowOrder::MostUsed).unwrap();
+        assert!(serde_json::to_string(&r).unwrap().contains(r#""order":"mostUsed""#));
+        assert!(r.set_order("nope", RowOrder::MostUsed).is_err());
+        let mut counts = LaunchCounts::default();
+        for id in ["c", "c", "b", "d", "unknown"] {
+            counts.add(id);
+        }
+        // c twice; b and d once each (a tie keeps b before d); a never.
+        assert_eq!(r.rows[0].ordered_apps(&counts), ["c", "b", "d", "a"]);
+        r.set_order("watch", RowOrder::Own).unwrap();
+        assert_eq!(r.rows[0].ordered_apps(&counts), ["a", "b", "c", "d"]);
+        let read: LaunchCounts = serde_json::from_str(r#"{"schema":1,"counts":{"c":2}}"#).unwrap();
+        assert_eq!(read.count("c"), 2);
+        assert_eq!(read.count("x"), 0);
+        assert_eq!(serde_json::from_str::<LaunchCounts>("{}").unwrap(), LaunchCounts::default());
+    }
+
     #[test]
     fn rows_are_added_removed_and_moved() {
         let mut r = rows(&[("watch", &["a", "b", "c"]), ("games", &["d"])]);
@@ -635,7 +727,7 @@ mod tests {
         app.schema = APP_SCHEMA_VERSION + 1;
         assert!(app.validate().unwrap_err()[0].contains("newer launcher"));
 
-        let row = |title: &str| Row { id: "watch".into(), title: title.into(), apps: vec![] };
+        let row = |title: &str| Row { id: "watch".into(), title: title.into(), apps: vec![], order: RowOrder::Own };
         let rows = |title: &str| RowsFile { schema: 1, rows: vec![row(title)] };
         assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS)).validate(), Ok(()));
         assert_eq!(rows(&"t".repeat(MAX_NAME_CHARS + 1)).validate().unwrap_err().len(), 1);

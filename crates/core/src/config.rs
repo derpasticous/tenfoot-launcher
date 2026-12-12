@@ -399,6 +399,15 @@ impl ConfigPaths {
     pub fn rows_file(&self) -> PathBuf {
         self.root.join("rows.json")
     }
+    /// How often each app was started (`LaunchCounts`), for rows in "most
+    /// used" order. Written by the daemon only; never sent anywhere.
+    pub fn launches_file(&self) -> PathBuf {
+        self.root.join("launches.json")
+    }
+    /// The launch counts; none yet, or a file that cannot be read, is no counts.
+    pub fn load_launches(&self) -> crate::apps::LaunchCounts {
+        read_json(&self.launches_file()).ok().flatten().unwrap_or_default()
+    }
     /// Saved skins (`<name>.json`, each a `SkinV1`).
     pub fn skins_dir(&self) -> PathBuf {
         self.root.join("skins")

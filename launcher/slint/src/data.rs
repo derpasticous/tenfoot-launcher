@@ -8,7 +8,7 @@ use std::path::{Component, Path};
 use std::rc::Rc;
 
 use chrono::Local;
-use launcher_core::apps::{AppEntry, IconRef, TileBackground};
+use launcher_core::apps::{AppEntry, IconRef, RowOrder, TileBackground};
 use launcher_core::config::ConfigPaths;
 use launcher_core::protocol::{ConnectionKind, NetworkStatus, NowPlaying, signal_bars};
 use launcher_core::skin::HexColor;
@@ -73,6 +73,9 @@ pub struct Row {
     pub id: String,
     pub title: String,
     pub tiles: Vec<Tile>,
+    /// Most used first (rows.json `order`): re-sorted when home starts again
+    /// from its first item, never while the person moves through the row.
+    pub most_used: bool,
 }
 
 fn sample_app(id: &str, name: &str, letters: &str, face: SampleColor, fg: SampleColor) -> Tile {
@@ -110,6 +113,7 @@ pub fn sample_rows() -> Vec<Row> {
                 sample_app("youtube", "YouTube", "Yt", Tile3, Tile3Text),
                 sample_action("settings", "Settings", "settings", "settings"),
             ],
+            most_used: false,
         },
         Row {
             id: "make-it-yours".into(),
@@ -120,6 +124,7 @@ pub fn sample_rows() -> Vec<Row> {
                 sample_action("wallpaper", "Wallpaper", "picture", "wallpaper"),
                 sample_action("themes", "Themes", "themes", "themes"),
             ],
+            most_used: false,
         },
     ]
 }
@@ -128,7 +133,14 @@ pub fn sample_rows() -> Vec<Row> {
 /// are listed in the second value, never fatal.
 pub fn config_rows(paths: &ConfigPaths) -> Result<(Vec<Row>, Vec<String>), String> {
     let (apps, broken) = paths.load_apps().map_err(|e| e.to_string())?;
-    let rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
+    let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
+    // Order by use: launches.json, read only (the daemon writes it).
+    if rows.rows.iter().any(|r| r.order == RowOrder::MostUsed) {
+        let counts = paths.load_launches();
+        for row in &mut rows.rows {
+            row.apps = row.ordered_apps(&counts);
+        }
+    }
     Ok((build_rows(&apps, &rows.rows, &paths.icons_dir()), broken))
 }
 
@@ -138,6 +150,7 @@ pub fn build_rows(apps: &[AppEntry], rows: &[launcher_core::apps::Row], icons_di
         .map(|row| Row {
             id: row.id.clone(),
             title: row.title.clone(),
+            most_used: row.order == RowOrder::MostUsed,
             tiles: row
                 .apps
                 .iter()
@@ -147,7 +160,7 @@ pub fn build_rows(apps: &[AppEntry], rows: &[launcher_core::apps::Row], icons_di
         })
         .collect();
     if out.is_empty() {
-        out.push(Row { id: "watch".into(), title: "Watch".into(), tiles: Vec::new() });
+        out.push(Row { id: "watch".into(), title: "Watch".into(), tiles: Vec::new(), most_used: false });
     }
     // Settings is always reachable from the first row (behind the admin code).
     out[0].tiles.push(Tile {

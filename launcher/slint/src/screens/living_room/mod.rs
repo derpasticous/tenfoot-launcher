@@ -74,7 +74,12 @@ pub(crate) fn is_add_app_tile(t: &Tile) -> bool {
 
 /// Shown when there are no rows yet, so one item is always focusable (Home.tsx `FALLBACK_ROWS`).
 pub(crate) fn fallback_rows() -> Vec<Row> {
-    vec![Row { id: EMPTY_ROW.into(), title: "Your apps".into(), tiles: vec![add_app_tile("living-room-add-app")] }]
+    vec![Row {
+        id: EMPTY_ROW.into(),
+        title: "Your apps".into(),
+        tiles: vec![add_app_tile("living-room-add-app")],
+        most_used: false,
+    }]
 }
 
 /// The rows as the Living Room shows them: the header has its own Settings
@@ -243,7 +248,12 @@ mod tests {
         // Rows of apps only: one tile, at the end of the first row.
         let mut rows = crate::data::sample_rows();
         rows.truncate(1);
-        rows.push(Row { id: "more".into(), title: "More".into(), tiles: rows[0].tiles[..2].to_vec() });
+        rows.push(Row {
+            id: "more".into(),
+            title: "More".into(),
+            tiles: rows[0].tiles[..2].to_vec(),
+            most_used: false,
+        });
         let shown = shown_rows(&rows);
         assert_eq!(shown[0].tiles.last().map(|t| t.id.as_str()), Some(ADD_APP_TILE));
         assert_eq!(shown.iter().flat_map(|r| &r.tiles).filter(|t| is_add_app_tile(t)).count(), 1);

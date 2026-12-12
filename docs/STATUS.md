@@ -11,6 +11,13 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   screen keeps only when it opens, what it asks for and what the chosen file does; the focus ids are the
   screens' own as before. Tested in `core/browser.rs`, `add_app.rs`, `tile_menu.rs` and
   `themes_picture.rs`. The Tiles screen's offline answers still come from its own mock of the daemon.
+- **Order by use (11 December 2026, owner's request of 9 December):** the tile menu's row section
+  offers "In my own order" and "Most used first" (`setRowOrder`; rows.json `order`). The daemon counts
+  each app start that worked in `launches.json` (config folder only, never sent anywhere); the home
+  screen shows a most-used row most opened first, ties keeping their own order, and re-sorts only when
+  home starts again from its first item (Home), never under the focus (back from an app, the tile just
+  opened keeps its place until the next Home). Tested in core, `run_loop.rs`, `tile_menu.rs` and
+  `behaviour.rs` (real daemon). Not done: an automatic "Recently used" row (skipped). Needs device test.
 - **Brave offered and preferred (11 December 2026, brother's request of 9 December):** Setup's
   "What this computer has" lists every browser found and offers "Add Brave (blocks ads, recommended)"
   whenever Brave is missing (before, only when no browser was found, which never happens on Windows).

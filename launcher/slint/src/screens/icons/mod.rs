@@ -23,7 +23,7 @@ mod shots;
 
 use std::rc::Rc;
 
-use launcher_core::apps::{IconSource, TileBackground};
+use launcher_core::apps::{IconSource, RowOrder, TileBackground};
 use launcher_core::icons::requests::{BrowseWant, IconPick};
 use launcher_core::icons::{Crop, FitMode};
 use launcher_core::protocol::{DaemonMessage, IconsReply, IconsRequest, UiMessage};
@@ -172,6 +172,9 @@ struct Icons {
     from_home: bool,
     /// The rows listed in the Move view (every row but the tile's own).
     other_rows: Vec<String>,
+    /// The order just chosen for a row (its ID, most used), shown until a
+    /// tile's menu opens again: the rows reload before the home screen re-sorts.
+    chosen_order: Option<(String, bool)>,
     described: Option<Described>,
     /// Choosing a picture or program file (the shared file browser).
     browser: FileBrowser,
@@ -190,6 +193,7 @@ impl Default for Icons {
             row_id: None,
             from_home: false,
             other_rows: Vec::new(),
+            chosen_order: None,
             described: None,
             browser: FileBrowser::default(),
             crop: Crop::default(),
@@ -380,6 +384,7 @@ impl Icons {
 
     fn open_tile(&mut self, ctx: &mut Ctx, id: &str) {
         self.tile_id = Some(id.to_string());
+        self.chosen_order = None;
         self.show_row(ctx);
         self.described = None;
         self.show_tiles(ctx);
@@ -407,6 +412,8 @@ impl Icons {
         s.set_row_title(title.into());
         s.set_other_rows(model(others.iter().map(|r| r.title.as_str().into()).collect()));
         s.set_can_remove_row(ctx.shared.rows.len() > 1);
+        let chosen = self.chosen_order.as_ref().filter(|(row, _)| Some(row) == self.row_id.as_ref());
+        s.set_row_most_used(chosen.map_or_else(|| self.row(ctx).is_some_and(|r| r.most_used), |(_, used)| *used));
     }
 
     /// Where the tile is in its row: (place among the row's app tiles, how many).
@@ -447,6 +454,23 @@ impl Icons {
         ctx.send(UiMessage::MoveRow { row_id, by });
         let way = if by < 0 { "up" } else { "down" };
         self.set_status(ctx, &format!("The row moved {way}."), false);
+    }
+
+    /// Order by use: the row in the person's own order or most used first.
+    /// Shown chosen at once; the home screen re-sorts when it next starts
+    /// from its first item.
+    fn set_order(&mut self, ctx: &mut Ctx, order: RowOrder) {
+        let Some(row_id) = self.row_id.clone() else { return };
+        let most_used = order == RowOrder::MostUsed;
+        self.chosen_order = Some((row_id.clone(), most_used));
+        ctx.send(UiMessage::SetRowOrder { row_id, order });
+        state(ctx).set_row_most_used(most_used);
+        let said = if most_used {
+            "The most used tiles come first from the next time home opens."
+        } else {
+            "The row keeps your own order."
+        };
+        self.set_status(ctx, said, false);
     }
 
     /// Asks for a new row's name ("A new row", the home screen's Add a row).
@@ -768,6 +792,8 @@ impl Screen for Icons {
             "icons-move-right" => self.move_along(ctx, app_id, 1),
             MOVE => self.go(ctx, View::Move),
             NEW_ROW => self.new_row_name(ctx),
+            "icons-row-order-own" => self.set_order(ctx, RowOrder::Own),
+            "icons-row-order-used" => self.set_order(ctx, RowOrder::MostUsed),
             "icons-row-up" => self.move_row(ctx, -1),
             "icons-row-down" => self.move_row(ctx, 1),
             "icons-remove-row" => self.go(ctx, View::RemoveRow),

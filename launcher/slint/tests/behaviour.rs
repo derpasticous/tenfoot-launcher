@@ -66,6 +66,7 @@ fn behaviour() {
     a_chosen_town_fetches_the_weather_at_once();
     // The real daemon's handlers next to the window.
     joined_add_launch_and_return();
+    most_used_first_and_only_when_home_starts_again();
 }
 
 // ----- Weather -----
@@ -870,6 +871,50 @@ fn heard_state(joined: &Joined, want: &SessionState) -> bool {
 
 fn app_pid(joined: &Joined, app: &str) -> u32 {
     joined.daemon.borrow().desktop().spawned.iter().rev().find(|s| s.app == app).map(|s| s.pid).expect("spawned")
+}
+
+/// Order by use (owner, 9 December): a row in most-used order shows the most
+/// opened tile first, re-sorts only when home starts from its first item
+/// (Home), never while the person is at home, and keeps its own order for
+/// ties. launches.json is the daemon's; here it is written as the daemon would.
+fn most_used_first_and_only_when_home_starts_again() {
+    use launcher_core::apps::{LaunchCounts, RowOrder};
+    let (app, joined) = joined_app();
+    let paths = ConfigPaths::new(&joined.root);
+    paths.save_app(&program("roku", "Roku")).expect("an app file");
+    let mut rows = RowsFile::single_row(vec!["stremio".into(), "roku".into()]);
+    rows.rows[0].order = RowOrder::MostUsed;
+    write_json(&paths.rows_file(), &rows).expect("rows.json");
+    let counts = |pairs: &[(&str, u64)]| {
+        let mut c = LaunchCounts::default();
+        for (id, n) in pairs {
+            for _ in 0..*n {
+                c.add(id);
+            }
+        }
+        write_json(&paths.launches_file(), &c).expect("launches.json");
+    };
+    let first_row = || -> Vec<String> {
+        let rows = app.borrow().ui().global::<HomeData>().get_rows();
+        let row = rows.row_data(0).expect("a row");
+        row.tiles.iter().map(|t| t.id.to_string()).filter(|id| id != "settings").collect()
+    };
+    counts(&[("roku", 3)]);
+    receive(&app, DaemonMessage::ConfigChanged { what: launcher_core::protocol::ConfigFile::Rows });
+    assert_eq!(first_row(), ["roku", "stremio"], "the most opened first");
+
+    counts(&[("roku", 3), ("stremio", 5)]);
+    focus(&app, "tile-0-1");
+    press(&app, Key::RightArrow);
+    assert_eq!(first_row(), ["roku", "stremio"], "nothing moves while the person is at home");
+    press(&app, Key::Home);
+    assert_eq!(first_row(), ["stremio", "roku"], "re-sorted when home starts again");
+    assert_eq!(focused(&app), first_item(&app));
+
+    counts(&[("roku", 2), ("stremio", 2)]);
+    press(&app, Key::Home);
+    assert_eq!(first_row(), ["stremio", "roku"], "a tie keeps the row's own order");
+    let _ = std::fs::remove_dir_all(&joined.root);
 }
 
 fn joined_add_launch_and_return() {

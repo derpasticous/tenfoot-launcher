@@ -673,7 +673,19 @@ impl<D: Desktop> Daemon<D> {
         self.desk.spawn(id, &program, &args, dir.as_deref()).map_err(|e| format!("The app could not start: {e}"))?;
         self.takeover.start(id, app.fullscreen, AppKind::of(&app.launch), &before, now);
         self.log(format!("{id}: started {}", program.display()));
+        self.count_launch(id);
         Ok(())
+    }
+
+    /// Order by use: one more start of `id` in launches.json (kept in the
+    /// config folder, never sent anywhere). A failure is logged, never fatal.
+    fn count_launch(&mut self, id: &str) {
+        let paths = &self.opts.paths;
+        let mut counts = paths.load_launches();
+        counts.add(id);
+        if let Err(e) = launcher_core::config::write_json(&paths.launches_file(), &counts) {
+            self.log(format!("the launch count could not be saved: {e}"));
+        }
     }
 
     /// The app's windows: those of its tree, and its main window when that
@@ -921,6 +933,9 @@ impl<D: Desktop> Daemon<D> {
             }
             UiMessage::MoveApp { app_id, row_id, index } => {
                 self.edit_rows("The tile was not moved", |rows| rows.move_app(&app_id, &row_id, index));
+            }
+            UiMessage::SetRowOrder { row_id, order } => {
+                self.edit_rows("The row's order was not changed", |rows| rows.set_order(&row_id, order));
             }
             UiMessage::Autolaunch(request) => {
                 let reply = self.handler.autolaunch(request, now);

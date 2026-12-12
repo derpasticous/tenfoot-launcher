@@ -12,7 +12,8 @@
 // "icons-right", "icons-up-part", "icons-down-part", "icons-use",
 // "icons-colour-auto", "icons-colour-<swatch token>". Rows your way: "icons-move-left",
 // "icons-move-right", "icons-move", "icons-to-row-<index>", "icons-to-new-row",
-// "icons-row-up", "icons-row-down", "icons-remove-row", "icons-remove-row-yes|no".
+// "icons-row-up", "icons-row-down", "icons-remove-row", "icons-remove-row-yes|no",
+// "icons-row-order-own", "icons-row-order-used".
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
@@ -71,6 +72,8 @@ export global IconsState {
     // (never the last one).
     in property <[string]> other-rows;
     in property <bool> can-remove-row;
+    // The row is in most-used order (else the person's own order).
+    in property <bool> row-most-used;
 
     in property <[PictureRow]> bundled;
 
@@ -344,6 +347,16 @@ export component IconsScreen inherits SettingsFrame {
                 if IconsState.row-title != "": Action {
                     fid: "icons-rename-row";
                     text: "Rename the row";
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-row-order-own";
+                    text: "In my own order";
+                    pressed: !IconsState.row-most-used;
+                }
+                if IconsState.row-title != "": Action {
+                    fid: "icons-row-order-used";
+                    text: "Most used first";
+                    pressed: IconsState.row-most-used;
                 }
                 if IconsState.row-title != "": Action {
                     fid: "icons-row-up";
