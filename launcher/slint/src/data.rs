@@ -289,11 +289,76 @@ pub fn monogram(name: &str) -> TileIcon {
     TileIcon::Monogram(launcher_core::icons::monogram_letters(name))
 }
 
-/// The tile label token, light or dark, that reads better on `face`
-/// (code-quality review #9: the values live in the tokens only).
-fn readable_text(tokens: &Tokens, face: Color) -> Color {
-    let (light, dark) = (tokens.get_tile_label_light(), tokens.get_tile_label_dark());
-    if crate::style::contrast(face, dark) > crate::style::contrast(face, light) { dark } else { light }
+/// The tile label token, light or dark, that reads better on `face` in
+/// every state the tile is drawn in (code-quality review #9: the values live
+/// in the tokens only). Returns the face too: a face on which neither reaches
+/// the label floor is darkened just enough for the light label.
+fn readable_text(ui: &AppWindow, face: Color) -> (Color, Color) {
+    let tokens = ui.global::<Tokens>();
+    let states = TileStates {
+        backdrop: tokens.get_color_surface(),
+        rest_opacity: tokens.get_unfocused_opacity(),
+        lift: ui.global::<crate::LivingRoomTokens>().get_focus_lift(),
+        brighten: tokens.get_color_text().with_alpha(tokens.get_focus_lift_brighten()),
+    };
+    tile_label(face, tokens.get_tile_label_light(), tokens.get_tile_label_dark(), &states)
+}
+
+/// Rule 8: a tile's name is an interactive label, at least 4.5:1 on its face.
+pub const TILE_LABEL_CONTRAST: f64 = 4.5;
+
+/// How a tile is drawn besides its plain face (Living Room, design audit of
+/// 12 December 2026): resting tiles step back (their opacity over the row's
+/// backdrop), the focused tile gets the lift and, in the lift focus style,
+/// the brighten as well.
+pub struct TileStates {
+    pub backdrop: Color,
+    pub rest_opacity: f32,
+    pub lift: Color,
+    pub brighten: Color,
+}
+
+/// `top` (with its alpha) over the opaque `bottom`.
+fn over(top: Color, bottom: Color) -> Color {
+    let a = f32::from(top.alpha()) / 255.0;
+    let ch = |t: u8, b: u8| (f32::from(t) * a + f32::from(b) * (1.0 - a)).round() as u8;
+    Color::from_rgb_u8(ch(top.red(), bottom.red()), ch(top.green(), bottom.green()), ch(top.blue(), bottom.blue()))
+}
+
+/// The worst contrast of `label` on `face` over the states the tile has:
+/// resting (both faded over the backdrop), plain, and focused (lift, then
+/// brighten).
+fn worst_contrast(face: Color, label: Color, s: &TileStates) -> f64 {
+    let fade = |c: Color| over(c.with_alpha(s.rest_opacity), s.backdrop);
+    let focused = over(s.brighten, over(s.lift, face));
+    let contrast = crate::style::contrast;
+    contrast(fade(face), fade(label)).min(contrast(face, label)).min(contrast(focused, label))
+}
+
+/// The label (light or dark) with the better worst contrast, the same in
+/// every state (the audit saw a label change colour between tiles of one
+/// hue, not between states, so the choice is per face and fixed). When
+/// neither reaches the floor, the face darkens towards black in small steps
+/// until the light label does: a mid tone has no readable label otherwise.
+pub fn tile_label(face: Color, light: Color, dark: Color, s: &TileStates) -> (Color, Color) {
+    let pick = |f: Color| {
+        let (l, d) = (worst_contrast(f, light, s), worst_contrast(f, dark, s));
+        if d > l { (dark, d) } else { (light, l) }
+    };
+    let (label, worst) = pick(face);
+    if worst >= TILE_LABEL_CONTRAST {
+        return (face, label);
+    }
+    let mut darker = face;
+    for step in 1..=20 {
+        let k = 1.0 - f32::from(step as u8) * 0.05;
+        let ch = |v: u8| (f32::from(v) * k).round() as u8;
+        darker = Color::from_rgb_u8(ch(face.red()), ch(face.green()), ch(face.blue()));
+        if worst_contrast(darker, light, s) >= TILE_LABEL_CONTRAST {
+            break;
+        }
+    }
+    (darker, light)
 }
 
 /// A relative path inside the config folder: no `..`, no drive, no root.
@@ -319,7 +384,7 @@ fn sample_color(ui: &AppWindow, c: SampleColor) -> Color {
 fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
     let tokens = ui.global::<Tokens>();
     let (face, fg) = match t.colors {
-        TileColors::Own { face } => (face, readable_text(&tokens, face)),
+        TileColors::Own { face } => readable_text(ui, face),
         TileColors::Plain => (tokens.get_color_surface_strong(), tokens.get_color_text()),
         TileColors::Sample { face, fg } => (sample_color(ui, face), sample_color(ui, fg)),
     };
@@ -538,10 +603,23 @@ pub fn network_words(status: Option<&NetworkStatus>) -> (String, String) {
     }
 }
 
+/// The connection in one word, for a chip that would otherwise be an icon
+/// alone (design audit, 12 December 2026: a bare glyph is not clear from
+/// the sofa): "Wi-Fi", "Cable", "Offline", or "Network" while unknown.
+pub fn network_word(status: Option<&NetworkStatus>) -> &'static str {
+    match status.map(|s| s.kind) {
+        None => "Network",
+        Some(ConnectionKind::Wired) => "Cable",
+        Some(ConnectionKind::Wifi) => "Wi-Fi",
+        Some(ConnectionKind::None) => "Offline",
+    }
+}
+
 /// The home chips' network state (the daemon's `network` message).
 pub fn show_network(ui: &AppWindow, status: Option<&NetworkStatus>) {
     let (icon, text, label, warning) = network_chip(status);
     let home = ui.global::<HomeData>();
+    home.set_network_word(network_word(status).into());
     home.set_network_icon(icons::image(&icon));
     home.set_network_text(text.into());
     home.set_network_label(label.into());
@@ -805,6 +883,78 @@ mod tests {
         assert_eq!(rows[0].tiles.len(), 4);
         assert_eq!(rows[1].tiles[3].action, TileAction::Screen("themes".into()));
         assert_eq!(sample_weather().days.len(), 5);
+    }
+}
+
+#[cfg(test)]
+mod network_word_tests {
+    use super::*;
+
+    #[test]
+    fn the_chip_says_how_the_tv_is_connected_in_one_word() {
+        let status = |kind| NetworkStatus { kind, ssid: None, signal: None, internet: true, wifi_adapter: true };
+        assert_eq!(network_word(None), "Network");
+        assert_eq!(network_word(Some(&status(ConnectionKind::Wired))), "Cable");
+        assert_eq!(network_word(Some(&status(ConnectionKind::Wifi))), "Wi-Fi");
+        assert_eq!(network_word(Some(&status(ConnectionKind::None))), "Offline");
+    }
+}
+
+#[cfg(test)]
+mod tile_label_tests {
+    use super::*;
+
+    /// The Living Room's values (tokens.slint, living-room/tokens.slint).
+    fn states() -> TileStates {
+        TileStates {
+            backdrop: Color::from_rgb_u8(0x12, 0x1a, 0x30),
+            rest_opacity: 0.85,
+            lift: Color::from_argb_u8(0x1a, 0xff, 0xff, 0xff),
+            brighten: Color::from_argb_u8(31, 0xff, 0xff, 0xff),
+        }
+    }
+    const LIGHT: Color = Color::from_rgb_u8(0xff, 0xff, 0xff);
+    const DARK: Color = Color::from_rgb_u8(0x11, 0x11, 0x11);
+
+    #[test]
+    fn every_face_gets_a_readable_label_in_every_state() {
+        let s = states();
+        // Every 17th step of each channel: 4,096 faces, mid tones included.
+        for r in (0..=255u16).step_by(17) {
+            for g in (0..=255u16).step_by(17) {
+                for b in (0..=255u16).step_by(17) {
+                    let face = Color::from_rgb_u8(r as u8, g as u8, b as u8);
+                    let (shown, label) = tile_label(face, LIGHT, DARK, &s);
+                    let worst = worst_contrast(shown, label, &s);
+                    assert!(worst >= TILE_LABEL_CONTRAST, "{face:?} -> {shown:?}: {worst:.2}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_face_that_already_reads_is_left_alone() {
+        let s = states();
+        // Brand colours from the README pictures: YouTube, Netflix, Stremio, Twitch, Spotify.
+        for hex in [0xff1744u32, 0xc4101b, 0x6a4fd8, 0x5b3e96, 0x1db954] {
+            let face = Color::from_rgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
+            let (shown, _) = tile_label(face, LIGHT, DARK, &s);
+            if worst_contrast(face, LIGHT, &s).max(worst_contrast(face, DARK, &s)) >= TILE_LABEL_CONTRAST {
+                assert_eq!(shown, face, "{hex:06x} kept its colour");
+            }
+        }
+    }
+
+    #[test]
+    fn the_label_is_judged_on_the_lifted_face_too() {
+        let s = states();
+        // Plain, white reads 4.5:1 or more here, but the lift brightens the face.
+        let face = Color::from_rgb_u8(0x76, 0x76, 0x76);
+        let lifted = over(s.brighten, over(s.lift, face));
+        assert!(crate::style::contrast(face, LIGHT) >= 4.5);
+        assert!(crate::style::contrast(lifted, LIGHT) < 4.5);
+        let (shown, label) = tile_label(face, LIGHT, DARK, &s);
+        assert!(worst_contrast(shown, label, &s) >= TILE_LABEL_CONTRAST);
     }
 }
 

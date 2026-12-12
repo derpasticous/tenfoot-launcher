@@ -113,7 +113,8 @@ pub fn appearance_of(app: &AppRc, name: &str, id: &str, failures: &mut Vec<Strin
 }
 
 /// The type roles keep their readable floors after scaling (CLAUDE.md rule
-/// 8, visual redesign §3.1): no text under 0.75 rem and no label (nor any
+/// 8, visual redesign §3.1): no text under 1 rem (raised from 0.75 rem by
+/// the design audit, 12 December 2026) and no label (nor any
 /// larger role) under 1 rem at the smallest sizes; nothing grows below 1x;
 /// the clock is fixed at every size.
 pub fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
@@ -132,9 +133,9 @@ pub fn text_never_under_the_floor(app: &AppRc, failures: &mut Vec<String>) {
     };
     common::show(app, "living-room", "", common::display(false, 1.0));
     let rem = t.get_rem();
-    if (t.get_font_size_floor() - 0.75 * rem).abs() > 0.01 || (t.get_font_size_label_floor() - rem).abs() > 0.01 {
+    if (t.get_font_size_floor() - rem).abs() > 0.01 || (t.get_font_size_label_floor() - rem).abs() > 0.01 {
         failures.push(format!(
-            "the floors are {} px and {} px, not 0.75 rem and 1 rem",
+            "the floors are {} px and {} px, not 1 rem and 1 rem (the design audit raised the text floor from 0.75 rem, 12 December 2026)",
             t.get_font_size_floor(),
             t.get_font_size_label_floor()
         ));

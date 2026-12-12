@@ -31,6 +31,24 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
     can overrule. The README pictures still say "Icons" (they need `readme_shots`, which downloads the
     apps' icons). Needs device test.
 
+- **Design audit fixes, home screens (12 December 2026):**
+  - **Text floor:** `font-size-floor` is now 1 rem (was 0.75 rem) and `font-size-micro` 1.1 rem × the
+    text scale (was 0.9). The weather forecast's days and temperatures use the body size. Lavender's
+    key size keeps its own 0.75 rem floor (owner's design); Guide and Split never used these tokens.
+  - **Tile labels:** the light or dark label is chosen against every state a tile is drawn in
+    (resting, faded over the row; plain; focused, with the lift and the brighten), not only the
+    plain face, and reaches 4.5:1 in all of them (rule 8: a tile's name is an interactive label). A
+    face on which neither does (a mid tone) is darkened just enough for the light label. Brand
+    colours that already read are left alone. Tested over 4,096 faces (`data::tile_label_tests`).
+  - **Living Room network chip:** a word beside the glyph ("Wi-Fi", "Cable", "Offline"), or the
+    problem when there is one.
+  - **Guide (owner's design, behaviour only):** a line the scroll cuts at the top is hidden whole
+    under the screen's background instead of shown in half under the banner; the remote still
+    moves to it and it then scrolls into full view (`a_line_cut_by_the_scroll_is_hidden_whole`).
+    The hint reads "Press right for Spotify's controls".
+  - Not done: one optical size for tile icons with plates for bare glyphs (Living Room). It touches
+    the icon pipeline, not only the screen. At 2x, after scrolling back up, Guide may hide the
+    "Watch" heading above the first app, which the scroll cuts. Needs device test.
 - **Code-quality review, daemon side (12 December 2026):**
   - *Laptop test mode guards every window change:* raise, show/hide, borderless, maximise, minimize
     and close touch only windows of programs the daemon started (`supervisor::touch_allowed`, tested),
