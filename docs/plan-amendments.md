@@ -1615,3 +1615,5 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     **Min 1.35.7, same test:** it crashes (exit -1) when given more than one address at start, so
     it was started with one page and handed the other six one by one. Result: 2353 MB, 18.3 % CPU
     sitting there, 185 s CPU while loading: the heaviest of all six on both counts.
+    **One blank page, fresh profile (the browser on its own):** Brave 114 MB, Helium 188 MB, Min
+    289 MB, Waterfox 640 MB; all at 0-0.1 % CPU.
