@@ -51,6 +51,7 @@ fn keyboard() {
     back_keeps_the_text(&app);
     home_closes_the_keyboard(&app);
     focus_comes_back_to_the_last_key(&app);
+    a_long_text_keeps_every_key_on_screen(&app);
     large_text_and_lite(&app);
 }
 
@@ -210,7 +211,7 @@ fn clear(app: &AppRc) {
 
 fn open(mode: TextMode) -> Keyboard {
     let mut k = Keyboard::default();
-    k.open(TextRequest { key: "t".into(), mode, title: "Test".into(), initial: String::new() });
+    k.open(TextRequest { key: "t".into(), mode, title: "Test".into(), initial: String::new(), max_len: None });
     k
 }
 
@@ -470,6 +471,36 @@ fn focus_comes_back_to_the_last_key(app: &AppRc) {
 
 /// At 1.5× text and in Lite mode the keyboard still works (the contract test
 /// checks that no key's text is clipped there).
+/// A long text at the largest text size: the field shows its end in at most
+/// three lines and every key, Done and Clear included, stays on screen.
+fn a_long_text_keeps_every_key_on_screen(app: &AppRc) {
+    app.borrow_mut().set_display(common::display(false, 2.0));
+    common::settle();
+    let long = "W".repeat(tenfoot_ui::core::keyboard::MAX_LEN);
+    app.borrow_mut().request_text_for_test(TextRequest {
+        key: "long".into(),
+        mode: TextMode::Text,
+        title: "Name".into(),
+        initial: long.clone(),
+        max_len: None,
+    });
+    common::settle();
+    assert!(app.borrow().keyboard_open());
+    assert_eq!(text(app), long);
+    let a = app.borrow();
+    let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
+    let keys: Vec<_> = a.items().into_iter().filter(|i| i.id.starts_with(KEY_PREFIX)).collect();
+    assert_eq!(keys.len(), a.keyboard().keys().len(), "every key is there");
+    for item in keys {
+        let r = item.rect;
+        assert!(r.x >= 0.0 && r.y >= 0.0 && r.x + r.width <= w && r.y + r.height <= h, "{} is off screen", item.id);
+    }
+    drop(a);
+    act(app, Action::Back);
+    app.borrow_mut().set_display(common::display(false, 1.0));
+    common::settle();
+}
+
 fn large_text_and_lite(app: &AppRc) {
     for lite in [false, true] {
         app.borrow_mut().set_display(common::display(lite, 1.5));

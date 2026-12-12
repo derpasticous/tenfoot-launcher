@@ -255,7 +255,7 @@ impl App {
             now_playing_said: None,
             rebuilds: 0,
             looks: 0,
-            next_id: 0,
+            next_id: first_request_id(started_millis()),
             order: Rc::default(),
             generation: 0,
             assets: skin::find_assets(),
@@ -1318,9 +1318,41 @@ impl App {
     }
 }
 
+/// Where this UI's request ids start (the counter before the first one):
+/// 1024 ids per millisecond of the start time, so a UI started again a
+/// moment later never reuses an id the old one may still get an answer for
+/// (the daemon can answer a long request after the old UI is gone). Below
+/// 2^53 until the 23rd century, so any JSON reader keeps it exact.
+fn first_request_id(started_millis: u64) -> u64 {
+    started_millis << 10
+}
+
+/// Milliseconds since 1970 now (1 if the clock is before it).
+fn started_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |d| u64::try_from(d.as_millis()).unwrap_or(1).max(1))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::OneAtATime;
+    use super::{OneAtATime, first_request_id};
+
+    /// A UI started again never reuses the ids of the one before it, so a
+    /// late `setupReply` for the old UI can't answer the new one's request
+    /// (review of 12 December, IPC #9).
+    #[test]
+    fn a_new_ui_starts_its_ids_past_the_old_ones() {
+        let old_start = 1_765_500_000_000_u64; // milliseconds since 1970
+        let old_first = first_request_id(old_start);
+        let new_first = first_request_id(old_start + 1);
+        assert!(old_first > 0, "never 0, which no request uses");
+        assert!(new_first >= old_first + 1000, "a thousand requests later the old UI is still below the new one");
+        // Every id stays a whole number JSON readers keep exactly, for
+        // centuries of start times.
+        let far = first_request_id(8_000_000_000_000) + 1_000_000;
+        assert!(far < 1 << 53);
+    }
 
     /// One weather refresh at a time (review of 12 December, #9): a second
     /// start while the first runs starts nothing, and the first's end, even

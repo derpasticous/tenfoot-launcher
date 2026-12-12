@@ -633,6 +633,7 @@ impl Screen for Icons {
                 mode: TextMode::Text,
                 title: "Name of the tile".into(),
                 initial: self.tile_name(ctx),
+                max_len: None,
             }),
             "icons-move-left" => self.move_along(ctx, app_id, -1),
             "icons-move-right" => self.move_along(ctx, app_id, 1),

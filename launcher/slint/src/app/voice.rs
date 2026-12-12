@@ -1,6 +1,11 @@
 //! The app side of voice to text: what was heard and what it did.
 
 use super::*;
+use crate::core::keyboard::TextMode;
+use launcher_core::admin::Guarded;
+
+/// Said when words are heard while a password is typed.
+const PASSWORD_NOT_BY_VOICE: &str = "A password is never typed by voice. Type it with the keys.";
 
 impl App {
     // ----- Voice to text -----
@@ -40,6 +45,11 @@ impl App {
             VoiceState::Listening { hold } => self.show_voice("listening", "", "", *hold),
             VoiceState::Recognizing => self.show_voice("working", "", "", false),
             VoiceState::Failed { message } => self.show_voice("failed", message, "", false),
+            // A password is never typed by voice, and what was heard is not
+            // shown either: it may be the password, said to the room.
+            VoiceState::Heard { .. } if self.typing_password() => {
+                self.show_voice("heard", "", PASSWORD_NOT_BY_VOICE, false);
+            }
             VoiceState::Heard { text } => {
                 let outcome = self.use_words(text);
                 self.show_voice("heard", &for_text_field(text), &outcome, false);
@@ -47,9 +57,18 @@ impl App {
         }
     }
 
+    /// A password is being typed: on Tenfoot's keyboard, or in place.
+    fn typing_password(&self) -> bool {
+        let password = |r: &TextRequest| r.mode == TextMode::Password;
+        self.keyboard.request().is_some_and(password) || self.typing.as_ref().is_some_and(|(_, t)| password(&t.request))
+    }
+
     /// What the words do: typed into the field being typed in, else a
     /// command (`launcher_core::voice::interpret`). Returns what happens, in words.
     pub(super) fn use_words(&mut self, heard: &str) -> String {
+        if self.typing_password() {
+            return PASSWORD_NOT_BY_VOICE.into();
+        }
         let text = for_text_field(heard);
         if self.keyboard.is_open() {
             let before = self.keyboard.text().to_string();
@@ -100,7 +119,9 @@ impl App {
                     format!("Looking for “{words}” in the app list.")
                 };
                 *self.shared.voice_search.borrow_mut() = Some(words);
-                self.open("settings", "code-then-add-app");
+                // Through the code only when adding apps asks for it, as the
+                // Add an app tile does.
+                self.run_screen(top, |_, ctx| ctx.open_guarded(Guarded::AddingApps, "add-app"));
                 said
             }
             VoiceCommand::Unknown => "Try 'open' and an app name.".into(),

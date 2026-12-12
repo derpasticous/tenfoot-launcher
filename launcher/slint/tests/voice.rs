@@ -8,6 +8,7 @@
 
 mod common;
 
+use launcher_core::admin::CodeAsks;
 use launcher_core::protocol::{Action, DaemonMessage, UiMessage, VoiceRequest, VoiceState};
 use slint::ComponentHandle;
 use tenfoot_ui::app::AppRc;
@@ -23,6 +24,8 @@ fn voice() {
     listening_keys(&app);
     commands_outside_a_text_field(&app);
     search_opens_the_app_library_with_the_words(&app);
+    search_skips_the_code_when_adding_apps_does_not_ask(&app);
+    a_password_never_takes_heard_words(&app);
     the_settings_voice_view(&app);
 }
 
@@ -60,6 +63,7 @@ fn open_keyboard(app: &AppRc) {
         mode: TextMode::Text,
         title: "Town or city".into(),
         initial: String::new(),
+        max_len: None,
     });
     common::settle();
     assert!(app.borrow().keyboard_open(), "the keyboard is open");
@@ -157,6 +161,54 @@ fn search_opens_the_app_library_with_the_words(app: &AppRc) {
     assert_eq!(app.borrow().current_screen(), "add-app");
     let query = app.borrow().ui().global::<tenfoot_ui::AddAppState>().get_query().to_string();
     assert_eq!(query, "cooking", "the words are in the search");
+    home(app);
+}
+
+/// What the daemon says after storing which things ask for the code.
+fn code_asks(app: &AppRc, asks: CodeAsks) {
+    app.borrow_mut().receive(DaemonMessage::UiSettings {
+        on_screen_keyboard: Default::default(),
+        home_widgets: Default::default(),
+        code_asks: asks,
+        show_now_playing: false,
+        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
+    });
+    common::settle();
+}
+
+/// With adding apps not behind the code, "search for" opens the library
+/// straight away, as its tile does (review of 12 December, #2).
+fn search_skips_the_code_when_adding_apps_does_not_ask(app: &AppRc) {
+    code_asks(app, CodeAsks { adding_apps: false, ..Default::default() });
+    heard(app, "search for cooking");
+    assert_eq!(app.borrow().current_screen(), "add-app", "no code screen");
+    let query = app.borrow().ui().global::<tenfoot_ui::AddAppState>().get_query().to_string();
+    assert_eq!(query, "cooking", "the words are in the search");
+    home(app);
+    code_asks(app, CodeAsks::default());
+}
+
+/// Words heard while a password is typed are neither typed nor shown: a
+/// password said aloud is heard by the room (review of 12 December, #10).
+fn a_password_never_takes_heard_words(app: &AppRc) {
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    app.borrow_mut().request_text_for_test(TextRequest {
+        key: "pw".into(),
+        mode: TextMode::Password,
+        title: "Password for Home-5G".into(),
+        initial: String::new(),
+        max_len: None,
+    });
+    common::settle();
+    assert!(app.borrow().keyboard_open());
+    heard(app, "hunter two");
+    assert_eq!(app.borrow().keyboard_text(), "", "nothing typed into the password");
+    let shown = app.borrow().ui().global::<Voice>().get_heard().to_string();
+    assert!(!shown.contains("hunter"), "the words are not shown: {shown:?}");
+    assert!(outcome(app).contains("password"), "{}", outcome(app));
+    app.borrow_mut().action(Action::Back);
+    common::settle();
     home(app);
 }
 

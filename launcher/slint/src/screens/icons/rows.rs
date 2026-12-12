@@ -44,6 +44,7 @@ impl Icons {
                     mode: TextMode::Text,
                     title: "Name of the row".into(),
                     initial,
+                    max_len: None,
                 });
             }
             "icons-row-order-own" => self.set_order(ctx, RowOrder::Own),
@@ -90,6 +91,7 @@ impl Icons {
             mode: TextMode::Text,
             title: "Name of the new row".into(),
             initial: String::new(),
+            max_len: None,
         });
     }
 }

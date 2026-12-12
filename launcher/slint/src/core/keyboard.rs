@@ -12,6 +12,7 @@
 //! too. Pure logic: the tests below and tests/keyboard.rs drive it.
 
 use launcher_core::config::OnScreenKeyboard;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// What kind of text a screen asks for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -32,8 +33,42 @@ pub struct TextRequest {
     pub mode: TextMode,
     /// What is being typed, said and shown above the field ("Password for Home-5G").
     pub title: String,
-    /// The text the field starts with.
+    /// The text the field starts with (kept whole, even past the limit).
     pub initial: String,
+    /// The most letters it takes, if not [`MAX_LEN`] (a theme code is longer).
+    pub max_len: Option<usize>,
+}
+
+impl TextRequest {
+    /// The most letters (as seen, not bytes) this field takes.
+    pub fn limit(&self) -> usize {
+        self.max_len.unwrap_or(MAX_LEN)
+    }
+}
+
+/// How many letters the text has as a person sees them: an emoji made of
+/// several joined ones, a flag or a letter with its accent count once.
+pub fn letters(text: &str) -> usize {
+    text.graphemes(true).count()
+}
+
+/// Takes off the last letter as a person sees it (the whole emoji or
+/// accented letter, not one part of it).
+fn delete_last(text: &mut String) {
+    if let Some((at, _)) = text.grapheme_indices(true).next_back() {
+        text.truncate(at);
+    }
+}
+
+/// Adds a character unless the text is already at its limit. A mark that
+/// joins the letter before it (an accent, a joiner) never makes a new letter,
+/// so it is checked on the text it would make.
+fn push_within(text: &mut String, c: char, limit: usize) {
+    let mut next = text.clone();
+    next.push(c);
+    if letters(&next) <= limit {
+        *text = next;
+    }
 }
 
 /// How text is typed: the one place the core decides it.
@@ -102,32 +137,28 @@ pub struct Typing {
 
 impl Typing {
     pub fn new(request: TextRequest, field: Option<String>, system: bool, hint: &'static str) -> Typing {
-        let text = request.initial.chars().take(MAX_LEN).collect();
+        let text = request.initial.clone();
         Typing { request, text, field, system, hint }
     }
 
     /// A character (control characters are ignored).
     pub fn type_char(&mut self, c: char) {
-        if !c.is_control() && self.text.chars().count() < MAX_LEN {
-            self.text.push(c);
+        if !c.is_control() {
+            push_within(&mut self.text, c, self.request.limit());
         }
     }
 
     pub fn backspace(&mut self) {
-        self.text.pop();
+        delete_last(&mut self.text);
     }
 
     /// Dots for a password (no Show toggle without the keyboard).
     pub fn shown(&self) -> String {
-        if self.request.mode == TextMode::Password {
-            "•".repeat(self.text.chars().count())
-        } else {
-            self.text.clone()
-        }
+        if self.request.mode == TextMode::Password { "•".repeat(letters(&self.text)) } else { self.text.clone() }
     }
 
     pub fn spoken(&self) -> String {
-        let count = self.text.chars().count();
+        let count = letters(&self.text);
         let title = &self.request.title;
         if count == 0 {
             format!("{title}: empty")
@@ -259,7 +290,7 @@ pub struct Keyboard {
 impl Keyboard {
     /// Opens for a request; the focus goes to [`Keyboard::start_key`].
     pub fn open(&mut self, request: TextRequest) {
-        self.text = request.initial.chars().take(MAX_LEN).collect();
+        self.text = request.initial.clone();
         self.shift = false;
         self.symbols = false;
         self.show = false;
@@ -307,7 +338,7 @@ impl Keyboard {
     /// What the field shows: the text, or a dot per character for a hidden password.
     pub fn shown(&self) -> String {
         if self.mode() == TextMode::Password && !self.show {
-            "•".repeat(self.text.chars().count())
+            "•".repeat(letters(&self.text))
         } else {
             self.text.clone()
         }
@@ -316,7 +347,7 @@ impl Keyboard {
     /// What a screen reader says for the field.
     pub fn spoken(&self) -> String {
         let title = self.request.as_ref().map(|r| r.title.as_str()).unwrap_or("Text");
-        let count = self.text.chars().count();
+        let count = letters(&self.text);
         if count == 0 {
             format!("{title}: empty")
         } else if self.mode() == TextMode::Password && !self.show {
@@ -469,9 +500,7 @@ impl Keyboard {
                 self.push(c);
                 self.shift = false;
             }
-            KeyAct::Delete => {
-                self.text.pop();
-            }
+            KeyAct::Delete => delete_last(&mut self.text),
             KeyAct::Shift => self.shift = !self.shift,
             KeyAct::Caps => {
                 self.caps = !self.caps;
@@ -496,13 +525,12 @@ impl Keyboard {
 
     /// Backspace on a real keyboard.
     pub fn backspace(&mut self) {
-        self.text.pop();
+        delete_last(&mut self.text);
     }
 
     fn push(&mut self, c: char) {
-        if self.text.chars().count() < MAX_LEN {
-            self.text.push(c);
-        }
+        let limit = self.request.as_ref().map_or(MAX_LEN, TextRequest::limit);
+        push_within(&mut self.text, c, limit);
     }
 }
 
@@ -517,7 +545,7 @@ mod tests {
 
     fn open(mode: TextMode) -> Keyboard {
         let mut k = Keyboard::default();
-        k.open(TextRequest { key: "f".into(), mode, title: "Password for Home-5G".into(), initial: String::new() });
+        k.open(TextRequest { key: "f".into(), mode, title: "Password for Home-5G".into(), ..Default::default() });
         k
     }
 
@@ -576,8 +604,13 @@ mod tests {
 
     #[test]
     fn typing_in_place_keeps_passwords_hidden() {
-        let request =
-            TextRequest { key: "p".into(), mode: TextMode::Password, title: "Password".into(), initial: "ab".into() };
+        let request = TextRequest {
+            key: "p".into(),
+            mode: TextMode::Password,
+            title: "Password".into(),
+            initial: "ab".into(),
+            ..Default::default()
+        };
         let mut t = Typing::new(request, Some("field".into()), false, OFF_HINT);
         t.type_char('c');
         t.type_char('\u{7}');
@@ -598,6 +631,81 @@ mod tests {
         let p = open(TextMode::Password);
         assert!(!p.keys().iter().any(|key| key.act == KeyAct::Voice));
         assert!(p.keys().iter().filter(|key| key.row == ROWS - 1).map(|key| key.span).sum::<usize>() == ROW_UNITS);
+    }
+
+    fn open_with(mode: TextMode, initial: &str) -> Keyboard {
+        let mut k = Keyboard::default();
+        k.open(TextRequest {
+            key: "f".into(),
+            mode,
+            title: "Name".into(),
+            initial: initial.into(),
+            ..Default::default()
+        });
+        k
+    }
+
+    #[test]
+    fn delete_takes_a_whole_emoji_or_accented_letter() {
+        // A family (joined emoji), a flag (two halves), an accent typed as a
+        // combining mark and a heart with its colour selector: one press each.
+        for (text, left) in [
+            ("Kids \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "Kids "),
+            ("UK \u{1F1EC}\u{1F1E7}", "UK "),
+            ("Cafe\u{301}", "Caf"),
+            ("Love \u{2764}\u{FE0F}", "Love "),
+        ] {
+            let mut k = open_with(TextMode::Text, text);
+            k.press(&id_of(&k, KeyAct::Delete));
+            assert_eq!(k.text(), left, "Delete on {text:?}");
+            let mut k = open_with(TextMode::Text, text);
+            k.backspace();
+            assert_eq!(k.text(), left, "Backspace on {text:?}");
+            let request = TextRequest { key: "t".into(), initial: text.into(), ..Default::default() };
+            let mut t = Typing::new(request, None, false, OFF_HINT);
+            t.backspace();
+            assert_eq!(t.text, left, "typing in place on {text:?}");
+        }
+    }
+
+    #[test]
+    fn a_hidden_password_shows_one_dot_per_letter_as_seen() {
+        let k = open_with(TextMode::Password, "e\u{301}\u{1F1EC}\u{1F1E7}");
+        assert_eq!(k.shown(), "••");
+        assert_eq!(k.spoken(), "Name: 2 characters, hidden");
+        let request = TextRequest {
+            key: "p".into(),
+            mode: TextMode::Password,
+            title: "P".into(),
+            initial: "e\u{301}x".into(),
+            ..Default::default()
+        };
+        assert_eq!(Typing::new(request, None, false, OFF_HINT).shown(), "••");
+    }
+
+    #[test]
+    fn the_starting_text_is_never_cut_short() {
+        let long = "A".repeat(MAX_LEN + 500);
+        let mut k = open_with(TextMode::Text, &long);
+        assert_eq!(k.text(), long, "the keyboard keeps all of it");
+        k.type_char('B');
+        assert_eq!(k.text(), long, "but adds nothing past the limit");
+        let request = TextRequest { key: "t".into(), initial: long.clone(), ..Default::default() };
+        assert_eq!(Typing::new(request, None, false, OFF_HINT).text, long);
+    }
+
+    #[test]
+    fn a_request_can_take_longer_text() {
+        let mut k = Keyboard::default();
+        k.open(TextRequest { key: "code".into(), max_len: Some(MAX_LEN + 2), ..Default::default() });
+        for _ in 0..MAX_LEN + 5 {
+            k.type_char('A');
+        }
+        assert_eq!(k.text().len(), MAX_LEN + 2);
+        let request = TextRequest { key: "code".into(), max_len: Some(3), ..Default::default() };
+        let mut t = Typing::new(request, None, false, OFF_HINT);
+        "abcd".chars().for_each(|c| t.type_char(c));
+        assert_eq!(t.text, "abc");
     }
 
     #[test]

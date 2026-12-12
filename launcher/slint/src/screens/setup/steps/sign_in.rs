@@ -144,6 +144,7 @@ impl SignIn {
             mode: TextMode::Address,
             title: "Jellyfin server address".into(),
             initial: self.jellyfin.typed.clone(),
+            max_len: None,
         });
     }
 

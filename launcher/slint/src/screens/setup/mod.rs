@@ -81,6 +81,9 @@ struct Setup {
     active: bool,
     resumed: bool,
     load_error: bool,
+    /// The saved answers did not arrive (no daemon, or no answer in time):
+    /// setup waits and asks again, and saves nothing over them.
+    load_unanswered: bool,
     /// Next was there when the step started (it then leaves the focus alone).
     ready_at_start: bool,
     next_shown: bool,
@@ -99,6 +102,7 @@ impl Default for Setup {
             active: false,
             resumed: false,
             load_error: false,
+            load_unanswered: false,
             ready_at_start: true,
             next_shown: true,
             scroll: 0.0,
@@ -260,6 +264,7 @@ impl Setup {
 
     /// The saved progress arrived (or could not be read).
     fn loaded(&mut self, ctx: &mut Ctx, result: Result<Value, String>) {
+        self.load_unanswered = false;
         match result {
             Ok(saved) => self.progress = Progress::read(&saved),
             Err(_) => {
@@ -275,6 +280,27 @@ impl Setup {
             self.resumed = !self.progress.steps.is_empty();
             self.start_step(ctx);
         }
+    }
+
+    /// Whether this request is the wizard's own load of the saved answers,
+    /// still waited for.
+    fn waits_to_load(&self, id: u64) -> bool {
+        self.view == View::Loading
+            && self
+                .io
+                .pending
+                .get(&id)
+                .is_some_and(|p| p.generation == 0 && matches!(p.request, SetupRequest::LoadProgress))
+    }
+
+    /// The saved answers did not come (no answer in time, or the link
+    /// dropped with the request): unlike an unreadable file, they may well
+    /// be there, so nothing is saved over them. Setup says so and asks again.
+    fn load_not_answered(&mut self, ctx: &mut Ctx) {
+        self.io.pending.retain(|_, p| !(p.generation == 0 && matches!(p.request, SetupRequest::LoadProgress)));
+        self.load_unanswered = true;
+        self.show(ctx);
+        self.wizard_request(ctx, SetupRequest::LoadProgress);
     }
 
     fn reply(&mut self, ctx: &mut Ctx, id: u64, result: Result<Value, String>) {
@@ -297,6 +323,7 @@ impl Setup {
             let Some(local) = next else { break };
             match local {
                 Local::Reply { id, result } => self.reply(ctx, id, result),
+                Local::Timeout(id) if self.waits_to_load(id) => self.load_not_answered(ctx),
                 Local::Timeout(id) => self.reply(ctx, id, Err("Tenfoot's helper did not answer.".into())),
                 Local::Event(event) => self.with_step(ctx, |s, w| s.event(w, &event)),
                 Local::Timer { generation, tag } if generation == self.io.generation => {
@@ -321,7 +348,12 @@ impl Setup {
         match self.view {
             View::Loading => {
                 state.set_view("loading".into());
-                banners.push(steps::line("Loading…", steps::NORMAL));
+                if self.load_unanswered {
+                    let said = "Tenfoot's service is not answering yet, so your earlier answers are not loaded. Setup keeps trying.";
+                    banners.push(steps::line(said, steps::WARNING));
+                } else {
+                    banners.push(steps::line("Loading…", steps::NORMAL));
+                }
             }
             View::Overview => self.show_overview(&state),
             View::Step => {
@@ -471,6 +503,7 @@ impl Screen for Setup {
         self.io.mock.display = (d.reduce_motion, d.lite);
         self.step = None;
         self.load_error = false;
+        self.load_unanswered = false;
         self.resumed = false;
         self.scroll = 0.0;
         self.overview_after_load = false;
@@ -610,6 +643,15 @@ impl Screen for Setup {
             }
             DaemonMessage::SetupEvent { event } => self.with_step(ctx, |s, w| s.event(w, event)),
             other => self.with_step(ctx, |s, w| s.daemon(w, other)),
+        }
+    }
+
+    /// The link dropped (or came back): a load of the saved answers sent
+    /// before it was lost with it, so it is asked for again.
+    fn link_lost(&mut self, ctx: &mut Ctx) {
+        let waiting = self.io.pending.keys().any(|id| self.waits_to_load(*id));
+        if self.active && waiting {
+            self.load_not_answered(ctx);
         }
     }
 

@@ -7517,6 +7517,7 @@ dependencies = [
  "slint-build",
  "slint-interpreter",
  "tokio",
+ "unicode-segmentation",
  "windows-sys 0.101.0",
 ]
 

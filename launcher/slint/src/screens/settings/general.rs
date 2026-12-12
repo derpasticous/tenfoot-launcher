@@ -223,6 +223,7 @@ impl Settings {
                 mode: TextMode::Text,
                 title: "Town or city".into(),
                 initial: self.town.clone(),
+                max_len: None,
             }),
             "general-autolaunch" => {
                 let on = self.autolaunch.as_ref().is_some_and(|a| a.enabled);
