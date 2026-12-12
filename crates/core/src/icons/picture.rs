@@ -457,4 +457,34 @@ pub(crate) mod tests {
         assert_eq!(visible_box(&wide).map(|b| (b.side, b.bare)), Some((0, false)));
         assert_eq!(visible_box(&RgbaImage::new(16, 16)), None, "nothing visible");
     }
+
+    /// Mutation-testing gaps: one visible corner is enough for "own
+    /// background", a tall glyph squares on its height, a mark near the far
+    /// corner is kept inside, an empty picture has no box, and the blank
+    /// check's limit is exact.
+    #[test]
+    fn edges_of_the_visible_box() {
+        for (x, y) in [(0, 0), (31, 0), (0, 31), (31, 31)] {
+            let mut pic = glyph(32, 12, 12, 8);
+            pic.put_pixel(x, y, Rgba([0, 0, 0, 255]));
+            assert!(!visible_box(&pic).unwrap().bare, "one visible corner at ({x}, {y}) means a background");
+        }
+
+        let mut tall = RgbaImage::new(256, 256);
+        for py in 28..228 {
+            for px in 100..150 {
+                tall.put_pixel(px, py, Rgba([0, 0, 0, 255]));
+            }
+        }
+        assert_eq!(visible_box(&tall).map(|b| (b.side, b.y)), Some((200, 28)));
+
+        let b = visible_box(&glyph(512, 500, 500, 6)).unwrap();
+        assert_eq!((b.x, b.y, b.side), (384, 384, 128), "moved back inside at the far corner");
+
+        assert_eq!(visible_box(&RgbaImage::new(0, 5)), None);
+        assert_eq!(visible_box(&RgbaImage::new(5, 0)), None);
+
+        assert!(is_blank(&RgbaImage::from_pixel(2, 2, Rgba([9, 9, 9, 7]))));
+        assert!(!is_blank(&RgbaImage::from_pixel(2, 2, Rgba([9, 9, 9, 8]))));
+    }
 }

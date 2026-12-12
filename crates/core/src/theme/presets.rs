@@ -388,5 +388,10 @@ mod tests {
         assert_eq!((&ember.fonts, &ember.wallpaper.reference), (&own.fonts, &own.wallpaper.reference));
         assert_eq!(ember.wallpaper.accent, AccentMode::Manual, "the set's accent is kept");
         assert_eq!(preset_of(&own), None, "the screen's own colours are no set");
+        // Mutation-testing gap: both the name and the colours must match.
+        let renamed = SkinV1 { name: "My colours".into(), ..ember.clone() };
+        assert_eq!(preset_of(&renamed), None, "a renamed copy is the person's own skin");
+        let recoloured = SkinV1 { colors: own.colors.clone(), ..ember };
+        assert_eq!(preset_of(&recoloured), None, "a changed colour makes it the person's own");
     }
 }

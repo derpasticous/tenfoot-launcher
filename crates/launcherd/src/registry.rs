@@ -199,6 +199,39 @@ mod tests {
         assert!(rows.recently_used, "Recently used stays on");
     }
 
+    /// Mutation-testing gaps: Rename changes only the named app or row, and
+    /// a rows change is told which tiles home shows (those whose file loads).
+    #[test]
+    fn renames_touch_only_their_own_app_or_row() {
+        let (dir, paths) = paths("rename");
+        paths.save_app(&app("kodi")).unwrap();
+        paths.save_app(&app("vlc")).unwrap();
+        let mut rows = RowsFile::single_row(vec!["kodi".into(), "ghost".into()]);
+        rows.add_row("Games").unwrap();
+        rows.rows[1].apps.push("vlc".into());
+        save_rows(&paths, &rows).unwrap();
+
+        rename_app(&paths, "vlc", "  VLC player ").unwrap();
+        let (apps, _) = paths.load_apps().unwrap();
+        let name = |id: &str| apps.iter().find(|a| a.id == id).unwrap().name.clone();
+        assert_eq!((name("vlc"), name("kodi")), ("VLC player".into(), "kodi".into()));
+        assert!(rename_app(&paths, "nope", "x").is_err());
+
+        rename_row(&paths, "games", " Play ").unwrap();
+        let saved: RowsFile = read_json(&paths.rows_file()).unwrap().unwrap();
+        assert_eq!((saved.rows[0].title.as_str(), saved.rows[1].title.as_str()), ("Watch", "Play"));
+        assert!(rename_row(&paths, "nope", "x").is_err());
+
+        let mut seen = Vec::new();
+        edit_rows_shown(&paths, |_, shown| {
+            seen = ["kodi", "vlc", "ghost"].map(shown).to_vec();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(seen, [true, true, false], "a tile with no app file is not shown");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_place_in_a_row_is_given_once() {
         let mut rows = RowsFile::single_row(vec!["a".into()]);

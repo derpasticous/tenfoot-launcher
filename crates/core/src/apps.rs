@@ -675,6 +675,30 @@ mod tests {
         assert!(r.remove_row("nowhere").is_err());
     }
 
+    /// Mutation-testing gaps: the exact title limit, the bottom row moving
+    /// down, a tile in a later row, and which end the refusal names.
+    #[test]
+    fn row_and_tile_moves_at_the_edges() {
+        let mut r = rows(&[("watch", &["a", "b"]), ("games", &["c", "d"])]);
+        assert!(r.add_row(&"x".repeat(MAX_NAME_CHARS)).is_ok(), "exactly the limit is allowed");
+
+        let mut r = rows(&[("watch", &["a"]), ("games", &["c"])]);
+        r.move_row("games", 1).unwrap();
+        assert_eq!(r.rows[1].id, "games", "the bottom row stays at the bottom");
+
+        let shown = |_: &str| true;
+        let mut r = rows(&[("watch", &["a", "b"]), ("games", &["c", "d"])]);
+        r.move_app_by("d", -1, shown).unwrap();
+        assert_eq!(r.rows[1].apps, ["d", "c"], "a tile in the second row moves");
+        assert_eq!(r.rows[0].apps, ["a", "b"]);
+        assert_eq!(r.move_app_by("d", -1, shown).unwrap_err(), "it is already first in its row");
+        assert_eq!(r.move_app_by("c", 1, shown).unwrap_err(), "it is already last in its row");
+
+        let mut r = rows(&[("watch", &["a"]), ("games", &["c"])]);
+        assert_eq!(r.move_row_past_hidden("watch", -1, shown).unwrap_err(), "this row is already at the top");
+        assert_eq!(r.move_row_past_hidden("games", 1, shown).unwrap_err(), "this row is already at the bottom");
+    }
+
     fn website() -> AppEntry {
         AppEntry {
             schema: 1,
