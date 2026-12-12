@@ -5,7 +5,7 @@
 use launcher_core::protocol::Action;
 
 use super::Context;
-use super::map::{InputMap, PadButton, VoiceMode};
+use super::map::{HOLD_FOR_HOME_MS, InputMap, PadButton, VoiceMode};
 use crate::state::Millis;
 
 /// XInput button bits.
@@ -75,6 +75,9 @@ pub struct GamepadMapper {
     chord_fired: bool,
     /// Back and Start were held together during this press: neither counts alone.
     chord_touched: bool,
+    /// Back alone is down since then; `back_fired`: its hold already went home.
+    back_since: Option<Millis>,
+    back_fired: bool,
 }
 
 impl GamepadMapper {
@@ -105,16 +108,28 @@ impl GamepadMapper {
             self.chord_since = None;
             self.chord_fired = false;
         }
+        // Back (View) alone held: Home, once per hold (hold Esc's twin).
+        if map.hold_for_home && s.buttons & CHORD == bits::BACK && !self.chord_touched {
+            let since = *self.back_since.get_or_insert(now);
+            if !self.back_fired && now.saturating_sub(since) >= HOLD_FOR_HOME_MS {
+                self.back_fired = true;
+                out.push(Action::Home);
+            }
+        } else {
+            self.back_since = None;
+        }
         if s.buttons & CHORD == 0 {
-            // Back or Start alone counts when let go, never as part of the chord.
+            // Back or Start alone counts when let go, never as part of the
+            // chord, and Back not after its hold went home.
             if !self.chord_touched {
                 for (bit, button) in [(bits::BACK, PadButton::Back), (bits::START, PadButton::Start)] {
-                    if released & bit != 0 {
+                    if released & bit != 0 && !(bit == bits::BACK && self.back_fired) {
                         self.press(button, ctx, map, &mut out);
                     }
                 }
             }
             self.chord_touched = false;
+            self.back_fired = false;
         }
 
         for (bit, button) in PRESS_BUTTONS {
@@ -233,6 +248,22 @@ mod tests {
     /// Polls every 16 ms from `from` to `to` with the same state.
     fn hold(from: Millis, to: Millis, s: PadState) -> Vec<(Millis, PadState)> {
         (from..=to).step_by(16).map(|t| (t, s)).collect()
+    }
+
+    /// Hold Esc's twin (Saturday item 8): Back (View) held a second is Home,
+    /// once, and then it is not also Back; a short press is still Back.
+    #[test]
+    fn holding_back_goes_home() {
+        let mut m = GamepadMapper::default();
+        let mut steps = hold(0, 1_200, pad(bits::BACK));
+        steps.push((1_216, pad(0)));
+        assert_eq!(run(&mut m, &steps, Context::Home), [(1_008, Action::Home)]);
+        let mut steps = hold(2_000, 2_200, pad(bits::BACK));
+        steps.push((2_216, pad(0)));
+        assert_eq!(run(&mut m, &steps, Context::Home), [(2_216, Action::Back)]);
+        let mut steps = hold(3_000, 4_200, pad(bits::BACK));
+        steps.push((4_216, pad(0)));
+        assert_eq!(run(&mut m, &steps, Context::App), [(4_008, Action::Home)], "in an app too");
     }
 
     #[test]

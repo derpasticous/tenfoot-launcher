@@ -189,6 +189,8 @@ pub struct InputRouter {
     win_alone: bool,
     /// The remote button last pressed on each page, for its release.
     hid_held: Vec<(u16, u16)>,
+    /// Esc alone is down: since when, and whether its hold already went home.
+    esc_held: Option<(Millis, bool)>,
 }
 
 /// Gamepad bits and their `RawPress::button` names (the D-pad cannot be remapped).
@@ -221,6 +223,7 @@ impl InputRouter {
             test_prev: [0; PAD_SLOTS],
             win_alone: false,
             hid_held: Vec::new(),
+            esc_held: None,
         }
     }
 
@@ -311,6 +314,9 @@ impl InputRouter {
                     }
                     return Vec::new();
                 }
+                if vk == vk::ESCAPE && self.mods == 0 && self.map.hold_for_home && self.esc_hold(down, now) {
+                    return vec![Routed::Action { action: Action::Home, forward: ctx == Context::Home }];
+                }
                 if !down {
                     // The voice button let go, when it is held to talk.
                     let end = self.voice_released(self.map.key(vk, self.mods));
@@ -366,6 +372,28 @@ impl InputRouter {
 }
 
 impl InputRouter {
+    /// Esc held for a second goes home (Saturday item 8): true once per hold,
+    /// on a repeat a second after the press, or on a release that late when
+    /// the remote sends no repeats. A short press is left to the app.
+    fn esc_hold(&mut self, down: bool, now: Millis) -> bool {
+        let held_long = |since: Millis| now.saturating_sub(since) >= map::HOLD_FOR_HOME_MS;
+        match (down, self.esc_held) {
+            (true, None) => {
+                self.esc_held = Some((now, false));
+                false
+            }
+            (true, Some((since, false))) if held_long(since) => {
+                self.esc_held = Some((since, true));
+                true
+            }
+            (true, _) => false,
+            (false, held) => {
+                self.esc_held = None;
+                held.is_some_and(|(since, fired)| !fired && held_long(since))
+            }
+        }
+    }
+
     /// `voiceEnd` when a button that does `voice` is let go in hold mode.
     fn voice_released(&self, action: Option<Action>) -> Option<Action> {
         (action == Some(Action::Voice) && self.map.voice_mode == map::VoiceMode::Hold).then_some(Action::VoiceEnd)
@@ -739,6 +767,36 @@ mod tests {
 
     /// Saturday list items 1 to 3: with the desktop in front only Home and the
     /// desktop key count; Alt+Tab is reported; combinations reach the input test.
+    #[test]
+    fn holding_esc_goes_home_and_a_short_press_stays_with_the_app() {
+        let mut r = InputRouter::new(InputMap::default());
+        let esc = |down| RawEvent::Key { vk: vk::ESCAPE, down };
+        // Home outside home goes to the run loop by itself (`deliver`).
+        let home = act(Action::Home, false);
+        // A short press in an app: nothing for Tenfoot (the app has its Esc).
+        assert!(r.handle(esc(true), Context::App, 0).is_empty());
+        assert!(r.handle(esc(false), Context::App, 200).is_empty());
+        // Held, with the keyboard's repeats: Home once, at one second.
+        assert!(r.handle(esc(true), Context::App, 1_000).is_empty());
+        assert!(r.handle(esc(true), Context::App, 1_500).is_empty());
+        assert_eq!(r.handle(esc(true), Context::App, 2_000), home);
+        assert!(r.handle(esc(true), Context::App, 2_500).is_empty(), "once per hold");
+        assert!(r.handle(esc(false), Context::App, 2_600).is_empty());
+        // A remote with no repeats: the release says how long it was held.
+        r.handle(esc(true), Context::Desktop, 3_000);
+        assert_eq!(r.handle(esc(false), Context::Desktop, 4_200), home);
+        // At home a short Esc is still Back.
+        assert_eq!(r.handle(esc(true), Context::Home, 5_000), act(Action::Back, false));
+        // Switched off: holding does nothing.
+        let mut off = InputRouter::new(InputMap::from_file(&launcher_core::buttons::InputFile {
+            hold_for_home: false,
+            ..Default::default()
+        }));
+        off.handle(esc(true), Context::App, 0);
+        assert!(off.handle(esc(true), Context::App, 1_500).is_empty());
+        assert!(off.handle(esc(false), Context::App, 1_600).is_empty());
+    }
+
     #[test]
     fn on_the_desktop_only_home_and_the_desktop_key_count() {
         let mut r = InputRouter::new(InputMap::default());

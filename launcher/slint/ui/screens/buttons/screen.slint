@@ -7,14 +7,14 @@
 // "confirm" (a button that does something else, or a reset).
 // Focus ids:
 //   list:    "buttons-back", "buttons-device-<id>", "buttons-voice",
-//            "buttons-voice-mode-tap", "buttons-voice-mode-hold",
+//            "buttons-voice-mode-tap", "buttons-voice-mode-hold", "buttons-hold-home",
 //            "buttons-action-<i>", "buttons-reset"
 //   capture: "buttons-cancel"
 //   confirm: "buttons-yes", "buttons-no"
 
 import { Tokens } from "../../tokens.slint";
 import { Label } from "../../core/widgets.slint";
-import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, Glyph, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TaskFrame } from "../../core/controls.slint";
+import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, Glyph, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TaskFrame, ToggleRow } from "../../core/controls.slint";
 import { ButtonsTokens } from "tokens.slint";
 
 export { ButtonsTokens }
@@ -36,6 +36,8 @@ export global ButtonsState {
     in property <string> voice-buttons;
     in property <[ChoiceData]> voice-modes;
     in property <string> voice-mode;
+    // Holding Esc or a controller's Back goes home (input.json `holdForHome`).
+    in property <bool> hold-home: true;
     // The last result ("The F5 key now does Voice.") and whether it is a problem.
     in property <string> message;
     in property <bool> message-warning;
@@ -182,6 +184,16 @@ export component ButtonsScreen inherits Rectangle {
                 stack: Tokens.large-text;
                 choices: ButtonsState.devices;
                 value: ButtonsState.device;
+            }
+        }
+
+        Section {
+            title: "Going home";
+            ToggleRow {
+                fid: "buttons-hold-home";
+                text: "Hold Esc or Back to go home";
+                hint: "Hold it for a second, in any app. A short press stays with the app.";
+                on: ButtonsState.hold-home;
             }
         }
 

@@ -40,6 +40,7 @@ fn buttons() {
     the_countdown_ticks_only_while_listening();
     home_ends_a_capture();
     the_voice_button_hold_and_tap();
+    holding_esc_for_home_can_be_switched_off();
     reset_asks_first();
     the_setup_wizard_offers_the_voice_step();
 }
@@ -245,6 +246,20 @@ fn home_ends_a_capture() {
     let before = focused(&app);
     act(&app, Action::Right);
     assert_ne!(focused(&app), before);
+}
+
+/// Saturday item 8: "Hold Esc or Back to go home", on by default, off and on
+/// again with OK; the daemon's answer turns the switch.
+fn holding_esc_for_home_can_be_switched_off() {
+    let app = open();
+    let on = || app.borrow().ui().global::<tenfoot_ui::ButtonsState>().get_hold_home();
+    assert!(on(), "on by default");
+    choose(&app, "buttons-hold-home");
+    assert_eq!(sent_buttons(&app).last(), Some(&ButtonsRequest::HoldForHome { on: false }));
+    assert!(!on());
+    choose(&app, "buttons-hold-home");
+    assert_eq!(sent_buttons(&app).last(), Some(&ButtonsRequest::HoldForHome { on: true }));
+    assert!(on());
 }
 
 fn the_voice_button_hold_and_tap() {

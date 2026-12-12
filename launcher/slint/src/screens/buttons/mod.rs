@@ -247,6 +247,7 @@ impl Buttons {
             .collect();
         s.set_voice_modes(model(modes));
         s.set_voice_mode(mode_value(self.file.voice_mode).into());
+        s.set_hold_home(self.file.hold_for_home);
     }
 
     fn view(&self) -> &'static str {
@@ -557,6 +558,9 @@ impl Screen for Buttons {
                         self.message = None;
                         self.refresh(ctx);
                     }
+                } else if item == "buttons-hold-home" {
+                    let on = !self.file.hold_for_home;
+                    ctx.send(UiMessage::Buttons(ButtonsRequest::HoldForHome { on }));
                 } else if let Some(mode) = item.strip_prefix("buttons-voice-mode-") {
                     let mode = if mode == "hold" { VoiceMode::Hold } else { VoiceMode::Tap };
                     ctx.send(UiMessage::Buttons(ButtonsRequest::VoiceMode { mode }));

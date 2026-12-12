@@ -315,6 +315,10 @@ impl OfflineLink {
                 self.buttons.voice_mode = *mode;
                 Ok(None)
             }
+            ButtonsRequest::HoldForHome { on } => {
+                self.buttons.hold_for_home = *on;
+                Ok(None)
+            }
         };
         let reply = match said {
             Ok(message) => DaemonMessage::Buttons { file: self.buttons.clone(), ok: true, message },

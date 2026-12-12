@@ -877,6 +877,8 @@ pub enum ButtonsRequest {
     },
     /// How the voice button works (hold, or tap to start and stop).
     VoiceMode { mode: crate::buttons::VoiceMode },
+    /// Holding Esc (or a controller's Back) goes home: on or off.
+    HoldForHome { on: bool },
 }
 
 /// `voice {action}` (added on slint-rebuild: voice to text).
@@ -1968,6 +1970,8 @@ mod tests {
                 r#"{"type":"buttons","action":"voiceMode","mode":"hold"}"#,
             ),
         ]);
+        let m: UiMessage = serde_json::from_str(r#"{"type":"buttons","action":"holdForHome","on":false}"#).unwrap();
+        assert_eq!(m, UiMessage::Buttons(ButtonsRequest::HoldForHome { on: false }));
         let file = InputFile { voice_mode: VoiceMode::Hold, ..InputFile::default() };
         let text =
             serde_json::to_string(&DaemonMessage::Buttons { file: file.clone(), ok: true, message: None }).unwrap();

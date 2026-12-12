@@ -85,7 +85,14 @@ pub struct InputFile {
     pub repeat_interval_ms: u64,
     /// Back+Start held this long = Home.
     pub chord_hold_ms: u64,
+    /// Esc (or a controller's Back) held for [`HOLD_FOR_HOME_MS`] goes home;
+    /// a short press stays with the app (Saturday item 8: not every remote
+    /// has a Home button). On unless switched off on the Buttons screen.
+    pub hold_for_home: bool,
 }
+
+/// How long Esc or a controller's Back is held to go home.
+pub const HOLD_FOR_HOME_MS: u64 = 1_000;
 
 impl Default for InputFile {
     fn default() -> InputFile {
@@ -95,6 +102,7 @@ impl Default for InputFile {
             hid: Vec::new(),
             gamepad: Vec::new(),
             voice_mode: VoiceMode::default(),
+            hold_for_home: true,
             admin_sequence: vec![
                 Action::Up,
                 Action::Up,
@@ -678,6 +686,7 @@ pub struct InputMap {
     /// One controller: `None` switches the button off on that controller.
     pad_slots: HashMap<(u8, PadButton), Option<Action>>,
     pub voice_mode: VoiceMode,
+    pub hold_for_home: bool,
     pub admin_sequence: Vec<Action>,
     pub repeat_delay_ms: u64,
     pub repeat_interval_ms: u64,
@@ -729,6 +738,7 @@ impl InputMap {
             pad,
             pad_slots,
             voice_mode: file.voice_mode,
+            hold_for_home: file.hold_for_home,
             admin_sequence: file.admin_sequence.clone(),
             repeat_delay_ms: file.repeat_delay_ms,
             repeat_interval_ms: file.repeat_interval_ms,
@@ -988,6 +998,15 @@ mod tests {
 
     /// Saturday list item 2: a combination of its own for the desktop, which
     /// the Buttons screen can change, and names for combinations.
+    #[test]
+    fn holding_for_home_is_on_in_an_older_file() {
+        let f: InputFile = serde_json::from_str(r#"{"schema":1,"voiceMode":"hold"}"#).unwrap();
+        assert!(f.hold_for_home);
+        assert!(InputMap::from_file(&f).hold_for_home);
+        let off = InputFile { hold_for_home: false, ..InputFile::default() };
+        assert!(serde_json::to_string(&off).unwrap().contains(r#""holdForHome":false"#));
+    }
+
     #[test]
     fn the_desktop_has_its_own_combination() {
         let m = InputMap::default();

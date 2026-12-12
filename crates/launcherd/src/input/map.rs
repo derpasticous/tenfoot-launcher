@@ -89,6 +89,10 @@ pub fn buttons_request(paths: &ConfigPaths, request: &ButtonsRequest) -> (Daemon
             file.voice_mode = *mode;
             Ok(None)
         }
+        ButtonsRequest::HoldForHome { on } => {
+            file.hold_for_home = *on;
+            Ok(None)
+        }
     };
     match result {
         Ok(message) if file != before || (broken.is_some() && !matches!(request, ButtonsRequest::Get)) => {

@@ -4,6 +4,11 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Hold Esc for home (11 December 2026, Saturday item 8):** Esc held for a second goes home from any app
+  (on a key repeat, or on the release for remotes that send no repeats); a short Esc stays with the app.
+  A controller's Back (View) held a second does the same. Buttons > Going home switches it off. Tested in
+  `input/mod.rs`, `gamepad.rs` and `buttons.rs`. Needs device test: the family's remote's Esc/Back key,
+  and that Raw Input sees the repeats while a fullscreen app is in front.
 - **Weather wording and the any-PC driver help (11 December 2026, Saturday item 11):** home's weather
   card says why it is empty: no town chosen ("Choose your town in Settings, General"), offline, or the
   service did not answer (tries again every 30 minutes); back online, the forecast is asked at once. The
