@@ -15,6 +15,7 @@ use tenfoot_ui::app::AppRc;
 fn themes_picture() {
     common::init();
     own_picture_chosen_with_the_remote();
+    unsaved_colours_are_never_thrown_away();
 }
 
 fn act(app: &AppRc, action: Action) {
@@ -90,4 +91,26 @@ fn own_picture_chosen_with_the_remote() {
     assert_eq!(wallpapers_sent(&app).last(), Some(&None));
     assert!(!state().get_own_picture());
     assert_eq!(state().get_picture_status(), "The look's own picture is back.");
+}
+
+/// Review #9: choosing a picture while colour changes are unsaved would throw
+/// them away: it is refused with a plain line, and nothing is sent.
+fn unsaved_colours_are_never_thrown_away() {
+    let app = common::app();
+    app.borrow_mut().show_view("themes", "");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    let state = || ui.global::<ThemesState>();
+    choose(&app, "themes-text-1.25");
+    let before = wallpapers_sent(&app).len();
+    choose(&app, "themes-own-picture");
+    assert!(!state().get_browsing(), "the browser stays shut");
+    assert_eq!(state().get_picture_status(), "Save or undo your colour changes first.");
+    assert_eq!(focused(&app), "themes-own-picture");
+    assert_eq!(wallpapers_sent(&app).len(), before, "nothing sent");
+
+    // Once undone, the browser opens.
+    choose(&app, "themes-undo");
+    choose(&app, "themes-own-picture");
+    assert!(state().get_browsing());
 }

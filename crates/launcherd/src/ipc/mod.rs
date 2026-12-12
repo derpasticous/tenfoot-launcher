@@ -51,6 +51,9 @@ pub struct JobDone {
     pub changed: Option<ConfigFile>,
     /// A browser was installed: look for browsers again.
     pub rescan_browsers: bool,
+    /// A background picture checked and copied on a worker: the run loop
+    /// makes the active skin use it (or reports why not).
+    pub wallpaper: Option<Result<launcher_core::theme::PreparedWallpaper, String>>,
 }
 
 /// Messages to the UI; the pipe server writes them as lines.

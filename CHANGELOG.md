@@ -20,7 +20,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - Your own picture as the background, chosen in Settings, Look and colours.
 - Apps can sit at the bottom of the screen, 5 to 8 to a row (Living Room and One row; set in Look and colours).
 - Right after adding a website or program, Choose its picture gives its tile a real picture.
-- Setup offers Brave (it blocks ads) even when another browser is there, and websites open in Brave once it is.
+- Setup offers Brave (it blocks ads) even when another browser is there, and new websites open in Brave once it is (sites you are signed in to stay in their browser).
 - One file browser everywhere: for a program, a tile's picture and the background.
 
 ## 0.1.4 (9 December 2026)

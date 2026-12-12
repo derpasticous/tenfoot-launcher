@@ -15,7 +15,7 @@
 
 use std::io::Cursor;
 
-use image::{ImageReader, Limits};
+use image::{DynamicImage, ImageReader, Limits};
 
 use crate::skin::{AccentMode, HexColor, SkinV1};
 
@@ -49,15 +49,25 @@ impl AccentError {
 /// Picks an accent from a wallpaper. `Ok(None)` means the picture has no
 /// colour worth using (black and white, or grey): keep the current accent.
 pub fn accent_from_image(image: &[u8], background: &HexColor) -> Result<Option<AccentPair>, AccentError> {
+    Ok(accent_from_picture(&decode_picture(image)?, background))
+}
+
+/// Decodes a picture file's bytes, within limits (8192 px a side, 256 MB).
+pub fn decode_picture(image: &[u8]) -> Result<DynamicImage, AccentError> {
     let mut reader = ImageReader::new(Cursor::new(image)).with_guessed_format().map_err(|_| AccentError::NotAnImage)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(8_192);
     limits.max_image_height = Some(8_192);
     limits.max_alloc = Some(256 << 20);
     reader.limits(limits);
-    let picture = reader.decode().map_err(|_| AccentError::NotAnImage)?.thumbnail(128, 128).to_rgba8();
+    reader.decode().map_err(|_| AccentError::NotAnImage)
+}
+
+/// [`accent_from_image`] for a picture already decoded.
+pub fn accent_from_picture(picture: &DynamicImage, background: &HexColor) -> Option<AccentPair> {
+    let picture = picture.thumbnail(128, 128).to_rgba8();
     let pixels: Vec<[u8; 3]> = picture.pixels().filter(|p| p[3] >= 128).map(|p| [p[0], p[1], p[2]]).collect();
-    Ok(source_colour(&pixels).map(|lab| accent_pair_from(lab, background)))
+    source_colour(&pixels).map(|lab| accent_pair_from(lab, background))
 }
 
 /// Sets the skin's accent from the wallpaper if the skin asks for it

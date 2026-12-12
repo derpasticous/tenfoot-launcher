@@ -287,6 +287,25 @@ fn an_automatic_website_prefers_brave_over_edge() {
     assert_eq!(s.program, PathBuf::from(r"C:\Brave\brave.exe"));
 }
 
+/// Review #1: installing Brave must not sign the family out. A site that
+/// already has an Edge profile folder (signed in there) stays in Edge; a site
+/// never opened before gets Brave.
+#[test]
+fn an_automatic_website_keeps_the_browser_it_is_signed_in_with() {
+    let browsers = [(BrowserKind::Edge, r"C:\Edge\msedge.exe"), (BrowserKind::Brave, r"C:\Brave\brave.exe")];
+    let apps = [website("youtube", BrowserChoice::Auto), website("netflix", BrowserChoice::Auto)];
+    let mut r = Rig::new("keep-profile", &apps, &browsers);
+    std::fs::create_dir_all(r.root.join("profiles").join("youtube-edge")).unwrap();
+    r.ctl(CtlRequest::Launch { app_id: "youtube".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Edge\msedge.exe"), "signed in under Edge: stays in Edge");
+    assert!(s.args.iter().any(|a| a.ends_with("youtube-edge")), "{:?}", s.args);
+
+    let mut r = Rig::new("fresh-profile", &apps, &browsers);
+    r.ctl(CtlRequest::Launch { app_id: "netflix".into() });
+    assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Brave\brave.exe"), "new: Brave");
+}
+
 #[test]
 fn no_browser_means_one_plain_launch_failed_and_home() {
     let mut r = Rig::new("nobrowser", &[website("youtube", BrowserChoice::Auto)], &[]);
@@ -1036,7 +1055,20 @@ fn own_picture_as_the_background() {
     };
     assert!(uses(&m, true), "{m:?}");
     assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Skin }));
-    assert!(paths.wallpapers_dir().join("garden.png").is_file());
+    let kept: Vec<_> = std::fs::read_dir(paths.wallpapers_dir()).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert_eq!(kept.len(), 1, "copied under a name made from its content: {kept:?}");
+
+    // Review #5: a network path is refused before anything is opened.
+    r.ui(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(r"\\server\share\a.png".into()) }));
+    assert!(r.drain().iter().any(|x| matches!(x, DaemonMessage::ThemeError { .. })), "network path");
+
+    // A picture a worker prepared is applied when its job comes back.
+    let prepared = launcher_core::theme::prepare_wallpaper(&paths, &file).unwrap();
+    r.d.handle(
+        Incoming::JobDone(launcherd::ipc::JobDone { wallpaper: Some(Ok(prepared)), ..Default::default() }),
+        r.now,
+    );
+    assert!(uses(&r.drain(), true), "applied from the job");
 
     std::fs::write(pics.join("list.txt"), "x").unwrap();
     r.ui(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(pics.join("list.txt").to_string_lossy().into()) }));

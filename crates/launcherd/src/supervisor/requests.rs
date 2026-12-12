@@ -67,7 +67,7 @@ fn icons_done(handled: icon_requests::Handled) -> JobDone {
     JobDone {
         messages: vec![DaemonMessage::Icons { reply: handled.reply }],
         changed: handled.apps_changed.then_some(ConfigFile::Apps),
-        rescan_browsers: false,
+        ..JobDone::default()
     }
 }
 
@@ -137,9 +137,16 @@ impl<D: Desktop> Daemon<D> {
                 theme::save_skin(&paths, &skin).and_then(|name| theme::set_active_skin(&paths, &name)).map(|_| None)
             }
             ThemeRequest::Shell { shell } => theme::set_shell(&paths, &shell).map(|_| None),
-            ThemeRequest::Wallpaper { file } => {
-                theme::set_user_wallpaper(&paths, file.as_deref().map(std::path::Path::new)).map(|_| None)
+            // Checking, decoding and copying a picture is slow (and a USB
+            // stick can stall): a worker does it, and the loop applies it in
+            // `wallpaper_ready`.
+            ThemeRequest::Wallpaper { file: Some(file) } => {
+                return self.job("wallpaper", move |_| JobDone {
+                    wallpaper: Some(theme::prepare_wallpaper(&paths, std::path::Path::new(&file))),
+                    ..JobDone::default()
+                });
             }
+            ThemeRequest::Wallpaper { file: None } => theme::use_wallpaper(&paths, None).map(|_| None),
             ThemeRequest::Import { code } => theme::import_code(&paths, &code).map(|(_, message)| Some(message)),
             ThemeRequest::Export => {
                 let message = match theme::export_code(&paths) {
@@ -150,6 +157,17 @@ impl<D: Desktop> Daemon<D> {
             }
             ThemeRequest::Lite { on } => return self.display(None, None, Some(on)),
         };
+        self.theme_result(result, shell_changed, reset_shell);
+    }
+
+    /// A background picture prepared on a worker: the active skin uses it now.
+    pub(super) fn wallpaper_ready(&mut self, prepared: Result<theme::PreparedWallpaper, String>) {
+        let paths = self.opts.paths.clone();
+        let result = prepared.and_then(|picture| theme::use_wallpaper(&paths, Some(&picture))).map(|_| None);
+        self.theme_result(result, false, false);
+    }
+
+    fn theme_result(&mut self, result: Result<Option<String>, String>, shell_changed: bool, reset_shell: bool) {
         match result {
             Ok(note) => {
                 if shell_changed {
@@ -382,7 +400,7 @@ impl<D: Desktop> Daemon<D> {
                     JobDone {
                         rescan_browsers: browser && result.ok,
                         messages: vec![DaemonMessage::setup_ok(id, &result)],
-                        changed: None,
+                        ..JobDone::default()
                     }
                 });
             }
