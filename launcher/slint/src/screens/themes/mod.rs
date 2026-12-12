@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use launcher_core::icons::requests::BrowseWant;
 use launcher_core::protocol::{DaemonMessage, IconsRequest, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
+use launcher_core::theme::presets::{preset_of, preset_skin, presets};
 use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
@@ -54,6 +55,8 @@ const NEW_LOOK: &str = "The new look is in use, with its own colours, settings a
 
 /// The look's own settings: "themes-opt-<option>-<value>".
 const OPTION: &str = "themes-opt-";
+/// A ready-made colour set: "themes-preset-<id>".
+const PRESET: &str = "themes-preset-";
 /// A theme code file: "themes-file-<index>".
 const FILE: &str = "themes-file-";
 /// An entry of the picture browser: "themes-picture-<index>".
@@ -316,6 +319,12 @@ impl Themes {
         state.set_warnings(ModelRc::new(VecModel::from(warnings)));
         state.set_safe(ctx.shared.safe_theme);
         state.set_own_picture(active.wallpaper.reference.starts_with("user:"));
+        let sets: Vec<ChoiceData> = presets(&active.shell)
+            .into_iter()
+            .map(|p| ChoiceData { value: p.id.into(), label: p.name.into(), disabled: false })
+            .collect();
+        state.set_presets(ModelRc::new(VecModel::from(sets)));
+        state.set_preset(preset_of(&active).unwrap_or_default().into());
         let (status, warning) =
             if changed { ("Not saved yet.".to_string(), false) } else { self.message.clone().unwrap_or_default() };
         state.set_status(status.into());
@@ -343,6 +352,15 @@ impl Themes {
 
     fn save(&mut self, ctx: &mut Ctx) {
         let skin = named(self.shown(ctx));
+        self.pending = Some(Pending::Save);
+        ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
+    }
+
+    /// A ready-made set, in use with one press: saved like the editor's Save.
+    fn choose_preset(&mut self, ctx: &mut Ctx, id: &str) {
+        let shell = self.active(ctx).shell;
+        let Some(skin) = preset_skin(&shell, id) else { return };
+        self.draft = None;
         self.pending = Some(Pending::Save);
         ctx.send(UiMessage::Theme(ThemeRequest::Save { skin: Box::new(skin) }));
     }
@@ -672,6 +690,8 @@ impl Screen for Themes {
                         self.files_say(ctx, &format!("Reading \"{name}\"..."), false);
                         ctx.send(UiMessage::Theme(ThemeRequest::ImportFile { file: name }));
                     }
+                } else if let Some(id) = item.strip_prefix(PRESET) {
+                    self.choose_preset(ctx, id);
                 } else if let Some(shell) = item.strip_prefix("themes-shell-") {
                     self.choose_shell(ctx, shell);
                 } else if let Some(key) = item.strip_prefix("themes-role-") {

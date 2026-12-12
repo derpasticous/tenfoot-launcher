@@ -20,6 +20,7 @@ pub mod code;
 pub mod contrast;
 pub mod css;
 pub mod pack;
+pub mod presets;
 pub mod share;
 pub mod shells;
 pub mod system;

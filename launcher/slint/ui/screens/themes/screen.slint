@@ -111,6 +111,9 @@ export global ThemesState {
     in property <BrowserData> browser;
     in property <string> picture-status;
     in property <bool> picture-warning;
+    // Ready-made colour sets for the look in use, and the one in use ("" for none).
+    in property <[ChoiceData]> presets;
+    in property <string> preset;
 }
 
 // A button of the themes screen (themes.css .themes-button): a panel;
@@ -600,6 +603,15 @@ export component ThemesScreen inherits ScreenFrame {
 
             Section {
                 title: "Colours";
+            }
+
+            if ThemesState.presets.length > 0: ChoiceRow {
+                text: "Ready-made colours";
+                hint: "One press uses a set made for this look. Reset brings its own colours back.";
+                fid-prefix: "themes-preset";
+                choices: ThemesState.presets;
+                value: ThemesState.preset;
+                stack: Tokens.large-text;
             }
 
             VerticalLayout {
