@@ -21,7 +21,8 @@
 //! tells the router who is in front through [`InputShared`] (launcher: every
 //! action counts; an app: only Home), turns the setup wizard's input test on
 //! and off, and asks for `input.json` to be read again after the test saved it.
-//! [`Context::Game`] (only the chord) is kept for a later per-tile choice;
+//! [`Context::Game`] (only the Back+Start chord: holding Esc or Back is the
+//! game's there) is kept for a later per-tile choice;
 //! the run loop does not use it.
 
 use std::sync::Arc;
@@ -189,9 +190,40 @@ pub struct InputRouter {
     win_alone: bool,
     /// The remote button last pressed on each page, for its release.
     hid_held: Vec<(u16, u16)>,
-    /// Esc alone is down: since when, and whether its hold already went home.
-    esc_held: Option<(Millis, bool)>,
+    /// Esc or a remote's Back is held alone, for hold-for-home.
+    back_held: Option<Held>,
+    /// The last keyboard event, to tell a quiet keyboard (when stuck
+    /// modifiers are checked) from a combination being typed.
+    last_key: Millis,
 }
+
+/// A button held for hold-for-home.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HoldButton {
+    Key(u16),
+    Hid { page: u16, usage: u16 },
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    button: HoldButton,
+    since: Millis,
+    /// The last down (a keyboard repeat) for this hold.
+    last: Millis,
+    /// Its hold already went home.
+    fired: bool,
+}
+
+/// A down this long after the last one is a new press, not a repeat: longer
+/// than Windows' longest repeat delay (one second), so a hold whose release
+/// was lost (the secure desktop, Ctrl+Alt+Del) cannot carry over.
+const REPEAT_GAP_MS: Millis = 1_200;
+
+/// A remote's Back on the consumer page (HID AC Back).
+const AC_BACK: u16 = 0x224;
+
+/// The keyboard quiet this long before modifiers are checked with Windows.
+const MOD_SYNC_QUIET_MS: Millis = 1_000;
 
 /// Gamepad bits and their `RawPress::button` names (the D-pad cannot be remapped).
 const TEST_BUTTONS: [(u16, &str, Option<PadButton>); 15] = [
@@ -223,7 +255,8 @@ impl InputRouter {
             test_prev: [0; PAD_SLOTS],
             win_alone: false,
             hid_held: Vec::new(),
-            esc_held: None,
+            back_held: None,
+            last_key: 0,
         }
     }
 
@@ -234,6 +267,7 @@ impl InputRouter {
             mods: self.mods,
             test_prev: self.test_prev,
             hid_held: std::mem::take(&mut self.hid_held),
+            last_key: self.last_key,
             ..InputRouter::new(map)
         };
     }
@@ -300,12 +334,16 @@ impl InputRouter {
             // Anything else pressed meanwhile makes it a combination (Win+Alt+Enter).
             self.win_alone = false;
         }
+        let holds = self.map.hold_for_home && ctx != Context::Game;
         let (actions, key) = match event {
             RawEvent::Key { vk, down } => {
+                self.last_key = now;
                 if let Some(bit) = modifier_bit(vk) {
                     let was_down = self.mods & bit != 0;
                     if down {
                         self.mods |= bit;
+                        // Esc+Shift is a combination, not a hold.
+                        self.back_held = None;
                     } else {
                         self.mods &= !bit;
                     }
@@ -314,8 +352,17 @@ impl InputRouter {
                     }
                     return Vec::new();
                 }
-                if vk == vk::ESCAPE && self.mods == 0 && self.map.hold_for_home && self.esc_hold(down, now) {
-                    return vec![Routed::Action { action: Action::Home, forward: ctx == Context::Home }];
+                if matches!(vk, vk::ESCAPE | vk::BROWSER_BACK) {
+                    if holds && self.mods == 0 {
+                        if self.hold(HoldButton::Key(vk), down, now) {
+                            return vec![Routed::Action { action: Action::Home, forward: ctx == Context::Home }];
+                        }
+                    } else {
+                        self.back_held = None;
+                    }
+                } else if down {
+                    // Another key pressed meanwhile ends the hold.
+                    self.back_held = None;
                 }
                 if !down {
                     // The voice button let go, when it is held to talk.
@@ -331,12 +378,27 @@ impl InputRouter {
             RawEvent::Hid { page, usage } => {
                 self.hid_held.retain(|(p, _)| *p != page);
                 self.hid_held.push((page, usage));
+                if holds
+                    && page == map::PAGE_CONSUMER
+                    && usage == AC_BACK
+                    && self.hold(HoldButton::Hid { page, usage }, true, now)
+                {
+                    return vec![Routed::Action { action: Action::Home, forward: ctx == Context::Home }];
+                }
                 (self.map.hid(page, usage).into_iter().collect(), None)
             }
             RawEvent::HidRelease { page } => {
                 let held: Vec<(u16, u16)> = self.hid_held.iter().filter(|(p, _)| *p == page).copied().collect();
                 self.hid_held.retain(|(p, _)| *p != page);
-                let ends = held.into_iter().filter_map(|(p, u)| self.voice_released(self.map.hid(p, u))).collect();
+                let mut ends: Vec<Action> =
+                    held.iter().filter_map(|&(p, u)| self.voice_released(self.map.hid(p, u))).collect();
+                let back = held.iter().find(|&&(p, u)| p == map::PAGE_CONSUMER && u == AC_BACK);
+                if let Some(&(page, usage)) = back
+                    && holds
+                    && self.hold(HoldButton::Hid { page, usage }, false, now)
+                {
+                    ends.insert(0, Action::Home);
+                }
                 (ends, None)
             }
             RawEvent::Pad { slot, state } => match self.pads.get_mut(usize::from(slot)) {
@@ -372,24 +434,41 @@ impl InputRouter {
 }
 
 impl InputRouter {
-    /// Esc held for a second goes home (Saturday item 8): true once per hold,
-    /// on a repeat a second after the press, or on a release that late when
-    /// the remote sends no repeats. A short press is left to the app.
-    fn esc_hold(&mut self, down: bool, now: Millis) -> bool {
+    /// A modifier is down and the keyboard was quiet for a second: its
+    /// release may have gone to the secure desktop (Win+L, Ctrl+Alt+Del), so
+    /// the input thread asks Windows which modifiers are really down.
+    pub fn needs_mod_sync(&self, now: Millis) -> bool {
+        self.mods != 0 && now.saturating_sub(self.last_key) >= MOD_SYNC_QUIET_MS
+    }
+
+    /// The modifiers Windows reports down: clears the ones that are not.
+    /// Never sets one (a press always arrives as an event).
+    pub fn sync_mods(&mut self, down: u8) {
+        self.mods &= down;
+    }
+
+    /// Esc or a remote's Back held for a second goes home (Saturday item 8):
+    /// true once per hold, on a repeat a second after the press, or on a
+    /// release that late when the remote sends no repeats. A short press is
+    /// left to the app. A down long after the last one is a new press.
+    fn hold(&mut self, button: HoldButton, down: bool, now: Millis) -> bool {
         let held_long = |since: Millis| now.saturating_sub(since) >= map::HOLD_FOR_HOME_MS;
-        match (down, self.esc_held) {
-            (true, None) => {
-                self.esc_held = Some((now, false));
+        let current = self.back_held.filter(|h| h.button == button);
+        if !down {
+            self.back_held = None;
+            return current.is_some_and(|h| !h.fired && held_long(h.since));
+        }
+        match current {
+            Some(mut h) if now.saturating_sub(h.last) < REPEAT_GAP_MS => {
+                h.last = now;
+                let fire = !h.fired && held_long(h.since);
+                h.fired |= fire;
+                self.back_held = Some(h);
+                fire
+            }
+            _ => {
+                self.back_held = Some(Held { button, since: now, last: now, fired: false });
                 false
-            }
-            (true, Some((since, false))) if held_long(since) => {
-                self.esc_held = Some((since, true));
-                true
-            }
-            (true, _) => false,
-            (false, held) => {
-                self.esc_held = None;
-                held.is_some_and(|(since, fired)| !fired && held_long(since))
             }
         }
     }
@@ -530,6 +609,9 @@ pub fn daemon_hook() -> Box<dyn FnOnce(Sender<Incoming>, InputShared)> {
                     router.set_map(map);
                 }
                 let now = Millis::try_from(started.elapsed().as_millis()).unwrap_or(Millis::MAX);
+                if matches!(event, RawEvent::Key { .. }) && router.needs_mod_sync(now) {
+                    router.sync_mods(windows::modifiers_down());
+                }
                 if !route_event(&mut router, &shared, event, now, &incoming) {
                     return;
                 }
@@ -795,6 +877,78 @@ mod tests {
         off.handle(esc(true), Context::App, 0);
         assert!(off.handle(esc(true), Context::App, 1_500).is_empty());
         assert!(off.handle(esc(false), Context::App, 1_600).is_empty());
+    }
+
+    /// Review of 11 December: a hold whose release never arrived (the secure
+    /// desktop, a modifier pressed meanwhile) must not make a later tap go home.
+    #[test]
+    fn a_lost_esc_release_does_not_make_the_next_tap_go_home() {
+        let mut r = InputRouter::new(InputMap::default());
+        let esc = |down| RawEvent::Key { vk: vk::ESCAPE, down };
+        let up = |vk| RawEvent::Key { vk, down: false };
+        // Down, and the release is lost (Ctrl+Alt+Del): later a tap is a tap.
+        r.handle(esc(true), Context::App, 0);
+        assert!(r.handle(esc(true), Context::App, 60_000).is_empty(), "a new press, not the old hold");
+        assert!(r.handle(esc(false), Context::App, 60_150).is_empty());
+        // A modifier pressed during the hold ends it; its release then does not count.
+        r.handle(esc(true), Context::App, 70_000);
+        r.handle(key(vk::SHIFT), Context::App, 70_100);
+        assert!(r.handle(esc(false), Context::App, 71_500).is_empty(), "Esc let go with Shift down");
+        r.handle(up(vk::SHIFT), Context::App, 71_600);
+        assert!(r.handle(esc(true), Context::App, 72_000).is_empty(), "the next tap stays with the app");
+        assert!(r.handle(esc(false), Context::App, 72_100).is_empty());
+        // Another key pressed during the hold ends it too.
+        r.handle(esc(true), Context::App, 80_000);
+        r.handle(key(vk::DOWN), Context::App, 80_200);
+        assert!(r.handle(esc(false), Context::App, 81_500).is_empty());
+        // Keyboard repeats keep a hold going: still Home at one second.
+        r.handle(esc(true), Context::App, 90_000);
+        assert!(r.handle(esc(true), Context::App, 90_600).is_empty());
+        assert_eq!(r.handle(esc(true), Context::App, 91_000), act(Action::Home, false));
+    }
+
+    /// Review of 11 December: in a game a held Esc is the game's (skipping a
+    /// cutscene); a remote's Back key and its HID Back get the same hold as Esc.
+    #[test]
+    fn the_hold_skips_games_and_covers_the_remotes_back() {
+        let mut r = InputRouter::new(InputMap::default());
+        let esc = |down| RawEvent::Key { vk: vk::ESCAPE, down };
+        r.handle(esc(true), Context::Game, 0);
+        assert!(r.handle(esc(true), Context::Game, 1_200).is_empty());
+        assert!(r.handle(esc(false), Context::Game, 1_300).is_empty());
+        // Browser Back (many remotes' Back button), with repeats.
+        let back = |down| RawEvent::Key { vk: vk::BROWSER_BACK, down };
+        assert!(r.handle(back(true), Context::App, 2_000).is_empty());
+        assert!(r.handle(back(true), Context::App, 2_500).is_empty());
+        assert_eq!(r.handle(back(true), Context::App, 3_000), act(Action::Home, false));
+        r.handle(back(false), Context::App, 3_100);
+        // HID AC Back (consumer page 0x224): no repeats, the release tells.
+        let ac_back = RawEvent::Hid { page: map::PAGE_CONSUMER, usage: 0x224 };
+        let release = RawEvent::HidRelease { page: map::PAGE_CONSUMER };
+        assert!(r.handle(ac_back, Context::App, 4_000).is_empty());
+        assert_eq!(r.handle(release, Context::App, 5_200), act(Action::Home, false));
+        r.handle(ac_back, Context::App, 6_000);
+        assert!(r.handle(release, Context::App, 6_200).is_empty(), "a short press stays with the app");
+    }
+
+    /// Review of 11 December: Win+L or Ctrl+Alt+Del eats the modifier's
+    /// release; after a quiet second the router asks Windows which are down.
+    #[test]
+    fn stuck_modifiers_are_cleared_from_what_windows_says() {
+        let mut r = InputRouter::new(InputMap::default());
+        let esc = |down| RawEvent::Key { vk: vk::ESCAPE, down };
+        r.handle(key(vk::LWIN), Context::App, 0);
+        r.handle(key(0x4C), Context::App, 50); // L: the lock screen, the release is lost
+        assert!(!r.needs_mod_sync(500), "a quick combination is never second-guessed");
+        assert!(r.needs_mod_sync(30_000));
+        r.sync_mods(0);
+        assert!(!r.needs_mod_sync(30_000));
+        r.handle(esc(true), Context::App, 30_000);
+        assert_eq!(r.handle(esc(false), Context::App, 31_200), act(Action::Home, false), "the hold works again");
+        // Only clears: a modifier Windows still reports down stays.
+        r.handle(key(vk::CONTROL), Context::App, 40_000);
+        r.sync_mods(map::CTRL | map::SHIFT);
+        assert_eq!(r.mods, map::CTRL);
     }
 
     #[test]

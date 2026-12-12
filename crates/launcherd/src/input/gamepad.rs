@@ -99,6 +99,8 @@ impl GamepadMapper {
         // The chord: Back+Start held, once per hold. Works everywhere.
         if s.buttons & CHORD == CHORD {
             self.chord_touched = true;
+            // Back's own hold already went home in this press: not twice.
+            self.chord_fired |= self.back_fired;
             let since = *self.chord_since.get_or_insert(now);
             if !self.chord_fired && now.saturating_sub(since) >= map.chord_hold_ms {
                 self.chord_fired = true;
@@ -108,8 +110,9 @@ impl GamepadMapper {
             self.chord_since = None;
             self.chord_fired = false;
         }
-        // Back (View) alone held: Home, once per hold (hold Esc's twin).
-        if map.hold_for_home && s.buttons & CHORD == bits::BACK && !self.chord_touched {
+        // Back (View) alone held: Home, once per hold (hold Esc's twin). Not
+        // in a game, where a held View is often the game's map or scoreboard.
+        if map.hold_for_home && ctx != Context::Game && s.buttons & CHORD == bits::BACK && !self.chord_touched {
             let since = *self.back_since.get_or_insert(now);
             if !self.back_fired && now.saturating_sub(since) >= HOLD_FOR_HOME_MS {
                 self.back_fired = true;
@@ -264,6 +267,29 @@ mod tests {
         let mut steps = hold(3_000, 4_200, pad(bits::BACK));
         steps.push((4_216, pad(0)));
         assert_eq!(run(&mut m, &steps, Context::App), [(4_008, Action::Home)], "in an app too");
+    }
+
+    /// Review of 11 December: in a game a held Back is the game's (a map, a
+    /// scoreboard); only the Back+Start chord goes home there.
+    #[test]
+    fn holding_back_in_a_game_stays_with_the_game() {
+        let mut m = GamepadMapper::default();
+        let mut steps = hold(0, 1_500, pad(bits::BACK));
+        steps.push((1_516, pad(0)));
+        assert!(run(&mut m, &steps, Context::Game).is_empty());
+        let chord = hold(2_000, 2_600, pad(bits::BACK | bits::START));
+        assert_eq!(run(&mut m, &chord, Context::Game).len(), 1, "the chord still works");
+    }
+
+    /// Review of 11 December: Back held went home, then Start joined it: the
+    /// chord must not send Home a second time in the same press.
+    #[test]
+    fn back_held_then_start_goes_home_once() {
+        let mut m = GamepadMapper::default();
+        let mut steps = hold(0, 1_200, pad(bits::BACK));
+        steps.extend(hold(1_216, 2_400, pad(bits::BACK | bits::START)));
+        steps.push((2_416, pad(0)));
+        assert_eq!(run(&mut m, &steps, Context::App), [(1_008, Action::Home)]);
     }
 
     #[test]
