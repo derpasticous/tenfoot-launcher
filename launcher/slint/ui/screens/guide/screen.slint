@@ -210,6 +210,9 @@ component Banner inherits Rectangle {
     property <string> hint: GuideFocus.on-player ? (Focus.focused == "guide-player-pause" ? (NowPlaying.playing ? "OK to pause" : "OK to play") : Focus.focused == "guide-player-previous" ? "OK for the song before" : "OK to skip") + " • Back to guide" : GuideState.player-name != "" ? "Right on " + GuideState.player-name + " for the player" : "";
     background: GuideTokens.banner;
     accessible-role: groupbox;
+    // The title line shortens a long title; the banner says it in full, also
+    // while the player has no line in the guide (no player buttons to say it).
+    accessible-id: "guide-now-playing";
     accessible-label: GuideState.kicker-spoken + ": " + NowPlaying.spoken;
 
     Rectangle {

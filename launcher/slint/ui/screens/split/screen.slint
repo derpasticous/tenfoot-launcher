@@ -21,7 +21,7 @@
 // tile, empty rows left out), "split-add-app", "split-settings" and
 // "split-network" (when the network status is placed on the top line).
 
-import { Tokens } from "../../tokens.slint";
+import { MotionTokens, Tokens } from "../../tokens.slint";
 import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, RowData, TileData } from "../../core/data.slint";
@@ -61,7 +61,7 @@ component Fade inherits Rectangle {
     opacity: root.shown ? 1 : 0;
     animate opacity {
         duration: Tokens.motion-focus;
-        easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+        easing: MotionTokens.ease;
     }
 }
 
@@ -308,6 +308,11 @@ component Foot inherits VerticalLayout {
     property <bool> playing: SplitState.playing-shown;
     alignment: end;
     spacing: 0;
+    // A long title or artist is shortened on screen; the group says both in
+    // full (the focused tile already says the app and its row).
+    accessible-role: groupbox;
+    accessible-id: root.playing ? "split-now-playing" : "";
+    accessible-label: root.playing ? "Now playing: " + SplitState.playing-title + (SplitState.playing-artist == "" ? "" : " by " + SplitState.playing-artist) : "";
 
     Label {
         text: root.playing ? "Now playing" : SplitState.focus-row;
@@ -316,6 +321,8 @@ component Foot inherits VerticalLayout {
         font-weight: SplitTokens.weight-semibold;
         color: Tokens.color-text-muted;
         max-lines: 1;
+        // A long row name is shortened; the row's first app says it in full.
+        full-text-elsewhere: true;
     }
 
     Rectangle {
@@ -329,6 +336,7 @@ component Foot inherits VerticalLayout {
         font-weight: SplitTokens.weight-semibold;
         color: Tokens.color-text;
         max-lines: 2;
+        full-text-elsewhere: true;
     }
 
     if root.playing && SplitState.playing-artist != "": Rectangle {
@@ -341,6 +349,7 @@ component Foot inherits VerticalLayout {
         font-weight: SplitTokens.weight-medium;
         color: Tokens.color-text;
         max-lines: 1;
+        full-text-elsewhere: true;
     }
 
     if root.playing && SplitState.playing-progress >= 0: Rectangle {
