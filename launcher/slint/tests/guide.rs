@@ -270,6 +270,35 @@ fn a_line_cut_by_the_scroll_is_hidden_whole() {
 }
 
 #[test]
+fn a_sections_first_app_shows_its_heading() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    let hidden = |app: &AppRc| app.borrow().ui().global::<GuideState>().get_heading_hidden();
+    for (text, lite) in SIZES {
+        on_guide(&rig, text, lite);
+        spotify_plays(app, text, lite);
+        act(app, Action::Home);
+        let what = format!("{text}x{}", if lite { " lite" } else { "" });
+        // Down to the bottom, then Up back: each section's first app shows
+        // the heading above it ("Watch", "Listen").
+        for _ in 0..ORDER.len() {
+            act(app, Action::Down);
+        }
+        for _ in 0..ORDER.len() {
+            act(app, Action::Up);
+            let id = focused(app);
+            if id.ends_with("-0") {
+                assert!(!hidden(app), "{what}: {id}'s heading in view");
+            }
+        }
+        act(app, Action::Home);
+        assert_eq!(focused(app), "tile-0-0", "{what}");
+        assert!(!hidden(app), "{what}: Home shows Watch above the first app");
+    }
+}
+
+#[test]
 fn no_apps_offers_add_an_app() {
     common::init();
     let rig = random::Rig::named(&[], Options::default());

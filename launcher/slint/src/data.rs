@@ -10,6 +10,7 @@ use std::rc::Rc;
 use chrono::Local;
 use launcher_core::apps::{AppEntry, IconRef, RowOrder, TileBackground};
 use launcher_core::config::ConfigPaths;
+use launcher_core::icons::picture::{self, VisibleBox};
 use launcher_core::protocol::{ConnectionKind, NetworkStatus, NowPlaying, signal_bars};
 use launcher_core::weather::{UiWeather, WeatherKind};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
@@ -388,11 +389,15 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
         TileColors::Plain => (tokens.get_color_surface_strong(), tokens.get_color_text()),
         TileColors::Sample { face, fg } => (sample_color(ui, face), sample_color(ui, fg)),
     };
+    let mut visible = None;
     let (kind, letters, icon) = match &t.icon {
         TileIcon::Monogram(l) => (0, l.clone(), Image::default()),
         TileIcon::Symbol(name) => (1, String::new(), icons::symbol(name).map(|s| icons::image(&s)).unwrap_or_default()),
         TileIcon::Picture(path) => match Image::load_from_path(path) {
-            Ok(img) => (2, String::new(), img),
+            Ok(img) => {
+                visible = visible_box_of(path);
+                (2, String::new(), img)
+            }
             Err(_) => match monogram(&t.name) {
                 TileIcon::Monogram(l) => (0, l, Image::default()),
                 _ => (0, String::new(), Image::default()),
@@ -405,11 +410,38 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
         kind,
         letters: letters.into(),
         icon,
+        clip_x: visible.map_or(0, |v| v.x as i32),
+        clip_y: visible.map_or(0, |v| v.y as i32),
+        clip_side: visible.map_or(0, |v| v.side as i32),
+        bare: visible.is_some_and(|v| v.bare),
         face,
         fg,
         running: t.running,
         group_start: false,
     }
+}
+
+/// Each tile picture's visible square, with the file's change time it was
+/// worked out for.
+type VisibleCache = std::collections::HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Option<VisibleBox>)>;
+
+thread_local! {
+    /// Worked out once per file and change time: the screens are rebuilt
+    /// often, the pictures rarely change.
+    static VISIBLE: std::cell::RefCell<VisibleCache> = std::cell::RefCell::new(VisibleCache::new());
+}
+
+/// The visible square of the tile picture at `path` (`None`: it does not
+/// read, or nothing in it is visible; the tile then draws it whole).
+fn visible_box_of(path: &Path) -> Option<VisibleBox> {
+    let changed = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    if let Some(found) = VISIBLE.with(|v| v.borrow().get(path).filter(|(at, _)| *at == changed).map(|(_, b)| *b)) {
+        return found;
+    }
+    let found =
+        std::fs::read(path).ok().and_then(|bytes| picture::decode(&bytes).ok()).and_then(|p| picture::visible_box(&p));
+    VISIBLE.with(|v| v.borrow_mut().insert(path.to_path_buf(), (changed, found)));
+    found
 }
 
 /// Writes every row into HomeData.rows.

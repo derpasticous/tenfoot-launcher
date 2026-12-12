@@ -11,6 +11,13 @@ export struct TileData {
     kind: int,
     letters: string,
     icon: image,
+    // For a picture: the square of it worth showing, in its pixels
+    // (clip-side 0: the whole picture), and whether it is a glyph on nothing
+    // that the tile puts on a plate (design audit, 12 December 2026).
+    clip-x: int,
+    clip-y: int,
+    clip-side: int,
+    bare: bool,
     // The tile colour, already contrast-checked against `fg`.
     face: color,
     fg: color,

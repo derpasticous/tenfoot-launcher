@@ -66,6 +66,10 @@ export global LivingRoomTokens {
     out property <length> tile-pad: (Tokens.large-text ? 0.8 : 1) * Tokens.rem;
     out property <length> icon-size: (Tokens.large-text ? 3.6 : icon-size-rem) * Tokens.rem;
     out property <length> icon-radius: 0.9 * Tokens.rem;
+    // A tile picture that is a glyph on nothing sits on this plate, inset by
+    // plate-pad, so every logo shows at one optical size (design audit).
+    out property <color> icon-plate: #ffffff26;
+    out property <length> plate-pad: 0.5 * Tokens.rem;
     out property <length> symbol-size: (Tokens.large-text ? 3 : 3.6) * Tokens.rem;
     out property <float> monogram-scale: 0.4;
     out property <length> running-dot: 0.7 * Tokens.rem;

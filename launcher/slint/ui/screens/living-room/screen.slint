@@ -540,14 +540,25 @@ component Tile inherits Focusable {
                             source: data.icon;
                             colorize: fg;
                         }
-                        // An app's own icon, or a theme pack's: drawn as it is.
+                        // An app's own icon, or a theme pack's: only its
+                        // visible square, so logos saved with wide empty
+                        // borders show as large as the rest; a glyph on
+                        // nothing sits on a plate.
                         if data.kind == 2: Rectangle {
+                            property <length> inset: data.bare ? LivingRoomTokens.plate-pad : 0;
                             border-radius: LivingRoomTokens.icon-radius;
+                            background: data.bare ? LivingRoomTokens.icon-plate : transparent;
                             clip: true;
                             Image {
-                                width: parent.width;
-                                height: parent.height;
+                                x: parent.inset;
+                                y: parent.inset;
+                                width: parent.width - 2 * parent.inset;
+                                height: parent.height - 2 * parent.inset;
                                 source: data.icon;
+                                source-clip-x: data.clip-side > 0 ? data.clip-x : 0;
+                                source-clip-y: data.clip-side > 0 ? data.clip-y : 0;
+                                source-clip-width: data.clip-side > 0 ? data.clip-side : self.source.width;
+                                source-clip-height: data.clip-side > 0 ? data.clip-side : self.source.height;
                                 image-fit: contain;
                             }
                         }

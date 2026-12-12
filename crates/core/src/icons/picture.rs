@@ -201,6 +201,54 @@ pub fn encode_png(picture: &RgbaImage) -> Vec<u8> {
     out
 }
 
+/// The part of a tile picture worth showing (design audit, 12 December 2026):
+/// a square around what is visible, so logos saved with wide empty borders
+/// draw at the same visible size as logos that fill their picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VisibleBox {
+    pub x: u32,
+    pub y: u32,
+    pub side: u32,
+    /// A glyph on nothing (every corner transparent): the tile puts it on a
+    /// plate. A picture with its own background is kept whole.
+    pub bare: bool,
+}
+
+/// Alpha at or above which a pixel counts as visible.
+const VISIBLE_ALPHA: u8 = 16;
+
+/// Where the visible part of a picture is; `None` when nothing is visible.
+pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
+    let (w, h) = picture.dimensions();
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let seen = |x: u32, y: u32| picture.get_pixel(x, y).0[3] >= VISIBLE_ALPHA;
+    let bare = !(seen(0, 0) || seen(w - 1, 0) || seen(0, h - 1) || seen(w - 1, h - 1));
+    if !bare {
+        return Some(VisibleBox { x: 0, y: 0, side: w.min(h), bare: false });
+    }
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, p) in picture.enumerate_pixels() {
+        if p.0[3] >= VISIBLE_ALPHA {
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    }
+    if x0 == u32::MAX {
+        return None;
+    }
+    // A square around the glyph's middle, moved to stay inside the picture.
+    let side = (x1 - x0 + 1).max(y1 - y0 + 1).min(w.min(h));
+    let fit = |lo: u32, hi: u32, limit: u32| -> u32 {
+        let mid = (lo + hi).div_ceil(2);
+        mid.saturating_sub(side / 2).min(limit - side)
+    };
+    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true })
+}
+
 /// True when the picture has no visible pixel.
 pub fn is_blank(picture: &RgbaImage) -> bool {
     picture.pixels().all(|p| p.0[3] < 8)
@@ -317,5 +365,49 @@ pub(crate) mod tests {
         assert_eq!(decode(&encode_png(&pic)).unwrap(), pic);
         assert!(is_blank(&RgbaImage::new(4, 4)));
         assert!(!is_blank(&pic));
+    }
+
+    /// A `size` square, transparent, with an opaque `side` square at (x, y).
+    fn glyph(size: u32, x: u32, y: u32, side: u32) -> RgbaImage {
+        let mut pic = RgbaImage::new(size, size);
+        for py in y..y + side {
+            for px in x..x + side {
+                pic.put_pixel(px, py, Rgba([200, 30, 30, 255]));
+            }
+        }
+        pic
+    }
+
+    #[test]
+    fn a_glyph_with_room_around_it_is_shown_at_its_visible_size() {
+        // Two icons of one logo, one with wide empty borders: both end up
+        // showing only the logo, so they draw at the same visible size.
+        let small = visible_box(&glyph(512, 192, 192, 128)).unwrap();
+        let full = visible_box(&glyph(512, 16, 16, 480)).unwrap();
+        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true });
+        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true });
+    }
+
+    #[test]
+    fn a_wide_glyph_is_squared_around_its_middle_and_kept_inside() {
+        // 200 wide, 50 high, near the top: the square is 200 a side, centred
+        // on the glyph, moved down to stay inside the picture.
+        let mut pic = RgbaImage::new(256, 256);
+        for py in 0..50 {
+            for px in 28..228 {
+                pic.put_pixel(px, py, Rgba([0, 0, 0, 255]));
+            }
+        }
+        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 28, y: 0, side: 200, bare: true }));
+    }
+
+    #[test]
+    fn a_picture_with_its_own_background_stays_whole() {
+        let mut pic = glyph(64, 8, 8, 48);
+        for p in pic.pixels_mut() {
+            p.0[3] = 255;
+        }
+        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 0, y: 0, side: 64, bare: false }));
+        assert_eq!(visible_box(&RgbaImage::new(16, 16)), None, "nothing visible");
     }
 }

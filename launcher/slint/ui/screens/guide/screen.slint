@@ -52,6 +52,10 @@ export global GuideState {
     // scroll is hidden whole, not shown in half (design audit, 12 December
     // 2026); 0 when no line is cut. Written by the screen, read by tests.
     in-out property <length> top-cover;
+    // The focused app is its section's first and the heading above it is
+    // above the window's top edge (part or whole). Written by the screen,
+    // read by tests.
+    in-out property <bool> heading-hidden;
     // No apps at all: one line of help where the guide would be.
     in property <bool> empty;
     // The widget in each place on the top line ("" = empty).
@@ -391,6 +395,13 @@ export component GuideScreen inherits Rectangle {
     property <length> open-name-w: min(GuideTokens.open-name-column, root.width / 3);
     property <length> active-y;
     property <length> active-h;
+    // The top of the heading right above the focused line (-1px: the line
+    // is not its section's first).
+    property <length> section-top: -1px;
+    property <bool> heading-hidden: root.section-top >= 0 && root.section-top < root.shift - root.spill;
+    changed heading-hidden => {
+        GuideState.heading-hidden = root.heading-hidden;
+    }
     property <length> shift: 0;
     // The line cut by the guide's top edge (-1: none) and where it ends.
     property <int> cut-line: -1;
@@ -405,6 +416,7 @@ export component GuideScreen inherits Rectangle {
     // the last screen's value otherwise.
     init => {
         GuideState.top-cover = root.cut-cover;
+        GuideState.heading-hidden = root.heading-hidden;
     }
     property <length> margin: min(root.spill + GuideTokens.peek, max(root.spill, (root.grid-h - root.active-h) / 2));
     background: Tokens.color-background;
@@ -412,9 +424,13 @@ export component GuideScreen inherits Rectangle {
     function fit-rows() {
         // The focused line wholly in the window, its ring too, and a part of
         // the line past it in view (the remote's next step is on screen).
-        if root.active-y - root.margin < root.shift {
-            root.shift = root.active-y - root.margin;
-        } else if root.active-y + root.active-h + root.margin - root.shift > root.grid-h {
+        // A section's first app brings its heading along when the window
+        // moves up, unless the two do not fit: then the line wins.
+        let top = root.section-top >= 0 ? root.section-top : root.active-y;
+        if top - root.margin < root.shift {
+            root.shift = top - root.margin;
+        }
+        if root.active-y + root.active-h + root.margin - root.shift > root.grid-h {
             root.shift = root.active-y + root.active-h + root.margin - root.grid-h;
         }
         root.shift = max(0, min(root.shift, column.preferred-height + 2 * root.spill - root.grid-h));
@@ -423,6 +439,9 @@ export component GuideScreen inherits Rectangle {
         fit-rows();
     }
     changed active-h => {
+        fit-rows();
+    }
+    changed section-top => {
         fit-rows();
     }
     changed grid-h => {
@@ -516,6 +535,7 @@ export component GuideScreen inherits Rectangle {
                     height: l.heading != "" ? root.heading-h : l.player ? root.open-h : root.line-h;
                     function report() {
                         if self.lit {
+                            root.section-top = i > 0 && GuideState.lines[i - 1].heading != "" ? self.y - root.heading-h - GuideTokens.line-gap : -1px;
                             root.active-y = self.y;
                             root.active-h = self.height;
                         }
