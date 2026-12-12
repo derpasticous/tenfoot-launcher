@@ -391,9 +391,13 @@ impl OfflineLink {
                 signal: Some(n.signal),
                 wifi_adapter: true,
             },
-            None => {
-                NetworkStatus { kind: ConnectionKind::Wired, internet: true, ssid: None, signal: None, wifi_adapter: true }
-            }
+            None => NetworkStatus {
+                kind: ConnectionKind::Wired,
+                internet: true,
+                ssid: None,
+                signal: None,
+                wifi_adapter: true,
+            },
         }
     }
 
