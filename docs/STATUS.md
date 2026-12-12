@@ -58,6 +58,19 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   `updatedFrom` after a confirmed update), `ui_settings.rs` (`whats_new_in_updates`). Needs device test:
   a real signed release with notes. Release step: move "Unreleased" under the new version before
   `npm run dist`, or the update has no notes.
+- **Apps at the bottom, 5 to 8 per row (11 December 2026, Saturday item 10):** the Living Room and One row
+  have two new settings of their own in Themes (shell.json `options`, stored by the daemon in
+  `shellOptions` like Row names): "Where the apps sit" (In the middle, as before / At the bottom) and
+  "Apps per row" (Standard, as before / 5 / 6 / 7 / 8). At the bottom the first row rests on the bottom
+  edge and the next rows stack above it; rows higher than the line under the header are cut there (the
+  next one peeks in), and a focused row slides down to just under the header, so the clock stays and Up
+  from the top row reaches Settings. Only a row too tall for the room below the header (very large
+  text) makes the header step back. With 5 to 8 across, that many tiles fill the row; a tile is never
+  narrower than 9 rem times the text size, so with large text fewer share a row (no text is shrunk).
+  One row names its apps in the Living Room's label size when its tiles are narrower than its own.
+  Tested in `apps_bottom.rs` (both shells, 1x and 1.5x, full and Lite: placement, Up/Down, every item
+  reachable, Home, no cut text with 8 across, chosen in Themes). Needs device test: how the bottom
+  placement and 8 across look from the sofa, and the clip line with the family's wallpapers.
 - **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
   notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
   installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until

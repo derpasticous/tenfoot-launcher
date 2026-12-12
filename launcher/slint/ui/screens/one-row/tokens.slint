@@ -19,6 +19,10 @@ export global OneRowTokens {
     out property <length> tile-width: 19.6 * Tokens.rem;
     out property <length> tile-height: 12 * Tokens.rem;
     out property <length> tile-gap: 1.3 * Tokens.rem;
+    // "Apps per row" never makes a tile narrower than this: with large text,
+    // fewer tiles share a row. Tiles narrower than tile-width name their app
+    // in the Living Room's label size (Tokens.font-size-label), not title size.
+    out property <length> tile-min-width: 9 * Tokens.rem * Tokens.text-scale;
     // The app names: title-sized, in the 450 weight (between regular and
     // medium; the bundled weights are 450 and 650).
     out property <length> label-size: Tokens.font-size-title;

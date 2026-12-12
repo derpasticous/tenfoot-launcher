@@ -21,6 +21,18 @@
       "name": "Row names",
       "hint": "The name above each row of apps.",
       "choices": [["show", "Shown"], ["hide", "Hidden"]]
+    },
+    {
+      "id": "apps-place",
+      "name": "Where the apps sit",
+      "hint": "In the middle with the next row peeking in, or at the bottom with more rows stacked above.",
+      "choices": [["middle", "In the middle"], ["bottom", "At the bottom"]]
+    },
+    {
+      "id": "apps-across",
+      "name": "Apps per row",
+      "hint": "How many apps fit across the screen. More apps make each tile smaller.",
+      "choices": [["standard", "Standard"], ["5", "5"], ["6", "6"], ["7", "7"], ["8", "8"]]
     }
   ]
 }

@@ -57,6 +57,9 @@ export global LivingRoomTokens {
 
     // Tiles
     out property <int> tiles-across: 5;
+    // "Apps per row" never makes a tile narrower than this (a long word in
+    // the name must still fit): with large text, fewer tiles share a row.
+    out property <length> tile-min-width: 9 * Tokens.rem * Tokens.text-scale;
     out property <length> tile-gap: tile-gap-rem * Tokens.rem;
     out property <length> tile-height: tile-height-rem * Tokens.rem;
     out property <length> tile-width-fixed: tile-width-rem * Tokens.rem;

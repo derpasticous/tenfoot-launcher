@@ -50,6 +50,11 @@ export global LivingRoomState {
     in property <string> slot-side: "weather";
     // The shell's own setting "Row names" (shell.json `options`, chosen in Themes).
     in property <bool> row-names: true;
+    // The shell's settings "Where the apps sit" (at the bottom: the first
+    // dock on the bottom edge, the next ones stacked above) and "Apps per
+    // row" (0: the skin's tile width; 5 to 8: that many across the dock).
+    in property <bool> apps-bottom;
+    in property <int> apps-across;
     // No apps at all: the first dock holds the "Add an app" tile and one line of help.
     in property <bool> empty;
     // The dock's shelf shadow (plan §6.4 rule 4: shadows are pictures).
@@ -795,8 +800,13 @@ export component LivingRoomScreen inherits Rectangle {
     property <PartStyle> hcss: PackStyle.header;
     property <length> inset: LivingRoomTokens.dock-inset;
     property <length> pad-side: PackStyle.dock.set-padding ? PackStyle.dock.padding * Tokens.rem : LivingRoomTokens.dock-pad-side;
-    property <int> across: LivingRoomTokens.tiles-across;
-    property <length> tile-w: LivingRoomTokens.tile-width-rem > 0 ? LivingRoomTokens.tile-width-fixed : (self.width - 2 * inset - 2 * pad-side - 2 * Tokens.hairline - (across - 1) * LivingRoomTokens.tile-gap) / across;
+    // "Apps per row" chosen: exactly that many tiles fill the dock.
+    // Never narrower than tile-min-width: with large text, fewer share a row.
+    property <length> room: self.width - 2 * inset - 2 * pad-side - 2 * Tokens.hairline;
+    property <int> most: max(1, floor((room + LivingRoomTokens.tile-gap) / (LivingRoomTokens.tile-min-width + LivingRoomTokens.tile-gap)));
+    property <int> across: LivingRoomState.apps-across > 0 ? min(LivingRoomState.apps-across, most) : LivingRoomTokens.tiles-across;
+    property <length> fit-w: (room - (across - 1) * LivingRoomTokens.tile-gap) / across;
+    property <length> tile-w: LivingRoomState.apps-across <= 0 && LivingRoomTokens.tile-width-rem > 0 ? LivingRoomTokens.tile-width-fixed : fit-w;
     // The header keeps the dock at dock-top, or pushes it down when large text needs room.
     property <length> header-pad: Tokens.large-text ? Tokens.space-l : LivingRoomTokens.row-gap;
     property <length> header-h: max(clock-col.preferred-height, right-col.preferred-height);
@@ -811,7 +821,20 @@ export component LivingRoomScreen inherits Rectangle {
     property <length> shift: (LivingRoomState.active-row < 0 ? 0 : active-y) + overflow;
     // The header steps back while a lower row, or an oversized first row, needs its space.
     property <bool> fitted: overflow > 0 && column-top - overflow < LivingRoomTokens.edge-top + header-h + margin;
-    property <bool> browsing: LivingRoomState.active-row > 0 || fitted;
+    // At the bottom ("Where the apps sit"): the first dock's bottom edge, and
+    // the line under the header where docks stacked higher are cut (the next
+    // one peeks in, like the next row below the first dock in the middle).
+    // A focused dock above that line slides down to just under it, so the
+    // header stays, and Up from the highest dock reaches it. Only a dock too
+    // tall for the room under the header (very large text) makes the header
+    // step back; the cut then moves to the top of the screen.
+    property <length> base: self.height - LivingRoomTokens.dock-inset;
+    property <length> header-line: LivingRoomTokens.edge-top + header-h + margin;
+    property <bool> low-fits: active-h <= base - header-line;
+    property <bool> low-browsing: LivingRoomState.active-row >= 0 && !low-fits;
+    property <length> low-shift: LivingRoomState.active-row < 0 ? 0 : max(0, (low-fits ? header-line : LivingRoomTokens.edge-top) - active-y);
+    property <length> cut: low-browsing ? 0 : header-line;
+    property <bool> browsing: LivingRoomState.apps-bottom ? low-browsing : LivingRoomState.active-row > 0 || fitted;
     background: Tokens.color-background;
     // The notice sits above the first dock here, so the core's overlay stays hidden.
     init => {
@@ -840,7 +863,54 @@ export component LivingRoomScreen inherits Rectangle {
     }
 
     // The rows come first in the tree, so Home lands on the first tile.
-    Glide {
+    // At the bottom: the docks in the family's order, the first one lowest.
+    if LivingRoomState.apps-bottom: Rectangle {
+        y: root.cut;
+        height: root.height - self.y;
+        clip: true;
+        // Undoes the cut's offset at once, so the docks never move with it.
+        Rectangle {
+            y: -root.cut;
+            height: root.height;
+            Glide {
+                to-x: root.inset;
+                to-y: root.low-shift;
+                duration: Tokens.motion-screen;
+                width: root.width - 2 * root.inset;
+                height: root.height;
+                for rd[r] in LivingRoomState.rows: Dock {
+                    x: 0;
+                    y: root.base - (r + 1) * self.height - r * LivingRoomTokens.row-gap;
+                    width: parent.width;
+                    row-data: rd;
+                    row-index: r;
+                    tile-w: root.tile-w;
+                    is-active: r == LivingRoomState.active-row;
+                    active-col: LivingRoomState.active-col;
+                    function report() {
+                        if self.is-active {
+                            root.active-y = self.y;
+                            root.active-h = self.height;
+                        }
+                    }
+                    init => {
+                        report();
+                    }
+                    changed is-active => {
+                        report();
+                    }
+                    changed y => {
+                        report();
+                    }
+                    changed height => {
+                        report();
+                    }
+                }
+            }
+        }
+    }
+
+    if !LivingRoomState.apps-bottom: Glide {
         to-x: inset;
         to-y: column-top - shift;
         duration: Tokens.motion-screen;
@@ -957,7 +1027,8 @@ export component LivingRoomScreen inherits Rectangle {
         width: min(LivingRoomTokens.notice-max-width, notice-row.preferred-width);
         height: notice-row.preferred-height;
         x: (parent.width - self.width) / 2;
-        y: column-top - self.height - Tokens.space-m;
+        // At the bottom: just under the header, over the dock that peeks in.
+        y: LivingRoomState.apps-bottom ? root.header-line : column-top - self.height - Tokens.space-m;
         // The core's notice grammar (core/overlays.slint): a hairline in the
         // warning colour, never a ring-thick edge that reads as focus.
         border-radius: Tokens.radius-card;

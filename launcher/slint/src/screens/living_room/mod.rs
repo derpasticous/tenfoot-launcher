@@ -140,7 +140,19 @@ impl LivingRoom {
         state.set_slot_side(layout.in_slot("side").into());
         // The shell's own setting (shell.json `options`, chosen in Themes).
         state.set_row_names(ctx.shared.shell_option("living-room", "row-names") != "hide");
+        let (bottom, across) = apps_layout(ctx, "living-room");
+        state.set_apps_bottom(bottom);
+        state.set_apps_across(across);
     }
+}
+
+/// The shell's "Where the apps sit" and "Apps per row" settings (Saturday
+/// item 10): at the bottom or not, and how many tiles across (0: the shell's
+/// own tile size). Shared with One row.
+pub(crate) fn apps_layout(ctx: &Ctx, shell: &str) -> (bool, i32) {
+    let bottom = ctx.shared.shell_option(shell, "apps-place") == "bottom";
+    let across = ctx.shared.shell_option(shell, "apps-across").parse().unwrap_or(0);
+    (bottom, across)
 }
 
 impl Screen for LivingRoom {

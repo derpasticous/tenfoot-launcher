@@ -1324,6 +1324,9 @@ Planned before:
     sitting at the bottom, with the **next rows stacked above** (not swapped in place), so little
     scrolling is needed. Make "apps per row" a setting (5 to 8) and keep text and focus-ring sizes
     within the accessibility rules at 8.
+    *Built on slint-rebuild, 11 December 2026, for the Living Room and One row as two Themes settings
+    ("Where the apps sit", "Apps per row"); the defaults keep today's look (see STATUS). Rows higher
+    than the line under the header are cut there until the focus reaches them, so the clock stays.*
     **Rows your way, like Projectivy (owner: "didn't we talk about adding/removing rows as we please").**
     *Built on slint-rebuild, 11 December 2026, in the tile menu (see STATUS); no separate "Manage rows"
     screen yet.* Planned since 7 December: the Living Room's "Add a row" tile still says "This is not built
