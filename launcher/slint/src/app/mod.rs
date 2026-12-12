@@ -101,6 +101,14 @@ pub struct App {
     /// Offline mode: the sample rows.json as the daemon would keep it.
     sample_rows: data::SampleRowsState,
     inbox: Inbox,
+    /// The daemon's last `nowPlaying` as it came (before its position was
+    /// anchored): a repeat of it changes nothing (review #13).
+    now_playing_said: Option<launcher_core::protocol::NowPlaying>,
+    /// How often the screens' data was rebuilt and the screen looked at
+    /// again (`work_counts`, for the tests of "nothing runs when nothing
+    /// changes").
+    rebuilds: usize,
+    looks: usize,
     next_id: u64,
     /// Focus id -> position on screen, for screen readers (`Focus.index-of`).
     order: Rc<RefCell<HashMap<String, i32>>>,
@@ -220,6 +228,9 @@ impl App {
             link,
             sample_rows: data::SampleRowsState::default(),
             inbox,
+            now_playing_said: None,
+            rebuilds: 0,
+            looks: 0,
             next_id: 0,
             order: Rc::default(),
             generation: 0,
@@ -402,7 +413,19 @@ impl App {
         // Most used first, like Recently used: the order holds until home starts again.
         data::keep_most_used_order(&before, &mut self.shared.rows);
         data::show_rows(&self.ui, &self.shared.home_rows());
+        self.rebuild_screens();
+    }
+
+    /// Every screen draws its data again (shared data changed).
+    fn rebuild_screens(&mut self) {
+        self.rebuilds += 1;
         self.for_all_screens(|s, ctx| s.data_changed(ctx));
+    }
+
+    /// How often the screens were rebuilt and the screen looked at again for
+    /// its focusable items, since the start (tests).
+    pub fn work_counts(&self) -> (usize, usize) {
+        (self.rebuilds, self.looks)
     }
 
     /// Order by use and Recently used: reloads the rows when one is in
@@ -716,6 +739,7 @@ impl App {
     /// Looks at the screen, keeps one item focused and tells Slint.
     /// `first`: put the focus on the first item (a new screen).
     pub fn refresh_focus(&mut self, first: bool) {
+        self.looks += 1;
         let items = self.look();
         let mut moved = self.core.set_items(items);
         if first {
@@ -1008,7 +1032,7 @@ impl App {
     pub fn set_rows_for_test(&mut self, rows: Vec<data::Row>) {
         self.shared.rows = rows;
         data::show_rows(&self.ui, &self.shared.home_rows());
-        self.for_all_screens(|s, ctx| s.data_changed(ctx));
+        self.rebuild_screens();
     }
 
     /// Asks for text as the screen on top would (tests).

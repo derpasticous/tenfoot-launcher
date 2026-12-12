@@ -14,7 +14,17 @@ impl App {
         }
     }
 
+    /// One daemon message. Nothing runs when nothing changes (plan §6.4,
+    /// review #13): the screens rebuild their data once, and only when what
+    /// they show changed; the screen is looked at again for its focusable
+    /// items only when they could have changed. A repeated `nowPlaying` does
+    /// nothing; one that only moves the song's position updates the
+    /// position the progress line counts from, nothing else.
     pub(super) fn daemon(&mut self, message: DaemonMessage) {
+        // Whether the screens' shared data changed (rebuild them once), and
+        // whether the focusable items could have (look at the screen again).
+        let mut rebuild = false;
+        let mut look_again = true;
         match &message {
             DaemonMessage::State { state } => self.session(state),
             DaemonMessage::Input { action } => {
@@ -28,9 +38,14 @@ impl App {
             DaemonMessage::AppExited { .. } => self.launch_ended(),
             DaemonMessage::Notice { message } => self.show_notice(message),
             DaemonMessage::Display { text_scale, reduce_motion, lite } => {
-                self.shared.display = Display { text_scale: *text_scale, reduce_motion: *reduce_motion, lite: *lite };
-                skin::apply_display(&self.ui, self.shared.display);
-                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                let display = Display { text_scale: *text_scale, reduce_motion: *reduce_motion, lite: *lite };
+                if display == self.shared.display {
+                    look_again = false;
+                } else {
+                    self.shared.display = display;
+                    skin::apply_display(&self.ui, self.shared.display);
+                    rebuild = true;
+                }
             }
             DaemonMessage::Skin { shell, skin, safe } => {
                 let look = match (skin, safe) {
@@ -74,13 +89,20 @@ impl App {
             }
             DaemonMessage::InputMap { remapped_keys } => self.keys.set_remapped(remapped_keys),
             DaemonMessage::Running { app_ids, .. } => {
+                let mut changed = false;
                 for row in &mut self.shared.rows {
                     for tile in &mut row.tiles {
-                        tile.running = app_ids.contains(&tile.id);
+                        let running = app_ids.contains(&tile.id);
+                        changed |= tile.running != running;
+                        tile.running = running;
                     }
                 }
-                data::show_rows(&self.ui, &self.shared.home_rows());
-                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                if changed {
+                    data::show_rows(&self.ui, &self.shared.home_rows());
+                    rebuild = true;
+                } else {
+                    look_again = false;
+                }
             }
             DaemonMessage::Usb { drives } => {
                 self.ui.global::<crate::HomeData>().set_usb(!drives.is_empty());
@@ -116,20 +138,40 @@ impl App {
                 self.shared.code_asks = *code_asks;
                 self.shared.show_now_playing = *show_now_playing;
                 self.show_now_playing();
-                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                rebuild = true;
                 // config.json could not be read at the start: the daemon's word decides.
                 self.lock_at_startup();
             }
             DaemonMessage::ShellSettings { options, skins } => {
-                self.shared.shell_options = options.clone();
-                self.shared.shell_skins = skins.clone();
-                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                if *options == self.shared.shell_options && *skins == self.shared.shell_skins {
+                    look_again = false;
+                } else {
+                    self.shared.shell_options = options.clone();
+                    self.shared.shell_skins = skins.clone();
+                    rebuild = true;
+                }
             }
             DaemonMessage::NowPlaying { session } => {
+                if *session == self.now_playing_said {
+                    // The same again: nothing at all runs.
+                    return;
+                }
+                let only_moved = match (session, &self.now_playing_said) {
+                    (Some(new), Some(old)) => same_but_position(new, old),
+                    _ => false,
+                };
+                self.now_playing_said = session.clone();
                 let now = data::now_unix_ms();
                 self.shared.now_playing = session.clone().map(|s| data::anchor_position(s, now));
+                // Sets the global (the cards read it) and the position the
+                // progress line counts from.
                 self.show_now_playing();
-                self.for_all_screens(|s, ctx| s.data_changed(ctx));
+                if only_moved {
+                    // No screen copies the position into its own data.
+                    look_again = false;
+                } else {
+                    rebuild = true;
+                }
             }
             DaemonMessage::VoiceStatus { status } => self.shared.voice = Some(status.clone()),
             DaemonMessage::UpdateStatus { status } => {
@@ -146,11 +188,16 @@ impl App {
             DaemonMessage::Voice { state } => self.voice_state(state),
             _ => {}
         }
+        if rebuild {
+            self.rebuild_screens();
+        }
         self.for_all_screens(|s, ctx| s.message(ctx, &message));
-        self.refresh_focus(false);
-        // A new text size, skin or rows can move the focused item below the
-        // fold without the focus moving: scroll it back on screen.
-        self.keep_in_view();
+        if look_again {
+            self.refresh_focus(false);
+            // A new text size, skin or rows can move the focused item below the
+            // fold without the focus moving: scroll it back on screen.
+            self.keep_in_view();
+        }
     }
 
     pub(super) fn session(&mut self, state: &SessionState) {
@@ -202,4 +249,15 @@ impl App {
             }
         }
     }
+}
+
+/// Two sessions that differ only in where the song is (its position and when
+/// that was said): the same song, length, state and buttons.
+fn same_but_position(a: &launcher_core::protocol::NowPlaying, b: &launcher_core::protocol::NowPlaying) -> bool {
+    let strip = |s: &launcher_core::protocol::NowPlaying| launcher_core::protocol::NowPlaying {
+        position_ms: None,
+        position_at: None,
+        ..s.clone()
+    };
+    strip(a) == strip(b)
 }
