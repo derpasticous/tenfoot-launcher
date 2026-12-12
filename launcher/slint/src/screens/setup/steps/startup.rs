@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use launcher_core::protocol::{
     AutolaunchRequest, AutolaunchStatus, DaemonMessage, SetupRequest, TvAccountAction, TvAccountStatus, UiMessage,
+    UpdateRequest,
 };
 use serde_json::Value;
 
@@ -49,6 +50,7 @@ impl Startup {
 impl Step for Startup {
     fn start(&mut self, w: &mut Wiz) {
         self.ask(w, AutolaunchRequest::Status);
+        w.send(UiMessage::Update(UpdateRequest::Status));
         w.request(SetupRequest::TvAccount { action: TvAccountAction::Status });
     }
 
@@ -62,6 +64,11 @@ impl Step for Startup {
                 let enable = !status.enabled;
                 self.busy = true;
                 self.ask(w, if enable { AutolaunchRequest::Enable } else { AutolaunchRequest::Disable });
+            }
+            // Saturday item 12: the daily update check, asked here once.
+            "startup-updates" => {
+                let on = w.ctx.shared.update.as_ref().is_some_and(|u| u.automatic);
+                w.send(UiMessage::Update(UpdateRequest::Settings { automatic: !on }));
             }
             "startup-signin" => {
                 w.send(UiMessage::Autolaunch(AutolaunchRequest::OpenSignInSettings));
@@ -131,7 +138,27 @@ finish it there with a keyboard. Tenfoot never keeps the password."
             .into();
         }
         account.actions = model(vec![act("startup-account", "Open Windows accounts")]);
-        s.state.set_rows(model(vec![auto, sign_in, account]));
+        let mut updates = row("Check for Tenfoot updates every day");
+        updates.about = "Tenfoot looks for a new version once a day and says when one is ready. \
+Nothing installs until you choose it in Settings, Updates."
+            .into();
+        let update = s.shared.update.as_ref();
+        let checking = update.is_some_and(|u| u.automatic);
+        updates.state = match update {
+            None => "Checking…",
+            Some(_) if checking => "On",
+            Some(_) => "Off",
+        }
+        .into();
+        updates.actions = model(vec![SetupAct {
+            pressed: checking,
+            disabled: update.is_none_or(|u| !u.can_update),
+            ..act("startup-updates", if checking { "Turn off" } else { "Turn on" })
+        }]);
+        if update.is_some_and(|u| !u.can_update) {
+            updates.state = "This copy of Tenfoot cannot update itself.".into();
+        }
+        s.state.set_rows(model(vec![auto, sign_in, updates, account]));
         if s.progress.startup.sign_in_helper_opened {
             s.state.set_lines(model(vec![line(
                 "When you are done in Windows, come back here with the Home button.",

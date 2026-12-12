@@ -4,6 +4,11 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
+  notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
+  installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until
+  turned on, as before). Tested in `ui_settings.rs`. Not done: a "What's new" view in Updates and
+  `CHANGELOG.md` (plan, item 12).
 - **Hold Esc for home (11 December 2026, Saturday item 8):** Esc held for a second goes home from any app
   (on a key repeat, or on the release for remotes that send no repeats); a short Esc stays with the app.
   A controller's Back (View) held a second does the same. Buttons > Going home switches it off. Tested in

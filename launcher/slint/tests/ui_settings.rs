@@ -46,6 +46,8 @@ fn ui_settings() {
     close_tenfoot_from_general();
     shared_pc_or_tv_box_and_go_to_the_desktop();
     the_weather_widget_leads_to_the_town();
+    a_ready_update_is_told_once();
+    setup_asks_about_the_daily_update_check();
     a_failed_town_search_says_why();
 }
 
@@ -572,6 +574,63 @@ fn the_weather_widget_leads_to_the_town() {
     assert_eq!(focused(&app), "general-weather-name", "General opens on the town field");
     act(&app, Action::Back);
     assert_eq!(focused(&app), "settings-general", "Back goes to the list, as from General");
+}
+
+/// Saturday item 12 (the brother did not know 0.1.4 existed): a downloaded
+/// update is told in a short notice, once per version, nothing installed.
+fn a_ready_update_is_told_once() {
+    use launcher_core::protocol::{UpdateState, UpdateStatus};
+    let app = common::app();
+    let status = |state| DaemonMessage::UpdateStatus {
+        status: UpdateStatus {
+            current: "0.1.4".into(),
+            previous: None,
+            automatic: true,
+            last_check: None,
+            can_update: true,
+            state,
+        },
+    };
+    let notice = || app.borrow().ui().global::<tenfoot_ui::Nav>().get_notice().to_string();
+    let clear = || app.borrow().ui().global::<tenfoot_ui::Nav>().set_notice("".into());
+    app.borrow_mut().receive(status(UpdateState::Checking));
+    assert_eq!(notice(), "", "nothing while checking");
+    app.borrow_mut().receive(status(UpdateState::Ready { version: "0.1.5".into() }));
+    common::settle();
+    assert_eq!(notice(), "Tenfoot 0.1.5 is ready. Install it in Settings, Updates.");
+    clear();
+    app.borrow_mut().receive(status(UpdateState::Ready { version: "0.1.5".into() }));
+    assert_eq!(notice(), "", "once per version");
+    app.borrow_mut().receive(status(UpdateState::Ready { version: "0.1.6".into() }));
+    assert!(notice().contains("0.1.6"), "a newer one is told again");
+    assert!(!sent(&app).iter().any(|m| matches!(m, UiMessage::Update(_))), "nothing installs by itself");
+}
+
+/// Saturday item 12: Setup's start-up step asks about the daily check.
+fn setup_asks_about_the_daily_update_check() {
+    use launcher_core::protocol::UpdateRequest;
+    use slint::Model;
+    let app = common::app();
+    app.borrow_mut().show_view("setup", "startup");
+    common::settle();
+    let state = || {
+        let rows = app.borrow().ui().global::<SetupState>().get_rows();
+        let row = rows.iter().find(|r| r.name == "Check for Tenfoot updates every day").expect("the row");
+        row.state.to_string()
+    };
+    let before = state();
+    choose(&app, "startup-updates");
+    let sent_settings: Vec<bool> = sent(&app)
+        .into_iter()
+        .filter_map(|m| match m {
+            UiMessage::Update(UpdateRequest::Settings { automatic }) => Some(automatic),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent_settings.len(), 1);
+    let after = state();
+    assert_ne!(before, after, "the daemon's answer shows the new state");
+    assert_eq!(after, if sent_settings[0] { "On" } else { "Off" });
 }
 
 // ----- Weather -----

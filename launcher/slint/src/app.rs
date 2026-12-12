@@ -105,6 +105,8 @@ pub struct App {
     started: Instant,
     timers: Vec<Timer>,
     notice_timer: Timer,
+    /// The update version already told in a notice.
+    update_told: Option<String>,
     /// The pipe link said the daemon is gone (and has not said it is back).
     daemon_gone: bool,
     visible: bool,
@@ -220,6 +222,7 @@ impl App {
             started: Instant::now(),
             timers: Vec::new(),
             notice_timer: Timer::default(),
+            update_told: None,
             daemon_gone: false,
             visible: true,
             launched: None,
@@ -1527,7 +1530,17 @@ impl App {
                 self.for_all_screens(|s, ctx| s.data_changed(ctx));
             }
             DaemonMessage::VoiceStatus { status } => self.shared.voice = Some(status.clone()),
-            DaemonMessage::UpdateStatus { status } => self.shared.update = Some(status.clone()),
+            DaemonMessage::UpdateStatus { status } => {
+                // A downloaded update is told once per version (Saturday item 12);
+                // nothing installs until the person chooses it in Updates.
+                if let launcher_core::protocol::UpdateState::Ready { version } = &status.state
+                    && self.update_told.as_deref() != Some(version.as_str())
+                {
+                    self.update_told = Some(version.clone());
+                    self.show_notice(&format!("Tenfoot {version} is ready. Install it in Settings, Updates."));
+                }
+                self.shared.update = Some(status.clone());
+            }
             DaemonMessage::Voice { state } => self.voice_state(state),
             _ => {}
         }

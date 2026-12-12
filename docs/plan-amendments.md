@@ -1436,3 +1436,14 @@ Not built: with "Start at sign-in" on, the Windows desktop shows until Tenfoot's
 - **Not ours:** Windows' own boot logo and the sign-in screen. Tenfoot doesn't change boot settings or
   the registry (CLAUDE.md). Signing in automatically is a Windows setting the person chooses; Setup can
   explain it. TV-only mode already starts Tenfoot instead of the desktop.
+
+## A "now playing" toast (owner, 11 December 2026)
+
+Not now. A small drop-down at the top of the screen with the song, artist, album and its art, like a
+toast notification, over whatever is in front (an app or the desktop as well as home). Settings choice:
+**Off** (the default), **When the song changes** (shows for a few seconds, then slides away), **Always
+on** (stays while something plays). The daemon already reads the media session (`nowPlaying`, with
+album and art), so the data is there; showing it over other programs is the daemon's job (rule 1), as a
+small top-most window that never takes the focus or the keys. Movement follows §6.4 (transform and
+opacity only; Lite mode: no slide, it just appears). Needs device test: that it stays on top of
+fullscreen video without stealing focus.
