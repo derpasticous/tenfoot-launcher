@@ -1325,7 +1325,8 @@ Planned before:
     scrolling is needed. Make "apps per row" a setting (5 to 8) and keep text and focus-ring sizes
     within the accessibility rules at 8.
     **Rows your way, like Projectivy (owner: "didn't we talk about adding/removing rows as we please").**
-    Planned since 7 December, not built: the Living Room's "Add a row" tile still says "This is not built
+    *Built on slint-rebuild, 11 December 2026, in the tile menu (see STATUS); no separate "Manage rows"
+    screen yet.* Planned since 7 December: the Living Room's "Add a row" tile still says "This is not built
     yet", and rows come only from Setup. The daemon already saves rows (`SaveRows`). Build as one "Manage
     rows" screen plus a tile menu: add a row (name typed on the on-screen keyboard), rename, remove (its
     apps are not deleted; they can be put in another row), move a row up or down, and move an app to another row or along its row.

@@ -685,6 +685,57 @@ fn tiles_and_rows_are_renamed_by_the_daemon() {
     assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })));
 }
 
+/// Rows your way (Projectivy): the daemon adds, removes and moves rows and
+/// moves tiles; removing a row keeps its apps; the last row stays.
+#[test]
+fn rows_are_added_removed_and_moved_by_the_daemon() {
+    use launcher_core::apps::RowsFile;
+    let mut r = Rig::new("rows", &[program("game", FullscreenMode::Auto), program("news", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into(), "news".into()]))
+        .unwrap();
+    r.drain();
+    let rows = || -> RowsFile { launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap() };
+    let changed = |r: &mut Rig| r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+    let refused = |r: &mut Rig| r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. }));
+
+    r.ui(UiMessage::AddRow { title: " Games ".into(), app_id: None });
+    assert!(changed(&mut r));
+    assert_eq!(
+        rows().rows.iter().map(|r| (r.id.as_str(), r.title.as_str())).collect::<Vec<_>>(),
+        [("watch", "Watch"), ("games", "Games")]
+    );
+    r.ui(UiMessage::AddRow { title: "  ".into(), app_id: None });
+    assert!(refused(&mut r));
+
+    r.ui(UiMessage::MoveApp { app_id: "game".into(), row_id: "games".into(), index: None });
+    assert!(changed(&mut r));
+    assert_eq!((rows().rows[0].apps.clone(), rows().rows[1].apps.clone()), (vec!["news".into()], vec!["game".into()]));
+    r.ui(UiMessage::MoveApp { app_id: "nothing".into(), row_id: "games".into(), index: None });
+    assert!(refused(&mut r));
+
+    r.ui(UiMessage::MoveRow { row_id: "games".into(), by: -1 });
+    assert!(changed(&mut r));
+    assert_eq!(rows().rows[0].id, "games");
+
+    r.ui(UiMessage::RemoveRow { row_id: "games".into() });
+    assert!(changed(&mut r));
+    let left = rows();
+    assert_eq!((left.rows.len(), left.rows[0].apps.clone()), (1, vec!["news".to_string(), "game".into()]));
+    r.ui(UiMessage::RemoveRow { row_id: "watch".into() });
+    assert!(refused(&mut r), "the last row stays");
+    assert_eq!(rows().rows.len(), 1);
+
+    // A new row that starts with a tile (the tile menu's "A new row").
+    r.ui(UiMessage::AddRow { title: "Films".into(), app_id: Some("news".into()) });
+    assert!(changed(&mut r));
+    let now = rows();
+    assert_eq!(
+        (now.rows[0].apps.clone(), now.rows[1].id.as_str(), now.rows[1].apps.clone()),
+        (vec!["game".to_string()], "films", vec!["news".to_string()])
+    );
+}
+
 /// The owner's "adding our own apps doesn't add apps": a new app saved by the
 /// UI gets a place in `rows.json`, or the home screen has no tile for it.
 #[test]

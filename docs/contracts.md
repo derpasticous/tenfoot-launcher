@@ -173,6 +173,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `setup {id, request}` | the wizard; `request.kind` below; answered by `setupReply {id}` |
 | `saveApp {app}`, `deleteApp {appId}`, `saveRows {rows}` | the daemon is the only writer of config files |
 | `renameApp {appId, name}`, `renameRow {rowId, title}` | *added on slint-rebuild, owner's request (11 December 2026, the tile menu).* The daemon trims the name and writes the app file or `rows.json`; answered by `configChanged`, or a `notice` when refused (empty, over 40 characters, no such app or row) |
+| `addRow {title, appId?}`, `removeRow {rowId}`, `moveRow {rowId, by}`, `moveApp {appId, rowId, index?}` | *added on slint-rebuild (11 December 2026, rows your way, like Projectivy).* The daemon edits `rows.json`: `addRow` appends a row whose ID comes from the title (made unique) and, with `appId`, moves that tile into it; `removeRow` keeps the row's apps at the end of the first row left and refuses the last row; `moveRow` moves one place up (`by` < 0) or down; `moveApp` puts the tile in `rowId` at `index` (the end when absent; within its own row it reorders). Answered by `configChanged {what: "rows"}`, or a `notice` when refused |
 | `autolaunch {action: status / enable / disable / openSignInSettings}` | feature B |
 | `shellMode {action: status / selfCheck / enable / confirm / disable}` | feature D |
 | `exitToDesktop` | Close Tenfoot for this session (window ends, taskbar back) |

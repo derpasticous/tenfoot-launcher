@@ -904,6 +904,24 @@ impl<D: Desktop> Daemon<D> {
                 Ok(()) => self.config_changed(ConfigFile::Rows),
                 Err(e) => self.notice(format!("The row was not renamed: {e}.")),
             },
+            UiMessage::AddRow { title, app_id } => {
+                self.edit_rows("The row was not added", |rows| {
+                    let id = rows.add_row(&title)?;
+                    match app_id {
+                        Some(app) => rows.move_app(&app, &id, None),
+                        None => Ok(()),
+                    }
+                });
+            }
+            UiMessage::RemoveRow { row_id } => {
+                self.edit_rows("The row was not removed", |rows| rows.remove_row(&row_id));
+            }
+            UiMessage::MoveRow { row_id, by } => {
+                self.edit_rows("The row was not moved", |rows| rows.move_row(&row_id, by));
+            }
+            UiMessage::MoveApp { app_id, row_id, index } => {
+                self.edit_rows("The tile was not moved", |rows| rows.move_app(&app_id, &row_id, index));
+            }
             UiMessage::Autolaunch(request) => {
                 let reply = self.handler.autolaunch(request, now);
                 self.forward(reply);
@@ -1073,6 +1091,15 @@ impl<D: Desktop> Daemon<D> {
     fn send_input_map(&mut self) {
         let remapped_keys = crate::input::map::remapped_keys(&self.opts.paths);
         self.send(DaemonMessage::InputMap { remapped_keys });
+    }
+
+    /// Rows your way: one change to rows.json, written by the daemon; a refused
+    /// change leaves the file as it was and says why.
+    fn edit_rows(&mut self, failed: &str, change: impl FnOnce(&mut RowsFile) -> Result<(), String>) {
+        match edit_rows(&self.opts.paths, change) {
+            Ok(()) => self.config_changed(ConfigFile::Rows),
+            Err(e) => self.notice(format!("{failed}: {e}.")),
+        }
     }
 
     fn config_changed(&mut self, what: ConfigFile) {
@@ -1428,6 +1455,14 @@ pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), Stri
     let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
     let row = rows.rows.iter_mut().find(|r| r.id == id).ok_or_else(|| format!("there is no row called {id}"))?;
     row.title = title.trim().to_string();
+    save_rows(paths, &rows)
+}
+
+/// Reads rows.json (or the default one row), applies `change` and saves it.
+pub fn edit_rows(paths: &ConfigPaths, change: impl FnOnce(&mut RowsFile) -> Result<(), String>) -> Result<(), String> {
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
+    change(&mut rows)?;
     save_rows(paths, &rows)
 }
 

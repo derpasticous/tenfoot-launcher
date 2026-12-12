@@ -23,9 +23,13 @@ fn tile_menu() {
     menu_on_a_tile_opens_its_page(&app);
     rename_the_tile_and_its_row(&app);
     a_name_must_fit(&app);
+    move_along_the_row(&app);
+    move_to_another_row(&app);
+    move_and_remove_the_row(&app);
     remove_asks_once(&app);
     back_goes_home(&app);
     menu_on_settings_does_nothing(&app);
+    add_a_row_from_home(&app);
 }
 
 // ----- Helpers -----
@@ -58,6 +62,10 @@ fn status(app: &AppRc) -> (String, bool) {
 fn type_into(app: &AppRc, field: &str, text: &str) {
     press(app, field);
     assert!(app.borrow().keyboard_open(), "OK on {field} opens Tenfoot's keyboard");
+    type_on_keyboard(app, text);
+}
+
+fn type_on_keyboard(app: &AppRc, text: &str) {
     let clear = app.borrow().keyboard().keys().into_iter().find(|k| k.act == KeyAct::Clear).expect("Clear").id;
     app.borrow_mut().click(&clear);
     for c in text.chars() {
@@ -68,19 +76,27 @@ fn type_into(app: &AppRc, field: &str, text: &str) {
     common::settle();
 }
 
+fn view(app: &AppRc) -> String {
+    app.borrow().ui().global::<IconsState>().get_view().to_string()
+}
+
+fn enter_code_if_asked(app: &AppRc) {
+    // The sample's settings code (1234) protects changing apps.
+    if app.borrow().current_screen() == "settings" {
+        for digit in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
+            act(app, digit);
+        }
+    }
+}
+
 /// Home, with the focus on Stremio (the first tile of the Watch row).
 fn menu_on_stremio(app: &AppRc) {
     act(app, Action::Home);
     assert!(common::focus(app, "tile-0-0"), "Stremio is the first tile");
     common::settle();
     act(app, Action::Menu);
-    // The sample's settings code (1234) protects changing apps: asked first,
-    // then the tile's page opens.
-    if app.borrow().current_screen() == "settings" {
-        for digit in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
-            act(app, digit);
-        }
-    }
+    // Asked first, then the tile's page opens.
+    enter_code_if_asked(app);
 }
 
 // ----- The menu -----
@@ -110,6 +126,92 @@ fn a_name_must_fit(app: &AppRc) {
     type_into(app, "icons-rename", &"n".repeat(41));
     assert!(status(app).1, "41 characters are refused");
     assert_eq!(app.borrow().sent().len(), before, "nothing sent");
+}
+
+// ----- Rows your way (Projectivy) -----
+
+fn move_along_the_row(app: &AppRc) {
+    let before = app.borrow().sent().len();
+    press(app, "icons-move-left");
+    assert_eq!(status(app), ("Stremio is already first in its row.".into(), false));
+    assert_eq!(app.borrow().sent().len(), before, "nothing sent at the end of the row");
+    press(app, "icons-move-right");
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "watch".into(), index: Some(1) })
+    );
+    assert_eq!(status(app), ("Stremio moved right.".into(), false));
+    assert_eq!(focused(app), "icons-move-right", "OK again moves it on");
+}
+
+fn move_to_another_row(app: &AppRc) {
+    press(app, "icons-move");
+    assert_eq!(view(app), "move");
+    assert_eq!(focused(app), "icons-to-row-0", "the first other row has the focus");
+    let rows: Vec<String> = {
+        let a = app.borrow();
+        slint::Model::iter(&a.ui().global::<IconsState>().get_other_rows()).map(|t| t.to_string()).collect()
+    };
+    assert_eq!(rows, ["Make it yours"], "every row but its own");
+    act(app, Action::Ok);
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::MoveApp { app_id: "stremio".into(), row_id: "make-it-yours".into(), index: None })
+    );
+    assert_eq!((view(app), focused(app)), ("menu".into(), "icons-move".into()));
+    assert_eq!(status(app), ("Stremio is at the end of “Make it yours” now.".into(), false));
+
+    press(app, "icons-move");
+    act(app, Action::Back);
+    assert_eq!((view(app), app.borrow().current_screen()), ("menu".into(), "icons"), "Back goes up to the menu");
+    press(app, "icons-move");
+    type_into(app, "icons-to-new-row", " Films ");
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::AddRow { title: "Films".into(), app_id: Some("stremio".into()) }),
+        "a new row that starts with the tile"
+    );
+    assert_eq!((view(app), focused(app)), ("menu".into(), "icons-move".into()));
+}
+
+fn move_and_remove_the_row(app: &AppRc) {
+    let before = app.borrow().sent().len();
+    press(app, "icons-row-up");
+    assert_eq!(status(app), ("This row is already at the top.".into(), false));
+    assert_eq!(app.borrow().sent().len(), before);
+    press(app, "icons-row-down");
+    assert_eq!(last_sent(app), Some(UiMessage::MoveRow { row_id: "watch".into(), by: 1 }));
+
+    press(app, "icons-remove-row");
+    assert_eq!((view(app), focused(app)), ("remove-row".into(), "icons-remove-row-no".into()), "the safe answer");
+    act(app, Action::Ok);
+    assert_eq!(view(app), "menu", "Keep it goes back to the menu");
+    press(app, "icons-remove-row");
+    press(app, "icons-remove-row-yes");
+    assert_eq!(last_sent(app), Some(UiMessage::RemoveRow { row_id: "watch".into() }));
+    assert_eq!(view(app), "menu");
+    assert_eq!(status(app), ("The row “Watch” is removed. Its tiles are in “Make it yours” now.".into(), false));
+}
+
+fn add_a_row_from_home(app: &AppRc) {
+    act(app, Action::Home);
+    let add_row = app
+        .borrow()
+        .items()
+        .iter()
+        .map(|i| i.id.clone())
+        .find(|id| id == "tile-1-1")
+        .expect("the sample's Add a row tile");
+    press(app, &add_row);
+    enter_code_if_asked(app);
+    assert_eq!(app.borrow().current_screen(), "icons");
+    assert!(app.borrow().keyboard_open(), "Add a row asks for the row's name");
+    type_on_keyboard(app, "Games");
+    assert_eq!(last_sent(app), Some(UiMessage::AddRow { title: "Games".into(), app_id: None }));
+    assert_eq!(view(app), "tiles", "all tiles, to choose one for the row");
+    assert!(status(app).0.starts_with("The row “Games” is added at the bottom."), "{:?}", status(app));
+    act(app, Action::Back);
+    assert_eq!(app.borrow().current_screen(), "living-room", "Back goes home");
 }
 
 fn remove_asks_once(app: &AppRc) {

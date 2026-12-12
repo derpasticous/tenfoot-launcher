@@ -346,11 +346,126 @@ impl RowsFile {
         }
         if problems.is_empty() { Ok(()) } else { Err(problems) }
     }
+
+    /// Rows your way (Projectivy): a new empty row at the end, its ID made
+    /// from the title. Returns the new row's ID.
+    pub fn add_row(&mut self, title: &str) -> Result<String, String> {
+        let title = title.trim();
+        let chars = title.chars().count();
+        if chars == 0 || chars > MAX_NAME_CHARS {
+            return Err(format!("a row needs a title of 1 to {MAX_NAME_CHARS} characters"));
+        }
+        let base = crate::catalog::slug(title);
+        let base = if base == "app" { "row".to_string() } else { base };
+        let id = crate::catalog::unique_id(&base, |id| self.rows.iter().any(|r| r.id == id));
+        self.rows.push(Row { id: id.clone(), title: title.to_string(), apps: Vec::new() });
+        Ok(id)
+    }
+
+    /// Removes a row; its apps are kept and go to the end of the first row
+    /// that is left. The last row is never removed.
+    pub fn remove_row(&mut self, id: &str) -> Result<(), String> {
+        let at = self.row_index(id)?;
+        if self.rows.len() == 1 {
+            return Err("the last row cannot be removed".into());
+        }
+        let row = self.rows.remove(at);
+        let first = &mut self.rows[0];
+        for app in row.apps {
+            if !first.apps.contains(&app) {
+                first.apps.push(app);
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves a row up (`by` < 0) or down (`by` > 0), one place at a time;
+    /// at either end it stays where it is.
+    pub fn move_row(&mut self, id: &str, by: i32) -> Result<(), String> {
+        let at = self.row_index(id)?;
+        let to = (at as i64 + i64::from(by.signum())).clamp(0, self.rows.len() as i64 - 1) as usize;
+        self.rows.swap(at, to);
+        Ok(())
+    }
+
+    /// Moves an app to `row_id` at `index` (the end when `None` or past the
+    /// end); within its own row this reorders it. The app leaves every other row.
+    pub fn move_app(&mut self, app_id: &str, row_id: &str, index: Option<usize>) -> Result<(), String> {
+        let to = self.row_index(row_id)?;
+        if !self.rows.iter().any(|r| r.apps.iter().any(|a| a == app_id)) {
+            return Err(format!("there is no tile called {app_id} on the home screen"));
+        }
+        for row in &mut self.rows {
+            row.apps.retain(|a| a != app_id);
+        }
+        let apps = &mut self.rows[to].apps;
+        let at = index.unwrap_or(apps.len()).min(apps.len());
+        apps.insert(at, app_id.to_string());
+        Ok(())
+    }
+
+    fn row_index(&self, id: &str) -> Result<usize, String> {
+        self.rows.iter().position(|r| r.id == id).ok_or_else(|| format!("there is no row called {id}"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rows(spec: &[(&str, &[&str])]) -> RowsFile {
+        RowsFile {
+            schema: APP_SCHEMA_VERSION,
+            rows: spec
+                .iter()
+                .map(|(id, apps)| Row {
+                    id: (*id).into(),
+                    title: (*id).into(),
+                    apps: apps.iter().map(|a| (*a).to_string()).collect(),
+                })
+                .collect(),
+        }
+    }
+
+    fn shape(r: &RowsFile) -> Vec<(String, Vec<String>)> {
+        r.rows.iter().map(|r| (r.id.clone(), r.apps.clone())).collect()
+    }
+
+    /// Rows your way: add, remove (apps kept), move rows and apps.
+    #[test]
+    fn rows_are_added_removed_and_moved() {
+        let mut r = rows(&[("watch", &["a", "b", "c"]), ("games", &["d"])]);
+        assert_eq!(r.add_row("  My Games! ").unwrap(), "my-games");
+        assert_eq!(r.add_row("Watch").unwrap(), "watch-2");
+        assert_eq!(r.add_row("***").unwrap(), "row");
+        assert!(r.add_row("  ").is_err() && r.add_row(&"x".repeat(41)).is_err());
+        assert_eq!(r.rows[2].title, "My Games!");
+        r.validate().unwrap();
+
+        let mut r = rows(&[("watch", &["a", "b", "c"]), ("games", &["d"])]);
+        r.move_app("a", "watch", Some(2)).unwrap();
+        assert_eq!(r.rows[0].apps, ["b", "c", "a"]);
+        r.move_app("c", "games", None).unwrap();
+        assert_eq!(shape(&r)[1].1, ["d", "c"]);
+        r.move_app("b", "games", Some(0)).unwrap();
+        assert_eq!(
+            shape(&r),
+            [("watch".into(), vec!["a".into()]), ("games".into(), vec!["b".into(), "d".into(), "c".into()])]
+        );
+        assert!(r.move_app("zzz", "watch", None).is_err() && r.move_app("a", "nowhere", None).is_err());
+
+        r.move_row("games", -1).unwrap();
+        assert_eq!(r.rows[0].id, "games");
+        r.move_row("games", -1).unwrap();
+        assert_eq!(r.rows[0].id, "games", "stays at the top");
+        r.move_row("games", 5).unwrap();
+        assert_eq!(r.rows[1].id, "games", "one place at a time");
+
+        r.remove_row("games").unwrap();
+        assert_eq!(shape(&r), [("watch".into(), vec!["a".into(), "b".into(), "d".into(), "c".into()])]);
+        assert!(r.remove_row("watch").is_err(), "the last row stays");
+        assert!(r.remove_row("nowhere").is_err());
+    }
 
     fn website() -> AppEntry {
         AppEntry {
