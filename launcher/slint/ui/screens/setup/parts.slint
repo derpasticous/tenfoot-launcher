@@ -54,6 +54,7 @@ export component SetupButton inherits Focusable {
     in property <string> text;
     in property <bool> primary;
     in property <bool> disabled;
+    enabled: !root.disabled;
     in property <bool> pressed;
     in property <bool> centered;
     in property <length> min-w: SetupTokens.button-min-width;

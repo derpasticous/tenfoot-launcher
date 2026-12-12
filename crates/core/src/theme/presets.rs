@@ -220,9 +220,17 @@ mod tests {
                 let what = format!("{} / {}", shell.id, p.name);
                 assert!(meets_floor(c), "{what}: {:?}", skin.contrast_warnings());
                 assert!(skin.contrast_warnings().is_empty(), "{what}: {:?}", skin.contrast_warnings());
-                for (bg, name) in [(&c.background, "background"), (&c.surface_strong, "strong surface")] {
+                // The panel surface is see-through: measured as it shows, over
+                // the background.
+                let surface = crate::theme::system::over(&c.surface, &c.background);
+                for (bg, name) in
+                    [(&c.background, "background"), (&surface, "surface"), (&c.surface_strong, "strong surface")]
+                {
                     assert!(c.focus.contrast(bg) >= 3.0, "{what}: the focus ring on the {name}");
                     assert!(c.text.contrast(bg) >= 7.0, "{what}: text on the {name}");
+                    // Labels and hints (muted), and problems (warning), are labels: 4.5:1.
+                    assert!(c.text_muted.contrast(bg) >= 4.5, "{what}: muted text on the {name}");
+                    assert!(c.warning.contrast(bg) >= 4.5, "{what}: a warning on the {name}");
                 }
                 assert!(validate_skin(&skin).is_ok(), "{what}: {:?}", validate_skin(&skin));
                 assert_eq!(preset_of(&skin), Some(p.id), "{what} is recognised");

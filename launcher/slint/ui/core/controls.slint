@@ -403,6 +403,7 @@ export component PushRow inherits Focusable {
     in property <string> glyph;
     in property <bool> push: true;
     in property <bool> disabled;
+    enabled: !root.disabled;
     label: (root.value == "" ? root.text : root.text + ": " + root.value) + (root.hint == "" ? "" : ". " + root.hint);
     radius: Tokens.radius-card;
     property <bool> lit: root.has-focus && !root.disabled;
@@ -485,6 +486,7 @@ export component ToggleRow inherits Focusable {
     in property <string> hint;
     in property <bool> on;
     in property <bool> disabled;
+    enabled: !root.disabled;
     label: hint == "" ? text : text + ". " + hint;
     checkable: true;
     checked: on;
@@ -567,6 +569,7 @@ export component ChoiceOption inherits Focusable {
     in property <string> text;
     in property <bool> chosen;
     in property <bool> disabled;
+    enabled: !root.disabled;
     label: chosen ? text + ", chosen" : disabled ? text + ", taken" : text;
     checkable: true;
     checked: chosen;
@@ -1003,6 +1006,7 @@ export component CodeAsksRows inherits VerticalLayout {
 export component PlainButton inherits Focusable {
     in property <string> text;
     in property <bool> disabled;
+    enabled: !root.disabled;
     label: text;
     radius: Tokens.radius-control;
     Rectangle {

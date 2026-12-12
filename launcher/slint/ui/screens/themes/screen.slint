@@ -388,8 +388,12 @@ component Swatch inherits Focusable {
 }
 
 // A message line that screen readers can read.
+// Read aloud when it changes ("Save or undo your colour changes first.").
 component Status inherits Text {
     in property <bool> warning;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: polite;
     font-family: Tokens.font-body;
     font-size: Tokens.font-size-body;
     color: warning ? Tokens.color-warning : Tokens.color-text;

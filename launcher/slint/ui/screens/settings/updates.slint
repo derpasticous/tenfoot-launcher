@@ -137,6 +137,13 @@ export component UpdatesView inherits VerticalLayout {
     }
 }
 
+// One line of the notes: it takes the focus so the remote scrolls through
+// them, but it is text to read, not a button that does something.
+component NoteLine inherits PushRow {
+    push: false;
+    accessible-role: AccessibleRole.text;
+}
+
 // "What's new": one section per version, the one on offer first.
 export component WhatsNewView inherits VerticalLayout {
     spacing: ControlTokens.section-gap;
@@ -144,19 +151,17 @@ export component WhatsNewView inherits VerticalLayout {
 
     if UpdatesState.offer-lines.length > 0: Section {
         title: "Version " + UpdatesState.offer-version + ", ready to install";
-        for line[i] in UpdatesState.offer-lines: PushRow {
+        for line[i] in UpdatesState.offer-lines: NoteLine {
             fid: "whatsnew-offer-" + i;
             text: line;
-            push: false;
         }
     }
 
     Section {
         title: "Tenfoot " + UpdatesState.this-version + ", on this PC";
-        for line[i] in UpdatesState.this-lines: PushRow {
+        for line[i] in UpdatesState.this-lines: NoteLine {
             fid: "whatsnew-this-" + i;
             text: line;
-            push: false;
         }
         if UpdatesState.this-lines.length == 0: NoteRow {
             text: "There are no notes for this version.";

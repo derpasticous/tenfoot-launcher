@@ -168,8 +168,11 @@ component Action inherits Focusable {
     in property <bool> main;
     in property <bool> quiet;
     in property <bool> pressed;
+    // One of a pair of choices ("In my own order" / "Most used first"): a
+    // screen reader says chosen or not chosen on both, not only the chosen one.
+    in property <bool> choice;
     label: text;
-    checkable: pressed;
+    checkable: choice || pressed;
     checked: pressed;
     radius: Tokens.radius-card;
     horizontal-stretch: 1;
@@ -320,12 +323,14 @@ export component IconsScreen inherits SettingsFrame {
                 Action {
                     fid: "icons-row-order-own";
                     text: "In my own order";
+                    choice: true;
                     pressed: !IconsState.row-most-used;
                 }
 
                 Action {
                     fid: "icons-row-order-used";
                     text: "Most used first";
+                    choice: true;
                     pressed: IconsState.row-most-used;
                 }
 
@@ -422,11 +427,13 @@ export component IconsScreen inherits SettingsFrame {
                 if IconsState.row-title != "": Action {
                     fid: "icons-row-order-own";
                     text: "In my own order";
+                    choice: true;
                     pressed: !IconsState.row-most-used;
                 }
                 if IconsState.row-title != "": Action {
                     fid: "icons-row-order-used";
                     text: "Most used first";
+                    choice: true;
                     pressed: IconsState.row-most-used;
                 }
                 if IconsState.row-title != "": Action {

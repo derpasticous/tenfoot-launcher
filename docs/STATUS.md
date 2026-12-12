@@ -4,6 +4,13 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Accessibility review of tonight's screens (11 December 2026, rule 8):** a screen reader now hears
+  "unavailable" on a button that waits (Check again during an install, and every disabled row, switch,
+  choice and button: `Focusable.enabled`), chosen or not on both "In my own order" and "Most used first",
+  What's new lines as text rather than buttons (they still take the focus so the remote scrolls), and
+  Themes' status line read aloud when it changes. The ready-made colours are also checked on the
+  see-through panel surface, with muted text and warnings at 4.5:1. `tests/a11y_screens.rs`. Narrator
+  and NVDA on the TV PC: needs device test.
 - **Review fixes for rows and tiles (11 December 2026):** Move left/right sends a relative `moveApp {by}`
   that the daemon resolves against rows.json, stepping over tiles whose app file does not load, so two quick
   presses move twice and a hidden ID no longer makes a move miss. In a "Most used first" row Move left/right
