@@ -268,6 +268,10 @@ pub struct Daemon<D: Desktop> {
     foreign_ui: BTreeMap<u32, Millis>,
     /// Apps whose exit has been passed on, so it is passed on once.
     exit_reported: BTreeSet<String>,
+    /// When each app was last started, as a count that only goes up: of the
+    /// apps sharing one browser profile, the last one started owns the
+    /// browser's "Still open" (owner, 12 December).
+    launch_order: BTreeMap<String, u64>,
     /// The launch that failed before its process started, with the message
     /// already sent (so the state machine's generic message is not sent too).
     quiet_failure: Option<String>,
@@ -294,6 +298,18 @@ pub struct Daemon<D: Desktop> {
     aside: Option<desktop::Aside>,
     /// Shared PC: the other window seen in front at the last tick.
     aside_seen: Option<WindowId>,
+}
+
+/// The browser profile an app shares with other apps, if it does: a named
+/// shared profile, or the person's own browser profile (an installed web app).
+fn shared_profile(app: &AppEntry) -> Option<String> {
+    match &app.launch {
+        Launch::Website { profile: ProfileMode::Shared(name), .. } => Some(format!("shared:{name}")),
+        Launch::Website { profile: ProfileMode::UserProfile(name), browser, .. } => {
+            Some(format!("user:{browser:?}:{name}"))
+        }
+        _ => None,
+    }
 }
 
 fn phase_of(state: &State) -> Phase {
@@ -334,6 +350,7 @@ impl<D: Desktop> Daemon<D> {
             last_heartbeat: None,
             foreign_ui: BTreeMap::new(),
             exit_reported: BTreeSet::new(),
+            launch_order: BTreeMap::new(),
             quiet_failure: None,
             exit_requested: false,
             log: VecDeque::new(),
@@ -700,6 +717,8 @@ impl<D: Desktop> Daemon<D> {
         let before = self.desk.windows();
         self.exit_reported.remove(id);
         self.desk.spawn(id, &program, &args, dir.as_deref()).map_err(|e| format!("The app could not start: {e}"))?;
+        let next = self.launch_order.values().max().map_or(1, |n| n + 1);
+        self.launch_order.insert(id.to_string(), next);
         self.takeover.start(id, app.fullscreen, AppKind::of(&app.launch), &before, now);
         self.log(format!("{id}: started {}", program.display()));
         self.count_launch(id);
@@ -873,7 +892,32 @@ impl<D: Desktop> Daemon<D> {
                 }
             }
         }
-        app_ids.into_iter().collect()
+        self.one_per_shared_profile(app_ids).into_iter().collect()
+    }
+
+    /// Apps that share one browser profile run in one browser, whose
+    /// processes count for each of them. Only the one started last is kept,
+    /// so only the tile that opened the browser says "Still open" (owner,
+    /// 12 December). Starting a second app of the profile while the browser
+    /// runs opens it in that browser, so that app then owns it.
+    fn one_per_shared_profile(&self, app_ids: BTreeSet<String>) -> BTreeSet<String> {
+        let mut owner: BTreeMap<String, (u64, String)> = BTreeMap::new();
+        for app in &app_ids {
+            if let Some(profile) = self.apps.get(app).and_then(shared_profile) {
+                let order = self.launch_order.get(app).copied().unwrap_or(0);
+                let entry = owner.entry(profile).or_insert((order, app.clone()));
+                if order > entry.0 {
+                    *entry = (order, app.clone());
+                }
+            }
+        }
+        app_ids
+            .into_iter()
+            .filter(|app| match self.apps.get(app).and_then(shared_profile) {
+                Some(profile) => owner.get(&profile).is_some_and(|(_, last)| last == app),
+                None => true,
+            })
+            .collect()
     }
 
     /// Says which apps run, and remembers it so the tick says only changes.

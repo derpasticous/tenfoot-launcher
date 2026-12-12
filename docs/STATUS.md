@@ -4,6 +4,15 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **A shared browser profile is "Still open" on one tile (owner, 12 December).** Website apps that
+  share one browser profile (a named shared profile, or the person's own profile for an installed
+  web app) run in one browser, whose processes count for each of them. The daemon keeps only the
+  app started last of each profile in the running list (`one_per_shared_profile`), so only the tile
+  that opened the browser says "Still open"; starting a second app of the profile while the browser
+  runs moves "Still open" to it. Test: `run_loop`
+  `a_shared_browser_profile_is_still_open_for_the_last_app_only`. Needs device test: two shared
+  sites on the Wyse.
+
 - **Screen sizes (12 December 2026).** `docs/handoff/screen-sizes.md`. One rem is now
   min(width / 96, height / 54), so an ultrawide (2560x1080) shows the whole home screen; text never
   goes under 12 px (`font-size-least`), so on a 480p TV or a 4:3 monitor the text grows and the
@@ -117,8 +126,6 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   - **Icon plates:**
     - A bare glyph's plate is judged by its darker and lighter inks (a tenth and nine tenths up its
       lightness), not their mean, in every state the tile is drawn in.
-  - **Known, not fixed:** two website apps that share one browser profile (`ProfileMode::Shared`)
-    are both "Still open" while either runs.
   - **Needs device test:** the snapshot savings on the Wyse.
   - **Tests:**
     - `run_loop` `a_tick_asks_once_which_apps_run` and

@@ -310,6 +310,41 @@ fn an_app_that_hands_over_outside_its_tree_stays_running() {
     assert!(said.iter().all(|ids| ids == &vec!["music".to_string()]), "never said as ended: {said:?}");
 }
 
+/// Owner, 12 December: two website apps that share one browser profile run in
+/// one browser, so the browser's processes count for both. Only the tile that
+/// started the browser last says "Still open".
+#[test]
+fn a_shared_browser_profile_is_still_open_for_the_last_app_only() {
+    let shared = |id: &str| {
+        let mut app = website(id, BrowserChoice::Auto);
+        if let Launch::Website { profile, .. } = &mut app.launch {
+            *profile = ProfileMode::Shared("family".into());
+        }
+        app
+    };
+    let mut r = Rig::new(
+        "sharedprofile",
+        &[shared("yt"), shared("tv"), website("solo", BrowserChoice::Auto)],
+        &[(BrowserKind::Edge, "msedge.exe")],
+    );
+    r.ctl(CtlRequest::Launch { app_id: "yt".into() });
+    let pid = r.app_pid("yt");
+    r.d.desktop_mut().open_sized(80, pid, "msedge.exe", 1920, 1080);
+    r.wait(1_000);
+    // Back home with the browser left open (its own launcher process ended).
+    r.d.desktop_mut().end_tree("yt", 0);
+    r.wait(1_000);
+    assert_eq!(*r.d.state(), State::Home);
+    r.ctl(CtlRequest::Launch { app_id: "tv".into() });
+    let tv = r.app_pid("tv");
+    r.d.desktop_mut().open_sized(81, tv, "msedge.exe", 1920, 1080);
+    // The shared browser's processes match yt's profile too.
+    r.d.desktop_mut().trees.entry("yt".into()).or_default().insert(tv);
+    r.wait(1_000);
+    let said = running_of(&r.drain());
+    assert_eq!(said.last(), Some(&vec!["tv".to_string()]), "only the app that opened the browser last: {said:?}");
+}
+
 fn running_of(m: &[DaemonMessage]) -> Vec<Vec<String>> {
     m.iter()
         .filter_map(|x| match x {
