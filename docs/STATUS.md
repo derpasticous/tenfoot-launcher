@@ -10,8 +10,21 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   later picks show in the editor only and the latest is sent once the answer is in (no flood of
   saves). "Undo colour changes" brings back the colours Themes opened with (a new look, a reset or
   an import sets a new starting point); the picture and settings stay. A refused change or a dropped
-  link shows the colours in use again. A new picture waits while a colour change is on its way. No
-  message changed. Needs device test: quick Lighter presses on the Wyse.
+  link shows the colours in use again. A new picture waits while a colour change is on its way.
+  Needs device test: quick Lighter presses on the Wyse.
+  Review fixes (12 December): the daemon updates the person's own theme file in place (`save` with the
+  same name and look; `theme::save_own_skin`), so twenty picks leave one file, not "-2", "-3"...; a
+  pick sends only the roles changed, over the look in use, so a new picture and its highlight stay;
+  a look, reset, import, export or picture chosen while a change waits goes after its answer (one
+  queue, in the order asked), and picks waiting behind any answer go once it is in; a pick waiting
+  when Themes is left is still sent; safe theme mode refuses colour picks, sets and Undo with "Colours
+  can be changed once safe mode ends." (the editor would show the safe colours, not the saved ones,
+  and save them over the person's); two changes in a row say "Colours changed" then "Colours changed
+  again" so a screen reader hears both; Undo to the look's own colours sends `theme reset` instead of
+  saving a "(my colours)" copy. The text-size fold now covers every saved theme once (every file
+  written with 1, only the shown theme's size counted, never one for another look). Tests: core
+  `many_colour_picks_keep_one_file`, `the_text_size_folds_once_for_every_look`,
+  `a_theme_for_another_look_is_not_folded`; `themes_presets` (eight new).
 - **One text size (owner, 12 December).** The text size is Settings, General's alone. Look and
   colours no longer has a "Text size" choice, and a theme's own `textScale` is not applied
   (`Tokens.text-scale` = the person's size, raised to the small-screen floor). Saved themes always

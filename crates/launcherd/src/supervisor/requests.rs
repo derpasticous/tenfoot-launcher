@@ -134,7 +134,7 @@ impl<D: Desktop> Daemon<D> {
             ThemeRequest::Set { skin } => theme::set_active_skin(&paths, &skin).map(|_| None),
             ThemeRequest::Reset => theme::reset_skin(&paths).map(|_| None),
             ThemeRequest::Save { skin } => {
-                theme::save_skin(&paths, &skin).and_then(|name| theme::set_active_skin(&paths, &name)).map(|_| None)
+                theme::save_own_skin(&paths, &skin).and_then(|name| theme::set_active_skin(&paths, &name)).map(|_| None)
             }
             ThemeRequest::Shell { shell } => theme::set_shell(&paths, &shell).map(|_| None),
             // Checking, decoding and copying a picture is slow (and a USB

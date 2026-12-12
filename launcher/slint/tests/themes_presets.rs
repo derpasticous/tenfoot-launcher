@@ -7,7 +7,7 @@
 
 mod common;
 
-use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, ThemeRequest, UiMessage};
+use launcher_core::protocol::{Action, DaemonMessage, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::ThemesState;
@@ -130,6 +130,8 @@ fn each_screen_has_its_own_sets() {
 
 const CHANGED: &str = "Colours changed. Undo puts them back.";
 const UNDONE: &str = "Your colours are back to how they were.";
+const SAFE: &str = "Colours can be changed once safe mode ends.";
+const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
 
 fn status(app: &AppRc) -> String {
     app.borrow().ui().global::<ThemesState>().get_status().to_string()
@@ -173,14 +175,16 @@ fn a_colour_is_used_as_soon_as_it_is_picked() {
 #[test]
 fn undo_brings_back_the_colours_themes_opened_with() {
     let app = themes_with(&Replies::default());
-    let before = launcher_core::theme::safe_skin("living-room").colors;
+    let opened = shown_text_colour(&app);
     choose(&app, "themes-role-text");
     choose(&app, "themes-swatch-8");
     choose(&app, "themes-lighter");
     choose(&app, "themes-role-background");
     choose(&app, "themes-swatch-3");
     choose(&app, "themes-undo");
-    assert_eq!(saved(&app).last().map(|s| s.colors.clone()), Some(before), "the opening colours are sent back");
+    // The look's own colours: `theme reset` brings them back (no copy saved).
+    assert!(app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Theme(ThemeRequest::Reset))));
+    assert_eq!(shown_text_colour(&app), opened, "the opening colours");
     assert_eq!(status(&app), UNDONE);
     assert!(!can_undo(&app), "nothing left to undo");
     assert_ne!(focused(&app), "", "the focus stays on the screen");
@@ -269,23 +273,155 @@ fn a_refused_change_shows_the_colours_in_use() {
     assert_eq!(shown_text_colour(&app), in_use);
 }
 
-/// Safe theme mode shows its own look whatever is saved: a reconnect's skin
-/// is not the change's answer, and the real answer says when the colours apply.
+/// Safe theme mode shows its own look whatever is saved, so colours cannot
+/// be changed there (the editor would show the safe colours, not the saved
+/// ones): a pick says so and sends nothing, and there is nothing to undo.
 #[test]
-fn a_change_in_safe_theme_mode_says_when_the_colours_apply() {
+fn colours_wait_for_safe_theme_mode_to_end() {
+    let app = themes_with(&Replies::default());
+    app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: true });
+    common::settle();
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    choose(&app, "themes-preset-ember");
+    assert!(saved(&app).is_empty(), "nothing is sent in safe theme mode");
+    assert_eq!(status(&app), SAFE);
+    assert!(!can_undo(&app));
+}
+
+/// Review, 12 December 2026: a pick made while the look's own picture comes
+/// back keeps the new picture and its highlight colour (only the picked
+/// colour is the person's change).
+#[test]
+fn a_pick_never_undoes_a_new_picture() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    // The person's own picture is in use.
+    let mut own = launcher_core::theme::safe_skin("living-room");
+    let looks_own = own.wallpaper.reference.clone();
+    own.name = "Living Room (my colours)".into();
+    own.wallpaper.reference = "user:holiday.jpg".into();
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: "living-room".into(),
+        skin: Some(Box::new(own.clone())),
+        safe: false,
+    });
+    common::settle();
+    replies.push("theme", vec![]);
+    choose(&app, "themes-look-picture");
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert!(saved(&app).is_empty(), "the pick waits for the picture");
+    // The picture's answer: the look's own picture and an auto-picked highlight.
+    let mut pictured = own.clone();
+    pictured.wallpaper.reference = looks_own.clone();
+    pictured.colors.accent = launcher_core::skin::HexColor::parse("#ff8800").unwrap();
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: "living-room".into(),
+        skin: Some(Box::new(pictured.clone())),
+        safe: false,
+    });
+    common::settle();
+    let sent = saved(&app).pop().expect("the pick goes after the picture");
+    assert_eq!(sent.wallpaper.reference, looks_own, "the new picture stays");
+    assert_eq!(sent.colors.accent, pictured.colors.accent, "its highlight stays");
+    assert_ne!(sent.colors.text, pictured.colors.text, "the picked colour is in");
+}
+
+/// A pick made while a theme code is made goes once the code is in.
+#[test]
+fn a_pick_waiting_for_another_answer_is_sent_after_it() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-export");
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert!(saved(&app).is_empty(), "the pick waits for the code");
+    app.borrow_mut().receive(DaemonMessage::ThemeCode { code: "TVL2-ABCD".into() });
+    common::settle();
+    assert_eq!(saved(&app).len(), 1, "the pick goes once the code is in");
+}
+
+/// A look chosen while a colour change waits goes after it: the change's
+/// answer is not taken for the new look's, and Undo works on the new look.
+#[test]
+fn a_look_chosen_during_a_change_goes_after_it() {
     let replies = Replies::default();
     let app = themes_with(&replies);
     replies.push("theme", vec![]);
     choose(&app, "themes-role-text");
     choose(&app, "themes-swatch-8");
-    let safe_skin = || DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: true };
-    app.borrow_mut().receive(safe_skin());
+    let shell_sent =
+        |app: &AppRc| app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Theme(ThemeRequest::Shell { .. })));
+    choose(&app, "themes-shell-lavender");
+    assert!(!shell_sent(&app), "the look waits for the change");
+    let sent = saved(&app).pop().expect("the change");
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: sent.shell.clone(),
+        skin: Some(Box::new(sent)),
+        safe: false,
+    });
     common::settle();
-    assert!(!status(&app).starts_with("Colours changed"), "a skin alone is not the answer: {}", status(&app));
-    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: ConfigFile::Skin });
-    app.borrow_mut().receive(safe_skin());
+    assert!(shell_sent(&app), "the look goes after the change's answer");
+    assert_eq!(status(&app), NEW_LOOK, "said once the new look is in");
+    assert_eq!(app.borrow().home_screen(), "lavender");
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    assert!(can_undo(&app), "Undo works on the new look");
+}
+
+/// Leaving Themes while a pick waits: it is still sent once the change in
+/// flight is answered (the person saw it).
+#[test]
+fn a_pick_waiting_when_themes_is_left_is_still_sent() {
+    let replies = Replies::default();
+    let app = themes_with(&replies);
+    replies.push("theme", vec![]);
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    choose(&app, "themes-lighter");
+    let first = saved(&app);
+    assert_eq!(first.len(), 1);
+    app.borrow_mut().show_view("settings", "");
     common::settle();
-    assert_eq!(status(&app), "Colours changed. They are used once safe mode ends.");
+    let sent = first[0].clone();
+    app.borrow_mut().receive(DaemonMessage::Skin {
+        shell: sent.shell.clone(),
+        skin: Some(Box::new(sent)),
+        safe: false,
+    });
+    common::settle();
+    assert_eq!(saved(&app).len(), 2, "the waiting pick still goes");
+}
+
+/// A screen reader hears every confirmation: two changes in a row do not
+/// show the same words, so the second is announced too.
+#[test]
+fn every_change_is_said() {
+    let app = themes_with(&Replies::default());
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    let first = status(&app);
+    choose(&app, "themes-lighter");
+    let second = status(&app);
+    assert!(first.starts_with("Colours changed") && second.starts_with("Colours changed"), "{first} / {second}");
+    assert_ne!(first, second, "the second change is announced too");
+}
+
+/// Undo when Themes opened on the look's own colours goes back to them
+/// (`theme reset`), instead of saving a copy named "(my colours)".
+#[test]
+fn undo_to_the_looks_own_colours_saves_no_copy() {
+    let app = themes_with(&Replies::default());
+    choose(&app, "themes-role-text");
+    choose(&app, "themes-swatch-8");
+    let saves = saved(&app).len();
+    choose(&app, "themes-undo");
+    assert_eq!(saved(&app).len(), saves, "no copy of the look's own colours is saved");
+    assert!(app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Theme(ThemeRequest::Reset))));
+    assert_eq!(status(&app), UNDONE);
+    assert!(!can_undo(&app));
 }
 
 /// One text size (owner, 12 December 2026): Themes has no text size of its

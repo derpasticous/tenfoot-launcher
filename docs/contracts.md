@@ -41,7 +41,7 @@ Each section names the code that is the source of truth; the tests named there p
   textMuted, accent, onAccent, focus, focusInner, scrim, warning; `#rrggbb[aa]`), `fonts` (body, display:
   bundled open-licensed family names), `textScale` 1.0–2.0 (no longer applied since 12 December 2026:
   one text size, the config's `textScale`; saved themes always write 1, and the daemon moves an older
-  active theme's size into the config's once at start), `radii` (tile, card, dock; rem 0–4),
+  active theme's size into the config's once at start, writing 1 into every saved theme so it never folds twice), `radii` (tile, card, dock; rem 0–4),
   `wallpaper` (`ref`: `none` (background colour only) | `bundled:<id>` | `pack:<file>` | `user:<file>`, no `..`, `\`, `:` or leading `/`;
   `accent: auto|manual`), `sounds` (off by default), `motion` (focusMs ≤ 150, screenMs ≤ 200,
   focusScale 1.0–1.06, shadows), `shellTokens` (≤ 64, names from the shell's `shell.json`, values a colour or
@@ -170,6 +170,7 @@ JSON lines, `type` tag, camelCase. Pipes `\\.\pipe\tv-launcher-ui` and `\\.\pipe
 | `ready {protocol, shell}`, `heartbeat {frameMs}` | plan §3.7; heartbeat every 2 s while visible |
 | `launch {appId}`, `home`, `running`, `eject {drive}` | plan §3.7 |
 | `theme {action: set{skin} / lite{on} / reset / save{skin} / shell{shell} / export / import{code}}` | answered by `skin`, `themeCode` or `themeError` |
+| `theme {action: save{skin}}` (since 12 December 2026) | the person's own colours: a saved theme with the same name and look (the active one, or the file of that name) is updated in place, so each colour pick keeps one file; anything else is saved under a new name as before (`theme::save_own_skin`) |
 | `theme {action: resetShell{shell} / exportFile / codeFiles / importFile{file}}` | *added on slint-rebuild (7 December 2026).* `resetShell` clears that shell's skin, settings and widgets; `exportFile` saves the code to `<config>/theme-codes`; `codeFiles` lists the `.txt` files there (newest first, at most 20, each at most 16 KB; path-like names refused); answered by `themeCodeFiles`, `skin` or `themeError` |
 | `theme {action: wallpaper, file?}` | *11 December 2026 (Saturday item 10).* The person's own picture as the background: the daemon checks `file` is a JPG, PNG or WebP picture of at most 40 MB that decodes, copies it into `<config>/wallpapers/<slug>.<ext>`, and saves the active skin with `wallpaper.ref: "user:<slug>.<ext>"`, `accent: auto` and the accent taken from the picture. No `file`: back to the look's own picture and accent. Answered like `save` (`skin`) or `themeError`. Theme codes never carry a `user:` picture. |
 | `shellSettings {shell, options}` | *added on slint-rebuild (7 December 2026).* A shell's own settings; saved to `shellOptions`, answered by `shellSettings` |

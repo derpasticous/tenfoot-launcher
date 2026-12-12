@@ -45,7 +45,7 @@ pub struct Config {
     /// Plan §4.6 lock: swallow keys that leave TV mode.
     pub kiosk_lock: bool,
     /// The owner's text size from setup or settings, one of [`TEXT_SCALES`]. The
-    /// skin's own `textScale` multiplies it (`--user-text-scale`).
+    /// only text size: a theme has none of its own (owner, 12 December 2026).
     pub text_scale: f64,
     /// Unix seconds of the first run of the setup wizard (set once by the daemon).
     pub first_run_at: Option<u64>,

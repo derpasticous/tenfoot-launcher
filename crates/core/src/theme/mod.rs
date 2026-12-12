@@ -138,27 +138,68 @@ pub fn save_skin(paths: &ConfigPaths, skin: &SkinV1) -> Result<String, String> {
     Err("There are too many saved themes with this name.".into())
 }
 
-/// Moves an older saved theme's own text size into the one text size (Settings,
-/// General), once: the theme is saved with 1 first, then the settings with
-/// the two sizes multiplied (snapped to a size the control offers), so the
-/// person's text stays as big as it was. Returns the new size when it moved.
-/// The theme goes first: a power cut between the two loses the theme's part
-/// rather than counting it twice.
+/// Saves the person's own colours (`theme save`, one per colour pick since
+/// colours apply at once): the file of the theme being changed (the active
+/// one, or the one with the same file name) is updated in place when it has
+/// the same name and look, so picks never make `-2`, `-3` ... files. Anything
+/// else is saved as [`save_skin`] does.
+pub fn save_own_skin(paths: &ConfigPaths, skin: &SkinV1) -> Result<String, String> {
+    let mut own = skin.clone();
+    own.text_scale = 1.0;
+    validate_skin(&own).map_err(|p| format!("This theme cannot be used: {}.", p.join("; ")))?;
+    let active = paths.load_config().map(|c| c.active_skin).unwrap_or_default();
+    for name in [active, slug(&own.name)] {
+        if name == DEFAULT_SKIN || !crate::apps::is_valid_id(&name) {
+            continue;
+        }
+        let path = skin_file(paths, &name);
+        if let Ok(Some(existing)) = read_json::<SkinV1>(&path)
+            && existing.name == own.name
+            && existing.shell == own.shell
+        {
+            if existing != own {
+                write_json(&path, &own).map_err(|e| format!("The theme could not be saved ({e})."))?;
+            }
+            return Ok(name);
+        }
+    }
+    save_skin(paths, &own)
+}
+
+/// Moves older saved themes' own text sizes into the one text size (Settings,
+/// General), once for the whole install: every saved theme is written with 1
+/// first, then the settings with the active theme's size multiplied in
+/// (snapped to a size the control offers), so the person's text stays as big
+/// as it was. Only the theme that was shown counts (a theme for another look
+/// was never shown). Returns the new size when it moved. The themes go
+/// first: a power cut between the two loses the theme's part rather than
+/// counting it twice, and with every theme at 1 nothing can fold again.
 pub fn fold_skin_text_scale(paths: &ConfigPaths) -> Result<Option<f64>, String> {
     let mut config = load_config(paths)?;
-    if config.active_skin == DEFAULT_SKIN || !crate::apps::is_valid_id(&config.active_skin) {
-        return Ok(None);
-    }
-    let path = skin_file(paths, &config.active_skin);
-    let Ok(Some(mut skin)) = read_json::<SkinV1>(&path) else {
+    let mut factor = 1.0;
+    let Ok(entries) = std::fs::read_dir(paths.skins_dir()) else {
         return Ok(None);
     };
-    if skin.text_scale == 1.0 || !skin.text_scale.is_finite() {
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(Some(mut skin)) = read_json::<SkinV1>(&path) else { continue };
+        if skin.text_scale == 1.0 {
+            continue;
+        }
+        let shown = path.file_stem().and_then(|s| s.to_str()) == Some(config.active_skin.as_str())
+            && skin.shell == config.active_shell;
+        if shown && skin.text_scale.is_finite() && skin.text_scale > 0.0 {
+            factor = skin.text_scale;
+        }
+        skin.text_scale = 1.0;
+        write_json(&path, &skin).map_err(|e| format!("The theme could not be saved ({e})."))?;
+    }
+    if factor == 1.0 {
         return Ok(None);
     }
-    let factor = skin.text_scale;
-    skin.text_scale = 1.0;
-    write_json(&path, &skin).map_err(|e| format!("The theme could not be saved ({e})."))?;
     config.text_scale = crate::config::snap_text_scale(config.text_scale * factor);
     save_config(paths, &config)?;
     Ok(Some(config.text_scale))
@@ -591,6 +632,79 @@ mod tests {
         // Once only.
         assert_eq!(fold_skin_text_scale(&paths).unwrap(), None);
         assert_eq!(paths.load_config().unwrap().text_scale, 1.5);
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+
+    /// Review, 12 December 2026: every colour pick is a `theme save` now, so
+    /// the person's own colours are one file, updated in place, however many
+    /// picks (and an older file that differs only in its text size is that
+    /// file too).
+    #[test]
+    fn many_colour_picks_keep_one_file() {
+        let paths = temp("many-picks");
+        let mut older = blue();
+        older.text_scale = 1.25;
+        fs::create_dir_all(paths.skins_dir()).unwrap();
+        write_json(&skin_file(&paths, &slug(&older.name)), &older).unwrap();
+        for n in 0..20u8 {
+            let mut skin = blue();
+            skin.colors.accent = HexColor::parse(&format!("#7fb2{:02x}", 0x40 + n)).unwrap();
+            let name = save_own_skin(&paths, &skin).unwrap();
+            set_active_skin(&paths, &name).unwrap();
+            assert_eq!(name, slug(&skin.name));
+            assert_eq!(load_saved_skin(&paths, &name).unwrap().colors, skin.colors);
+        }
+        assert_eq!(fs::read_dir(paths.skins_dir()).unwrap().count(), 1, "one file for the person's colours");
+        // Another theme with the same name for another look is not overwritten.
+        let mut lavender = safe_skin("lavender");
+        lavender.name = blue().name;
+        let other = save_own_skin(&paths, &lavender).unwrap();
+        assert_ne!(other, slug(&blue().name));
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+
+    /// Review, 12 December 2026: two looks' saved themes both at 1.25 fold
+    /// once (the active one's size), never again when the other look is used.
+    #[test]
+    fn the_text_size_folds_once_for_every_look() {
+        let paths = temp("fold-every-look");
+        let mut living = blue();
+        living.text_scale = 1.25;
+        let mut lavender = safe_skin("lavender");
+        lavender.name = "Purple".into();
+        lavender.text_scale = 1.25;
+        fs::create_dir_all(paths.skins_dir()).unwrap();
+        write_json(&skin_file(&paths, "living"), &living).unwrap();
+        write_json(&skin_file(&paths, "purple"), &lavender).unwrap();
+        let mut shell_skins = std::collections::BTreeMap::new();
+        shell_skins.insert("lavender".to_string(), "purple".to_string());
+        let config = Config { active_skin: "living".into(), shell_skins, ..Config::default() };
+        paths.save_config(&config).unwrap();
+
+        assert_eq!(fold_skin_text_scale(&paths).unwrap(), Some(1.25));
+        assert_eq!(load_saved_skin(&paths, "purple").unwrap().text_scale, 1.0, "every saved theme loses its size");
+        set_shell(&paths, "lavender").unwrap();
+        assert_eq!(fold_skin_text_scale(&paths).unwrap(), None);
+        assert_eq!(paths.load_config().unwrap().text_scale, 1.25, "not 1.25 x 1.25");
+        let _ = fs::remove_dir_all(&paths.root);
+    }
+
+    /// An active theme for another look was never shown (the safe skin was):
+    /// its size is not folded in.
+    #[test]
+    fn a_theme_for_another_look_is_not_folded() {
+        let paths = temp("fold-other-look");
+        let mut lavender = safe_skin("lavender");
+        lavender.name = "Purple".into();
+        lavender.text_scale = 1.5;
+        fs::create_dir_all(paths.skins_dir()).unwrap();
+        write_json(&skin_file(&paths, "purple"), &lavender).unwrap();
+        let config = Config { active_skin: "purple".into(), ..Config::default() };
+        paths.save_config(&config).unwrap();
+        assert_eq!(config.active_shell, "living-room");
+        assert_eq!(fold_skin_text_scale(&paths).unwrap(), None);
+        assert_eq!(paths.load_config().unwrap().text_scale, 1.0);
+        assert_eq!(load_saved_skin(&paths, "purple").unwrap().text_scale, 1.0);
         let _ = fs::remove_dir_all(&paths.root);
     }
 
