@@ -9,6 +9,7 @@
 
 pub mod add_app;
 pub mod buttons;
+pub mod guide;
 pub mod icons;
 pub mod lavender;
 pub mod living_room;
@@ -48,6 +49,7 @@ pub struct ScreenDef {
 pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "living-room", home: true, views: HOME_WITH_CARD, make: living_room::make },
     ScreenDef { id: "lavender", home: true, views: HOME_WITH_CARD, make: lavender::make },
+    ScreenDef { id: "guide", home: true, views: HOME_WITH_CARD, make: guide::make },
     ScreenDef { id: "one-row", home: true, views: HOME_WITH_CARD, make: one_row::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },

@@ -1,0 +1,333 @@
+//! The Guide home screen (the owner's picture 12) with the remote: Down
+//! walks every app line in order across the sections and reaches "Add an
+//! app" and "Settings", Up goes back, Home lands on the first app, the
+//! focused line stays in view at every text size, and the playing app's line
+//! carries the player (Right from its name; Back returns to the name). The
+//! shell contract test covers the rest (every item reachable, one ring,
+//! Lite, text sizes, the mouse).
+//!
+//!   cargo test -p tenfoot-ui --test guide
+//!
+//! `guide_pictures` (ignored) draws the owner's picture with their app names
+//! for comparing with the design, with DEMO data where the product has none
+//! yet (the song's progress and times, "Resume • The Long Coast", "Live
+//! TV"). Pictures go to shots/slint/guide/ or `TENFOOT_SHOTS_DIR`.
+//!
+//!   cargo test -p tenfoot-ui --test guide -- --ignored
+
+mod common;
+mod random;
+
+use std::path::{Path, PathBuf};
+
+use launcher_core::protocol::{Action, MediaRequest, UiMessage};
+use slint::{ComponentHandle, Model};
+use tenfoot_ui::app::{AppRc, Options};
+use tenfoot_ui::{GuideState, HomeData, LavenderState, NowPlaying};
+
+/// The owner's rows.
+const OWNER_ROWS: &[(&str, &[&str])] = &[
+    ("Watch", &["YouTube", "Jellyfin", "Stremio", "The Roku Channel"]),
+    ("Listen", &["Spotify", "Bandcamp"]),
+    ("Play", &["Steam"]),
+];
+
+/// The rows of the owner's picture (it has no Bandcamp).
+const PICTURE_ROWS: &[(&str, &[&str])] = &[
+    ("Watch", &["YouTube", "Jellyfin", "Stremio", "The Roku Channel"]),
+    ("Listen", &["Spotify"]),
+    ("Play", &["Steam"]),
+];
+
+/// Every app line, top to bottom.
+const ORDER: [&str; 7] = ["tile-0-0", "tile-0-1", "tile-0-2", "tile-0-3", "tile-1-0", "tile-1-1", "tile-2-0"];
+
+fn act(app: &AppRc, action: Action) {
+    app.borrow_mut().action(action);
+    common::settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+fn focused(app: &AppRc) -> String {
+    app.borrow().focused().unwrap_or_default()
+}
+
+fn on_guide(rig: &random::Rig, text: f64, lite: bool) {
+    {
+        let mut a = rig.app.borrow_mut();
+        a.set_display(common::display(lite, text));
+        a.set_home("guide");
+    }
+    common::settle();
+    rig.app.borrow_mut().refresh_focus(false);
+    act(&rig.app, Action::Home);
+}
+
+/// The TV safe area at the sides (96 px at 1920 px).
+const SAFE_X: f32 = 96.0;
+
+/// Is the focused item wholly on the screen, inside the safe area at the sides?
+fn focused_in_view(app: &AppRc) -> bool {
+    let id = focused(app);
+    app.borrow().items().iter().find(|i| i.id == id).is_some_and(|i| {
+        let (w, h) = (common::SIZE.0 as f32, common::SIZE.1 as f32);
+        i.rect.x >= SAFE_X - 1.0
+            && i.rect.x + i.rect.width <= w - SAFE_X + 1.0
+            && i.rect.y >= 0.0
+            && i.rect.y + i.rect.height <= h
+    })
+}
+
+/// Something plays in Spotify (as the core shows a `nowPlaying` session
+/// with "Show what's playing" on); the screen reads it on its next refresh.
+fn spotify_plays(app: &AppRc, text: f64, lite: bool) {
+    {
+        let a = app.borrow();
+        let p = a.ui().global::<NowPlaying>();
+        p.set_source("Spotify".into());
+        p.set_title("Stillwater Tides".into());
+        p.set_artist("Klara Lind".into());
+        p.set_spoken("Stillwater Tides by Klara Lind".into());
+        p.set_playing(true);
+        p.set_can_play_pause(true);
+        p.set_can_next(true);
+        p.set_can_previous(true);
+        p.set_shown(true);
+    }
+    app.borrow_mut().set_display(common::display(lite, text));
+    common::settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+fn nothing_plays(app: &AppRc) {
+    app.borrow().ui().global::<NowPlaying>().set_shown(false);
+    app.borrow_mut().set_display(common::display(false, 1.0));
+    common::settle();
+    app.borrow_mut().refresh_focus(false);
+}
+
+const SIZES: [(f64, bool); 4] = [(1.0, false), (1.0, true), (1.5, false), (2.0, false)];
+
+#[test]
+fn guide_with_the_remote() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    for (text, lite) in SIZES {
+        on_guide(&rig, text, lite);
+        let what = format!("{text}x{}", if lite { " lite" } else { "" });
+        assert_eq!(focused(app), "tile-0-0", "{what}: Home lands on the first app");
+        // Down walks every app in order, across the sections, in view.
+        for (i, id) in ORDER.iter().enumerate().skip(1) {
+            act(app, Action::Down);
+            assert_eq!(focused(app), *id, "{what}: Down from {}", ORDER[i - 1]);
+            assert!(focused_in_view(app), "{what}: {id} in view");
+        }
+        // Right and Left stay on a line without a player.
+        act(app, Action::Right);
+        assert_eq!(focused(app), "tile-2-0", "{what}: nothing right of Steam");
+        // Down from the last line reaches the bottom line.
+        act(app, Action::Down);
+        let footer = focused(app);
+        assert!(footer == "guide-add-app" || footer == "guide-settings", "{what}: Down from Steam: {footer}");
+        assert!(common::focus(app, "guide-add-app"));
+        act(app, Action::Right);
+        assert_eq!(focused(app), "guide-settings", "{what}");
+        assert!(focused_in_view(app), "{what}: Settings in view");
+        act(app, Action::Left);
+        assert_eq!(focused(app), "guide-add-app", "{what}");
+        act(app, Action::Up);
+        assert_eq!(focused(app), "tile-2-0", "{what}: Up goes back to the last line");
+        // Up walks back to the first app.
+        for (i, id) in ORDER.iter().enumerate().rev().skip(1) {
+            act(app, Action::Up);
+            assert_eq!(focused(app), *id, "{what}: Up from {}", ORDER[i + 1]);
+            assert!(focused_in_view(app), "{what}: {id} in view");
+        }
+        // Home from the bottom line.
+        assert!(common::focus(app, "guide-settings"));
+        act(app, Action::Home);
+        assert_eq!(focused(app), "tile-0-0", "{what}: Home");
+        assert!(app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Home)), "{what}: Home tells the daemon");
+        // OK on Settings opens it.
+        assert!(common::focus(app, "guide-settings"));
+        act(app, Action::Ok);
+        assert_eq!(app.borrow().current_screen(), "settings", "{what}");
+        act(app, Action::Home);
+    }
+}
+
+#[test]
+fn the_playing_app_carries_the_player() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    let media = |app: &AppRc| -> Vec<MediaRequest> {
+        app.borrow()
+            .sent()
+            .iter()
+            .filter_map(|m| match m {
+                UiMessage::Media(r) => Some(*r),
+                _ => None,
+            })
+            .collect()
+    };
+    for (text, lite) in SIZES {
+        on_guide(&rig, text, lite);
+        let what = format!("{text}x{}", if lite { " lite" } else { "" });
+        assert!(!common::focus(app, "guide-player-pause"), "{what}: no player while nothing plays");
+        spotify_plays(app, text, lite);
+        let ui = app.borrow().ui().clone_strong();
+        let state = ui.global::<GuideState>();
+        assert_eq!(state.get_player_name(), "Spotify", "{what}");
+        assert_eq!(state.get_kicker(), "SPOTIFY • PLAYING NOW", "{what}");
+        let lines = state.get_lines();
+        assert_eq!((0..lines.row_count()).filter(|i| lines.row_data(*i).is_some_and(|l| l.player)).count(), 1);
+        // Home still lands on the first app; Down reaches Spotify.
+        act(app, Action::Home);
+        if focused(app) != "tile-0-0" {
+            for i in app.borrow().items() {
+                eprintln!("{} {:?}", i.id, i.rect);
+            }
+        }
+        assert_eq!(focused(app), "tile-0-0", "{what}");
+        for _ in 0..4 {
+            act(app, Action::Down);
+        }
+        assert_eq!(focused(app), "tile-1-0", "{what}: Spotify");
+        assert!(focused_in_view(app), "{what}: Spotify in view");
+        // Right from its name: the player's buttons.
+        act(app, Action::Right);
+        assert_eq!(focused(app), "guide-player-previous", "{what}");
+        act(app, Action::Right);
+        assert_eq!(focused(app), "guide-player-pause", "{what}");
+        assert!(focused_in_view(app), "{what}: the pause button in view");
+        let before = media(app).len();
+        act(app, Action::Ok);
+        act(app, Action::Right);
+        act(app, Action::Ok);
+        assert_eq!(media(app)[before..], [MediaRequest::PlayPause, MediaRequest::Next], "{what}");
+        // Back returns to the app's name; Back again does nothing more here.
+        act(app, Action::Back);
+        assert_eq!(focused(app), "tile-1-0", "{what}: Back to Spotify");
+        // Down from a button leaves the line for the next app.
+        assert!(common::focus(app, "guide-player-pause"));
+        act(app, Action::Down);
+        assert_eq!(focused(app), "tile-1-1", "{what}: Down from the player");
+        act(app, Action::Up);
+        assert!(
+            focused(app) == "tile-1-0" || focused(app).starts_with("guide-player-"),
+            "{what}: Up: {}",
+            focused(app)
+        );
+        // Nothing plays any more: the player goes, the focus stays on screen.
+        assert!(common::focus(app, "guide-player-next"));
+        nothing_plays(app);
+        assert!(!focused(app).starts_with("guide-player-"), "{what}: the focus left the player");
+        assert!(focused_in_view(app), "{what}: the focus is on screen: {}", focused(app));
+    }
+}
+
+#[test]
+fn no_apps_offers_add_an_app() {
+    common::init();
+    let rig = random::Rig::named(&[], Options::default());
+    let app = &rig.app;
+    on_guide(&rig, 1.0, false);
+    assert!(app.borrow().ui().global::<GuideState>().get_empty());
+    assert!(focused(app) == "guide-add-app" || focused(app) == "guide-settings", "{}", focused(app));
+}
+
+fn out_dir() -> PathBuf {
+    let dir = std::env::var_os("TENFOOT_SHOTS_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shots/slint/guide"));
+    std::fs::create_dir_all(&dir).expect("the pictures folder");
+    dir
+}
+
+fn save(app: &AppRc, out: &Path, name: &str) {
+    let buf = app.borrow().ui().window().take_snapshot().expect("a snapshot");
+    let file = std::fs::File::create(out.join(format!("{name}.png"))).expect("the picture file");
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), buf.width(), buf.height());
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header().and_then(|mut w| w.write_image_data(buf.as_bytes())).expect("the picture is written");
+}
+
+/// The top line of the owner's picture (the rigs have no clock or weather).
+fn owners_top_line(app: &AppRc) {
+    let a = app.borrow();
+    let home = a.ui().global::<HomeData>();
+    home.set_has_weather(true);
+    home.set_temperature("34°".into());
+    home.set_summary("Partly cloudy".into());
+    home.set_condition("partly cloudy".into());
+    home.set_date("Tuesday 8 December".into());
+    home.set_time("8:42".into());
+    home.set_period("PM".into());
+}
+
+/// DEMO data the product has no source for yet: the art (Lavender's bundled
+/// photo stands in for the album), the progress and times, and the "what"
+/// words of Jellyfin and The Roku Channel.
+fn demo(app: &AppRc) {
+    let a = app.borrow();
+    let ui = a.ui();
+    let p = ui.global::<NowPlaying>();
+    p.set_art(ui.global::<LavenderState>().get_backdrop());
+    p.set_has_art(true);
+    let s = ui.global::<GuideState>();
+    s.set_progress(0.44);
+    s.set_elapsed("1:42".into());
+    s.set_length("3:58".into());
+    let lines = s.get_lines();
+    for i in 0..lines.row_count() {
+        let Some(mut l) = lines.row_data(i) else { continue };
+        let what = match l.name.as_str() {
+            "Jellyfin" => "Resume • The Long Coast",
+            "The Roku Channel" => "Live TV",
+            _ => continue,
+        };
+        l.what = what.into();
+        lines.set_row_data(i, l);
+    }
+}
+
+#[test]
+#[ignore = "writes pictures; run with --ignored"]
+fn guide_pictures() {
+    common::init();
+    let out = out_dir();
+    let rig = random::Rig::named(PICTURE_ROWS, Options::default());
+    let app = &rig.app;
+    for (name, text, lite) in [("1x", 1.0, false), ("lite-1x", 1.0, true), ("1.5x", 1.5, false), ("2x", 2.0, false)] {
+        on_guide(&rig, text, lite);
+        spotify_plays(app, text, lite);
+        owners_top_line(app);
+        demo(app);
+        common::settle();
+        // The owner's picture: the pause button focused on Spotify's line.
+        assert!(common::focus(app, "guide-player-pause"));
+        save(app, &out, &format!("guide-DEMO-player-{name}"));
+        assert!(common::focus(app, "tile-0-1"));
+        save(app, &out, &format!("guide-DEMO-jellyfin-{name}"));
+    }
+    // Nothing playing: no banner, the guide moves up.
+    on_guide(&rig, 1.0, false);
+    nothing_plays(app);
+    owners_top_line(app);
+    assert!(common::focus(app, "tile-0-0"));
+    save(app, &out, "guide-nothing-playing-1x");
+    assert!(common::focus(app, "guide-settings"));
+    save(app, &out, "guide-settings-1x");
+
+    // The owner's rows with Bandcamp, at 2x: the guide scrolls.
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    on_guide(&rig, 2.0, false);
+    spotify_plays(app, 2.0, false);
+    owners_top_line(app);
+    assert!(common::focus(app, "tile-2-0"));
+    save(app, &out, "guide-owner-rows-steam-2x");
+}

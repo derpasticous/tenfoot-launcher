@@ -48,6 +48,7 @@ pub fn shell_slots(shell: &str) -> Option<&'static ShellSlots> {
     match shell {
         "living-room" => Some(&crate::screens::living_room::SLOTS),
         "lavender" => Some(&crate::screens::lavender::SLOTS),
+        "guide" => Some(&crate::screens::guide::SLOTS),
         "one-row" => Some(&crate::screens::living_room::SLOTS),
         _ => None,
     }
