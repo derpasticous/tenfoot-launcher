@@ -4,7 +4,8 @@
 //! tokens stay). Themes applies one with a single press through the same
 //! `theme save` as the colour editor, so the daemon stays the only writer.
 //!
-//! Living Room and One row share a palette, so they share their sets.
+//! Living Room and One row share a palette, so they share their sets. Guide
+//! and Split keep their own colours as the default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
 use crate::theme::default_skin;
@@ -25,6 +26,8 @@ pub struct Preset {
 
 const LIVING: &[&str] = &["living-room", "one-row"];
 const LAVENDER: &[&str] = &["lavender"];
+const GUIDE: &[&str] = &["guide"];
+const SPLIT: &[&str] = &["split"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -149,6 +152,128 @@ const PRESETS: &[Preset] = &[
             "#000000",
         ],
     },
+    // ----- Guide (navy and gold, a TV guide) -----
+    Preset {
+        id: "night-guide",
+        name: "Night guide",
+        shells: GUIDE,
+        colors: [
+            "#050b17",
+            "#0c1729",
+            "#142238",
+            "#ffffff",
+            "#b8c3d4",
+            "#ffc72c",
+            "#0a1426",
+            "#ffd75e",
+            "#050b17",
+            "#000000b3",
+            "#ffb4a8",
+            "#ffffff",
+            "#0a1426",
+        ],
+    },
+    Preset {
+        id: "late-show",
+        name: "Late show",
+        shells: GUIDE,
+        colors: [
+            "#1a0d0d",
+            "#2a1414",
+            "#341a1a",
+            "#fff7f0",
+            "#e8c9c0",
+            "#ffb38a",
+            "#1a0d0d",
+            "#ffcf9e",
+            "#1a0d0d",
+            "#000000b3",
+            "#ffb4a8",
+            "#f6e0d6",
+            "#1a0d0d",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: GUIDE,
+        colors: [
+            "#000000",
+            "#0a0a0a",
+            "#141414",
+            "#ffffff",
+            "#e6e6e6",
+            "#ffd400",
+            "#000000",
+            "#ffff00",
+            "#000000",
+            "#000000cc",
+            "#ffb4a8",
+            "#ffffff",
+            "#000000",
+        ],
+    },
+    // ----- Split (deep teal and mint) -----
+    Preset {
+        id: "deep-sea",
+        name: "Deep sea",
+        shells: SPLIT,
+        colors: [
+            "#061417",
+            "#0a1d21",
+            "#0e2529",
+            "#f7f4e8",
+            "#bfeed3",
+            "#b9f2c8",
+            "#061417",
+            "#c9f7d6",
+            "#061417",
+            "#000000b3",
+            "#ffb4a8",
+            "#b9f2c8",
+            "#061417",
+        ],
+    },
+    Preset {
+        id: "golden-hour",
+        name: "Golden hour",
+        shells: SPLIT,
+        colors: [
+            "#1f1a12",
+            "#2a2318",
+            "#342b1e",
+            "#fbf5e6",
+            "#eedcb8",
+            "#f2cf8a",
+            "#1f1a12",
+            "#f7dca4",
+            "#1f1a12",
+            "#00000080",
+            "#ffb4a8",
+            "#f2cf8a",
+            "#1f1a12",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: SPLIT,
+        colors: [
+            "#000000",
+            "#050f10",
+            "#0a1a1c",
+            "#ffffff",
+            "#e6fff0",
+            "#d4ffe0",
+            "#000000",
+            "#e6ffee",
+            "#000000",
+            "#000000cc",
+            "#ffb4a8",
+            "#ffffff",
+            "#000000",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -240,10 +365,14 @@ mod tests {
 
     #[test]
     fn each_built_in_home_screen_has_three_sets() {
-        for shell in ["living-room", "one-row", "lavender"] {
+        // Every built-in home screen, so a new screen without sets fails here.
+        let all = shells();
+        assert!(all.len() >= 5, "living room, one row, lavender, guide, split");
+        for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();
             assert_eq!(ids.len(), 3, "{shell}: {ids:?}");
             let mut unique = ids.clone();
+            unique.sort_unstable();
             unique.dedup();
             assert_eq!(unique.len(), 3, "{shell}: ids are unique");
         }
