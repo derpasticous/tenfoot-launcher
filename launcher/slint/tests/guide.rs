@@ -308,6 +308,86 @@ fn no_apps_offers_add_an_app() {
     assert!(focused(app) == "guide-add-app" || focused(app) == "guide-settings", "{}", focused(app));
 }
 
+// ----- Review of 12 December 2026 -----
+
+/// The id and line of the first app in the guide.
+fn first_line(app: &AppRc) -> tenfoot_ui::GuideLine {
+    let lines = app.borrow().ui().global::<GuideState>().get_lines();
+    lines.iter().find(|l| l.fid == "tile-0-0").expect("the first app's line")
+}
+
+fn first_app_id(app: &AppRc) -> String {
+    let rows = app.borrow().ui().global::<HomeData>().get_rows();
+    rows.row_data(0).and_then(|r| r.tiles.row_data(0)).expect("a first tile").id.to_string()
+}
+
+/// #2: the daemon says what runs only when that changes; a rename reloads
+/// the tiles and "Still open" stays.
+#[test]
+fn still_open_survives_a_rename() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    on_guide(&rig, 1.0, false);
+    let id = first_app_id(app);
+    app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec![id.clone()], background: vec![] });
+    common::settle();
+    assert_eq!(first_line(app).what, "Still open");
+
+    let paths = launcher_core::config::ConfigPaths::new(&rig.root);
+    launcherd::registry::rename_app(&paths, &id, "Films").expect("renamed");
+    app.borrow_mut().receive(DaemonMessage::ConfigChanged { what: protocol::ConfigFile::Apps });
+    common::settle();
+    let line = first_line(app);
+    assert_eq!((line.name.as_str(), line.what.as_str()), ("Films", "Still open"));
+}
+
+/// #3: a new forecast while a song plays (nothing else rebuilds the
+/// screens) updates Guide's "Weather in ..." and Living Room's credit.
+#[test]
+fn a_new_forecast_redraws_the_weather_words() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    on_guide(&rig, 1.0, false);
+    spotify_plays(app, 1.0, false);
+    let weather = launcher_core::weather::UiWeather {
+        place: "Testville".into(),
+        fetched_at: "2026-12-12T19:05:00-05:00".into(),
+        stale: true,
+        ..tenfoot_ui::data::sample_weather()
+    };
+    app.borrow_mut().weather_arrived(Some(true), Some(weather));
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    assert_eq!(ui.global::<GuideState>().get_weather_label(), "Weather in Testville");
+    let lr = ui.global::<tenfoot_ui::LivingRoomState>();
+    assert_eq!(lr.get_weather_label(), "Weather in Testville");
+    assert!(lr.get_credit().starts_with("Last checked at "), "{}", lr.get_credit());
+}
+
+/// #7: when the daemon link drops, what it last said plays is forgotten
+/// (it says it again on the new connection).
+#[test]
+fn a_dropped_link_forgets_the_song() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    on_guide(&rig, 1.0, false);
+    spotify_plays(app, 1.0, false);
+    assert_eq!(app.borrow().ui().global::<GuideState>().get_player_name(), "Spotify");
+    app.borrow_mut().link_lost();
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    assert!(!ui.global::<NowPlaying>().get_shown(), "the card goes");
+    assert!(!a_line_carries_the_player(app), "no app carries the player");
+}
+
+fn a_line_carries_the_player(app: &AppRc) -> bool {
+    let lines = app.borrow().ui().global::<GuideState>().get_lines();
+    lines.iter().any(|l| l.player)
+}
+
 fn out_dir() -> PathBuf {
     let dir = std::env::var_os("TENFOOT_SHOTS_DIR")
         .map(PathBuf::from)

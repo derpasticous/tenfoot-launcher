@@ -296,13 +296,26 @@ pub fn monogram(name: &str) -> TileIcon {
 /// the label floor is darkened just enough for the light label.
 fn readable_text(ui: &AppWindow, face: Color) -> (Color, Color) {
     let tokens = ui.global::<Tokens>();
-    let states = TileStates {
+    tile_label(face, tokens.get_tile_label_light(), tokens.get_tile_label_dark(), &tile_states(ui))
+}
+
+/// The states a home tile is drawn in, from the tokens.
+fn tile_states(ui: &AppWindow) -> TileStates {
+    let tokens = ui.global::<Tokens>();
+    TileStates {
         backdrop: tokens.get_color_surface(),
         rest_opacity: tokens.get_unfocused_opacity(),
         lift: ui.global::<crate::LivingRoomTokens>().get_focus_lift(),
         brighten: tokens.get_color_text().with_alpha(tokens.get_focus_lift_brighten()),
-    };
-    tile_label(face, tokens.get_tile_label_light(), tokens.get_tile_label_dark(), &states)
+    }
+}
+
+/// What a tile colour will look like on home, for the Tiles colour picker
+/// (review of 12 December, #10): the face as drawn (darkened when it must
+/// be), its label, and the label's worst contrast over the tile's states.
+pub fn tile_as_drawn(ui: &AppWindow, face: Color) -> (Color, Color, f64) {
+    let (shown, label) = readable_text(ui, face);
+    (shown, label, worst_contrast(shown, label, &tile_states(ui)))
 }
 
 /// Rule 8: a tile's name is an interactive label, at least 4.5:1 on its face.

@@ -58,13 +58,12 @@ impl Icons {
     }
 
     /// The label colour with the better contrast, as the daemon picks it.
+    /// The colour as the home tile will draw it: its label, the face
+    /// (darkened when no label reads on it) and the worst contrast over the
+    /// tile's states (review of 12 December, #10: the picker and the tile agree).
     pub(super) fn check_colour(ctx: &Ctx, background: HexColor, token: &str) -> Swatch {
-        let tokens = ctx.ui.global::<Tokens>();
-        let light = hex(tokens.get_tile_label_light());
-        let dark = hex(tokens.get_tile_label_dark());
-        let (on_light, on_dark) = (background.contrast(&light), background.contrast(&dark));
-        let (foreground, ratio) = if on_light >= on_dark { (light, on_light) } else { (dark, on_dark) };
-        Swatch { token: token.into(), background, foreground, ratio }
+        let (face, label, ratio) = crate::data::tile_as_drawn(ctx.ui, color(&background));
+        Swatch { token: token.into(), background, face: hex(face), foreground: hex(label), ratio }
     }
 
     pub(super) fn swatches(ctx: &Ctx) -> Vec<Swatch> {
@@ -90,7 +89,7 @@ impl Icons {
         let options = Self::swatches(ctx);
         let mut items = vec![SwatchData {
             token: "auto".into(),
-            face: auto.as_ref().map(|s| color(&s.background)).unwrap_or_default(),
+            face: auto.as_ref().map(|s| color(&s.face)).unwrap_or_default(),
             fg: auto.as_ref().map(|s| color(&s.foreground)).unwrap_or_default(),
             known: auto.is_some(),
             label: "Automatic".into(),
@@ -101,7 +100,7 @@ impl Icons {
             let is_chosen = chosen_color.as_deref() == Some(&s.background.as_str().to_ascii_lowercase());
             items.push(SwatchData {
                 token: s.token.as_str().into(),
-                face: color(&s.background),
+                face: color(&s.face),
                 fg: color(&s.foreground),
                 known: true,
                 label: s.verdict().into(),
