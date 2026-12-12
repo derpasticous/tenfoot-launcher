@@ -16,7 +16,7 @@ use i_slint_core::items::AccessibleRole;
 use i_slint_core::window::WindowInner;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use tenfoot_ui::app::AppRc;
-use tenfoot_ui::{ComputerState, ThemesState, UpdatesState};
+use tenfoot_ui::{ComputerState, NowPlaying, ThemesState, UpdatesState};
 
 #[test]
 fn a11y_screens() {
@@ -26,6 +26,7 @@ fn a11y_screens() {
     a_button_that_waits_says_unavailable(&app);
     notes_are_text_not_buttons(&app);
     the_picture_status_is_read_aloud(&app);
+    the_song_progress_is_said(&app);
 }
 
 /// What a screen reader gets for one element: its role and one property.
@@ -36,6 +37,7 @@ struct Said {
     checked: String,
     enabled: String,
     live: String,
+    value: String,
 }
 
 /// The first element whose accessible id (focus id) or label matches.
@@ -54,6 +56,7 @@ fn said(app: &AppRc, matches: impl Fn(&str, &str) -> bool) -> Option<Said> {
                 checked: prop(item, AccessibleStringProperty::Checked),
                 enabled: prop(item, AccessibleStringProperty::Enabled),
                 live: prop(item, AccessibleStringProperty::LiveRegion),
+                value: prop(item, AccessibleStringProperty::Value),
             });
         }
         ControlFlow::Continue(())
@@ -115,4 +118,19 @@ fn the_picture_status_is_read_aloud(app: &AppRc) {
     assert_eq!(status.live, "polite", "a change of status is read aloud");
     ui.global::<ThemesState>().set_picture_status("".into());
     common::settle();
+}
+
+fn the_song_progress_is_said(app: &AppRc) {
+    common::show(app, "lavender", "now-playing", common::display(false, 1.0));
+    let ui = app.borrow().ui().clone_strong();
+    let song = ui.global::<NowPlaying>();
+    song.set_playing(false);
+    song.set_since_ms(0);
+    song.set_position_ms(60_000);
+    song.set_duration_ms(200_000);
+    common::settle();
+    let words = "How far the song has played";
+    let line = said(app, |_, label| label == words).expect("Lavender's progress line is on the screen");
+    assert_eq!(line.role, AccessibleRole::ProgressIndicator, "the progress line is a progress indicator");
+    assert_eq!(line.value, "30%", "it says how far: {}", line.value);
 }

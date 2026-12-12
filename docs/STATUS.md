@@ -11,6 +11,13 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Themes' status line read aloud when it changes. The ready-made colours are also checked on the
   see-through panel surface, with muted text and warnings at 4.5:1. `tests/a11y_screens.rs`. Narrator
   and NVDA on the TV PC: needs device test.
+  **Every button does something (follow-up):** `tests/a11y_buttons.rs` shows every registered view and
+  activates each enabled button the focus can reach, as a screen reader does (a click), in a fresh copy of
+  the view; something must change (screen, focus, items, a message to the daemon, the keyboard or what is
+  said). App tiles are left to the behaviour tests, and a code's Delete/Clear with nothing typed is exempt.
+  It found no other information-only button: the rest of the screens already use non-focusable `NoteRow`
+  for notes (checked by taking NoteLine's text role away: the walk then fails on What's new). Lavender's
+  progress line is now a progress indicator ("How far the song has played", its percent).
 - **Review fixes for rows and tiles (11 December 2026):** Move left/right sends a relative `moveApp {by}`
   that the daemon resolves against rows.json, stepping over tiles whose app file does not load, so two quick
   presses move twice and a hidden ID no longer makes a move miss. In a "Most used first" row Move left/right

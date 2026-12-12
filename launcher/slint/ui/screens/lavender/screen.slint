@@ -517,6 +517,9 @@ component Banner inherits Rectangle {
         width: min(LavenderTokens.progress-width, controls.x - self.x - LavenderTokens.control-gap);
         height: LavenderTokens.progress-thick;
         background: Tokens.color-on-selected.with-alpha(LavenderTokens.progress-rest);
+        accessible-role: progress-indicator;
+        accessible-label: "How far the song has played";
+        accessible-value: round(max(0, min(1, LavenderState.playing-progress)) * 100) + "%";
         Rectangle {
             x: 0;
             width: parent.width * max(0, min(1, LavenderState.playing-progress));
