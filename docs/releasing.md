@@ -37,7 +37,9 @@ Until step 4, every build has the placeholder: it says `canUpdate: false`, never
 
 1. **Version.** Raise the version in `crates/launcherd/Cargo.toml` (the updater compares it), and keep
    `crates/core/Cargo.toml`, `launcher/slint/Cargo.toml` and `package.json` the same. Use `x.y.z` (digits
-   only). A TV updates only to a higher version.
+   only). A TV updates only to a higher version. In `CHANGELOG.md`, rename "## Unreleased" to
+   "## x.y.z (date)": the installer build copies that section into the manifest's `notes`, which
+   Settings, Updates shows as "What's new" (signed with the rest; no section means no notes).
 2. **Build** on the build PC (never on the Wyse):
 
    ```

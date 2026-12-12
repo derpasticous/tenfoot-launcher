@@ -217,12 +217,18 @@ impl Rig {
 
     /// Publishes `version` with the right signature, size and hash.
     fn publish(&self, version: Version) -> Vec<u8> {
+        self.publish_with_notes(version, None)
+    }
+
+    /// Publishes `version` with "What's new" notes in its manifest.
+    fn publish_with_notes(&self, version: Version, notes: Option<&str>) -> Vec<u8> {
         let installer: Vec<u8> = (0..30_000u32).map(|i| (i % 253) as u8).collect();
         let manifest = Manifest {
             version,
             file: installer_name(&version),
             size: installer.len() as u64,
             sha256: sha256(&installer),
+            notes: notes.map(str::to_string),
         };
         let json = manifest.to_json();
         self.release.put(latest_url(REPO, MANIFEST_NAME), json.clone());
@@ -489,6 +495,20 @@ fn a_good_start_after_an_update_is_confirmed() {
     let (r, _) = Rig::with("confirm", Setup { record: Some(record), ..Setup::default() });
     assert!(!r.d.updater().on_probation());
     assert_eq!(r.record().pending, None);
+    // Settings, Updates can say "Updated to 0.1.0: see what's new".
+    assert_eq!(r.d.update_status().updated_from.as_deref(), Some("0.0.9"));
+}
+
+#[test]
+fn the_version_on_offer_brings_its_notes() {
+    let (mut r, _) = Rig::new("notes");
+    assert_eq!(r.d.update_status().updated_from, None);
+    r.publish_with_notes(NEXT, Some("- Rows your way.\n- **Faster** start."));
+    assert_eq!(r.d.update_status().notes, None, "no notes before a check");
+    r.update(UpdateRequest::Check);
+    r.drain();
+    assert_eq!(r.state(), UpdateState::Ready { version: "0.2.0".into() });
+    assert_eq!(r.d.update_status().notes.as_deref(), Some("Rows your way.\nFaster start."));
 }
 
 #[test]
@@ -630,6 +650,7 @@ fn launcherctl_verifies_a_release_folder_before_it_is_published() {
         file: installer_name(&NEXT),
         size: installer.len() as u64,
         sha256: sha256(&installer),
+        notes: None,
     };
     let json = manifest.to_json();
     std::fs::write(dir.join(MANIFEST_NAME), &json).unwrap();

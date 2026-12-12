@@ -49,6 +49,7 @@ fn ui_settings() {
     a_ready_update_is_told_once();
     an_older_install_is_told_about_the_screen_mode_once();
     setup_offers_brave_beside_edge();
+    whats_new_in_updates();
     setup_asks_about_the_daily_update_check();
     a_failed_town_search_says_why();
 }
@@ -591,6 +592,8 @@ fn a_ready_update_is_told_once() {
             last_check: None,
             can_update: true,
             state,
+            notes: None,
+            updated_from: None,
         },
     };
     let notice = || app.borrow().ui().global::<tenfoot_ui::Nav>().get_notice().to_string();
@@ -606,6 +609,46 @@ fn a_ready_update_is_told_once() {
     app.borrow_mut().receive(status(UpdateState::Ready { version: "0.1.6".into() }));
     assert!(notice().contains("0.1.6"), "a newer one is told again");
     assert!(!sent(&app).iter().any(|m| matches!(m, UiMessage::Update(_))), "nothing installs by itself");
+}
+
+/// Saturday item 12, "What's new, when you want it": Updates has a row that
+/// opens the notes of this version and of the one on offer; Back returns.
+fn whats_new_in_updates() {
+    use launcher_core::protocol::UpdateRequest;
+    use slint::Model;
+    use tenfoot_ui::UpdatesState;
+    use tenfoot_ui::link::offline::SAMPLE_UPDATE_NOTES;
+    let app = common::app();
+    app.borrow_mut().show_view("settings", "updates");
+    common::settle();
+    let lines = |m: slint::ModelRc<slint::SharedString>| m.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let row = || app.borrow().ui().global::<UpdatesState>().get_whats_new().to_string();
+    let this = || lines(app.borrow().ui().global::<UpdatesState>().get_this_lines());
+    let offer = || lines(app.borrow().ui().global::<UpdatesState>().get_offer_lines());
+    // Before a check: this version's notes only (the sample daemon is 0.1.0).
+    assert_eq!(row(), "What's new");
+    assert!(!this().is_empty(), "CHANGELOG.md has notes for 0.1.0");
+    assert!(offer().is_empty());
+    choose(&app, "updates-check");
+    common::settle();
+    assert_eq!(app.borrow().ui().global::<UpdatesState>().get_ready(), "0.2.0");
+    assert_eq!(offer(), SAMPLE_UPDATE_NOTES.lines().collect::<Vec<_>>());
+    choose(&app, "updates-whats-new");
+    assert_eq!(app.borrow().ui().global::<SettingsState>().get_view(), "whats-new");
+    assert!(has_label(&app, "Rows your way: add, remove and move rows."), "the offered notes are on screen");
+    one_focus(&app, "in What's new");
+    focus(&app, "whatsnew-offer-2");
+    focus(&app, "whatsnew-this-0");
+    shot(&app, "whats-new");
+    assert!(
+        !sent(&app).iter().any(|m| matches!(m, UiMessage::Update(UpdateRequest::Install))),
+        "reading installs nothing"
+    );
+    act(&app, Action::Back);
+    assert_eq!(app.borrow().ui().global::<SettingsState>().get_view(), "updates");
+    assert_eq!(focused(&app), "updates-whats-new", "Back lands on the row");
+    act(&app, Action::Back);
+    assert_eq!(focused(&app), "settings-updates");
 }
 
 /// Saturday item 12: Setup's start-up step asks about the daily check.

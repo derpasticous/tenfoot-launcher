@@ -36,11 +36,20 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Tiles and Themes each still have their own list; `themes/picture.rs` is the smallest to grow into it),
   and a fit/fill choice (the picture fills the screen as the bundled ones do). Needs device test: a large
   phone photo on low-spec graphics (load time, memory).
+- **What's new (11 December 2026, rest of Saturday item 12):** `CHANGELOG.md` at the root (0.1.0 to
+  0.1.4 and Unreleased, plain words). Settings, Updates has a "What's new" row (after an update:
+  "Updated to 0.1.x: see what's new") that opens the notes of the version on offer and of this one; no
+  pop-up. This version's notes are its section of `CHANGELOG.md`, built into the UI
+  (`launcher_core::changelog`); the offered version's come from the signed manifest's new optional
+  `notes` (`installer\build.ps1` copies the version's section), carried in `updateStatus.notes`.
+  Tests: core parser, protocol wire, manifest notes, daemon (`the_version_on_offer_brings_its_notes`,
+  `updatedFrom` after a confirmed update), `ui_settings.rs` (`whats_new_in_updates`). Needs device test:
+  a real signed release with notes. Release step: move "Unreleased" under the new version before
+  `npm run dist`, or the update has no notes.
 - **An update is told (11 December 2026, Saturday item 12):** when an update has downloaded, a short
   notice says "Tenfoot 0.1.x is ready. Install it in Settings, Updates." (once per version; nothing
   installs by itself). Setup's start-up step asks "Check for Tenfoot updates every day" (off until
-  turned on, as before). Tested in `ui_settings.rs`. Not done: a "What's new" view in Updates and
-  `CHANGELOG.md` (plan, item 12).
+  turned on, as before). Tested in `ui_settings.rs`.
 - **Hold Esc for home (11 December 2026, Saturday item 8):** Esc held for a second goes home from any app
   (on a key repeat, or on the release for remotes that send no repeats); a short Esc stays with the app.
   A controller's Back (View) held a second does the same. Buttons > Going home switches it off. Tested in

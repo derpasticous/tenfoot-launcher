@@ -9,6 +9,7 @@ pub mod apps;
 pub mod browsers;
 pub mod buttons;
 pub mod catalog;
+pub mod changelog;
 pub mod config;
 pub mod icons;
 pub mod protocol;

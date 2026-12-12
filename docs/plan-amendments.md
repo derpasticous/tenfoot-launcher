@@ -1379,6 +1379,9 @@ Planned before:
     version on offer and for the one installed. Never a pop-up: after an update, at most a quiet line in
     Updates ("Updated to 0.1.5: see what's new"). The repository gets a `CHANGELOG.md` written from the
     same notes, so both say the same thing.
+    *Built 11 December 2026:* the updater reads only the signed manifest (not the GitHub release), so the
+    notes travel in the manifest's optional `notes`, copied from `CHANGELOG.md` by the installer build
+    and signed with the rest; the installed version's notes are built into the UI (STATUS.md).
 
 ## YouTube on older graphics chips: decide automatically (owner, 10 December 2026)
 

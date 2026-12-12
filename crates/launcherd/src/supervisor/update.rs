@@ -49,6 +49,8 @@ pub struct UpdateRun {
     rollback_due: bool,
     record: Record,
     last_input: Millis,
+    /// This start follows an update from this version (for "What's new").
+    updated_from: Option<String>,
     /// An installer was started: the daemon is leaving.
     leaving: bool,
 }
@@ -64,6 +66,7 @@ impl Default for UpdateRun {
             rollback_due: false,
             record: Record::default(),
             last_input: 0,
+            updated_from: None,
             leaving: false,
         }
     }
@@ -88,6 +91,7 @@ impl<D: Desktop> Daemon<D> {
             StartKind::Probation { from } => {
                 self.log(format!("update: now on version {current} (from {from}); waiting for the screen to start"));
                 self.update.probation = true;
+                self.update.updated_from = Some(from);
             }
             StartKind::RolledBack { from } => {
                 self.log(format!("update: went back to version {current} from {from}"));
@@ -455,6 +459,12 @@ impl<D: Desktop> Daemon<D> {
             .as_deref()
             .and_then(|d| previous_version(d, services.current))
             .map(|(v, _)| v.to_string());
+        // The notes go with the version on offer, as long as it is on offer.
+        let offered = matches!(
+            self.update.state,
+            UpdateState::Ready { .. } | UpdateState::Waiting { .. } | UpdateState::Installing { .. }
+        );
+        let notes = self.update.ready.as_ref().filter(|_| offered).and_then(|(m, _)| m.notes.clone());
         UpdateStatus {
             current: services.current.to_string(),
             previous,
@@ -462,6 +472,8 @@ impl<D: Desktop> Daemon<D> {
             last_check: self.update.record.last_check,
             can_update: services.key.is_some(),
             state: self.update.state.clone(),
+            notes,
+            updated_from: self.update.updated_from.clone(),
         }
     }
 

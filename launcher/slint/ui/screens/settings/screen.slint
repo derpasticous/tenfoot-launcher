@@ -4,7 +4,7 @@
 // state; this file only draws it.
 //
 // Views (SettingsState.view): "code", "list", "general", "widgets", "code-asks",
-// "voice" (voice.slint), "updates" (updates.slint).
+// "voice" (voice.slint), "updates" and "whats-new" (updates.slint).
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
@@ -28,7 +28,7 @@ import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, Keyboard
 import { SettingsTokens } from "tokens.slint";
 import { SettingsFrame, SettingsButton, Note } from "controls.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
-import { UpdatesState, UpdatesView } from "updates.slint";
+import { UpdatesState, UpdatesView, WhatsNewView } from "updates.slint";
 
 export { SettingsTokens, VoiceSettings, UpdatesState }
 
@@ -208,7 +208,7 @@ component ShellPanel inherits Section {
 
 export component SettingsScreen inherits Rectangle {
     property <string> view: SettingsState.view;
-    property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates";
+    property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates" || view == "whats-new";
     // Where you are on the rail: the section open, or on the list the
     // section of the row that has the focus.
     property <string> focused: Focus.focused;
@@ -231,9 +231,9 @@ export component SettingsScreen inherits Rectangle {
     }
 
     if root.view != "code": SettingsFrame {
-        title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : "Settings";
+        title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : root.view == "whats-new" ? "What's new" : "Settings";
         back: root.section;
-        rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" ? "updates" : root.list-here;
+        rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" || root.view == "whats-new" ? "updates" : root.list-here;
 
         // ----- The list of sections -----
         if root.view == "list": Section {
@@ -506,6 +506,7 @@ export component SettingsScreen inherits Rectangle {
 
         // ----- Updates (updates.slint) -----
         if root.view == "updates": UpdatesView { }
+        if root.view == "whats-new": WhatsNewView { }
 
         // ----- Home screen widgets -----
         if root.view == "widgets": Section {
