@@ -11,6 +11,26 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   look at the focusable items); a repeated `display`, `running` or `shellSettings` changes nothing.
   Test: `tests/rebuilds.rs` (counts rebuilds and looks; failed on the old handler). **Needs device
   test:** CPU on the Wyse with music playing while home is in front, before and after.
+- **Design audit fixes, Settings and Tiles (12 December 2026):**
+  - *Chosen stands out from the rest:* the system screens' chosen fill is a step lighter (#44505f, was
+    #3a4352; light text on it 7.4:1, about 2:1 to both surfaces), and the check mark is three quarters
+    of the label size (was 0.6).
+  - *The rail on the list of sections marks nothing* (it said "General, you are here" while General had
+    the focus on the overview); in a section, that section is marked as before (`a11y_screens`).
+  - *One Back on Tiles:* no Back inside the tile menu, the row view, Move, the pictures, the folder or
+    the colours; the page's Back at the top steps back one view, as the remote's Back does, and leaves
+    on the list of tiles (`tile_menu`). The crop's "Choose a different one" stays.
+  - *Tile colour cards* have one width (`IconsTokens.colour-card`), so the rows line up; the words wrap.
+  - *General:* "Browser full screen" and "Largest window" instead of "Press F11" and "Make it big"; the
+    town field shows "For example, Leeds"; "Find this place" is a button under the field.
+  - *Not done, the design direction says otherwise* (`docs/handoff/visual-redesign-prompt.md`, which
+    settles disagreements): an On | Off pair for switches (the prompt keeps one On/Off pill), dropping
+    the check on the open section in the rail (the active tab uses the chosen grammar), and Setup's
+    buttons as Go back, Skip, Next with Next styled as primary (no accent buttons; Next comes first so
+    Down from anywhere in a step lands on it, and the arrow rule picks the nearest button). The owner
+    can overrule. The README pictures still say "Icons" (they need `readme_shots`, which downloads the
+    apps' icons). Needs device test.
+
 - **Code-quality review, daemon side (12 December 2026):**
   - *Laptop test mode guards every window change:* raise, show/hide, borderless, maximise, minimize
     and close touch only windows of programs the daemon started (`supervisor::touch_allowed`, tested),

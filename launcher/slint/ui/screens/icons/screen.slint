@@ -5,9 +5,10 @@
 //
 // Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour",
 // "remove", "move" (to another row), "remove-row", "row" (one row from the list of rows).
-// Focus ids (as in React): "settings-back" (the page's Back), "icons-tile-<app id>",
+// Focus ids (as in React): "settings-back" (the page's Back: one view back, the
+// only Back; no Back inside the lists), "icons-tile-<app id>",
 // "icons-bundled", "icons-file", "icons-program", "icons-colour", "icons-reset",
-// "icons-back", "icons-bundled-<name>", "icons-up", "icons-entry-<index>",
+// "icons-back" (the crop's "Choose a different one"), "icons-bundled-<name>", "icons-up", "icons-entry-<index>",
 // "icons-fit", "icons-fill", "icons-bigger", "icons-smaller", "icons-left",
 // "icons-right", "icons-up-part", "icons-down-part", "icons-use",
 // "icons-colour-auto", "icons-colour-<swatch token>". Rows your way: "icons-move-left",
@@ -348,11 +349,6 @@ export component IconsScreen inherits SettingsFrame {
                     fid: "icons-remove-row";
                     text: "Remove the row";
                 }
-                Action {
-                    fid: "icons-back";
-                    text: "Back";
-                    quiet: true;
-                }
             }
         }
 
@@ -448,11 +444,6 @@ export component IconsScreen inherits SettingsFrame {
                     fid: "icons-remove-row";
                     text: "Remove the row";
                 }
-                Action {
-                    fid: "icons-back";
-                    text: "Back";
-                    quiet: true;
-                }
             }
         }
 
@@ -480,12 +471,6 @@ export component IconsScreen inherits SettingsFrame {
                 Action {
                     fid: "icons-to-new-row";
                     text: "A new row";
-                }
-
-                Action {
-                    fid: "icons-back";
-                    text: "Back";
-                    quiet: true;
                 }
             }
         }
@@ -578,17 +563,6 @@ export component IconsScreen inherits SettingsFrame {
                     }
                 }
             }
-
-            HorizontalLayout {
-                alignment: start;
-                ActionList {
-                    Action {
-                        fid: "icons-back";
-                        text: "Back";
-                        quiet: true;
-                    }
-                }
-            }
         }
 
         // ----- A folder of pictures or programs -----
@@ -599,17 +573,6 @@ export component IconsScreen inherits SettingsFrame {
                 data: IconsState.browser;
                 up-id: "icons-up";
                 entry-id: "icons-entry-";
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                ActionList {
-                    Action {
-                        fid: "icons-back";
-                        text: "Back";
-                        quiet: true;
-                    }
-                }
             }
         }
 
@@ -733,6 +696,7 @@ export component IconsScreen inherits SettingsFrame {
                     alignment: start;
                     for s in row.items: GridChoice {
                         fid: "icons-colour-" + s.token;
+                        width: IconsTokens.colour-card;
                         label: s.label + ", " + s.note;
                         pressed: s.chosen;
                         checkable: true;
@@ -774,17 +738,6 @@ export component IconsScreen inherits SettingsFrame {
                                 text: "Chosen";
                             }
                         }
-                    }
-                }
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                ActionList {
-                    Action {
-                        fid: "icons-back";
-                        text: "Back";
-                        quiet: true;
                     }
                 }
             }

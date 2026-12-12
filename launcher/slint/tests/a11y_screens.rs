@@ -27,6 +27,22 @@ fn a11y_screens() {
     notes_are_text_not_buttons(&app);
     the_picture_status_is_read_aloud(&app);
     the_song_progress_is_said(&app);
+    the_rail_marks_only_the_open_section(&app);
+}
+
+/// The design audit (12 December): on the list of sections the rail said
+/// "General, you are here" because General had the focus. You are on the
+/// overview, so nothing is marked; in a section, that section is.
+fn the_rail_marks_only_the_open_section(app: &AppRc) {
+    let here = |app: &AppRc| said(app, |_, label| label.ends_with(", you are here")).map(|s| s.label);
+    app.borrow_mut().show_view("settings", "list");
+    common::settle();
+    assert!(common::focus(app, "settings-general"));
+    common::settle();
+    assert_eq!(here(app), None, "the overview marks no section");
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    assert_eq!(here(app).as_deref(), Some("General, you are here"));
 }
 
 /// What a screen reader gets for one element: its role and one property.

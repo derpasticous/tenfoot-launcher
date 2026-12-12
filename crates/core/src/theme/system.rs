@@ -34,8 +34,11 @@ pub fn system_colors() -> ColorRoles {
         scrim: hex("#000000b3"),
         warning: hex("#ffb4a8"),
         // A quiet raised grey with light text: a chosen chip is never
-        // brighter than the focused item (redesign step 2).
-        selected: hex("#3a4352"),
+        // brighter than the focused item (redesign step 2), but stands
+        // clearly off the unchosen chips (about 2:1 to both surfaces; the
+        // design audit of 12 December found #3a4352 too close to them).
+        // Light text on it 7.4:1, the ring 5.7:1.
+        selected: hex("#44505f"),
         on_selected: hex("#f2f4f8"),
     }
 }

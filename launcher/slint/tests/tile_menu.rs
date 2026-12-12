@@ -308,6 +308,21 @@ fn back_goes_home(app: &AppRc) {
     act(app, Action::Back);
     assert_eq!(app.borrow().current_screen(), "icons");
     assert_eq!(app.borrow().ui().global::<IconsState>().get_view(), "tiles");
+
+    // One Back (design audit, 12 December): the page's Back at the top, no
+    // second Back inside the lists, and it steps back one view like the
+    // remote's Back.
+    press(app, "icons-tile-stremio");
+    let ids: Vec<String> = app.borrow().items().iter().map(|i| i.id.clone()).collect();
+    assert!(!ids.iter().any(|i| i == "icons-back"), "no Back inside the menu's list: {ids:?}");
+    press(app, "icons-move");
+    assert_eq!(view(app), "move");
+    press(app, "settings-back");
+    assert_eq!((app.borrow().current_screen(), view(app)), ("icons", "menu".into()), "the page's Back: up to the menu");
+    press(app, "settings-back");
+    assert_eq!((app.borrow().current_screen(), view(app)), ("icons", "tiles".into()), "then to all tiles");
+    press(app, "settings-back");
+    assert_ne!(app.borrow().current_screen(), "icons", "on all tiles it leaves the page");
 }
 
 fn menu_on_settings_does_nothing(app: &AppRc) {

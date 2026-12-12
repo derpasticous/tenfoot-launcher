@@ -60,8 +60,9 @@ export global Tokens {
     in property <color> system-color-scrim: #000000b3;
     in property <color> system-color-warning: #ffb4a8;
     // Chosen on a system screen: a quiet raised grey with light text, never
-    // brighter than the focused item (redesign step 2; was #d9dde3/#14171c).
-    in property <color> system-color-selected: #3a4352;
+    // brighter than the focused item (redesign step 2; was #d9dde3/#14171c),
+    // and clearly off the unchosen chips (design audit, 12 December; was #3a4352).
+    in property <color> system-color-selected: #44505f;
     in property <color> system-color-on-selected: #f2f4f8;
     // A system screen is on top (src/app.rs): every role below reads the
     // system palette. False on the home shells, which keep their skin.
@@ -210,8 +211,10 @@ export global Tokens {
     // Unfocused steps back: app tiles and brand art at this opacity, so the
     // focused item is the only thing at full brightness.
     out property <float> unfocused-opacity: 0.85;
-    // The check mark on a chosen chip (a drawn path, ui/core/controls.slint).
-    out property <length> check-size: 0.6 * font-size-label;
+    // The check mark on a chosen chip (a drawn path, ui/core/controls.slint):
+    // three quarters of the label, so it reads from the sofa (design audit,
+    // 12 December; was 0.6).
+    out property <length> check-size: 0.75 * font-size-label;
     out property <length> check-stroke: max(2px, 0.12 * font-size-label);
 
     // ----- The system screens' layout (redesign §3.5, step 2) -----

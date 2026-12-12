@@ -458,7 +458,7 @@ impl Icons {
                 ctx.focus_item(match self.browser.first_focus() {
                     First::Up => "icons-up",
                     First::Entry => "icons-entry-0",
-                    First::Nothing => "icons-back",
+                    First::Nothing => "settings-back",
                 });
             }
             IconsReply::Preview { app_id, image, colors } => {
@@ -553,8 +553,14 @@ impl Screen for Icons {
     }
 
     fn select(&mut self, ctx: &mut Ctx, item: &str) {
+        // The page's Back steps back one view, as the remote's Back does (no
+        // second Back inside the lists); on the list of tiles it leaves.
         if item == "settings-back" {
-            ctx.close();
+            if self.view == View::Tiles {
+                ctx.close();
+            } else {
+                self.back(ctx, SUB_VIEW);
+            }
             return;
         }
         if let Some(id) = item.strip_prefix("icons-tile-") {
@@ -569,7 +575,7 @@ impl Screen for Icons {
         let clamp = |v: f64| v.clamp(0.0, 1.0);
         let crop = self.crop;
         match item {
-            "icons-back" if self.view == View::Menu => self.leave_menu(ctx),
+            // The crop view's "Choose a different one".
             "icons-back" => {
                 if let Some(parent) = self.parent_view() {
                     self.go(ctx, parent);

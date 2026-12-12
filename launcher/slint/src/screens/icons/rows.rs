@@ -37,7 +37,6 @@ impl Icons {
                 self.send_pending(ctx, UiMessage::RecentRow { on }, pending);
             }
             ADD_ROW => self.new_row_name(ctx),
-            "icons-back" if self.view == View::Row => self.back_to_rows(ctx),
             RENAME_ROW => {
                 let initial = self.row(ctx).map(|r| r.title.clone()).unwrap_or_default();
                 ctx.request_text(TextRequest {
