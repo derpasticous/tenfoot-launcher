@@ -305,6 +305,7 @@ mod tests {
             id: id.into(),
             title: id.into(),
             apps: ids.iter().map(|s| s.to_string()).collect(),
+            order: Default::default(),
         };
         let rows =
             RowsFile { schema: 1, rows: vec![row("watch", &["twitch", "gone", "plex"]), row("games", &["steam"])] };

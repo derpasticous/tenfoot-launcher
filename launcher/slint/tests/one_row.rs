@@ -62,7 +62,7 @@ fn app_tile(id: &str, name: &str) -> Tile {
 
 fn row(id: &str, title: &str, names: &[&str]) -> Row {
     let tiles = names.iter().map(|n| app_tile(&format!("{id}-{}", n.to_lowercase().replace(' ', "-")), n)).collect();
-    Row { id: id.into(), title: title.into(), tiles }
+    Row { id: id.into(), title: title.into(), tiles, most_used: false }
 }
 
 const LONG: [&str; 12] = [

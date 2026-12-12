@@ -105,7 +105,7 @@ fn readme_apps() {
     let mut rows: Vec<Row> = Vec::new();
     let mut apps = Vec::new();
     for (id, title, entries) in ROWS {
-        let mut row = Row { id: id.into(), title: title.into(), apps: Vec::new() };
+        let mut row = Row { id: id.into(), title: title.into(), apps: Vec::new(), order: Default::default() };
         for entry_id in entries {
             let entry = catalog.find(entry_id).expect("a catalog entry");
             match launcherd::library::find(entry, &scan).and_then(|found| catalog::entry_app(entry, &found)) {

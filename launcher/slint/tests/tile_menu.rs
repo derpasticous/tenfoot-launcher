@@ -9,6 +9,7 @@
 
 mod common;
 
+use launcher_core::apps::RowOrder;
 use launcher_core::protocol::{Action, UiMessage};
 use slint::ComponentHandle;
 use tenfoot_ui::IconsState;
@@ -25,6 +26,7 @@ fn tile_menu() {
     a_name_must_fit(&app);
     move_along_the_row(&app);
     move_to_another_row(&app);
+    order_the_row_by_use(&app);
     move_and_remove_the_row(&app);
     remove_asks_once(&app);
     back_goes_home(&app);
@@ -172,6 +174,20 @@ fn move_to_another_row(app: &AppRc) {
         "a new row that starts with the tile"
     );
     assert_eq!((view(app), focused(app)), ("menu".into(), "icons-move".into()));
+}
+
+/// Order by use (owner, 9 December): the row's order is sent to the daemon
+/// and shown chosen at once; the home screen re-sorts later (behaviour.rs).
+fn order_the_row_by_use(app: &AppRc) {
+    let most_used = || app.borrow().ui().global::<IconsState>().get_row_most_used();
+    assert!(!most_used(), "a row starts in its own order");
+    press(app, "icons-row-order-used");
+    assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::MostUsed }));
+    assert!(most_used());
+    assert_eq!(focused(app), "icons-row-order-used", "the choice keeps the focus");
+    press(app, "icons-row-order-own");
+    assert_eq!(last_sent(app), Some(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::Own }));
+    assert!(!most_used());
 }
 
 fn move_and_remove_the_row(app: &AppRc) {

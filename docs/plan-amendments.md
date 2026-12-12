@@ -1331,7 +1331,8 @@ Planned before:
     rows" screen plus a tile menu: add a row (name typed on the on-screen keyboard), rename, remove (its
     apps are not deleted; they can be put in another row), move a row up or down, and move an app to another row or along its row.
     Item 5 (rename) and item 7 (remove an app) become part of it.
-    **Order by use (owner, 9 December):** besides moving apps by hand, a per-row choice "Order: my own /
+    **Order by use (owner, 9 December):** *Built on slint-rebuild, 11 December 2026 (see STATUS); the
+    "Recently used" row is not.* Besides moving apps by hand, a per-row choice "Order: my own /
     most used", and maybe an automatic "Recently used" row. The daemon already sees every launch, so it
     counts them in the config folder (never sent anywhere). Most used re-sorts only when home opens, never
     while the person is moving through a row, so tiles don't jump under the focus.

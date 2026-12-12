@@ -106,6 +106,13 @@ pub enum UiMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         index: Option<usize>,
     },
+    /// Order by use: a row in its own order or most used first (rows.json
+    /// `order`; the counts are launches.json, written by the daemon).
+    #[serde(rename_all = "camelCase")]
+    SetRowOrder {
+        row_id: String,
+        order: crate::apps::RowOrder,
+    },
     /// Feature B.
     Autolaunch(AutolaunchRequest),
     /// Feature D.
@@ -2065,6 +2072,10 @@ mod tests {
             (
                 UiMessage::MoveApp { app_id: "news".into(), row_id: "games".into(), index: None },
                 r#"{"type":"moveApp","appId":"news","rowId":"games"}"#,
+            ),
+            (
+                UiMessage::SetRowOrder { row_id: "games".into(), order: crate::apps::RowOrder::MostUsed },
+                r#"{"type":"setRowOrder","rowId":"games","order":"mostUsed"}"#,
             ),
         ]);
     }

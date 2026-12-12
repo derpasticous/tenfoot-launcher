@@ -247,8 +247,18 @@ mod tests {
         let rows = RowsFile {
             schema: 1,
             rows: vec![
-                launcher_core::apps::Row { id: "watch".into(), title: "Watch".into(), apps: vec![] },
-                launcher_core::apps::Row { id: "play".into(), title: "Play".into(), apps: vec![] },
+                launcher_core::apps::Row {
+                    id: "watch".into(),
+                    title: "Watch".into(),
+                    apps: vec![],
+                    order: Default::default(),
+                },
+                launcher_core::apps::Row {
+                    id: "play".into(),
+                    title: "Play".into(),
+                    apps: vec![],
+                    order: Default::default(),
+                },
             ],
         };
         save_rows(&paths, &rows).expect("rows");

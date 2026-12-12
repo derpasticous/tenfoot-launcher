@@ -687,6 +687,32 @@ fn tiles_and_rows_are_renamed_by_the_daemon() {
 
 /// Rows your way (Projectivy): the daemon adds, removes and moves rows and
 /// moves tiles; removing a row keeps its apps; the last row stays.
+/// Order by use (owner, 9 December): every start that worked is counted in
+/// launches.json (one that failed is not), and a row's order is saved.
+#[test]
+fn launches_are_counted_and_a_row_orders_by_use() {
+    use launcher_core::apps::{RowOrder, RowsFile};
+    let mut r =
+        Rig::new("by-use", &[program("game", FullscreenMode::Auto), program("news", FullscreenMode::Auto)], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec!["game".into(), "news".into()]))
+        .unwrap();
+    assert_eq!(paths.load_launches().count("news"), 0, "nothing counted yet");
+    assert!(r.ctl(CtlRequest::Launch { app_id: "news".into() }).ok);
+    assert_eq!(paths.load_launches().count("news"), 1);
+    assert_eq!(paths.load_launches().count("game"), 0);
+    assert!(!r.ctl(CtlRequest::Launch { app_id: "nope".into() }).ok);
+    assert!(!paths.load_launches().counts.contains_key("nope"), "a refused launch is not counted");
+
+    r.drain();
+    r.ui(UiMessage::SetRowOrder { row_id: "watch".into(), order: RowOrder::MostUsed });
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Rows }));
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!(rows.rows[0].order, RowOrder::MostUsed);
+    r.ui(UiMessage::SetRowOrder { row_id: "nothing".into(), order: RowOrder::Own });
+    assert!(r.drain().iter().any(|m| matches!(m, DaemonMessage::Notice { .. })), "an unknown row is refused");
+}
+
 #[test]
 fn rows_are_added_removed_and_moved_by_the_daemon() {
     use launcher_core::apps::RowsFile;

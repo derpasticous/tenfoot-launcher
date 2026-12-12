@@ -150,7 +150,12 @@ pub fn write_rows(root: &Path, set: usize) {
         .map(|(r, n)| {
             let apps = ids[next..next + n].to_vec();
             next += n;
-            RowEntry { id: format!("row-{r}"), title: ROW_TITLES[(r + set) % ROW_TITLES.len()].into(), apps }
+            RowEntry {
+                id: format!("row-{r}"),
+                title: ROW_TITLES[(r + set) % ROW_TITLES.len()].into(),
+                apps,
+                order: Default::default(),
+            }
         })
         .collect();
     write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
@@ -168,7 +173,7 @@ pub fn write_named_rows(root: &Path, rows: &[(&str, &[&str])]) {
             for (id, name) in apps.iter().zip(names.iter()) {
                 paths.save_app(&app_entry(id, name)).expect("an app file");
             }
-            RowEntry { id: format!("row-{r}"), title: (*title).into(), apps }
+            RowEntry { id: format!("row-{r}"), title: (*title).into(), apps, order: Default::default() }
         })
         .collect();
     write_json(&paths.rows_file(), &RowsFile { schema: 1, rows }).expect("rows.json");
