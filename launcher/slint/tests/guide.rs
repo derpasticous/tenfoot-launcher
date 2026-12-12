@@ -20,7 +20,7 @@ mod random;
 
 use std::path::{Path, PathBuf};
 
-use launcher_core::protocol::{Action, MediaRequest, UiMessage};
+use launcher_core::protocol::{self, Action, DaemonMessage, MediaRequest, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
 use tenfoot_ui::{GuideState, HomeData, LavenderState, NowPlaying};
@@ -80,28 +80,37 @@ fn focused_in_view(app: &AppRc) -> bool {
 
 /// Something plays in Spotify (as the core shows a `nowPlaying` session
 /// with "Show what's playing" on); the screen reads it on its next refresh.
+/// Spotify starts playing, said the way the daemon says it: a `nowPlaying`
+/// message (a new song rebuilds the screens; a repeated display does not).
 fn spotify_plays(app: &AppRc, text: f64, lite: bool) {
-    {
-        let a = app.borrow();
-        let p = a.ui().global::<NowPlaying>();
-        p.set_source("Spotify".into());
-        p.set_title("Stillwater Tides".into());
-        p.set_artist("Klara Lind".into());
-        p.set_spoken("Stillwater Tides by Klara Lind".into());
-        p.set_playing(true);
-        p.set_can_play_pause(true);
-        p.set_can_next(true);
-        p.set_can_previous(true);
-        p.set_shown(true);
-    }
     app.borrow_mut().set_display(common::display(lite, text));
+    // "Show what's playing" is off until the person turns it on.
+    app.borrow_mut().receive(DaemonMessage::UiSettings {
+        on_screen_keyboard: Default::default(),
+        home_widgets: Default::default(),
+        code_asks: Default::default(),
+        show_now_playing: true,
+        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
+    });
+    app.borrow_mut().receive(DaemonMessage::NowPlaying {
+        session: Some(protocol::NowPlaying {
+            source: Some("Spotify".into()),
+            title: Some("Stillwater Tides".into()),
+            artist: Some("Klara Lind".into()),
+            playing: true,
+            can_play_pause: true,
+            can_next: true,
+            can_previous: true,
+            ..protocol::NowPlaying::default()
+        }),
+    });
     common::settle();
     app.borrow_mut().refresh_focus(false);
 }
 
 fn nothing_plays(app: &AppRc) {
-    app.borrow().ui().global::<NowPlaying>().set_shown(false);
     app.borrow_mut().set_display(common::display(false, 1.0));
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session: None });
     common::settle();
     app.borrow_mut().refresh_focus(false);
 }
