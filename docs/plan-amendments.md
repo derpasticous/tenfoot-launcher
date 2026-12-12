@@ -1451,3 +1451,8 @@ album and art), so the data is there; showing it over other programs is the daem
 small top-most window that never takes the focus or the keys. Movement follows §6.4 (transform and
 opacity only; Lite mode: no slide, it just appears). Needs device test: that it stays on top of
 fullscreen video without stealing focus.
+
+## Tenfoot on Linux (owner, 11 December 2026)
+
+After Windows is finished: the owner's brother has an old Debian 13 PC. The plan, milestones and open
+questions are in [`docs/linux-plan.md`](linux-plan.md). No Linux code until the owner says go.
