@@ -210,12 +210,19 @@ pub struct VisibleBox {
     pub y: u32,
     pub side: u32,
     /// A glyph on nothing (every corner transparent): the tile puts it on a
-    /// plate. A picture with its own background is kept whole.
+    /// plate. A picture with its own background is kept whole (`side` 0).
     pub bare: bool,
+    /// The glyph's own colour (the mean of its visible pixels, weighted by
+    /// their alpha), so the tile can give it a plate it stands out on.
+    pub ink: [u8; 3],
 }
 
 /// Alpha at or above which a pixel counts as visible.
 const VISIBLE_ALPHA: u8 = 16;
+
+/// The smallest share of the picture's shorter side the square may have: a
+/// tiny mark is not blown up to the whole icon (review, 12 December 2026).
+const MIN_SIDE_SHARE: u32 = 4;
 
 /// Where the visible part of a picture is; `None` when nothing is visible.
 pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
@@ -225,28 +232,39 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
     }
     let seen = |x: u32, y: u32| picture.get_pixel(x, y).0[3] >= VISIBLE_ALPHA;
     let bare = !(seen(0, 0) || seen(w - 1, 0) || seen(0, h - 1) || seen(w - 1, h - 1));
-    if !bare {
-        return Some(VisibleBox { x: 0, y: 0, side: w.min(h), bare: false });
-    }
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    let mut sum = [0u64; 3];
+    let mut weight = 0u64;
     for (x, y, p) in picture.enumerate_pixels() {
+        let a = u64::from(p.0[3]);
         if p.0[3] >= VISIBLE_ALPHA {
             x0 = x0.min(x);
             y0 = y0.min(y);
             x1 = x1.max(x);
             y1 = y1.max(y);
+            for (s, c) in sum.iter_mut().zip(p.0) {
+                *s += u64::from(c) * a;
+            }
+            weight += a;
         }
     }
     if x0 == u32::MAX {
         return None;
     }
-    // A square around the glyph's middle, moved to stay inside the picture.
-    let side = (x1 - x0 + 1).max(y1 - y0 + 1).min(w.min(h));
+    let ink = sum.map(|s| u8::try_from(s / weight).unwrap_or(u8::MAX));
+    if !bare {
+        // Its own background: drawn whole, whatever its shape.
+        return Some(VisibleBox { x: 0, y: 0, side: 0, bare: false, ink });
+    }
+    // A square around the glyph's middle, at least a quarter of the picture,
+    // moved to stay inside the picture.
+    let short = w.min(h);
+    let side = (x1 - x0 + 1).max(y1 - y0 + 1).max(short.div_ceil(MIN_SIDE_SHARE)).min(short);
     let fit = |lo: u32, hi: u32, limit: u32| -> u32 {
         let mid = (lo + hi).div_ceil(2);
         mid.saturating_sub(side / 2).min(limit - side)
     };
-    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true })
+    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true, ink })
 }
 
 /// True when the picture has no visible pixel.
@@ -384,8 +402,9 @@ pub(crate) mod tests {
         // showing only the logo, so they draw at the same visible size.
         let small = visible_box(&glyph(512, 192, 192, 128)).unwrap();
         let full = visible_box(&glyph(512, 16, 16, 480)).unwrap();
-        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true });
-        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true });
+        let red = [200, 30, 30];
+        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true, ink: red });
+        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true, ink: red });
     }
 
     #[test]
@@ -398,7 +417,32 @@ pub(crate) mod tests {
                 pic.put_pixel(px, py, Rgba([0, 0, 0, 255]));
             }
         }
-        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 28, y: 0, side: 200, bare: true }));
+        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 28, y: 0, side: 200, bare: true, ink: [0, 0, 0] }));
+    }
+
+    #[test]
+    fn a_tiny_mark_is_not_blown_up_to_the_whole_icon() {
+        // A 6 pixel mark in a 512 picture: the square is a quarter of the
+        // picture (128), around the mark, not 6 pixels.
+        let b = visible_box(&glyph(512, 300, 300, 6)).unwrap();
+        assert_eq!(b.side, 128);
+        assert!(b.x <= 300 && b.x + b.side >= 306 && b.y <= 300 && b.y + b.side >= 306, "{b:?}");
+    }
+
+    #[test]
+    fn the_ink_is_the_glyphs_own_colour_weighted_by_alpha() {
+        // Half the glyph opaque green, half faint white: the ink is near green.
+        let mut pic = RgbaImage::new(64, 64);
+        for py in 16..48 {
+            for px in 16..32 {
+                pic.put_pixel(px, py, Rgba([30, 215, 96, 255]));
+            }
+            for px in 32..48 {
+                pic.put_pixel(px, py, Rgba([255, 255, 255, 32]));
+            }
+        }
+        let ink = visible_box(&pic).unwrap().ink;
+        assert!(ink[1] > ink[0] + 100 && ink[1] > ink[2] + 60, "{ink:?}");
     }
 
     #[test]
@@ -407,7 +451,10 @@ pub(crate) mod tests {
         for p in pic.pixels_mut() {
             p.0[3] = 255;
         }
-        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 0, y: 0, side: 64, bare: false }));
+        assert_eq!(visible_box(&pic).map(|b| (b.x, b.y, b.side, b.bare)), Some((0, 0, 0, false)));
+        // Not square either: still drawn whole, never its top-left square.
+        let wide = RgbaImage::from_pixel(80, 40, Rgba([10, 10, 10, 255]));
+        assert_eq!(visible_box(&wide).map(|b| (b.side, b.bare)), Some((0, false)));
         assert_eq!(visible_box(&RgbaImage::new(16, 16)), None, "nothing visible");
     }
 }

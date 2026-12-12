@@ -317,7 +317,7 @@ component RoleButton inherits Focusable {
     Rectangle {
         height: root.cell-height;
         border-radius: Tokens.radius-card;
-        // The role being changed: the chosen fill, and a check on its chip.
+        // The role being changed: the chosen fill, and a check beside its chip.
         background: role.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
         border-width: role.chosen ? 0 : Tokens.hairline;
         border-color: Tokens.color-hairline;
@@ -336,15 +336,17 @@ component RoleButton inherits Focusable {
                 border-width: ThemesTokens.border;
                 border-color: Tokens.color-text;
                 background: role.colour;
-                if role.chosen: CheckBadge {
-                    x: parent.width - self.width / 2 - ThemesTokens.badge-inset;
-                    y: -self.height / 2 + ThemesTokens.badge-inset;
-                }
+            }
+
+            // The check beside the chip, as on every other chosen button
+            // ("✓ Standard"): a badge on the chip's corner covered the colour.
+            if role.chosen: CheckMark {
+                y: (parent.height - self.height) / 2;
             }
 
             Label {
                 color: role.chosen ? Tokens.color-on-selected : Tokens.color-text;
-                width: root.cell-width - 2 * root.pad - ThemesTokens.chip-size - Tokens.space-s;
+                width: root.cell-width - 2 * root.pad - ThemesTokens.chip-size - Tokens.space-s - (role.chosen ? Tokens.check-size + Tokens.space-s : 0);
                 height: root.cell-height - 2 * ThemesTokens.button-pad-y;
                 text: role.name;
                 vertical-alignment: center;

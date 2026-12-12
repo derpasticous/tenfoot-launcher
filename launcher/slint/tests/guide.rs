@@ -269,6 +269,29 @@ fn a_line_cut_by_the_scroll_is_hidden_whole() {
     assert!(focused_in_view(app), "the first app in view");
 }
 
+/// A list that gets shorter while a line is cut never keeps the old cover
+/// (review, 12 December 2026: the cut line's index was gone, its cover stayed).
+#[test]
+fn a_shorter_list_is_never_left_covered() {
+    common::init();
+    let rig = random::Rig::named(OWNER_ROWS, Options::default());
+    let app = &rig.app;
+    let cover = |app: &AppRc| app.borrow().ui().global::<GuideState>().get_top_cover();
+    on_guide(&rig, 2.0, false);
+    spotify_plays(app, 2.0, false);
+    act(app, Action::Home);
+    assert!(common::focus(app, "tile-2-0"));
+    act(app, Action::Down);
+    act(app, Action::Up);
+    assert!(cover(app) > 0.0, "a line is cut and covered");
+    // Only one app is left: nothing can be cut any more.
+    let mut first = tenfoot_ui::data::sample_rows().into_iter().next().unwrap();
+    first.tiles.truncate(1);
+    app.borrow_mut().set_rows_for_test(vec![first]);
+    common::settle();
+    assert_eq!(cover(app), 0.0, "no cover over the shorter list");
+}
+
 #[test]
 fn a_sections_first_app_shows_its_heading() {
     common::init();
