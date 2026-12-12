@@ -1628,3 +1628,15 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     comes up once in each DRM app: check on the Wyse that it can be answered with the remote, or
     find a profile setting that allows it ahead of time. So Helium can be the default for all
     services once the Wyse test confirms DRM playback.
+
+## App search and install from the TV (owner, 12 December 2026; later phase)
+
+An "Add an app" screen, driven by the remote: one search over winget's own repository and the
+Microsoft Store (winget's `msstore` source), results side by side; choosing one makes the daemon
+install it with winget (user scope where the package allows; no admin) and adds the tile; the
+same screen can offer "Update all". Through the winget command line or its COM interface
+(Microsoft.Management.Deployment). Tiny10 may lack winget (App Installer): `MISSING:` line and a
+plain message. Chocolatey left out (mostly needs admin) or optional. UniGetUI (open source, many
+package managers) is the reference for the idea, not something to embed. The Microsoft Store has
+no public search API of its own; winget's `msstore` source is the way in. Not built; from memory,
+check before building.
