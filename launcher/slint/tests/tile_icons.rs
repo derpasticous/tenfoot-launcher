@@ -71,6 +71,36 @@ fn logos_with_different_borders_show_at_one_size() {
     assert_eq!((tiles[0].clip_x, tiles[0].clip_y), (192, 192));
     // A picture with its own background stays whole, with no plate.
     assert!(!tiles[2].bare);
-    assert_eq!((tiles[2].clip_x, tiles[2].clip_y, tiles[2].clip_side), (0, 0, 512));
+    assert_eq!((tiles[2].clip_x, tiles[2].clip_y, tiles[2].clip_side), (0, 0, 0), "drawn whole");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A glyph close to its tile's colour gets a plate it stands out on (README
+/// pictures, 12 December 2026: Spotify's green on its green tile).
+#[test]
+fn a_glyph_like_its_tile_gets_a_plate_it_stands_out_on() {
+    use slint::Color;
+    let rgb = Color::from_rgb_u8;
+    let plates = [
+        Color::from_argb_u8(0x26, 255, 255, 255),
+        Color::from_argb_u8(0xe6, 255, 255, 255),
+        Color::from_argb_u8(0xb3, 0, 0, 0),
+    ];
+    let spotify_green = rgb(30, 215, 96);
+    let tile_green = rgb(29, 185, 84);
+    let on = |plate: Color, face: Color, ink: Color| {
+        let a = f32::from(plate.alpha()) / 255.0;
+        let ch = |t: u8, b: u8| (f32::from(t) * a + f32::from(b) * (1.0 - a)).round() as u8;
+        let behind = rgb(ch(plate.red(), face.red()), ch(plate.green(), face.green()), ch(plate.blue(), face.blue()));
+        tenfoot_ui::style::contrast(ink, behind)
+    };
+    // Green on green: a plate the glyph reaches 3:1 on.
+    let plate = data::icon_plate(tile_green, spotify_green, plates);
+    assert!(on(plate, tile_green, spotify_green) >= data::GLYPH_CONTRAST, "{plate:?}");
+    // White on red already stands out: the faint plate stays.
+    assert_eq!(data::icon_plate(rgb(200, 20, 30), rgb(255, 255, 255), plates), plates[0]);
+    // Red on red: a plate too.
+    let red = rgb(229, 9, 20);
+    let plate = data::icon_plate(rgb(178, 7, 16), red, plates);
+    assert!(on(plate, rgb(178, 7, 16), red) >= data::GLYPH_CONTRAST, "{plate:?}");
 }

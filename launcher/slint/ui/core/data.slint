@@ -18,6 +18,9 @@ export struct TileData {
     clip-y: int,
     clip-side: int,
     bare: bool,
+    // The plate behind a bare glyph: faint, light or dark, so the glyph
+    // stands out from the tile (data.rs icon_plate).
+    plate: color,
     // The tile colour, already contrast-checked against `fg`.
     face: color,
     fg: color,

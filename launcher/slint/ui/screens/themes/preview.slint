@@ -10,10 +10,13 @@
 import { Tokens } from "../../tokens.slint";
 import { HomeData, TileData, RowData } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
+import { GuideTokens } from "../guide/tokens.slint";
+import { SplitTokens } from "../split/tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
-    // A shell id: "living-room", "one-row" or "lavender" (or a shell pack's).
+    // A shell id: "living-room", "one-row", "lavender", "guide" or "split"
+    // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
     name: string,
@@ -519,6 +522,223 @@ component MiniLavender inherits Rectangle {
     }
 }
 
+// Guide (ui/screens/guide, the owner's picture 12): "Tenfoot" and the time on
+// the top line, the now-playing banner, then each row's name over its apps,
+// one line per app (the name in a cell, a wide cell after it), the first app
+// in the white focus fill. Its skin's `selected` is its text colour and
+// `onSelected` its on-accent, so the look's colours draw it.
+component MiniGuide inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    property <length> side: 4.8 * r;
+    background: look.background;
+    clip: true;
+
+    Text {
+        x: root.side;
+        y: 1.2 * r;
+        text: "Tenfoot";
+        font-family: GuideTokens.font;
+        font-size: 2.75 * r;
+        font-weight: GuideTokens.weight-bold;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    Text {
+        x: parent.width - root.side - self.width;
+        y: 1.4 * r;
+        text: HomeData.time + " " + HomeData.period;
+        font-family: GuideTokens.font;
+        font-size: 2.2 * r * root.ts;
+        font-weight: GuideTokens.weight-semibold;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    // The banner: the cover art, the gold kicker, the title and artist as bars.
+    Rectangle {
+        x: root.side;
+        y: 4.8 * r;
+        width: parent.width - 2 * root.side;
+        height: 12.4 * r;
+        background: GuideTokens.banner;
+        Rectangle {
+            x: 0;
+            width: 13.2 * r;
+            background: root.look.surface-strong;
+        }
+
+        Text {
+            x: 15.2 * r;
+            y: 1.2 * r;
+            text: "NOW PLAYING";
+            font-family: GuideTokens.font;
+            font-size: 1.65 * r * root.ts;
+            font-weight: GuideTokens.weight-bold;
+            color: root.look.accent;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            x: 15.2 * r;
+            y: 4.4 * r;
+            width: 30 * r;
+            height: 2.8 * r;
+            background: root.look.surface-strong;
+        }
+
+        Rectangle {
+            x: 15.2 * r;
+            y: 8.2 * r;
+            width: 20 * r;
+            height: 1.8 * r;
+            background: root.look.surface;
+        }
+    }
+
+    VerticalLayout {
+        x: root.side;
+        y: 19 * r;
+        width: parent.width - 2 * root.side;
+        height: self.preferred-height;
+        spacing: 0.4 * r;
+        for row[i] in root.rows: VerticalLayout {
+            visible: i < 2;
+            spacing: 0.4 * r;
+            Text {
+                text: row.title;
+                font-family: GuideTokens.font;
+                font-size: 1.85 * r * root.ts;
+                font-weight: GuideTokens.weight-semibold;
+                color: root.look.text-muted;
+                accessible-role: none;
+            }
+
+            for t[j] in row.tiles: HorizontalLayout {
+                visible: j < 3;
+                height: 3.6 * r * max(1, root.ts * 0.8);
+                spacing: 0.4 * r;
+                Rectangle {
+                    width: 24 * r;
+                    background: i == 0 && j == 0 ? root.look.text : root.look.surface;
+                    Text {
+                        x: 1.2 * r;
+                        width: parent.width - 2.4 * r;
+                        text: t.name;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-family: GuideTokens.font;
+                        font-size: 2 * r * root.ts;
+                        font-weight: GuideTokens.weight-semibold;
+                        color: i == 0 && j == 0 ? root.look.on-accent : root.look.text;
+                        accessible-role: none;
+                    }
+                }
+
+                Rectangle {
+                    background: i == 0 && j == 0 ? root.look.text : root.look.surface;
+                }
+            }
+        }
+    }
+}
+
+// Split (ui/screens/split, the owner's design of 11 December 2026): the
+// photo the whole height on the left, shaded at its foot; on deep teal at the
+// right the clock, then each row's mint name over a line and its first apps
+// in two columns, the first app in the mint fill (the skin's accent and
+// on-accent are its `selected` and `onSelected`).
+component MiniSplit inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: look.text-scale * user-scale;
+    property <length> guide-x: 41.7 * r;
+    property <length> guide-w: self.width - guide-x - 4.8 * r;
+    background: look.background;
+    clip: true;
+
+    Rectangle {
+        x: 0;
+        width: 38 * r;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: @image-url("../split/backdrop.jpg");
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            background: @linear-gradient(180deg, SplitTokens.shade.with-alpha(0) 0%, SplitTokens.shade.with-alpha(0) 52%, SplitTokens.shade.with-alpha(SplitTokens.shade-middle) 74%, SplitTokens.shade.with-alpha(SplitTokens.shade-bottom) 100%);
+        }
+    }
+
+    Text {
+        x: root.guide-x;
+        y: 2.2 * r;
+        text: HomeData.time;
+        font-family: SplitTokens.font;
+        font-size: 3.8 * r;
+        font-weight: SplitTokens.weight-semibold;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    VerticalLayout {
+        x: root.guide-x;
+        y: 9.5 * r;
+        width: root.guide-w;
+        height: self.preferred-height;
+        spacing: 2 * r;
+        for row[i] in root.rows: VerticalLayout {
+            visible: i < 3;
+            spacing: 0.6 * r;
+            Text {
+                text: row.title;
+                font-family: SplitTokens.font;
+                font-size: 1.6 * r * root.ts;
+                font-weight: SplitTokens.weight-semibold;
+                color: root.look.text-muted;
+                accessible-role: none;
+            }
+
+            Rectangle {
+                height: max(Tokens.hairline, 0.1 * r);
+                background: root.look.text-muted;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                height: 3.4 * r * max(1, root.ts * 0.8);
+                spacing: 1.2 * r;
+                for t[j] in row.tiles: Rectangle {
+                    visible: j < 2;
+                    width: (root.guide-w - 1.2 * r) / 2;
+                    background: i == 0 && j == 0 ? root.look.accent : transparent;
+                    Text {
+                        x: 1 * r;
+                        width: parent.width - 2 * r;
+                        text: t.name;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        font-family: SplitTokens.font;
+                        font-size: 1.9 * r * root.ts;
+                        font-weight: i == 0 && j == 0 ? SplitTokens.weight-bold : SplitTokens.weight-medium;
+                        color: i == 0 && j == 0 ? root.look.on-accent : root.look.text;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -591,7 +811,23 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row": MiniFallback {
+    if look.shell == "guide": MiniGuide {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell == "split": MiniSplit {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

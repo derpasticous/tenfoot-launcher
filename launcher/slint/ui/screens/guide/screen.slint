@@ -408,7 +408,15 @@ export component GuideScreen inherits Rectangle {
     property <length> cut-bottom: 0;
     // The cover over the cut line, in the clip window's coordinates: down to
     // the line's end, never over the focused line's ring.
-    property <length> cut-cover: root.cut-line < 0 ? 0 : max(0, min(root.cut-bottom, root.active-y - root.spill) + root.spill - root.shift);
+    // A cut line the list no longer has (it got shorter) covers nothing.
+    property <length> cut-cover: root.cut-line < 0 || root.cut-line >= root.line-count ? 0 : max(0, min(root.cut-bottom, root.active-y - root.spill) + root.spill - root.shift);
+    property <int> line-count: GuideState.lines.length;
+    changed line-count => {
+        if root.cut-line >= root.line-count {
+            root.cut-line = -1;
+            root.cut-bottom = 0;
+        }
+    }
     changed cut-cover => {
         GuideState.top-cover = root.cut-cover;
     }

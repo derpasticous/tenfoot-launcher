@@ -375,6 +375,26 @@ pub fn tile_label(face: Color, light: Color, dark: Color, s: &TileStates) -> (Co
     (darker, light)
 }
 
+/// Graphics (a tile's glyph) need 3:1 against what is behind them (WCAG 1.4.11).
+pub const GLYPH_CONTRAST: f64 = 3.0;
+
+/// The plate behind a bare glyph (`plates`: faint, light, dark, each drawn
+/// over the tile's face): the faint one when the glyph already stands out from
+/// the tile, else the light or dark one, whichever the glyph stands out on
+/// more (review of the README pictures, 12 December 2026: Spotify's green on
+/// its green tile, Netflix's red on red).
+pub fn icon_plate(face: Color, ink: Color, plates: [Color; 3]) -> Color {
+    let on = |plate: Color| crate::style::contrast(ink, over(plate, face));
+    let [faint, light, dark] = plates;
+    if on(faint) >= GLYPH_CONTRAST {
+        faint
+    } else if on(dark) >= on(light) {
+        dark
+    } else {
+        light
+    }
+}
+
 /// A relative path inside the config folder: no `..`, no drive, no root.
 fn safe_relative(path: &str) -> bool {
     !path.is_empty()
@@ -427,6 +447,14 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
         clip_y: visible.map_or(0, |v| v.y as i32),
         clip_side: visible.map_or(0, |v| v.side as i32),
         bare: visible.is_some_and(|v| v.bare),
+        plate: visible.filter(|v| v.bare).map_or(Color::default(), |v| {
+            let lr = ui.global::<crate::LivingRoomTokens>();
+            icon_plate(
+                face,
+                Color::from_rgb_u8(v.ink[0], v.ink[1], v.ink[2]),
+                [lr.get_icon_plate(), lr.get_icon_plate_light(), lr.get_icon_plate_dark()],
+            )
+        }),
         face,
         fg,
         running: t.running,
