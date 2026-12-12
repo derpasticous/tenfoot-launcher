@@ -1460,3 +1460,25 @@ fullscreen video without stealing focus.
 
 After Windows is finished: the owner's brother has an old Debian 13 PC. The plan, milestones and open
 questions are in [`docs/linux-plan.md`](linux-plan.md). No Linux code until the owner says go.
+
+## Design audit, questions for the owner (12 December 2026)
+
+The phase-end design audit (Impeccable, screenshots and source) found these, which need the owner's call.
+The rest of its list was fixed the same night (see `docs/STATUS.md`).
+
+1. **Two text-size controls multiply each other.** General has "Smaller/Bigger" (`user-text-scale`), Look
+   and colours has "Normal/Large/Larger" (`skin-text-scale`), Setup says "1.25×"; the result is their
+   product (1.5 × 1.5 = 2.25×). Suggestion: one Text size control in General; Themes' one removed or
+   labelled as the look's own size with the combined result shown.
+2. **Themes saves differently** (a draft and a Save button) from the rest of Settings (applied at once).
+   Suggestion: apply at once with Reset, or one fixed full-width Save with "Saved / Not saved yet".
+3. **The on-screen keyboard choice** sits in Setup's "Choose a look" step and is the only inline control
+   on the Settings overview. Suggestion: move it to General (and to Setup's input step).
+4. **Dates are written three ways** on the home screens ("Wednesday, December 9", "Wed, Dec 9",
+   "Tuesday 8 December"). Suggestion: one locale-aware formatter; each screen picks long or short.
+   Guide and Lavender are the owner's designs.
+5. **Lavender's row labels** (Watch/Listen/Play) are below the 10-foot text floor, lavender on purple.
+   The owner's design: kept as drawn until the owner decides.
+6. **Guide's empty right-hand cells** on most rows read as missing data. The owner's design.
+7. **The now-playing song on Guide and Split** is said in full to screen readers as a labelled group, not
+   a focus stop; making it focusable would add a stop to the design.
