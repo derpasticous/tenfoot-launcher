@@ -1562,3 +1562,7 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
      brother's, DRM, whether it takes a profile folder and a URL from the command line) before
      Tenfoot recognises it. Note its engine is WebView2: it would fix the "frozen Edge" problem
      where Windows still updates WebView2, but not where Tiny10 has removed it.
+   - **Min** (minbrowser.org; from memory, not checked): open source, minimal, blocks trackers and
+     ads, but built on Electron (its own bundled Chromium, so not light on memory), probably no
+     Widevine (no Netflix), and not built around one site per profile in a full-screen window.
+     Not a contender unless a Wyse test says otherwise.
