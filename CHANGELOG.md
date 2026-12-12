@@ -33,6 +33,16 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - One Back on each page: menus no longer have a Back of their own.
 - Holding Esc or Back no longer goes home while a game is in front; the controller's Back+Start still does.
 - Fixes: moving a tile twice quickly moves it twice; a refused change is no longer shown as done; a background picture never replaces another one; an unreadable file is no longer overwritten.
+- App logos stand out from their tile: a logo close to its tile's colour sits on a light or dark plate.
+- Setup and Themes show a small picture of Guide and Split, and Setup offers Split.
+- Updates download on slow connections, and a check that fails is tried again within hours, not a day.
+- A new version that keeps failing to start goes back to the one before by itself.
+- Turning shell mode on is safe even if the power goes during the "keep these changes?" question.
+- Shell mode and setup no longer ask for WebView2, which Tenfoot does not use.
+- Wi-Fi joins networks with unusual names and older WPA2 routers.
+- "Still open" stays right when an app closes, is renamed, or hands over to another program (Spotify).
+- An old forecast starts at today; a dropped link to Tenfoot's service never leaves a screen stuck waiting, shows a song that stopped, or says a change was saved when it was not.
+- Delete on the on-screen keyboard removes a whole emoji or accented letter; long theme codes are no longer cut short; voice never types into a password.
 
 ## 0.1.4 (9 December 2026)
 
