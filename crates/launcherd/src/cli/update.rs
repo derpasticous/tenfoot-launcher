@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use launcher_core::protocol::{CtlRequest, UpdateRequest, UpdateState, UpdateStatus};
+use launcher_core::protocol::{UpdateRequest, UpdateState, UpdateStatus};
 
 use crate::update::{MANIFEST_NAME, SIGNATURE_NAME, installer_matches, release_key, verify_manifest};
 
@@ -21,7 +21,7 @@ const CHECK_WAIT: Duration = Duration::from_secs(15 * 60);
 #[cfg(windows)]
 fn ask(request: UpdateRequest) -> Result<(bool, Option<String>, UpdateStatus), String> {
     let response = crate::ipc::pipe::CtlClient::connect()
-        .and_then(|mut c| c.request(&CtlRequest::Update(request)))
+        .and_then(|mut c| c.request(&launcher_core::protocol::CtlRequest::Update(request)))
         .map_err(|e| e.to_string())?;
     let status = response.update.ok_or("the launcher is too old to update itself")?;
     Ok((response.ok, response.message, status))
@@ -29,7 +29,6 @@ fn ask(request: UpdateRequest) -> Result<(bool, Option<String>, UpdateStatus), S
 
 #[cfg(not(windows))]
 fn ask(_request: UpdateRequest) -> Result<(bool, Option<String>, UpdateStatus), String> {
-    let _ = CtlRequest::Status;
     Err("the launcher is not running".into())
 }
 

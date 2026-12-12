@@ -14,6 +14,7 @@ pub mod library;
 pub mod media;
 pub mod network;
 pub mod platform;
+pub mod registry;
 pub mod session;
 pub mod setup;
 pub mod state;

@@ -37,7 +37,11 @@ use std::time::{Duration, Instant};
 
 use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend, kind_name};
-use launcher_core::config::{Config, ConfigPaths, ScreenMode, write_json};
+use launcher_core::config::{Config, ConfigPaths, ScreenMode};
+
+pub use crate::registry::{
+    edit_rows, edit_rows_shown, remove_app_files, rename_app, rename_row, save_app_files, save_rows,
+};
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
     DaemonMessage, DaemonStatus, NowPlaying, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus,
@@ -1110,7 +1114,7 @@ impl<D: Desktop> Daemon<D> {
         if in_front {
             self.feed(Event::ClosePressed, now);
         } else {
-            self.notice("Closing an app kept in the background is not built yet.");
+            self.notice(launcher_core::sentences::close_not_in_front());
         }
     }
 
@@ -1461,88 +1465,6 @@ impl<D: Desktop> Daemon<D> {
     }
 }
 
-// ----- registry helpers (also used by `launcherctl apps`) ---------------------
-
-/// Writes an app's file. A new app also gets a place at the end of the first
-/// row of `rows.json`, so its tile shows (an app in no row has no tile). An
-/// app that already had a file keeps its place, or its absence from the rows.
-/// Without a `rows.json` every app is shown already, so none is written.
-pub fn save_app_files(paths: &ConfigPaths, app: &AppEntry) -> Result<(), String> {
-    let is_new = !paths.app_file(&app.id).exists();
-    paths.save_app(app)?;
-    if !is_new {
-        return Ok(());
-    }
-    let mut rows = match launcher_core::config::read_json::<RowsFile>(&paths.rows_file()) {
-        Ok(Some(rows)) => rows,
-        Ok(None) => return Ok(()),
-        Err(e) => return Err(format!("its tile could not be put in a row (rows.json could not be read: {e})")),
-    };
-    if rows.rows.iter().any(|r| r.apps.contains(&app.id)) {
-        return Ok(());
-    }
-    match rows.rows.first_mut() {
-        Some(first) => first.apps.push(app.id.clone()),
-        None => rows = RowsFile::single_row(vec![app.id.clone()]),
-    }
-    save_rows(paths, &rows)
-}
-
-/// Removes an app's file and its place in `rows.json`.
-pub fn remove_app_files(paths: &ConfigPaths, id: &str) -> Result<(), String> {
-    let file = paths.app_file(id);
-    if !file.exists() {
-        return Err(format!("there is no app called {id}"));
-    }
-    std::fs::remove_file(&file).map_err(|e| e.to_string())?;
-    if let Ok(Some(mut rows)) = launcher_core::config::read_json::<RowsFile>(&paths.rows_file()) {
-        for row in &mut rows.rows {
-            row.apps.retain(|a| a != id);
-        }
-        save_rows(paths, &rows)?;
-    }
-    Ok(())
-}
-
-/// The tile menu's Rename: the app file with a new name (trimmed).
-pub fn rename_app(paths: &ConfigPaths, id: &str, name: &str) -> Result<(), String> {
-    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
-    let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
-    app.name = name.trim().to_string();
-    paths.save_app(&app)
-}
-
-/// The tile menu's Rename this row: rows.json with a new title (trimmed).
-pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), String> {
-    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
-    let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
-    let row = rows.rows.iter_mut().find(|r| r.id == id).ok_or_else(|| format!("there is no row called {id}"))?;
-    row.title = title.trim().to_string();
-    save_rows(paths, &rows)
-}
-
-/// Reads rows.json (or the default one row), applies `change` and saves it.
-pub fn edit_rows(paths: &ConfigPaths, change: impl FnOnce(&mut RowsFile) -> Result<(), String>) -> Result<(), String> {
-    edit_rows_shown(paths, |rows, _| change(rows))
-}
-
-/// `edit_rows`, and the change is told which app IDs home shows (those
-/// whose app file loads): moves step over the rest.
-pub fn edit_rows_shown(
-    paths: &ConfigPaths,
-    change: impl FnOnce(&mut RowsFile, &dyn Fn(&str) -> bool) -> Result<(), String>,
-) -> Result<(), String> {
-    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
-    let mut rows = paths.load_rows(&apps).map_err(|e| e.to_string())?;
-    change(&mut rows, &|id: &str| apps.iter().any(|a| a.id == id))?;
-    save_rows(paths, &rows)
-}
-
-pub fn save_rows(paths: &ConfigPaths, rows: &RowsFile) -> Result<(), String> {
-    rows.validate().map_err(|p| p.join("; "))?;
-    write_json(&paths.rows_file(), rows).map_err(|e| e.to_string())
-}
-
 // ----- the loop -------------------------------------------------------------------
 
 /// Milliseconds since the loop started.
@@ -1800,9 +1722,11 @@ fn platform_main(opts: Options, hooks: Hooks) -> i32 {
     let laptop_test = std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_some();
     if laptop_test {
         eprintln!(
-            "launcherd: laptop test mode: only windows of programs it started are minimized or closed, and the taskbar is never hidden"
+            "launcherd: laptop test mode: only windows of programs it started are changed, no key press is ever sent, and the taskbar is never hidden"
         );
     }
+    let mut windows = windows;
+    windows.no_synthetic_input = laptop_test;
     let desk = WinDesktop { windows, fullscreen: WinFullscreen::new(), processes: WinProcesses::new(), laptop_test };
     run_with_desktop(desk, opts, hooks)
 }
@@ -1867,9 +1791,23 @@ pub struct WinDesktop {
     pub fullscreen: crate::platform::windows::fullscreen::WinFullscreen,
     pub processes: crate::platform::windows::processes::WinProcesses,
     /// `TV_LAUNCHER_LAPTOP_TEST`: for running the real daemon on a working PC. Windows of programs the
-    /// daemon did not start are never minimized or closed, and the taskbar is never hidden.
+    /// daemon did not start are never raised, resized, shown, hidden, minimized or closed, no key press
+    /// is ever sent (no F11, no key tap to take the front), and the taskbar is never hidden.
     pub laptop_test: bool,
 }
+
+/// The laptop-test gate (CLAUDE.md, safety on the build laptop): outside laptop test mode every
+/// window may be changed; in it, only a window whose process the daemon started (`ours`), and never
+/// one it cannot find.
+pub fn touch_allowed(laptop_test: bool, window_pid: Option<u32>, ours: &BTreeSet<u32>) -> bool {
+    if !laptop_test {
+        return true;
+    }
+    window_pid.is_some_and(|pid| ours.contains(&pid))
+}
+
+/// The refusal for a synthetic key press in laptop test mode.
+pub const NO_SYNTHETIC_INPUT: &str = "laptop test: no synthetic input";
 
 #[cfg(windows)]
 impl WinDesktop {
@@ -1878,11 +1816,11 @@ impl WinDesktop {
         if !self.laptop_test {
             return true;
         }
-        let Some(pid) = self.windows.windows().iter().find(|w| w.id == id).map(|w| w.pid) else {
-            return false;
-        };
-        let ours = self.processes.running().iter().any(|app| self.processes.pids(app).contains(&pid));
+        let pid = self.windows.windows().iter().find(|w| w.id == id).map(|w| w.pid);
+        let ours: BTreeSet<u32> = self.processes.running().iter().flat_map(|app| self.processes.pids(app)).collect();
+        let ours = touch_allowed(true, pid, &ours);
         if !ours {
+            let pid = pid.map_or_else(|| "unknown".to_owned(), |p| p.to_string());
             eprintln!(
                 "launcherd: laptop test mode: did NOT {action} window {id:?} (process {pid}); the next line only says what would happen"
             );
@@ -1900,7 +1838,7 @@ impl WindowSystem for WinDesktop {
         self.windows.foreground()
     }
     fn raise(&mut self, id: WindowId) -> bool {
-        self.windows.raise(id)
+        self.may_touch(id, "raise") && self.windows.raise(id)
     }
     fn minimize(&mut self, id: WindowId) {
         if self.may_touch(id, "minimize") {
@@ -1913,7 +1851,9 @@ impl WindowSystem for WinDesktop {
         }
     }
     fn set_visible(&mut self, id: WindowId, visible: bool) {
-        self.windows.set_visible(id, visible)
+        if self.may_touch(id, if visible { "show" } else { "hide" }) {
+            self.windows.set_visible(id, visible)
+        }
     }
 }
 
@@ -1929,12 +1869,21 @@ impl FullscreenControl for WinDesktop {
         self.fullscreen.is_fullscreen(id)
     }
     fn make_borderless_fullscreen(&mut self, id: WindowId, monitor: crate::platform::Rect) -> Result<(), String> {
+        if !self.may_touch(id, "resize") {
+            return Err("laptop test: not a window Tenfoot started".into());
+        }
         self.fullscreen.make_borderless_fullscreen(id, monitor)
     }
     fn maximise(&mut self, id: WindowId) -> Result<(), String> {
+        if !self.may_touch(id, "maximise") {
+            return Err("laptop test: not a window Tenfoot started".into());
+        }
         self.fullscreen.maximise(id)
     }
     fn send_f11(&mut self, id: WindowId) -> Result<(), String> {
+        if self.laptop_test {
+            return Err(NO_SYNTHETIC_INPUT.into());
+        }
         // F11 goes to the foreground window: bring it there first.
         self.windows.raise(id);
         self.fullscreen.send_f11(id)
@@ -1979,6 +1928,17 @@ mod tests {
         let (tx, rx) = channel();
         assert!(send_action(&tx, Action::Down));
         assert!(matches!(rx.recv().unwrap(), Incoming::Input(Action::Down)));
+    }
+
+    #[test]
+    fn laptop_test_touches_only_windows_tenfoot_started() {
+        let ours: BTreeSet<u32> = [10, 11].into_iter().collect();
+        assert!(touch_allowed(false, Some(99), &ours), "outside laptop test every window may change");
+        assert!(touch_allowed(false, None, &ours));
+        assert!(touch_allowed(true, Some(11), &ours), "a window of a program Tenfoot started");
+        assert!(!touch_allowed(true, Some(99), &ours), "someone else's window is left alone");
+        assert!(!touch_allowed(true, None, &ours), "a window that cannot be found is left alone");
+        assert!(!touch_allowed(true, Some(10), &BTreeSet::new()), "nothing started, nothing touched");
     }
 
     #[test]

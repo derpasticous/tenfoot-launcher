@@ -491,9 +491,18 @@ impl Record {
         downloads.join("state.json")
     }
 
-    /// A missing or broken file reads as a fresh record.
+    /// A missing or broken file reads as a fresh record. A broken one is logged: a pending update it
+    /// held (probation, going back after failed starts) is lost; the safe default then is the owner's
+    /// call (`docs/STATUS.md`).
     pub fn load(downloads: &Path) -> Record {
-        launcher_core::config::read_json(&Record::file(downloads)).ok().flatten().unwrap_or_default()
+        let path = Record::file(downloads);
+        match launcher_core::config::read_json(&path) {
+            Ok(record) => record.unwrap_or_default(),
+            Err(e) => {
+                eprintln!("launcherd: {} did not read ({e}); starting from a fresh update record", path.display());
+                Record::default()
+            }
+        }
     }
 
     pub fn save(&self, downloads: &Path) -> Result<(), String> {

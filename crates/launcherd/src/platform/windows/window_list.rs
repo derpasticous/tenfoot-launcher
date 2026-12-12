@@ -149,6 +149,8 @@ pub fn init_dpi_awareness() {
 pub struct WinWindows {
     /// Process names by PID; refreshed when a PID disappears.
     names: RefCell<BTreeMap<u32, String>>,
+    /// Laptop test mode: never send the key tap that takes the front (CLAUDE.md: no synthetic input).
+    pub no_synthetic_input: bool,
 }
 
 impl WinWindows {
@@ -231,7 +233,7 @@ impl WindowSystem for WinWindows {
             // press of our own earns the right to set it. Never while another
             // window is in front, which would receive the key (a Windows
             // Terminal crashed on it in the laptop test).
-            if !front.is_null() || !GetForegroundWindow().is_null() {
+            if self.no_synthetic_input || !front.is_null() || !GetForegroundWindow().is_null() {
                 return false;
             }
             tap_unassigned_key();

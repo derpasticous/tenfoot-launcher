@@ -70,14 +70,16 @@ pub fn tidy(networks: Vec<WifiNetwork>) -> Vec<WifiNetwork> {
 }
 
 /// The plain sentence for a failed request about `ssid`.
+use launcher_core::sentences;
+
 pub fn error_message(error: &WifiError, ssid: &str) -> String {
     match error {
         WifiError::NoAdapter => "This TV has no Wi-Fi. Use a network cable.".into(),
         WifiError::ServiceMissing => "Wi-Fi is not set up in Windows on this TV.".into(),
         WifiError::RadioOff => "Wi-Fi is switched off on this TV. Turn it on in Windows, then scan again.".into(),
-        WifiError::NotFound => format!("{ssid} is out of reach. Scan again and choose it from the list."),
-        WifiError::NeedsPassword => format!("{ssid} needs a password."),
-        WifiError::WrongPassword => "The password is not right. Try again.".into(),
+        WifiError::NotFound => sentences::wifi_out_of_reach(ssid),
+        WifiError::NeedsPassword => sentences::wifi_needs_password(ssid),
+        WifiError::WrongPassword => sentences::wifi_wrong_password(),
         WifiError::TimedOut => format!("{ssid} did not answer. Try again, or move the TV closer to the router."),
         WifiError::Unsupported(what) => format!("{ssid} uses {what}, which Tenfoot cannot join."),
         WifiError::Failed(detail) => format!("Tenfoot could not do that ({detail})."),
@@ -105,7 +107,7 @@ pub fn handle(control: &dyn NetworkControl, request: &WifiRequest) -> Vec<Daemon
         WifiRequest::Connect { ssid, password } => {
             let password = password.as_deref().filter(|p| !p.is_empty());
             match control.connect(ssid, password) {
-                Ok(()) => vec![result(true, format!("Connected to {ssid}.")), status(), list(control.networks())],
+                Ok(()) => vec![result(true, sentences::wifi_connected(ssid)), status(), list(control.networks())],
                 Err(e) => vec![result(false, error_message(&e, ssid)), status()],
             }
         }

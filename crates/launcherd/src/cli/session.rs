@@ -18,6 +18,7 @@ use crate::session::{self as rules, CONFIRM_WINDOW, SessionManager, SessionRecor
 pub const AUTOLAUNCH_HELP: &str = "  launcherctl autolaunch on | off | status       start the launcher at sign-in";
 pub const SHELL_HELP: &str = "  launcherctl shell on | off | status | check    the launcher instead of the desktop";
 
+#[cfg_attr(not(windows), expect(unused_variables, reason = "Windows only so far"))]
 pub fn run_autolaunch(args: &[String]) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -26,11 +27,11 @@ pub fn run_autolaunch(args: &[String]) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = args;
         Err("autolaunch is built for Windows only so far".into())
     }
 }
 
+#[cfg_attr(not(windows), expect(unused_variables, reason = "Windows only so far"))]
 pub fn run_shell(args: &[String]) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -40,7 +41,6 @@ pub fn run_shell(args: &[String]) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = args;
         Err("shell mode is built for Windows only so far".into())
     }
 }

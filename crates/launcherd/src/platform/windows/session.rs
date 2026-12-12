@@ -240,9 +240,10 @@ pub fn explorer_running() -> bool {
 }
 
 /// Puts the desktop on the screen after a sign-in trial ran out.
-pub fn start_explorer() {
+pub fn start_explorer() -> Result<(), String> {
     let windir = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
-    let _ = Command::new(Path::new(&windir).join("explorer.exe")).spawn();
+    let program = Path::new(&windir).join("explorer.exe");
+    Command::new(&program).spawn().map(drop).map_err(|e| format!("{}: {e}", program.display()))
 }
 
 fn run_hidden(program: &str, args: &[&str]) -> Result<Output, String> {
