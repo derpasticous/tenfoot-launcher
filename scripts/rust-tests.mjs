@@ -17,8 +17,14 @@ import { dirname, basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+// Half the cores by default: the UI test programs each open a window on the
+// software renderer, and a smaller PC must stay usable while they run.
 const jobsArg = process.argv.indexOf("--jobs");
-const jobs = jobsArg > 0 ? Number(process.argv[jobsArg + 1]) : availableParallelism();
+const jobs = jobsArg > 0 ? Number(process.argv[jobsArg + 1]) : Math.max(1, Math.floor(availableParallelism() / 2));
+if (!Number.isInteger(jobs) || jobs < 1) {
+  console.log("--jobs needs a whole number of at least 1.");
+  process.exit(2);
+}
 
 console.log("Building the tests…");
 const build = spawnSync("cargo", ["test", "--workspace", "--no-run", "--message-format=json-render-diagnostics"], {
@@ -44,6 +50,10 @@ for (const line of build.stdout.split("\n")) {
 // The long ones first, so none of them ends the run alone.
 const slow = (p) => (/ (contract_\w+|stress|memory|behaviour|ui_settings|lavender|one_row)$/.test(p.name) ? 0 : 1);
 programs.sort((a, b) => slow(a) - slow(b));
+if (programs.length === 0) {
+  console.log("FAILED: no test programs were found.");
+  process.exit(1);
+}
 console.log(`${programs.length} test programs, ${jobs} at a time.`);
 
 function run(p) {
@@ -54,6 +64,10 @@ function run(p) {
       env: { ...process.env, CARGO_MANIFEST_DIR: p.dir },
     });
     let out = "";
+    child.on("error", (e) => {
+      console.log(`FAIL ${p.name}: could not start (${e.message})`);
+      done(false);
+    });
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
     child.on("close", (code) => {
