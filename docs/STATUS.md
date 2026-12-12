@@ -14,6 +14,26 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   (`GetAsyncKeyState`, read only) on the first key after a quiet second. Tests in `input/mod.rs` and
   `input/gamepad.rs`. **Needs device test** with the family's remote (does its Back send Esc, Browser Back
   or AC Back, and does it repeat while held?).
+- **Review fixes for the song's position and Recently used (11 December 2026, second review):**
+  - A position the player gives without a time counts from when it came, so the line no longer snaps back on
+    a redraw (`data::anchor_position`).
+  - The daemon moves the anchor itself when a player pauses or plays without a new timeline: no jump back on
+    pause, no jump ahead by the pause on play.
+  - A burst of media events is read after at most 500 ms (`SETTLE_MAX`), so a chatty player can't hold back
+    the card or a button press.
+  - A routine position update within 1.5 s of where the count already is isn't sent again (no message and
+    redraw every second while music plays; rule 5). A seek still is.
+  - A rows reload (a rename, a move) leaves the Recently used row's order alone until home starts again.
+  - One row returns the focus to the tile the app was opened from, not its copy in Recently used.
+  - Living Room's Add an app tile goes in the first of the person's own rows, never in Recently used.
+  - Tests: `media.rs` (`pause_and_play_without_a_new_timeline_keep_the_place`,
+    `a_position_where_the_count_says_is_not_sent_again`, `a_stream_of_events_settles_within_the_cap`,
+    each seen failing without its fix), `data.rs` `a_position_without_a_time_counts_from_when_it_came`,
+    `behaviour.rs` (Recently used after a rows reload), the One row and Living Room unit tests.
+  - Not changed: a "Most used first" row still re-sorts on any rows reload (same cause as the Recently used
+    one; left for a follow-up). Needs device test: Spotify, a browser and the Media Player app around pause
+    and play.
+
 - **Accessibility review of tonight's screens (11 December 2026, rule 8):** a screen reader now hears
   "unavailable" on a button that waits (Check again during an install, and every disabled row, switch,
   choice and button: `Focusable.enabled`), chosen or not on both "In my own order" and "Most used first",
