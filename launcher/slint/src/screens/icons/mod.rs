@@ -24,15 +24,16 @@ mod shots;
 use std::rc::Rc;
 
 use launcher_core::apps::{IconSource, TileBackground};
-use launcher_core::icons::requests::{BrowseWant, EntryKind, IconPick};
+use launcher_core::icons::requests::{BrowseWant, IconPick};
 use launcher_core::icons::{Crop, FitMode};
 use launcher_core::protocol::{DaemonMessage, IconsReply, IconsRequest, UiMessage};
 use launcher_core::skin::HexColor;
 use slint::{Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use super::{Ctx, Screen, TextMode, TextRequest};
+use crate::core::browser::{Chosen, FileBrowser, First};
 use crate::data::TileAction;
-use crate::{EntryData, IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
+use crate::{IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
 pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row"];
 
@@ -162,13 +163,6 @@ struct Described {
     auto_background: HexColor,
 }
 
-struct Folder {
-    path: Option<String>,
-    parent: Option<String>,
-    entries: Vec<(EntryKind, String, String)>,
-    more: bool,
-}
-
 struct Icons {
     view: View,
     tile_id: Option<String>,
@@ -179,7 +173,8 @@ struct Icons {
     /// The rows listed in the Move view (every row but the tile's own).
     other_rows: Vec<String>,
     described: Option<Described>,
-    folder: Option<Folder>,
+    /// Choosing a picture or program file (the shared file browser).
+    browser: FileBrowser,
     crop: Crop,
     /// The colour the focus is on (the check line describes it).
     looking: Option<String>,
@@ -196,7 +191,7 @@ impl Default for Icons {
             from_home: false,
             other_rows: Vec::new(),
             described: None,
-            folder: None,
+            browser: FileBrowser::default(),
             crop: Crop::default(),
             looking: None,
             mock: mock::Mock::default(),
@@ -282,16 +277,6 @@ fn data_image(address: &str) -> Option<Image> {
     let (w, h) = (picture.width(), picture.height());
     let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(picture.as_raw(), w, h);
     Some(Image::from_rgba8(buffer))
-}
-
-fn kind_word(kind: EntryKind) -> &'static str {
-    match kind {
-        EntryKind::Drive => "Drive",
-        EntryKind::Usb => "USB stick",
-        EntryKind::Folder => "Folder",
-        EntryKind::Picture => "Picture",
-        EntryKind::Program => "Program",
-    }
 }
 
 impl Icons {
@@ -506,11 +491,11 @@ impl Icons {
         }
     }
 
-    fn browse(&mut self, ctx: &mut Ctx, want: BrowseWant, path: Option<String>) {
-        self.folder = None;
-        self.show_folder(ctx, want);
-        self.go(ctx, View::Browse(want));
-        self.ask(ctx, IconsRequest::Browse { path, want });
+    /// The file browser asks for a folder (the mock answers offline).
+    fn browse(&mut self, ctx: &mut Ctx, request: IconsRequest) {
+        self.show_folder(ctx);
+        self.go(ctx, View::Browse(self.browser.want()));
+        self.ask(ctx, request);
     }
 
     fn preview(&mut self, ctx: &mut Ctx, pick: IconPick, want: BrowseWant, crop: Crop, fresh: bool) {
@@ -556,38 +541,8 @@ impl Icons {
         state(ctx).set_bundled(model(rows.into_iter().map(|items| PictureRow { items: model(items) }).collect()));
     }
 
-    fn show_folder(&self, ctx: &Ctx, want: BrowseWant) {
-        let s = state(ctx);
-        s.set_folder_loaded(self.folder.is_some());
-        let Some(folder) = &self.folder else {
-            s.set_entries(model(Vec::new()));
-            s.set_has_up(false);
-            s.set_more(false);
-            return;
-        };
-        let picture = want == BrowseWant::Picture;
-        let where_ = match &folder.path {
-            Some(p) => format!("Looking in: {p}"),
-            None if picture => "Where is the photo?".into(),
-            None => "Where is the program?".into(),
-        };
-        s.set_where(where_.into());
-        s.set_only(if picture { "Only photos and pictures are shown." } else { "Only programs are shown." }.into());
-        s.set_has_up(folder.parent.is_some());
-        s.set_entries(model(
-            folder
-                .entries
-                .iter()
-                .map(|(kind, name, _)| EntryData { kind: kind_word(*kind).into(), name: name.as_str().into() })
-                .collect(),
-        ));
-        let empty = match (folder.entries.is_empty(), picture) {
-            (false, _) => "",
-            (true, true) => "No pictures in this folder.",
-            (true, false) => "No programs in this folder.",
-        };
-        s.set_empty(empty.into());
-        s.set_more(folder.more);
+    fn show_folder(&self, ctx: &Ctx) {
+        state(ctx).set_browser(self.browser.data());
     }
 
     /// The label colour with the better contrast, as the daemon picks it.
@@ -674,21 +629,16 @@ impl Icons {
                     self.show_colours(ctx);
                 }
             }
-            IconsReply::Folder { path, parent, entries, more } => {
-                let View::Browse(want) = self.view else { return };
-                let first = if parent.is_some() {
-                    Some("icons-up".to_string())
-                } else {
-                    (!entries.is_empty()).then(|| "icons-entry-0".to_string())
-                };
-                self.folder = Some(Folder {
-                    path,
-                    parent,
-                    entries: entries.into_iter().map(|e| (e.kind, e.name, e.path)).collect(),
-                    more,
+            folder @ IconsReply::Folder { .. } => {
+                if !matches!(self.view, View::Browse(_)) || self.browser.reply(&folder).is_none() {
+                    return;
+                }
+                self.show_folder(ctx);
+                ctx.focus_item(match self.browser.first_focus() {
+                    First::Up => "icons-up",
+                    First::Entry => "icons-entry-0",
+                    First::Nothing => "icons-back",
                 });
-                self.show_folder(ctx, want);
-                ctx.focus_item(first.as_deref().unwrap_or("icons-back"));
             }
             IconsReply::Preview { app_id, image, colors } => {
                 if self.tile_id.as_deref() != Some(app_id.as_str()) || !matches!(self.view, View::Crop(..)) {
@@ -715,7 +665,12 @@ impl Icons {
                     self.ask(ctx, IconsRequest::Describe { app_id });
                 }
             }
-            IconsReply::Failed { message, .. } => {
+            IconsReply::Failed { message, app_id } => {
+                if matches!(self.view, View::Browse(_)) {
+                    // Shown as an empty folder, so Up and Back still work.
+                    self.browser.reply(&IconsReply::Failed { message: message.clone(), app_id });
+                    self.show_folder(ctx);
+                }
                 self.set_status(ctx, &message, true);
                 state(ctx).set_has_preview(false);
             }
@@ -728,9 +683,13 @@ impl Icons {
         self.open_tile(ctx, &first);
         match view {
             "bundled" => self.go(ctx, View::Bundled),
-            "browse" => self.browse(ctx, BrowseWant::Picture, None),
+            "browse" => {
+                let request = self.browser.start(BrowseWant::Picture);
+                self.browse(ctx, request);
+            }
             "crop" => {
-                self.browse(ctx, BrowseWant::Picture, None);
+                let request = self.browser.start(BrowseWant::Picture);
+                self.browse(ctx, request);
                 let pick = IconPick::File { path: mock::SAMPLE_PICTURE.into() };
                 self.preview(ctx, pick, BrowseWant::Picture, Crop::default(), true);
             }
@@ -751,7 +710,7 @@ impl Screen for Icons {
         self.from_home = false;
         self.other_rows.clear();
         self.described = None;
-        self.folder = None;
+        self.browser.close();
         self.crop = Crop::default();
         let s = state(ctx);
         s.set_view("tiles".into());
@@ -839,15 +798,21 @@ impl Screen for Icons {
                 }
             }
             "icons-bundled" => self.go(ctx, View::Bundled),
-            "icons-file" => self.browse(ctx, BrowseWant::Picture, None),
-            "icons-program" => self.browse(ctx, BrowseWant::Program, None),
+            "icons-file" => {
+                let request = self.browser.start(BrowseWant::Picture);
+                self.browse(ctx, request);
+            }
+            "icons-program" => {
+                let request = self.browser.start(BrowseWant::Program);
+                self.browse(ctx, request);
+            }
             "icons-colour" => self.go(ctx, View::Colour),
             "icons-reset" => self.ask(ctx, IconsRequest::Reset { app_id }),
             "icons-up" => {
-                if let (View::Browse(want), Some(folder)) = (&self.view, &self.folder) {
-                    let path = folder.parent.clone().filter(|p| !p.is_empty());
-                    let want = *want;
-                    self.browse(ctx, want, path);
+                if matches!(self.view, View::Browse(_))
+                    && let Some(request) = self.browser.up()
+                {
+                    self.browse(ctx, request);
                 }
             }
             "icons-fit" => self.change_crop(ctx, Crop { mode: FitMode::Fit, ..crop }),
@@ -887,15 +852,19 @@ impl Screen for Icons {
                     self.set_status(ctx, &format!("{name} is at the end of “{title}” now."), false);
                 } else if let Some(i) = item.strip_prefix("icons-entry-").and_then(|i| i.parse::<usize>().ok()) {
                     let View::Browse(want) = self.view else { return };
-                    let Some((kind, _, path)) = self.folder.as_ref().and_then(|f| f.entries.get(i)).cloned() else {
-                        return;
-                    };
-                    match kind {
-                        EntryKind::Picture => self.preview(ctx, IconPick::File { path }, want, Crop::default(), true),
-                        EntryKind::Program => {
-                            self.preview(ctx, IconPick::Program { path }, want, Crop::default(), true)
+                    match self.browser.choose(i) {
+                        Some(Chosen::File(e)) => {
+                            let pick = match want {
+                                BrowseWant::Picture => IconPick::File { path: e.path },
+                                BrowseWant::Program => IconPick::Program { path: e.path },
+                            };
+                            self.preview(ctx, pick, want, Crop::default(), true);
                         }
-                        _ => self.browse(ctx, want, Some(path)),
+                        Some(Chosen::Open(path)) => {
+                            let request = self.browser.ask(path);
+                            self.browse(ctx, request);
+                        }
+                        None => {}
                     }
                 }
             }

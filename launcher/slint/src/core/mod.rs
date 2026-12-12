@@ -1,6 +1,7 @@
 //! The core every screen shares: focus, input and the look at the screen.
 //! Lead-only.
 
+pub mod browser;
 pub mod focus;
 pub mod input;
 pub mod keyboard;

@@ -33,8 +33,8 @@ fn focused(app: &AppRc) -> String {
 }
 
 fn entries(app: &AppRc) -> Vec<String> {
-    let list = app.borrow().ui().global::<ThemesState>().get_browse_entries();
-    list.iter().map(|s| s.to_string()).collect()
+    let list = app.borrow().ui().global::<ThemesState>().get_browser().entries;
+    list.iter().map(|e| format!("{} {}", e.action, e.name)).collect()
 }
 
 fn wallpapers_sent(app: &AppRc) -> Vec<Option<String>> {

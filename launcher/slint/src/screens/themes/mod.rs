@@ -20,21 +20,21 @@
 //! "options" (the look's own settings), "files" (theme code files).
 
 mod colour;
-mod picture;
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use launcher_core::icons::requests::{BrowseWant, EntryKind};
-use launcher_core::protocol::{DaemonMessage, IconsReply, IconsRequest, ThemeRequest, UiMessage};
+use launcher_core::icons::requests::BrowseWant;
+use launcher_core::protocol::{DaemonMessage, IconsRequest, ThemeRequest, UiMessage};
 use launcher_core::skin::SkinV1;
 use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use super::{Ctx, Screen, Shared, TextMode, TextRequest};
+use crate::core::browser::{self, Answer, Chosen, FileBrowser, First};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
 use crate::{AppWindow, ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
@@ -135,9 +135,8 @@ struct Themes {
     pictures: HashMap<String, Option<Image>>,
     /// The files in `theme-codes`, as the daemon listed them.
     files: Vec<String>,
-    /// Choosing a background picture: the folder shown (`None`: waiting).
-    browsing: bool,
-    folder: Option<picture::Folder>,
+    /// Choosing a background picture (the shared file browser).
+    browser: FileBrowser,
 }
 
 impl Themes {
@@ -383,68 +382,67 @@ impl Themes {
         state.set_picture_warning(warning);
     }
 
-    /// The picture browser: a folder (`None`: the places), listed by the daemon.
-    fn browse(&mut self, ctx: &mut Ctx, path: Option<String>) {
-        if !self.browsing {
-            self.browsing = true;
+    /// The picture browser asks for a folder; offline, the sample answers.
+    fn browse(&mut self, ctx: &mut Ctx, request: IconsRequest) {
+        if !self.was_browsing(ctx) {
             ctx.push_back(BROWSING);
         }
-        self.folder = None;
-        self.picture_say(ctx, "Looking…", false);
+        self.picture_say(ctx, "", false);
         self.show_folder(ctx);
         if ctx.shared.offline {
-            self.folder = Some(picture::sample_folder(path.as_deref()));
+            let IconsRequest::Browse { path, want } = &request else { return };
+            let folder = browser::sample_folder(*want, path.as_deref());
+            self.browser.show(folder);
             self.folder_shown(ctx);
         } else {
-            ctx.send(UiMessage::Icons { request: IconsRequest::Browse { path, want: BrowseWant::Picture } });
+            ctx.send(UiMessage::Icons { request });
         }
+    }
+
+    /// Whether the screen already shows the browser (its Back handler is set).
+    fn was_browsing(&self, ctx: &Ctx) -> bool {
+        ctx.ui.global::<ThemesState>().get_browsing()
     }
 
     fn show_folder(&self, ctx: &Ctx) {
         let state = ctx.ui.global::<ThemesState>();
-        state.set_browsing(self.browsing);
-        let folder = self.folder.as_ref();
-        state.set_browse_up(folder.is_some_and(|f| f.parent.is_some()));
-        state.set_browse_place(folder.and_then(|f| f.path.clone()).unwrap_or_default().into());
-        let labels: Vec<SharedString> =
-            folder.map(|f| f.entries.iter().map(|e| picture::label(e).into()).collect()).unwrap_or_default();
-        state.set_browse_entries(ModelRc::new(VecModel::from(labels)));
+        state.set_browsing(self.browser.is_open());
+        state.set_browser(self.browser.data());
     }
 
     /// A folder arrived: shown, with the focus on its first item.
     fn folder_shown(&mut self, ctx: &mut Ctx) {
-        let empty = self.folder.as_ref().is_some_and(|f| f.entries.is_empty());
-        self.picture_say(ctx, if empty { "There are no pictures here." } else { "" }, false);
         self.show_folder(ctx);
-        let up = self.folder.as_ref().is_some_and(|f| f.parent.is_some());
-        ctx.focus_item(if up {
-            PICTURE_UP
-        } else if empty {
-            OWN_PICTURE
-        } else {
-            "themes-picture-0"
+        ctx.focus_item(&match self.browser.first_focus() {
+            First::Up => PICTURE_UP.to_string(),
+            First::Entry => format!("{PICTURE}0"),
+            First::Nothing => OWN_PICTURE.to_string(),
         });
     }
 
     fn leave_browse(&mut self, ctx: &mut Ctx) {
-        if self.browsing {
+        if self.was_browsing(ctx) {
             ctx.pop_back(BROWSING);
         }
-        self.browsing = false;
-        self.folder = None;
+        self.browser.close();
         self.show_folder(ctx);
         ctx.focus_item(OWN_PICTURE);
     }
 
     fn browse_entry(&mut self, ctx: &mut Ctx, index: usize) {
-        let Some(e) = self.folder.as_ref().and_then(|f| f.entries.get(index)).cloned() else { return };
-        if e.kind != EntryKind::Picture {
-            return self.browse(ctx, Some(e.path));
+        match self.browser.choose(index) {
+            Some(Chosen::Open(path)) => {
+                let request = self.browser.ask(path);
+                self.browse(ctx, request);
+            }
+            Some(Chosen::File(e)) => {
+                self.leave_browse(ctx);
+                self.pending = Some(Pending::Wallpaper { own: true });
+                self.picture_say(ctx, &format!("Putting {} in…", e.name), false);
+                ctx.send(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(e.path) }));
+            }
+            None => {}
         }
-        self.leave_browse(ctx);
-        self.pending = Some(Pending::Wallpaper { own: true });
-        self.picture_say(ctx, &format!("Putting {} in…", e.name), false);
-        ctx.send(UiMessage::Theme(ThemeRequest::Wallpaper { file: Some(e.path) }));
     }
 
     fn import(&mut self, ctx: &mut Ctx) {
@@ -559,8 +557,7 @@ impl Screen for Themes {
         state.set_export_warning(false);
         state.set_files_status(SharedString::new());
         state.set_files_warning(false);
-        self.browsing = false;
-        self.folder = None;
+        self.browser.close();
         self.show_folder(ctx);
         self.picture_say(ctx, "", false);
         show_tiles(ctx);
@@ -587,14 +584,12 @@ impl Screen for Themes {
         self.draft = None;
         self.highlighted = None;
         self.pending = None;
-        self.browsing = false;
-        self.folder = None;
+        self.browser.close();
         ctx.ui.global::<ThemesState>().set_pasted(SharedString::new());
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {
         if key == BROWSING {
-            self.browsing = false;
             self.leave_browse(ctx);
         }
     }
@@ -646,10 +641,11 @@ impl Screen for Themes {
                 self.files_say(ctx, "", false);
             }
             OWN_PICTURE => {
-                if self.browsing {
+                if self.browser.is_open() {
                     self.leave_browse(ctx);
                 } else {
-                    self.browse(ctx, None);
+                    let request = self.browser.start(BrowseWant::Picture);
+                    self.browse(ctx, request);
                 }
                 return;
             }
@@ -658,9 +654,8 @@ impl Screen for Themes {
                 ctx.send(UiMessage::Theme(ThemeRequest::Wallpaper { file: None }));
             }
             PICTURE_UP => {
-                let parent = self.folder.as_ref().and_then(|f| f.parent.clone());
-                if let Some(parent) = parent {
-                    self.browse(ctx, Some(parent).filter(|p| !p.is_empty()));
+                if let Some(request) = self.browser.up() {
+                    self.browse(ctx, request);
                 }
                 return;
             }
@@ -734,21 +729,18 @@ impl Screen for Themes {
             }
             return;
         }
-        // The picture browser's folders (the Tiles screen asks the same lister).
-        if self.browsing && self.folder.is_none() {
-            match message {
-                DaemonMessage::Icons { reply: IconsReply::Folder { path, parent, entries, .. } } => {
-                    self.folder =
-                        Some(picture::Folder { path: path.clone(), parent: parent.clone(), entries: entries.clone() });
-                    self.folder_shown(ctx);
+        // The picture browser's folders (the shared browser; the daemon's lister).
+        if self.browser.is_open() && self.browser.folder().is_none() {
+            if let DaemonMessage::Icons { reply } = message {
+                match self.browser.reply(reply) {
+                    Some(Answer::Shown) => self.folder_shown(ctx),
+                    Some(Answer::Failed(said)) => {
+                        self.show_folder(ctx);
+                        self.picture_say(ctx, &said, true);
+                        ctx.focus_item(OWN_PICTURE);
+                    }
+                    None => {}
                 }
-                DaemonMessage::Icons { reply: IconsReply::Failed { message, .. } } => {
-                    self.folder = Some(picture::Folder::default());
-                    self.show_folder(ctx);
-                    self.picture_say(ctx, message, true);
-                    ctx.focus_item(OWN_PICTURE);
-                }
-                _ => {}
             }
             return;
         }

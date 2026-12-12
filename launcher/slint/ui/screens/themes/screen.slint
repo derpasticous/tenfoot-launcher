@@ -19,6 +19,7 @@ import { Nav } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
 import { RowData } from "../../core/data.slint";
+import { BrowserData, FileBrowser } from "../../core/browser.slint";
 
 export { ThemesTokens, PreviewLook }
 
@@ -104,13 +105,10 @@ export global ThemesState {
     in property <string> export-status;
     in property <bool> export-warning;
     // Background picture (Saturday item 10): the person's own picture is the
-    // wallpaper now; the picture browser is open, its folder, Up, and entries
-    // ("Open <folder>" / "Use <picture>").
+    // wallpaper now; the shared file browser is open, and what it shows.
     in property <bool> own-picture;
     in property <bool> browsing;
-    in property <bool> browse-up;
-    in property <string> browse-place;
-    in property <[string]> browse-entries;
+    in property <BrowserData> browser;
     in property <string> picture-status;
     in property <bool> picture-warning;
 }
@@ -563,32 +561,10 @@ export component ThemesScreen inherits ScreenFrame {
                 warning: ThemesState.picture-warning;
             }
 
-            if ThemesState.browsing && ThemesState.browse-place != "": Label {
-                text: ThemesState.browse-place;
-                wrap: char-wrap;
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
-            }
-
-            if ThemesState.browsing && ThemesState.browse-up: HorizontalLayout {
-                alignment: start;
-                ThemeButton {
-                    fid: "themes-picture-up";
-                    text: "Up a folder";
-                    fixed-width: Tokens.large-text ? root.controls-w : 0;
-                }
-            }
-
-            if ThemesState.browsing: VerticalLayout {
-                spacing: ThemesTokens.row-gap;
-                for e[i] in ThemesState.browse-entries: HorizontalLayout {
-                    alignment: start;
-                    ThemeButton {
-                        fid: "themes-picture-" + i;
-                        text: e;
-                        fixed-width: root.controls-w;
-                    }
-                }
+            if ThemesState.browsing: FileBrowser {
+                data: ThemesState.browser;
+                up-id: "themes-picture-up";
+                entry-id: "themes-picture-";
             }
 
             if !ThemesState.browsing: NoteRow {
