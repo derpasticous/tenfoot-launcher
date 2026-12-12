@@ -11,6 +11,9 @@ import "fonts/lexend-450.ttf";
 import "fonts/lexend-650.ttf";
 import "fonts/inter-tight-450.ttf";
 import "fonts/inter-tight-700.ttf";
+import "fonts/barlow-sc-500.ttf";
+import "fonts/barlow-sc-600.ttf";
+import "fonts/barlow-sc-700.ttf";
 
 import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
@@ -21,6 +24,7 @@ import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.sl
 import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
+import { GuideScreen } from "screens/guide/screen.slint";
 import { OneRowScreen } from "screens/one-row/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
@@ -38,6 +42,7 @@ export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, NowPlaying, Pack
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
 export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
+export { GuideState, GuideTokens, GuideLine } from "screens/guide/screen.slint";
 export { OneRowState, OneRowTokens } from "screens/one-row/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
@@ -113,6 +118,7 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
         }
+        if Nav.screen == "guide": GuideScreen { width: parent.width; height: parent.height; }
         if Nav.screen == "one-row": OneRowScreen {
             width: parent.width;
             height: parent.height;

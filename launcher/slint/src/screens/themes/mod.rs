@@ -71,6 +71,7 @@ pub(crate) fn description(shell: &str) -> &'static str {
         "lavender" => {
             "Your apps as plain words in rows on deep purple, the one you are on written large over a city at dusk."
         }
+        "guide" => "Your apps as a TV guide: one line each under its row's name, with what plays on top.",
         "one-row" => "The Living Room with just your apps: each row's name above it, no panel around them.",
         _ => "",
     }

@@ -14,7 +14,7 @@ launcher/slint/
     app.slint                 the window; one `if` line and one export line per screen   [lead-only]
     tokens.slint              every shared colour, size and duration (tokens.css + skin) [lead-only]
     core/                     focus, ring, widgets, overlays, data globals               [lead-only]
-    fonts/                    Atkinson Hyperlegible and Lexend (OFL); Inter Tight for Lavender (OFL)
+    fonts/                    Atkinson Hyperlegible and Lexend (OFL); Inter Tight for Lavender, Barlow Semi Condensed for the Guide (OFL)
     screens/<id>/             one folder per screen: screen.slint, tokens.slint, pictures
   src/
     main.rs                   flags, startup checks (MISSING: ...), window, event loop
