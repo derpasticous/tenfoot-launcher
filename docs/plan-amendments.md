@@ -1612,3 +1612,6 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     candidate for the default** (fastest on Speedometer, same memory as Brave, almost no CPU on
     ad-heavy sites). Before switching: Widevine (DRM) in Helium, auto-update, silent install, and
     the same test on the Wyse with a warmed profile and video.
+    **Min 1.35.7, same test:** it crashes (exit -1) when given more than one address at start, so
+    it was started with one page and handed the other six one by one. Result: 2353 MB, 18.3 % CPU
+    sitting there, 185 s CPU while loading: the heaviest of all six on both counts.
