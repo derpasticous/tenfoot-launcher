@@ -855,6 +855,9 @@ impl<D: Desktop> Daemon<D> {
             self.send(DaemonMessage::Input { action });
         }
         if action == Action::Home {
+            if self.close_popup() {
+                return;
+            }
             if self.aside() {
                 self.come_back(now);
             }
@@ -866,6 +869,24 @@ impl<D: Desktop> Daemon<D> {
             Action::VoiceEnd => self.voice_button(false),
             _ => {}
         }
+    }
+
+    /// Home while a website app's pop-up is in front (an advert window that
+    /// took the screen; brother's Catflix, 12 December 2026): the pop-up is
+    /// closed and the site's own window comes back. The next Home goes home.
+    /// Only for websites: a program's second window may be its own dialog.
+    fn close_popup(&mut self) -> bool {
+        let State::App { apps } = self.session.state() else { return false };
+        let Some((app, main)) = self.takeover.target().map(|(a, id)| (a.to_string(), id)) else { return false };
+        let Some(front) = self.desk.foreground() else { return false };
+        let website = self.apps.get(&app).is_some_and(|e| matches!(e.launch, Launch::Website { .. }));
+        if !website || front == main || !apps.contains(&app) || !self.app_windows(&app).contains(&front) {
+            return false;
+        }
+        self.log(format!("{app}: Home closed a pop-up window and brought the site back"));
+        self.desk.close(front);
+        self.desk.raise(main);
+        true
     }
 
     /// The hidden admin combination: bring the launcher to the front and ask

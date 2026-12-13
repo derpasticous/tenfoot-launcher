@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- When a website opens a pop-up window over itself, Home (or holding Back) now closes the pop-up and brings the site back. Press Home again to go home.
 - Website apps no longer open in a browser too old for today's sites (such as a Windows Edge that never updates), which showed a white page or an "externref" error on YouTube, Stremio and others. Tenfoot uses Helium, Brave or another up-to-date browser instead; if there is none, it says how to add one. Setup names the old browser and offers Helium.
 - Add an app can install programs from Tenfoot's own list, such as YouTube for TV (VacuumTube), VLC, Kodi and Steam, then adds their tile. Before, it only said to install them first.
 - The remote's Home button no longer also opens the web browser. Many remotes send a "browser home" key; Tenfoot now keeps it to itself.

@@ -1525,6 +1525,12 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
 4. **Pop-ups:** holding Back (or Esc) in a website app should come back to the app's own window
    before going home; pop-up windows that take the screen should be closed or sent behind it.
    Needs a device test with the brother's site.
+
+   *Built 12 December 2026 (needs device test):* Home (the remote's button or holding Back) in a
+   website app whose pop-up is in front closes that pop-up (`WM_CLOSE`) and raises the site's own
+   window (the takeover's target); the next Home goes home (`Daemon::close_popup`). Programs are
+   left alone: their second window may be their own dialog. A site now opens in Helium or Brave,
+   whose ad blocking stops most such pop-ups in the first place.
 5. **Which browsers (owner, 12 December 2026):** Brave stays the default. Helium and LibreWolf
    become browsers Tenfoot recognises (Auto and the tile's "Browser" choice), not the default.
    Light checks on the build laptop (headless, fresh profiles; not a benchmark): Brave (Chromium

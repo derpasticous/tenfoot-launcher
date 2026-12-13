@@ -1432,7 +1432,7 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 - **Done (12 December 2026, needs device test):** too-old browsers are never used (brother's Stremio
   "externref" error and blank YouTube: a Windows Edge under Chromium 96). See plan-amendments,
   "Browser choice and too-old browsers", items 1 and 3. Still to do there: the tile's "Browser"
-  choice (item 2) and Back out of pop-ups (item 4).
+  choice (item 2). Item 4 (pop-ups) is built too: Home closes a website's pop-up first.
 - **Fixed (12 December 2026):** the remote's Home button also opened the default browser: many remotes
   send VK_BROWSER_HOME, which the hook let Windows see. It is now forwarded to Tenfoot only
   (`input/kiosk.rs`).

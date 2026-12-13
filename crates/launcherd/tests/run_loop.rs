@@ -480,6 +480,33 @@ fn only_browsers_too_old_means_a_plain_how_to_fix() {
     );
 }
 
+/// Brother's report (12 December 2026): a site's pop-up took the screen and
+/// the remote could not get back. Home closes the pop-up and brings the site
+/// back; the next Home goes home.
+#[test]
+fn home_first_closes_a_websites_pop_up() {
+    let browsers = [(BrowserKind::Brave, r"C:\Brave\brave.exe")];
+    let mut r = Rig::new("popup", &[website("catflix", BrowserChoice::Auto)], &browsers);
+    r.ui(UiMessage::Launch { app_id: "catflix".into() });
+    let pid = r.app_pid("catflix");
+    r.wait(1_000);
+    r.d.desktop_mut().open_sized(50, pid, "brave.exe", 1920, 1080);
+    r.wait(500);
+    assert_eq!(*r.d.state(), State::App { apps: vec!["catflix".into()] });
+    // An advert opens a window of its own in front.
+    r.d.desktop_mut().open_sized(51, pid, "brave.exe", 800, 600);
+    r.wait(200);
+    r.d.desktop_mut().foreground = Some(51);
+    assert!(r.ctl(CtlRequest::Inject { action: Action::Home }).ok);
+    assert!(r.calls().contains(&Call::Close(51)), "the pop-up is closed");
+    assert!(!r.calls().contains(&Call::Close(50)), "the site stays");
+    assert_eq!(*r.d.state(), State::App { apps: vec!["catflix".into()] });
+    assert_eq!(r.d.desktop().foreground, Some(50));
+    // No pop-up in front: Home goes home.
+    assert!(r.ctl(CtlRequest::Inject { action: Action::Home }).ok);
+    assert!(matches!(r.d.state(), State::Returning { .. }));
+}
+
 #[test]
 fn no_browser_means_one_plain_launch_failed_and_home() {
     let mut r = Rig::new("nobrowser", &[website("youtube", BrowserChoice::Auto)], &[]);
