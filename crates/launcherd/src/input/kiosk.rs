@@ -99,6 +99,11 @@ pub fn decide(key: HookKey, down: bool, mode: HookMode, state: &mut HookState) -
     if key.injected {
         return Verdict::Pass;
     }
+    // A remote's Home button: Tenfoot's Home, never also the default browser
+    // (Windows opens it for VK_BROWSER_HOME), at home and inside apps.
+    if key.vk == vk::BROWSER_HOME && mode.needs_hook() {
+        return Verdict::Forward;
+    }
     if let Some(bit) = win_bit(key.vk) {
         let held = state.win_down & bit != 0;
         return if down {
@@ -149,6 +154,19 @@ mod tests {
         assert_eq!(decide(key(vk::LWIN), true, locked, &mut s), Verdict::Forward);
         assert_eq!(decide(key(vk::LWIN), false, locked, &mut s), Verdict::Forward);
         assert_eq!(decide(HookKey { alt: true, ..key(vk::F4) }, true, locked, &mut s), Verdict::Swallow);
+    }
+
+    #[test]
+    fn the_browser_home_key_goes_to_tenfoot_not_the_default_browser() {
+        // A remote's Home button often sends VK_BROWSER_HOME, which Windows
+        // also answers by opening the default browser.
+        let mut s = HookState::default();
+        for mode in [HOME, IN_APP] {
+            assert_eq!(decide(key(vk::BROWSER_HOME), true, mode, &mut s), Verdict::Forward, "press");
+            assert_eq!(decide(key(vk::BROWSER_HOME), false, mode, &mut s), Verdict::Forward, "release");
+        }
+        let laptop = HookMode { home_keys: false, ..HOME };
+        assert_eq!(decide(key(vk::BROWSER_HOME), true, laptop, &mut s), Verdict::Pass);
     }
 
     #[test]

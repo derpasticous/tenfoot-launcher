@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- The remote's Home button no longer also opens the web browser. Many remotes send a "browser home" key; Tenfoot now keeps it to itself.
 - Tenfoot has moved to github.com/tenfoot-tv/tenfoot. Updates now come from there; copies already installed are redirected there.
 - A new logo: a black cat watching a warm yellow screen. It is Tenfoot's icon in the taskbar, on the program, the installer and the README.
 - Add an app also looks in the Windows app store: choose an app there and Tenfoot installs it and puts it on the home screen.
