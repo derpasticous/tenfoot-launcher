@@ -102,8 +102,11 @@ pub struct Options {
     /// `%LOCALAPPDATA%\tv-launcher\profiles` (plan §3.8).
     pub profiles_root: PathBuf,
     pub ui: UiCommand,
-    /// Installed browsers and their executables.
+    /// Installed browsers new enough for streaming sites, and their executables.
     pub browsers: HashMap<BrowserKind, PathBuf>,
+    /// Installed browsers too old for them, with their major version
+    /// (`browsers::is_too_old`): never used, only named in messages.
+    pub too_old: Vec<(BrowserKind, u32)>,
     /// Print log lines to stderr as well.
     pub echo_log: bool,
 }
@@ -663,6 +666,13 @@ impl<D: Desktop> Daemon<D> {
         if let Some(kind) = kind {
             return Ok((kind, self.opts.browsers[&kind].clone()));
         }
+        if !self.opts.too_old.is_empty() {
+            let line = missing_line(&too_old_what(&self.opts.too_old), TOO_OLD_HOW);
+            if self.opts.echo_log {
+                println!("{line}");
+            }
+            return Err(launcher_core::sentences::browsers_too_old());
+        }
         let line = missing_line(
             "a web browser (Edge, Helium, Brave or Chrome)",
             "install Helium, Brave or Chrome, then try again",
@@ -1209,19 +1219,14 @@ impl<D: Desktop> Daemon<D> {
                     ..JobDone::default()
                 });
             }
-            CatalogRequest::Install { entry_id, row_id, name } if crate::packages::is_package_entry(&entry_id) => {
-                self.install_package(entry_id, row_id, name);
-            }
-            CatalogRequest::Install { entry_id, .. } => {
-                let reply = crate::library::install(&self.catalog, &entry_id);
-                self.send(reply);
-            }
+            CatalogRequest::Install { entry_id, row_id, name } => self.install_package(entry_id, row_id, name),
         }
     }
 
-    /// Installs a Windows app store package with winget as a job, then adds
-    /// its tile (`packages.rs`). One at a time: winget runs one install well,
-    /// and the TV says one thing at a time.
+    /// Installs a Windows app store package (`packages.rs`) or an entry in
+    /// Tenfoot's list (`library::install_entry`) as a job, then adds its tile.
+    /// One at a time: winget runs one install well, and the TV says one
+    /// thing at a time.
     fn install_package(&mut self, entry_id: String, row_id: Option<String>, name: Option<String>) {
         use launcher_core::protocol::CatalogReply;
         if self.package_install.is_some() {
@@ -1229,10 +1234,10 @@ impl<D: Desktop> Daemon<D> {
             let reply = CatalogReply::Failed { entry_id: Some(entry_id), message };
             return self.send(DaemonMessage::Catalog { reply });
         }
-        self.log(format!("library: installing {entry_id} from the Windows app store"));
+        self.log(format!("library: installing {entry_id}"));
         self.package_install = Some(entry_id.clone());
         let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
-        let (scan, paths) = (self.services.apps.clone(), self.opts.paths.clone());
+        let (scan, paths, catalog) = (self.services.apps.clone(), self.opts.paths.clone(), self.catalog.clone());
         let started = self.job("package", move |outbox| {
             let job = crate::packages::InstallJob {
                 scripts: scripts.as_ref(),
@@ -1243,8 +1248,11 @@ impl<D: Desktop> Daemon<D> {
             let mut progress = |m: DaemonMessage| {
                 let _ = outbox.send(m);
             };
-            let (reply, changed) =
-                crate::packages::install(&job, &entry_id, name.as_deref(), row_id.as_deref(), &mut progress);
+            let (reply, changed) = if crate::packages::is_package_entry(&entry_id) {
+                crate::packages::install(&job, &entry_id, name.as_deref(), row_id.as_deref(), &mut progress)
+            } else {
+                crate::library::install_entry(&job, &catalog, &entry_id, row_id.as_deref(), &mut progress)
+            };
             JobDone {
                 messages: vec![reply],
                 changed: changed.then_some(ConfigFile::Apps),
@@ -1411,7 +1419,7 @@ impl<D: Desktop> Daemon<D> {
             self.package_install = None;
         }
         if done.rescan_browsers {
-            self.opts.browsers = find_browsers();
+            (self.opts.browsers, self.opts.too_old) = find_browsers();
         }
         for m in done.messages {
             // The network status is kept, and sent only when it changed.
@@ -1759,8 +1767,20 @@ pub fn missing_line(what: &str, how: &str) -> String {
     format!("MISSING: {what}  How to fix: {how}")
 }
 
-/// Browsers in their usual install folders.
-pub fn find_browsers() -> HashMap<BrowserKind, PathBuf> {
+/// How to fix browsers that are all too old (`MISSING:` lines).
+pub const TOO_OLD_HOW: &str = "add Helium or Brave in Settings, This computer";
+
+/// "a web browser new enough for streaming sites (Microsoft Edge 95 is too old)".
+pub fn too_old_what(too_old: &[(BrowserKind, u32)]) -> String {
+    let named: Vec<String> = too_old.iter().map(|(k, v)| format!("{} {v}", browser_name(*k))).collect();
+    let verb = if named.len() == 1 { "is" } else { "are" };
+    format!("a web browser new enough for streaming sites ({} {verb} too old)", named.join(", "))
+}
+
+/// Browsers in their usual install folders: those new enough to use, and
+/// those too old for streaming sites (`browsers::is_too_old`) with their
+/// major version. A version that cannot be read counts as new enough.
+pub fn find_browsers() -> (HashMap<BrowserKind, PathBuf>, Vec<(BrowserKind, u32)>) {
     let roots: Vec<PathBuf> = ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"]
         .iter()
         .filter_map(|v| std::env::var_os(v).map(PathBuf::from))
@@ -1773,13 +1793,17 @@ pub fn find_browsers() -> HashMap<BrowserKind, PathBuf> {
         // Helium's program is chrome.exe too; its folder tells it apart.
         (BrowserKind::Helium, r"imput\Helium\Application\chrome.exe"),
     ];
-    let mut found = HashMap::new();
+    let (mut found, mut too_old) = (HashMap::new(), Vec::new());
     for (kind, rel) in candidates {
-        if let Some(path) = roots.iter().map(|r| r.join(rel)).find(|p| p.exists()) {
-            found.insert(kind, path);
+        let Some(path) = roots.iter().map(|r| r.join(rel)).find(|p| p.exists()) else { continue };
+        match launcher_core::browsers::installed_major_version(kind, &path) {
+            Some(major) if launcher_core::browsers::is_too_old(kind, major) => too_old.push((kind, major)),
+            _ => {
+                found.insert(kind, path);
+            }
         }
     }
-    found
+    (found, too_old)
 }
 
 /// The laptop-test gate (CLAUDE.md, safety on the build laptop): outside laptop test mode every

@@ -817,6 +817,7 @@ fn joined_app() -> (AppRc, Rc<Joined>) {
         profiles_root: root.join("profiles"),
         ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: Default::default(),
+        too_old: Vec::new(),
         echo_log: false,
     };
     let (tx, out) = channel();

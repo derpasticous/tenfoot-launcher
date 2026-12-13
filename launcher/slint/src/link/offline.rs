@@ -526,6 +526,15 @@ impl OfflineLink {
                     message: format!("{name} is installed and on your home screen."),
                 }
             }
+            CatalogRequest::Install { entry_id, .. } if list.find(entry_id).is_some_and(catalog::can_install) => {
+                let name = list.find(entry_id).map_or_else(String::new, |e| e.name.clone());
+                self.config_changed(ConfigFile::Apps);
+                CatalogReply::Done {
+                    entry_id: entry_id.clone(),
+                    app_id: Some(entry_id.clone()),
+                    message: format!("{name} is installed and on your home screen."),
+                }
+            }
             CatalogRequest::Install { entry_id, .. } => CatalogReply::Failed {
                 entry_id: Some(entry_id.clone()),
                 message: sentences::catalog_no_installs(list.find(entry_id).map_or("This app", |e| e.name.as_str())),

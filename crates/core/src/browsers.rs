@@ -170,9 +170,94 @@ pub fn backend(kind: BrowserKind) -> Box<dyn BrowserBackend> {
     }
 }
 
+/// The oldest Chromium that runs today's streaming sites: WebAssembly
+/// reference types arrived in Chromium 96 (late 2021). An older one shows
+/// "invalid value type 'externref'" or a white page (brother's report,
+/// 12 December 2026: a Windows Edge that never updates).
+pub const OLDEST_CHROMIUM: u32 = 96;
+/// The same for Firefox.
+pub const OLDEST_FIREFOX: u32 = 100;
+
+/// A browser's major version, read from its install folder: Chromium
+/// browsers keep their files in a folder named after the version next to the
+/// program (the newest counts when an update waits); Firefox writes
+/// `Version=` in `application.ini`. `None` when it cannot be read, and for
+/// Helium, whose folder carries its own version (0.23), not Chromium's.
+pub fn installed_major_version(kind: BrowserKind, exe: &Path) -> Option<u32> {
+    let dir = exe.parent()?;
+    match kind {
+        BrowserKind::Helium => None,
+        BrowserKind::Firefox => {
+            let ini = std::fs::read_to_string(dir.join("application.ini")).ok()?;
+            ini.lines().find_map(|l| l.strip_prefix("Version=")).and_then(major)
+        }
+        BrowserKind::Edge | BrowserKind::Chrome | BrowserKind::Brave => std::fs::read_dir(dir)
+            .ok()?
+            .filter_map(Result::ok)
+            .filter(|e| e.path().is_dir())
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                // "109.0.1518.78": four numbers.
+                let numbers = name.split('.').filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+                (numbers.count() == 4).then(|| major(&name)).flatten()
+            })
+            .max(),
+    }
+}
+
+fn major(version: &str) -> Option<u32> {
+    version.trim().split('.').next()?.parse().ok()
+}
+
+/// Whether a browser of this major version is too old for streaming sites.
+pub fn is_too_old(kind: BrowserKind, major: u32) -> bool {
+    match kind {
+        BrowserKind::Firefox => major < OLDEST_FIREFOX,
+        BrowserKind::Helium => false,
+        BrowserKind::Edge | BrowserKind::Chrome | BrowserKind::Brave => major < OLDEST_CHROMIUM,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("tenfoot-browser-version-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("a temp folder");
+        root
+    }
+
+    #[test]
+    fn a_browser_version_comes_from_its_install_folder() {
+        // An old Windows Edge, with an update waiting: the newest folder counts.
+        let edge = temp("edge");
+        for d in ["92.0.902.67", "95.0.1020.53", "SetupMetrics", "Locales"] {
+            std::fs::create_dir_all(edge.join(d)).unwrap();
+        }
+        std::fs::write(edge.join("msedge.exe"), "").unwrap();
+        let v = installed_major_version(BrowserKind::Edge, &edge.join("msedge.exe"));
+        assert_eq!(v, Some(95));
+        assert!(is_too_old(BrowserKind::Edge, 95));
+        std::fs::create_dir_all(edge.join("159.0.4402.55")).unwrap();
+        assert_eq!(installed_major_version(BrowserKind::Edge, &edge.join("msedge.exe")), Some(159));
+        assert!(!is_too_old(BrowserKind::Edge, 159));
+        assert!(!is_too_old(BrowserKind::Brave, OLDEST_CHROMIUM));
+
+        let firefox = temp("firefox");
+        std::fs::write(firefox.join("application.ini"), "[App]\r\nVendor=Mozilla\r\nVersion=91.13.0\r\n").unwrap();
+        assert_eq!(installed_major_version(BrowserKind::Firefox, &firefox.join("firefox.exe")), Some(91));
+        assert!(is_too_old(BrowserKind::Firefox, 91));
+        assert!(!is_too_old(BrowserKind::Firefox, 154));
+
+        // Helium's folder is its own version; nothing to read, never too old.
+        let helium = temp("helium");
+        std::fs::create_dir_all(helium.join("0.23.1.1")).unwrap();
+        assert_eq!(installed_major_version(BrowserKind::Helium, &helium.join("chrome.exe")), None);
+        // A folder that cannot be read says nothing.
+        assert_eq!(installed_major_version(BrowserKind::Chrome, &temp("empty").join("chrome.exe")), None);
+    }
 
     fn launch<'a>(ua: &'a UserAgent, profile: &'a ProfileMode, root: &'a Path) -> WebLaunch<'a> {
         WebLaunch {

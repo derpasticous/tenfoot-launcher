@@ -2,14 +2,19 @@
 //! requests (`catalog {categories / search / add / install}`), the list of
 //! apps already on this PC (`installedApps`) and adding a tile (`addApp`).
 //!
-//! Finding apps is read only (`platform::AppScan`); nothing is installed or
-//! started here. A new tile never overwrites an app: it gets a free ID.
+//! Finding apps is read only (`platform::AppScan`). Installing an entry runs
+//! Tenfoot's own setup script or winget through the `Scripts` runner, as a
+//! job. A new tile never overwrites an app: it gets a free ID.
 
 use launcher_core::apps::{AppEntry, Launch, RowsFile, WindowMode};
 use launcher_core::catalog::{self, Catalog, Found};
 use launcher_core::config::{ConfigPaths, read_json};
-use launcher_core::protocol::{CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstalledApp, InstalledKind};
+use launcher_core::protocol::{
+    CatalogEntry, CatalogKind, CatalogReply, DaemonMessage, InstallChoice, InstallStage, InstalledApp, InstalledKind,
+    PackageSource, SetupEvent,
+};
 
+use crate::packages::{self, InstallJob};
 use crate::platform::AppScan;
 use crate::registry::{check_rows, place_in_row, save_rows};
 use launcher_core::sentences;
@@ -162,6 +167,17 @@ pub fn add_entry(
     entry_id: &str,
     row_id: &str,
 ) -> (DaemonMessage, bool) {
+    add_entry_to(catalog, scan, paths, entry_id, Some(row_id))
+}
+
+/// `add_entry` with the row optional (the first row when absent).
+fn add_entry_to(
+    catalog: &Catalog,
+    scan: &dyn AppScan,
+    paths: &ConfigPaths,
+    entry_id: &str,
+    row_id: Option<&str>,
+) -> (DaemonMessage, bool) {
     let failed = |message: String| {
         let reply = CatalogReply::Failed { entry_id: Some(entry_id.to_string()), message };
         (DaemonMessage::Catalog { reply }, false)
@@ -175,7 +191,7 @@ pub fn add_entry(
     let Some(app) = catalog::entry_app(entry, &found) else {
         return failed(format!("{} could not be added.", entry.name));
     };
-    match add_app_files(paths, &app, Some(row_id)) {
+    match add_app_files(paths, &app, row_id) {
         Ok(id) => {
             let message = sentences::catalog_added(&entry.name);
             let reply = CatalogReply::Done { entry_id: entry_id.to_string(), app_id: Some(id), message };
@@ -185,11 +201,106 @@ pub fn add_entry(
     }
 }
 
-/// `catalog install`: Tenfoot installs nothing from the library yet.
-pub fn install(catalog: &Catalog, entry_id: &str) -> DaemonMessage {
-    let name = catalog.find(entry_id).map_or("This app", |e| e.name.as_str());
-    let message = sentences::catalog_no_installs(name);
-    DaemonMessage::Catalog { reply: CatalogReply::Failed { entry_id: Some(entry_id.to_string()), message } }
+/// How Tenfoot installs a catalog entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EntryInstaller {
+    /// One of Tenfoot's own setup scripts (`scripts/setup/`).
+    Setup(InstallChoice),
+    /// A winget package from winget's own source.
+    Winget(String),
+}
+
+/// The installer for an entry: Tenfoot's own script for the GitHub programs
+/// it knows, otherwise the entry's winget ID; `None` when Tenfoot cannot
+/// install it.
+pub fn entry_installer(entry: &CatalogEntry) -> Option<EntryInstaller> {
+    if let Some(choice) = catalog::setup_installer(entry) {
+        return Some(EntryInstaller::Setup(choice));
+    }
+    let id = entry.winget.as_deref().filter(|id| packages::valid_id(PackageSource::Winget, id))?;
+    Some(EntryInstaller::Winget(id.to_string()))
+}
+
+/// `catalog install` of an entry in Tenfoot's list: installs it (sending
+/// `progress` on the way), then adds its tile like `catalog add`. An entry
+/// already on this PC is only added. Returns the answer and whether the
+/// apps changed. Slow: run it as a job.
+pub fn install_entry(
+    job: &InstallJob,
+    catalog: &Catalog,
+    entry_id: &str,
+    row_id: Option<&str>,
+    progress: &mut dyn FnMut(DaemonMessage),
+) -> (DaemonMessage, bool) {
+    let failed = |message: String| {
+        let reply = CatalogReply::Failed { entry_id: Some(entry_id.to_string()), message };
+        (DaemonMessage::Catalog { reply }, false)
+    };
+    let Some(entry) = catalog.find(entry_id) else {
+        return failed("That app is not in Tenfoot's list.".into());
+    };
+    if find(entry, job.scan).is_some() {
+        return add_entry_to(catalog, job.scan, job.paths, entry_id, row_id);
+    }
+    let Some(installer) = entry_installer(entry) else {
+        return failed(sentences::catalog_no_installs(&entry.name));
+    };
+    let Some(dir) = job.dir else {
+        return failed(format!("{} could not be installed: Tenfoot's setup scripts are missing.", entry.name));
+    };
+    let name = entry.name.as_str();
+    let mut say = |stage: InstallStage| {
+        if let Some(message) = packages::stage_words(stage, name) {
+            let reply = CatalogReply::Progress { entry_id: entry_id.to_string(), stage, message };
+            progress(DaemonMessage::Catalog { reply });
+        }
+    };
+    say(InstallStage::Checking);
+    let (before, _) = job.scan.installed();
+    let outcome = match &installer {
+        EntryInstaller::Setup(choice) => {
+            let mut last = None;
+            let r = crate::setup::install(job.scripts, Some(dir), *choice, &mut |e| {
+                if let SetupEvent::InstallProgress { stage, .. } = e
+                    && last != Some(stage)
+                {
+                    last = Some(stage);
+                    say(stage);
+                }
+            });
+            if r.ok { Ok(()) } else { Err(Some(r.message).filter(|m| !m.is_empty())) }
+        }
+        EntryInstaller::Winget(id) => {
+            packages::run_install(job.scripts, dir, PackageSource::Winget, id, &mut say).map(|_| ())
+        }
+    };
+    match outcome {
+        Ok(()) => {}
+        Err(Some(message)) => return failed(message),
+        Err(None) => return failed(format!("{name} could not be installed.")),
+    }
+    // Where the list expects it, else whatever appeared under its name (a
+    // per-user install may land somewhere else).
+    if find(entry, job.scan).is_some() {
+        let (reply, changed) = add_entry_to(catalog, job.scan, job.paths, entry_id, row_id);
+        return (installed_reply(reply, name), changed);
+    }
+    let (after, _) = job.scan.installed();
+    packages::add_new_app(job, entry_id, name, &before, after, row_id)
+}
+
+/// "Added" after an install says "installed" too.
+fn installed_reply(reply: DaemonMessage, name: &str) -> DaemonMessage {
+    match reply {
+        DaemonMessage::Catalog { reply: CatalogReply::Done { entry_id, app_id, .. } } => DaemonMessage::Catalog {
+            reply: CatalogReply::Done {
+                entry_id,
+                app_id,
+                message: format!("{name} is installed and on your home screen."),
+            },
+        },
+        other => other,
+    }
 }
 
 #[cfg(test)]
@@ -206,6 +317,125 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("a temp folder");
         ConfigPaths::new(&root)
+    }
+
+    #[test]
+    fn install_runs_the_right_installer_then_adds_the_tile() {
+        use crate::setup::FakeScripts;
+        let catalog = Catalog::builtin();
+        let dir = std::path::Path::new("setup");
+        let replies = |job: &InstallJob, id: &str| {
+            let mut seen = Vec::new();
+            let (last, changed) = install_entry(job, &catalog, id, None, &mut |m| seen.push(m));
+            (seen, last, changed)
+        };
+
+        // VacuumTube: Tenfoot's own script, then the shortcut that appeared.
+        let paths = temp_paths("install-vt");
+        let scripts = FakeScripts::default().answer(
+            "Install-VacuumTube.ps1",
+            &[
+                "STAGE: downloading",
+                "  VacuumTube-Setup.exe v2.1.1 (241 MB)",
+                "STAGE: installing",
+                r#"RESULT: {"ok":true}"#,
+            ],
+            0,
+        );
+        let scan = FakeAppScan::new(vec![], vec![]).with_later(vec![shortcut("VacuumTube")]);
+        let job = InstallJob { scripts: &scripts, dir: Some(dir), scan: &scan, paths: &paths };
+        let (progress, last, changed) = replies(&job, "youtube-tv-app");
+        assert_eq!(scripts.calls(), ["Install-VacuumTube.ps1"]);
+        let stages: Vec<InstallStage> = progress
+            .iter()
+            .filter_map(|m| match m {
+                DaemonMessage::Catalog { reply: CatalogReply::Progress { stage, .. } } => Some(*stage),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(stages, [InstallStage::Checking, InstallStage::Downloading, InstallStage::Installing]);
+        let DaemonMessage::Catalog { reply: CatalogReply::Done { app_id: Some(_), message, .. } } = last else {
+            panic!("{last:?}")
+        };
+        assert_eq!(message, "YouTube for TV is installed and on your home screen.");
+        assert!(changed);
+
+        // VLC: winget, then the catalog's own path, so its own tile.
+        let paths = temp_paths("install-vlc");
+        let scripts = FakeScripts::default().answer("Install-Package.ps1", &[r#"RESULT: {"ok":true}"#], 0);
+        // The program is only there after the scan taken before the install.
+        struct AfterInstall(FakeAppScan);
+        impl AppScan for AfterInstall {
+            fn installed(&self) -> (Vec<InstalledApp>, Option<String>) {
+                self.0.installed()
+            }
+            fn find_program(&self, paths: &[String]) -> Option<String> {
+                (self.0.scans() >= 1).then(|| self.0.find_program(paths)).flatten()
+            }
+            fn known_store_app(&self, id: &str) -> Option<bool> {
+                self.0.known_store_app(id)
+            }
+        }
+        let vlc = r"%ProgramFiles%\VideoLAN\VLC\vlc.exe".to_string();
+        let scan = AfterInstall(FakeAppScan::new(vec![], vec![vlc]));
+        let job = InstallJob { scripts: &scripts, dir: Some(dir), scan: &scan, paths: &paths };
+        let (_, last, changed) = replies(&job, "vlc");
+        assert_eq!(scripts.calls(), ["Install-Package.ps1 -Id VideoLAN.VLC -Source winget"]);
+        assert!(
+            matches!(&last, DaemonMessage::Catalog { reply: CatalogReply::Done { app_id: Some(_), message, .. } }
+                if message == "VLC media player is installed and on your home screen."),
+            "{last:?}"
+        );
+        assert!(changed);
+
+        // Already on this PC: only added, nothing runs.
+        let paths = temp_paths("install-kodi");
+        let scripts = FakeScripts::default();
+        let scan = FakeAppScan::new(vec![], vec![r"%ProgramFiles%\Kodi\kodi.exe".into()]);
+        let job = InstallJob { scripts: &scripts, dir: Some(dir), scan: &scan, paths: &paths };
+        let (_, last, changed) = replies(&job, "kodi");
+        assert!(scripts.calls().is_empty());
+        assert!(matches!(last, DaemonMessage::Catalog { reply: CatalogReply::Done { app_id: Some(_), .. } }));
+        assert!(changed);
+
+        // No installer known, and an install that fails: plain answers.
+        let scan = FakeAppScan::default();
+        let job = InstallJob { scripts: &scripts, dir: Some(dir), scan: &scan, paths: &paths };
+        let (_, last, _) = replies(&job, "xbox-app");
+        assert!(
+            matches!(&last, DaemonMessage::Catalog { reply: CatalogReply::Failed { message, .. } }
+                if message == &sentences::catalog_no_installs("Xbox")),
+            "{last:?}"
+        );
+        let scripts = FakeScripts::default().answer(
+            "Install-Package.ps1",
+            &[r#"RESULT: {"ok":false,"message":"Kodi can only be installed for everyone on this PC."}"#],
+            1,
+        );
+        let job = InstallJob { scripts: &scripts, dir: Some(dir), scan: &scan, paths: &paths };
+        let (_, last, changed) = replies(&job, "kodi");
+        assert!(
+            matches!(&last, DaemonMessage::Catalog { reply: CatalogReply::Failed { message, .. } }
+                if message.starts_with("Kodi can only be installed")),
+            "{last:?}"
+        );
+        assert!(!changed);
+    }
+
+    #[test]
+    fn every_installable_entry_has_a_checked_installer() {
+        let catalog = Catalog::builtin();
+        let installable: Vec<&str> =
+            catalog.entries.iter().filter(|e| entry_installer(e).is_some()).map(|e| e.id.as_str()).collect();
+        for id in ["youtube-tv-app", "backwhen-tv", "vlc", "kodi", "steam-big-picture", "retroarch"] {
+            assert!(installable.contains(&id), "{id}");
+        }
+        assert_eq!(
+            entry_installer(catalog.find("youtube-tv-app").unwrap()),
+            Some(EntryInstaller::Setup(InstallChoice::VacuumTube))
+        );
+        assert_eq!(entry_installer(catalog.find("vlc").unwrap()), Some(EntryInstaller::Winget("VideoLAN.VLC".into())));
+        assert_eq!(entry_installer(catalog.find("netflix").unwrap()), None, "websites install nothing");
     }
 
     #[test]

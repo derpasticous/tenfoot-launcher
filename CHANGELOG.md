@@ -7,6 +7,8 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Website apps no longer open in a browser too old for today's sites (such as a Windows Edge that never updates), which showed a white page or an "externref" error on YouTube, Stremio and others. Tenfoot uses Helium, Brave or another up-to-date browser instead; if there is none, it says how to add one. Setup names the old browser and offers Helium.
+- Add an app can install programs from Tenfoot's own list, such as YouTube for TV (VacuumTube), VLC, Kodi and Steam, then adds their tile. Before, it only said to install them first.
 - The remote's Home button no longer also opens the web browser. Many remotes send a "browser home" key; Tenfoot now keeps it to itself.
 - Tenfoot has moved to github.com/tenfoot-tv/tenfoot. Updates now come from there; copies already installed are redirected there.
 - A new logo: a black cat watching a warm yellow screen. It is Tenfoot's icon in the taskbar, on the program, the installer and the README.

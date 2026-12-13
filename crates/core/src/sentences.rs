@@ -31,9 +31,15 @@ pub fn catalog_not_on_this_pc(name: &str) -> String {
     format!("{name} is not on this PC. Install it first, then add it here.")
 }
 
-/// The library: Install, which Tenfoot does not do yet.
+/// A website app when every browser on this PC is too old for it.
+pub fn browsers_too_old() -> String {
+    "This PC's web browsers are too old for this site. To fix it, add Helium or Brave in Settings, This computer."
+        .into()
+}
+
+/// The library: Install of an entry Tenfoot has no installer for.
 pub fn catalog_no_installs(name: &str) -> String {
-    format!("Tenfoot does not install apps yet. Install {name} on this PC, then add it here.")
+    format!("Tenfoot cannot install {name}. Install it on this PC, then add it here.")
 }
 
 /// Close for an app that is not in front (only the app in front closes today).

@@ -174,11 +174,22 @@ fn one_press_adds_a_website(app: &AppRc) {
 
 fn a_windows_app_must_be_on_this_pc(app: &AppRc) {
     open(app, "");
-    let before = app.borrow().sent().len();
+    let status =
+        |app: &AppRc, i: usize| app.borrow().ui().global::<AddAppState>().get_entries().row_data(i).unwrap().status;
+    // Not here, but Tenfoot can install it (winget): OK installs it, then adds it.
     let vlc = entry_index(app, "VLC media player");
-    let status = app.borrow().ui().global::<AddAppState>().get_entries().row_data(vlc).unwrap().status;
-    assert_eq!(status, "Install first");
+    assert_eq!(status(app, vlc), "Install");
     press(app, &format!("add-entry-{vlc}"));
+    assert!(
+        matches!(last_sent(app), Some(UiMessage::Catalog(CatalogRequest::Install { entry_id, row_id: Some(_), .. })) if entry_id == "vlc"),
+        "{:?}",
+        last_sent(app)
+    );
+    // Not here, and Tenfoot cannot install it: nothing is sent.
+    let before = app.borrow().sent().len();
+    let xbox = entry_index(app, "Xbox");
+    assert_eq!(status(app, xbox), "Install first");
+    press(app, &format!("add-entry-{xbox}"));
     assert_eq!(app.borrow().sent().len(), before, "nothing is installed or sent");
     let (text, warning) = message(app);
     assert!(warning && text.contains("not on this PC"), "{text}");

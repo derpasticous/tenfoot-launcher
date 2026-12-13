@@ -6,7 +6,9 @@
 //! - **The library:** Tenfoot's own list (`resources/catalog.json`, served by
 //!   the daemon as `catalog {categories / search}`), browsed by category or
 //!   searched; OK on an entry adds it at once (`catalog add`). A Windows app
-//!   that is not on this PC says "Install first": Tenfoot installs nothing.
+//!   that is not on this PC says "Install" when Tenfoot can install it (its
+//!   own script or winget, `catalog install`, then its tile is added), and
+//!   "Install first" otherwise.
 //! - **Apps on this PC:** Start-menu and desktop shortcuts and Store apps,
 //!   listed read only by the daemon (`installedApps`); OK adds one (`addApp`).
 //! - **A website or web app** (full screen, or a PWA-style app window) and **a
@@ -308,15 +310,21 @@ impl AddApp {
             _ => return,
         };
         let ours = entry.is_some_and(|e| self.installing.as_ref() == Some(e));
+        let package = entry.is_some_and(|e| e.starts_with("winget:") || e.starts_with("msstore:"));
         self.message = Some((message.clone(), problem));
-        self.message_in_store = ours || entry.is_some_and(|e| e.starts_with("winget:") || e.starts_with("msstore:"));
+        self.message_in_store = package;
         if !ours {
             return;
         }
         match reply {
-            CatalogReply::Done { entry_id, app_id, .. } => {
+            CatalogReply::Done { entry_id, app_id, .. } if package => {
                 self.installing = None;
                 self.installed_pkgs.push((entry_id.clone(), app_id.is_some()));
+            }
+            // An entry in Tenfoot's own list: it is on this PC now.
+            CatalogReply::Done { entry_id, .. } => {
+                self.installing = None;
+                self.here.insert(entry_id.clone());
             }
             CatalogReply::Failed { .. } => self.installing = None,
             _ => {}
@@ -346,6 +354,10 @@ impl AddApp {
             ("Added", false, "Already on the home screen.")
         } else if here {
             ("Add", true, "Press OK to add it.")
+        } else if self.installing.as_deref() == Some(e.id.as_str()) {
+            ("Installing…", false, "Installing now.")
+        } else if catalog::can_install(e) {
+            ("Install", true, "Not on this PC yet. Press OK to install it and add it.")
         } else {
             ("Install first", false, "Not on this PC yet. Install it first.")
         };
@@ -586,6 +598,15 @@ impl AddApp {
         let Some(e) = self.entries.get(index).cloned() else { return };
         if Self::on_home(ctx, &e.id) {
             return self.say(ctx, format!("{} is already on the home screen.", e.name), false);
+        }
+        if e.kind == CatalogKind::WindowsApp && !self.here.contains(&e.id) && catalog::can_install(&e) {
+            if self.installing.is_some() {
+                return self.say(ctx, "Another app is still being added. Try again when it is done.", false);
+            }
+            let row_id = Some(self.row_id(ctx)).filter(|r| !r.is_empty());
+            ctx.send(UiMessage::Catalog(CatalogRequest::Install { entry_id: e.id.clone(), row_id, name: None }));
+            self.installing = Some(e.id.clone());
+            return self.say(ctx, format!("Installing {}…", e.name), false);
         }
         if e.kind == CatalogKind::WindowsApp && !self.here.contains(&e.id) {
             let text = format!(

@@ -177,7 +177,7 @@ pub fn pick_new(before: &[InstalledApp], after: Vec<InstalledApp>, name: &str) -
     }
 }
 
-fn stage_words(stage: InstallStage, name: &str) -> Option<String> {
+pub(crate) fn stage_words(stage: InstallStage, name: &str) -> Option<String> {
     match stage {
         InstallStage::Downloading => Some(format!("Downloading {name}…")),
         InstallStage::Checking => Some(format!("Checking {name}…")),
@@ -221,20 +221,47 @@ pub fn install(
     };
     say(InstallStage::Checking, &listed);
     let (before, _) = job.scan.installed();
-    let args = ["-Id", id, "-Source", source.name()].map(str::to_string);
-    let result = run_script::<InstallResult>(job.scripts, &dir.join(INSTALL_SCRIPT), &args, &mut |s| say(s, &listed));
-    let result = match result {
-        Ok(r) if r.ok => r,
-        Ok(r) if !r.message.is_empty() => return failed(r.message),
-        Ok(_) => return failed(format!("{listed} could not be installed.")),
-        Err(e) => return failed(format!("{listed} could not be installed. {e}")),
+    let name = match run_install(job.scripts, dir, source, id, &mut |s| say(s, &listed)) {
+        Ok(name) => name.map(|n| tidy_package_name(&n)).filter(|n| !n.is_empty()).unwrap_or(listed),
+        Err(None) => return failed(format!("{listed} could not be installed.")),
+        Err(Some(message)) => return failed(message),
     };
-    let name = result.name.map(|n| tidy_package_name(&n)).filter(|n| !n.is_empty()).unwrap_or(listed);
     let (after, _) = job.scan.installed();
+    add_new_app(job, entry_id, &name, &before, after, row_id)
+}
+
+/// Runs `Install-Package.ps1` for one checked package ID. `Ok` holds the
+/// package's name as winget gave it; `Err` the reason, when there is one.
+pub(crate) fn run_install(
+    scripts: &dyn Scripts,
+    dir: &Path,
+    source: PackageSource,
+    id: &str,
+    stage: &mut dyn FnMut(InstallStage),
+) -> Result<Option<String>, Option<String>> {
+    let args = ["-Id", id, "-Source", source.name()].map(str::to_string);
+    match run_script::<InstallResult>(scripts, &dir.join(INSTALL_SCRIPT), &args, stage) {
+        Ok(r) if r.ok => Ok(r.name),
+        Ok(r) if !r.message.is_empty() => Err(Some(r.message)),
+        Ok(_) => Err(None),
+        Err(e) => Err(Some(format!("It could not be installed. {e}"))),
+    }
+}
+
+/// After an install: a tile for the app that appeared (`pick_new`), or a
+/// plain answer saying where to find it.
+pub(crate) fn add_new_app(
+    job: &InstallJob,
+    entry_id: &str,
+    name: &str,
+    before: &[InstalledApp],
+    after: Vec<InstalledApp>,
+    row_id: Option<&str>,
+) -> (DaemonMessage, bool) {
     let done = |app_id: Option<String>, message: String| DaemonMessage::Catalog {
         reply: CatalogReply::Done { entry_id: entry_id.to_string(), app_id, message },
     };
-    let Some(found) = pick_new(&before, after, &name) else {
+    let Some(found) = pick_new(before, after, name) else {
         return (done(None, format!("{name} is installed. Find it under Apps on this PC to add it.")), false);
     };
     // The tile takes the new shortcut's or Store app's own name.

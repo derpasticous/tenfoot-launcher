@@ -229,7 +229,7 @@ fn real_windows_fullscreen() {
         println!("{}", missing_line("notepad.exe", "add the Notepad optional feature, or ignore this line"));
     }
 
-    let browsers = find_browsers();
+    let (browsers, _) = find_browsers();
     match [BrowserKind::Edge, BrowserKind::Brave, BrowserKind::Chrome].into_iter().find(|k| browsers.contains_key(k)) {
         Some(kind) => {
             let exe = &browsers[&kind];

@@ -69,16 +69,21 @@ fn website(id: &str, browser: BrowserChoice) -> AppEntry {
 
 impl Rig {
     fn new(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)]) -> Rig {
-        Rig::build(name, apps, browsers, vec![], false)
+        Rig::build(name, apps, browsers, vec![], false, Vec::new())
+    }
+
+    /// Every browser on the PC too old for streaming sites.
+    fn with_too_old(name: &str, apps: &[AppEntry], too_old: Vec<(BrowserKind, u32)>) -> Rig {
+        Rig::build(name, apps, &[], vec![], false, too_old)
     }
 
     fn with_ui_args(name: &str, apps: &[AppEntry], browsers: &[(BrowserKind, &str)], ui_args: Vec<String>) -> Rig {
-        Rig::build(name, apps, browsers, ui_args, false)
+        Rig::build(name, apps, browsers, ui_args, false, Vec::new())
     }
 
     /// TV-only mode on (config.json `shellMode`): Tenfoot keeps the screen.
     fn tv_only(name: &str) -> Rig {
-        Rig::build(name, &[], &[], vec![], true)
+        Rig::build(name, &[], &[], vec![], true, Vec::new())
     }
 
     fn build(
@@ -87,6 +92,7 @@ impl Rig {
         browsers: &[(BrowserKind, &str)],
         ui_args: Vec<String>,
         tv_only: bool,
+        too_old: Vec<(BrowserKind, u32)>,
     ) -> Rig {
         let root = std::env::temp_dir().join(format!("tvl-runloop-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -104,6 +110,7 @@ impl Rig {
             profiles_root: root.join("profiles"),
             ui: UiCommand { program: "tenfoot.exe".into(), args: ui_args },
             browsers: browsers.iter().map(|(k, p)| (*k, PathBuf::from(p))).collect::<HashMap<_, _>>(),
+            too_old,
             echo_log: false,
         };
         let (tx, out) = channel();
@@ -446,6 +453,31 @@ fn an_automatic_website_keeps_the_browser_it_is_signed_in_with() {
     let mut r = Rig::new("fresh-profile", &apps, &browsers);
     r.ctl(CtlRequest::Launch { app_id: "netflix".into() });
     assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Brave\brave.exe"), "new: Brave");
+}
+
+/// Brother's report (12 December 2026): a site opened in a Windows Edge too
+/// old for it. Too-old browsers are never used (`find_browsers` leaves them
+/// out); when nothing else is there, the failure says so and how to fix it.
+#[test]
+fn only_browsers_too_old_means_a_plain_how_to_fix() {
+    let mut r = Rig::with_too_old("too-old", &[website("stremio", BrowserChoice::Auto)], vec![(BrowserKind::Edge, 95)]);
+    r.ui(UiMessage::Launch { app_id: "stremio".into() });
+    assert_eq!(*r.d.state(), State::Home);
+    let started: Vec<PathBuf> = r.d.desktop().spawned.iter().map(|s| s.program.clone()).collect();
+    assert_eq!(started, [PathBuf::from("tenfoot.exe")], "only Tenfoot's screen: no browser is started");
+    let m = r.drain();
+    let failures: Vec<&String> = m
+        .iter()
+        .filter_map(|x| match x {
+            DaemonMessage::LaunchFailed { message, .. } => Some(message),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(failures, [&launcher_core::sentences::browsers_too_old()], "{m:?}");
+    assert_eq!(
+        launcherd::supervisor::too_old_what(&[(BrowserKind::Edge, 95)]),
+        "a web browser new enough for streaming sites (Microsoft Edge 95 is too old)"
+    );
 }
 
 #[test]
@@ -1067,6 +1099,7 @@ fn run_loop_handles_messages_and_ends_when_the_pipes_close() {
         profiles_root: root.join("profiles"),
         ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
+        too_old: Vec::new(),
         echo_log: false,
     };
     let (out_tx, out_rx) = channel();
@@ -1095,6 +1128,7 @@ fn exit_to_desktop_ends_the_loop() {
         profiles_root: root.join("profiles"),
         ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
+        too_old: Vec::new(),
         echo_log: false,
     };
     let (out_tx, _out_rx) = channel();
@@ -1130,6 +1164,7 @@ fn ready_sends_the_skin_and_display() {
         profiles_root: root.join("profiles"),
         ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
+        too_old: Vec::new(),
         echo_log: false,
     };
     let (tx, out) = channel();
@@ -1735,6 +1770,7 @@ fn an_older_themes_text_size_moves_into_the_one_text_size_at_start() {
         profiles_root: root.join("profiles"),
         ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
         browsers: HashMap::new(),
+        too_old: Vec::new(),
         echo_log: false,
     };
     let (out_tx, out_rx) = channel();

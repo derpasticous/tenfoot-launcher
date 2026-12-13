@@ -27,12 +27,20 @@ $items += New-Status 'webview2' $wv2 $detail @('webview2')
 
 # Every browser found, Helium first (website tiles prefer it, then Brave). Helium
 # is offered while it is missing, even when Edge is there (fastest, blocks ads).
-$found = @(foreach ($name in 'Helium', 'Brave', 'Edge', 'Chrome') { if (Find-BrowserExe $name) { $name } })
+# A browser too old for streaming sites (Chromium under 96) does not count:
+# Tenfoot never uses it, and the detail names it.
+$tooOld = @()
+$found = @(foreach ($name in 'Helium', 'Brave', 'Edge', 'Chrome') {
+        $exe = Find-BrowserExe $name
+        if (-not $exe) { continue }
+        $major = Get-BrowserMajor $name $exe
+        if ($major -and $major -lt 96) { $tooOld += ('{0} {1} is too old' -f $name, $major) } else { $name }
+    })
 # Assigned, not returned from an `if`: an empty list returned from `if` becomes $null.
 $offer = @()
 if ($found.Count -eq 0) { $offer = @('helium', 'brave', 'chrome') } elseif ($found -notcontains 'Helium') { $offer = @('helium') }
 $first = if ($found.Count -gt 0) { Find-BrowserExe $found[0] } else { $null }
-$items += New-Status 'browser' $first ($found -join ', ') $offer
+$items += New-Status 'browser' $first ((@($found -join ', ') + $tooOld | Where-Object { $_ }) -join '; ') $offer
 
 $items += New-Status 'stremioService' (Find-StremioService) '' @('stremioService')
 $items += New-Status 'mpv' (Find-Mpv) '' @('mpv')

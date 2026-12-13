@@ -15,7 +15,7 @@ use crate::apps::{
     APP_SCHEMA_VERSION, AppEntry, BrowserChoice, FullscreenMode, IconSettings, Launch, MAX_NAME_CHARS, ProfileMode,
     TileStyle, UserAgent, WindowMode, is_valid_id,
 };
-use crate::protocol::{CatalogEntry, CatalogKind, InstalledApp, InstalledKind};
+use crate::protocol::{CatalogEntry, CatalogKind, InstallChoice, InstalledApp, InstalledKind};
 
 /// Version of `catalog.json` this code reads.
 pub const CATALOG_SCHEMA: u32 = 1;
@@ -465,6 +465,22 @@ pub fn program_app(name: &str, path: &str, args: Vec<String>) -> AppEntry {
 /// A Store app.
 pub fn store_app(name: &str, app_user_model_id: &str) -> AppEntry {
     tile(name, name, Launch::StoreApp { app_user_model_id: app_user_model_id.to_string() }, FullscreenMode::Auto)
+}
+
+/// Tenfoot's own setup script for a program in the list that comes from
+/// GitHub (`scripts/setup/`), when it has one.
+pub fn setup_installer(entry: &CatalogEntry) -> Option<InstallChoice> {
+    match entry.github.as_ref()?.repo.to_ascii_lowercase().as_str() {
+        "shy1132/vacuumtube" => Some(InstallChoice::VacuumTube),
+        "michaelrobgrove/backwhentv" => Some(InstallChoice::BackWhenTv),
+        _ => None,
+    }
+}
+
+/// Whether Tenfoot can install a Windows app in the list itself (its own
+/// script, or winget). The daemon checks the winget ID again.
+pub fn can_install(entry: &CatalogEntry) -> bool {
+    entry.kind == CatalogKind::WindowsApp && (setup_installer(entry).is_some() || entry.winget.is_some())
 }
 
 /// An app already on this PC.

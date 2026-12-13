@@ -1513,6 +1513,15 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
 3. **Every browser too old:** a `MISSING:` line at startup and a plain message on This computer and
    when the app opens: "This PC's browsers are too old for this site. How to fix: add Brave in
    Settings, This computer."
+
+   *Built 12 December 2026 (items 1 and 3; needs device test):* `browsers::installed_major_version`
+   reads the version folder next to a Chromium browser's program (Firefox: `application.ini`;
+   Helium's folder is its own version, so it always counts); `find_browsers` leaves out a browser
+   under Chromium 96 or Firefox 100 everywhere a browser is chosen (Auto, a tile's own choice, and a
+   site signed in there), in the order Helium, Brave, Edge, Chrome, Firefox. With none left, the
+   app says `sentences::browsers_too_old` and the daemon prints `MISSING:`. Setup's check
+   (`Test-Components.ps1`) no longer counts such a browser, names it ("Edge 95 is too old") and so
+   offers Helium, Brave and Chrome."
 4. **Pop-ups:** holding Back (or Esc) in a website app should come back to the app's own window
    before going home; pop-up windows that take the screen should be closed or sent behind it.
    Needs a device test with the brother's site.

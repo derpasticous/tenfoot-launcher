@@ -281,6 +281,19 @@ function Find-BrowserExe([ValidateSet('Edge', 'Helium', 'Brave', 'Chrome')][stri
     }
 }
 
+# A Chromium browser's major version from its program's file version; $null for
+# Helium (its own version, not Chromium's) or when it cannot be read.
+# Under 96 is too old for streaming sites (WebAssembly reference types; see
+# launcher_core::browsers::OLDEST_CHROMIUM).
+function Get-BrowserMajor([string]$Name, [string]$Exe) {
+    if ($Name -eq 'Helium' -or -not $Exe) { return $null }
+    try {
+        $v = (Get-Item -LiteralPath $Exe -ErrorAction Stop).VersionInfo.ProductVersion
+        if ($v -match '^(\d+)\.') { return [int]$Matches[1] }
+    } catch { }
+    return $null
+}
+
 function Find-StremioService {
     return Find-FirstFile @(
         "$env:LOCALAPPDATA\Programs\StremioService\stremio-service.exe",

@@ -126,6 +126,7 @@ impl Rig {
             profiles_root: root.join("profiles"),
             ui: UiCommand { program: "tenfoot.exe".into(), args: vec![] },
             browsers: HashMap::new(),
+            too_old: Vec::new(),
             echo_log: false,
         };
         let (tx, out) = channel();

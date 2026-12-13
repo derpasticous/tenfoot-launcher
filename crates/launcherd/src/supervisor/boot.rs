@@ -26,8 +26,10 @@ pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
             "reinstall the launcher, or set TV_LAUNCHER_UI to the launcher's .exe",
         ));
     }
-    let browsers = find_browsers();
-    if browsers.is_empty() {
+    let (browsers, too_old) = find_browsers();
+    if browsers.is_empty() && !too_old.is_empty() {
+        missing.push(missing_line(&too_old_what(&too_old), TOO_OLD_HOW));
+    } else if browsers.is_empty() {
         missing.push(missing_line(
             "a web browser (Edge, Brave or Chrome)",
             "install Brave or Chrome; website tiles need one",
@@ -38,6 +40,7 @@ pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
         profiles_root,
         ui: UiCommand { program: ui_program, args: Vec::new() },
         browsers,
+        too_old,
         echo_log: true,
     };
     Ok((opts, missing))

@@ -1429,9 +1429,20 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
-- **Follow-up (12 December 2026):** a Tenfoot catalog entry that has a winget ID (VLC) still says
-  "Install first" in Add an app, although the Windows app store list below can now install it. Let the
-  entry install through winget itself.
+- **Done (12 December 2026, needs device test):** too-old browsers are never used (brother's Stremio
+  "externref" error and blank YouTube: a Windows Edge under Chromium 96). See plan-amendments,
+  "Browser choice and too-old browsers", items 1 and 3. Still to do there: the tile's "Browser"
+  choice (item 2) and Back out of pop-ups (item 4).
+- **Fixed (12 December 2026):** the remote's Home button also opened the default browser: many remotes
+  send VK_BROWSER_HOME, which the hook let Windows see. It is now forwarded to Tenfoot only
+  (`input/kiosk.rs`).
+- **Done (12 December 2026, needs device test):** Install from Tenfoot's own list in Add an app. The
+  placeholder answered every `catalog install` of an entry with "Tenfoot does not install apps yet"
+  (the brother could not get VacuumTube from the list). Now an entry Tenfoot can install says
+  "Install": VacuumTube and BackWhenTV through their setup scripts (`catalog::setup_installer`), the
+  other programs through their winget IDs (added to `catalog.json`). `library::install_entry` runs it
+  as the same one-at-a-time job as store packages, then adds the entry's tile (or the app that
+  appeared, for a per-user install elsewhere). Xbox has neither and still says "Install first".
 - **Fixed (12 December 2026):** Now Playing named Helium by the install code in its app ID
   (`Helium.QNM4J…`); a per-user Chromium ID now gives the browser's name (`now_playing.rs`).
 - Review the skill `create-verification-skill`: the installer's security scan gave it a medium-risk
