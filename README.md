@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo/tenfoot-256.png" width="128" height="128" alt="">
+
 # Tenfoot
 
 **A TV home screen for any PC, from a small old one to a gaming desktop. Windows now, Linux next.**

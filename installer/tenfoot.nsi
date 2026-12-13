@@ -82,6 +82,8 @@ Var UpdateMode
 Var Purge
 
 !define MUI_ABORTWARNING
+!define MUI_ICON "..\assets\logo\tenfoot.ico"
+!define MUI_UNICON "..\assets\logo\tenfoot.ico"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Start Tenfoot setup now"
 !define MUI_FINISHPAGE_RUN_FUNCTION StartSetupWizard

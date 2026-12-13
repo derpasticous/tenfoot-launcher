@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- A new logo: a black cat watching a warm yellow screen. It is Tenfoot's icon in the taskbar, on the program, the installer and the README.
 - Add an app also looks in the Windows app store: choose an app there and Tenfoot installs it and puts it on the home screen.
 - Website apps now prefer Helium, a fast browser that blocks ads, and Setup offers to add it. Apps already signed in with another browser stay with it.
 - Choose what Tenfoot does when another program comes in front: let it (a shared PC) or keep the TV screen (a TV box).

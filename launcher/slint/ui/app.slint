@@ -70,6 +70,8 @@ export global CoreInput {
 
 export component AppWindow inherits Window {
     title: "Tenfoot";
+    // The taskbar and Alt+Tab icon while Tenfoot runs (assets/logo).
+    icon: @image-url("../../../assets/logo/tenfoot-256.png");
     background: Tokens.color-background;
     default-font-family: Tokens.font-body;
     forward-focus: scope;
