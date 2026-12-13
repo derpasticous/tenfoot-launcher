@@ -1429,6 +1429,9 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
+- **Follow-up (12 December 2026):** a Tenfoot catalog entry that has a winget ID (VLC) still says
+  "Install first" in Add an app, although the Windows app store list below can now install it. Let the
+  entry install through winget itself.
 - **Fixed (12 December 2026):** Now Playing named Helium by the install code in its app ID
   (`Helium.QNM4J…`); a per-user Chromium ID now gives the browser's name (`now_playing.rs`).
 - Review the skill `create-verification-skill`: the installer's security scan gave it a medium-risk
