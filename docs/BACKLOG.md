@@ -1,0 +1,132 @@
+# Backlog: everything asked for and not finished
+
+One list, checked against the code on 13 December 2026 (not from memory). Sources: `docs/plan-amendments.md`,
+`docs/STATUS.md`, `docs/decisions.md`, the owner's design folder (`tenfoot-design/`, outside the
+repository) and the brother's reports. Update this file when an item is built, dropped or added; agents
+read it before saying what is left.
+
+## Next (agreed order)
+
+1. **Sites that refuse ad blockers** (brother: Pluto TV "Error Code 3304"). Tenfoot's list marks them
+   (Pluto TV, Paramount+, others checked), they open without blocking, and the tile menu gets
+   "Block adverts: On/Off". Helium: turn its blocker off; Brave: Shields per site in the tile's profile,
+   or fall back to a browser without a blocker.
+2. **Small fixes before 0.1.5:**
+   - The graphics-driver help script still names the Wyse's AMD Radeon HD 8330E and opens amd.com on
+     any PC (`scripts/setup/Get-GraphicsDriverHelp.ps1`); the offline sample shows the same chip.
+   - LibreWolf (and Waterfox) recognised as browsers (`crates/core/src/browsers.rs`).
+   - Opening an app while Tenfoot is starting says "Another app is still open or starting".
+   - The two Slint testing libraries ship in the release build (`launcher/slint/Cargo.toml`).
+   - README pictures still say "Icons" instead of "Tiles".
+   - STATUS.md's "Open" list names three things already fixed (Setup loading view, Look card at 2×,
+     the Updates screen); tidy it.
+3. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
+   Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
+   (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
+   Dusk need the photos from the Stitch zip; Rainy Window needs artwork we may ship.
+
+## Not built
+
+**Apps running in the background**
+- Keep an app open (`keepOpen`): Home always closes the app today. Blocks "music by the fire".
+- Start hidden at sign-in (VacuumTube) and a quiet night-time restart so it can update.
+- A limit on background apps; close the least recently used when memory runs low.
+- Close an app from inside it (long press of Home, or Back+Start held).
+- A "Close" choice on a running app's tile and in the Home overlay.
+- One sound at a time: pause other players when an app starts.
+- Focus an app that is already running instead of refusing a second app.
+- Play/pause/seek from the remote reaching the app in front (needs device test).
+
+**Home and look**
+- Splash screen at startup (brother), in the look's own style.
+- Hide a tile or a row and bring it back (Projectivy).
+- Right-click opens the tile menu (today right-click is Back: owner to say which wins).
+- Fit/fill choice for your own background picture.
+- "Find a picture online" for tile pictures (idea).
+- Live wallpapers (rain, fireplace).
+- Optional UI sounds.
+- Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
+  as a widget in a slot.
+- A "now playing" toast (owner: "not now").
+- A "Strong focus outline" setting (exists only as `--focus-style bold`); DESIGN.md still describes the
+  old thick yellow ring.
+- Dates are English only (each look keeps its own format, as chosen).
+
+**Browsers and websites**
+- YouTube on older graphics chips: an Automatic H.264 choice and Settings > Video (after spike 0.4).
+- Netflix-type services preferring Edge (waits on the Wyse check).
+- Edge signing new profiles in and opening extension tabs (mostly avoided: Edge is last in Auto).
+- A site's rows showing one poster in its tile (needs a test with the owner; blocker suspect open).
+
+**Weather**
+- "Find my town" (location or IP guess).
+- The empty weather card as a button to Settings.
+
+**Problem reports and help**
+- Settings > Help "Make a problem report", the quiet line after a crash, "Tell me after a crash", the
+  safe-theme button, the Start-menu entry, `launcherctl report`.
+- "Call for help" (opens a GitHub issue; today it answers "not built yet"), and a Call for help tile.
+- Remote help with RustDesk.
+
+**Themes to share**
+- Import a theme from a link or QR code; a hand editor for every skin value; a pack.css editor.
+- Theme packs (zip) and import/export from a file or USB stick; installing an icon pack.
+- Shell packs on by default with a Settings screen for them; docs for theme authors.
+
+**Store and installs**
+- "Update all" and the winget COM interface.
+- `.lnk` shortcuts whose children escape the job (resolve and start suspended).
+
+**Voice**
+- A "Say something" test line; the voice button outside Home; a "system" choice (Windows voice
+  typing); picking the microphone on the voice remote's receiver; the speech model in Setup; a model
+  choice and update path.
+
+**Buttons**
+- Per-device bindings for separate remotes; a remapped letter key still types into text fields;
+  remapping in `--sample` mode.
+
+**Other ideas the owner or lead raised (never scheduled)**
+- Internet radio, music visualiser, HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
+  and close apps after a long idle time at night (radio, visualiser and CEC answer "not built yet").
+- A Disconnect button on the Network screen (the daemon supports it).
+- Aero Glass and Cinema shells.
+
+**Housekeeping**
+- Retire the old React/Tauri build (`launcher/ui`, `launcher/src-tauri`); the Living Room's shell and
+  skin files are still read from `launcher/ui`.
+- A verification skill for the daemon's state (CLAUDE.md skills list).
+- Remove the locked helper worktrees.
+
+## Waiting on the owner
+
+- The focus style: C, the accent ring, is the default; confirm.
+- Design audit: move the on-screen keyboard choice to General (Q3); Lavender's small row labels (Q5);
+  Guide's empty cells (Q6); the now-playing song as a focus stop on Guide and Split (Q7).
+- Audit fixes the design direction overruled: an On | Off pair for switches, the check on the open
+  rail section, Setup's button order.
+- Should an unreadable shell-trial record count as "trial pending"?
+- A shared profile and an app with the same ID share one folder; renaming would sign people out.
+- The disk budget: keep one installer, shrink launcherctl, or count program files only.
+- When background apps (keepOpen) come in.
+- Local Now: does it play without signing in, with a remote? (It is offered already.)
+- Which owner design to build first (see Next, item 3).
+- Linux questions (`docs/linux-plan.md` §9).
+
+## The owner's steps
+
+- Test on the Wyse: `docs/testing/0.1.5-checklist.md` (37 steps), and the "needs device test" items in
+  STATUS.md (Narrator/NVDA, overnight soak, Wi-Fi, installs, shell mode, voice remotes, small TVs).
+- Phase 0 spikes on the Wyse and their decisions (Windows build, YouTube method).
+- Browser benchmark and DRM test on the Wyse.
+- Release 0.1.5: signing, `npm run dist -Release`, upload.
+- A code-signing certificate for the installer.
+- Delete the private release key file from this PC once it is stored safely elsewhere.
+- GitHub organisation picture and description.
+
+## Later (not scheduled)
+
+- Linux: the desktop app, Tenfoot OS, its desktop and start menu, ARM and the Pi.
+- Android TV / Google TV (feasibility only).
+- Games: RetroArch, Steam/GOG/Epic, Playnite/Heroic, a "Games" switch.
+- The Debian appliance and everything under it.
