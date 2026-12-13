@@ -182,6 +182,36 @@ function Invoke-WingetInstall([string]$Id, [switch]$UserScope) {
     if ($LASTEXITCODE -ne 0) { throw ("winget could not install {0} (exit code {1})." -f $Id, $LASTEXITCODE) }
 }
 
+# winget writes UTF-8 when the console's code page says so. Hidden under the
+# daemon there may be no console to set: then nothing changes.
+function Set-Utf8Console {
+    try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+}
+
+# One line of winget's output as plain text: a spinner or progress bar redraws
+# its line with CR, so only what follows the last CR counts; spinner frames
+# and progress bars come back empty.
+function ConvertTo-PlainLine([string]$Line) {
+    $cr = $Line.LastIndexOf([char]13)
+    if ($cr -ge 0) { $Line = $Line.Substring($cr + 1) }
+    $Line = $Line.TrimEnd()
+    if ($Line -match '^\s*[-\\|/]\s*$') { return '' }
+    # The progress bar's blocks (U+2588, U+2592).
+    if ($Line.IndexOf([char]0x2588) -ge 0 -or $Line.IndexOf([char]0x2592) -ge 0) { return '' }
+    return $Line
+}
+
+# JSON with every character past ASCII written as \uXXXX, so the daemon reads
+# it the same whatever the console's code page is.
+function ConvertTo-AsciiJson($Object) {
+    $json = $Object | ConvertTo-Json -Compress -Depth 5
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($c in $json.ToCharArray()) {
+        if ([int]$c -gt 126) { [void]$sb.AppendFormat('\u{0:x4}', [int]$c) } else { [void]$sb.Append($c) }
+    }
+    return $sb.ToString()
+}
+
 function Invoke-Installer([string]$Path, [string[]]$Arguments, [int]$TimeoutMinutes = 20) {
     $p = Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -WindowStyle Hidden
     if (-not $p.WaitForExit($TimeoutMinutes * 60 * 1000)) {

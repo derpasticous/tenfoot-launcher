@@ -298,6 +298,9 @@ pub struct Daemon<D: Desktop> {
     aside: Option<desktop::Aside>,
     /// Shared PC: the other window seen in front at the last tick.
     aside_seen: Option<WindowId>,
+    /// The Windows app store package being installed (its `entryId`): one
+    /// install at a time (`packages.rs`).
+    package_install: Option<String>,
 }
 
 /// The browser profile an app shares with other apps, if it does: a named
@@ -365,6 +368,7 @@ impl<D: Desktop> Daemon<D> {
             running_said: None,
             aside: None,
             aside_seen: None,
+            package_install: None,
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -1198,10 +1202,58 @@ impl<D: Desktop> Daemon<D> {
                 }
                 self.send(reply);
             }
-            CatalogRequest::Install { entry_id } => {
+            CatalogRequest::Packages { query } => {
+                let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
+                self.job("packages", move |_| JobDone {
+                    messages: vec![crate::packages::search(scripts.as_ref(), dir.as_deref(), &query)],
+                    ..JobDone::default()
+                });
+            }
+            CatalogRequest::Install { entry_id, row_id, name } if crate::packages::is_package_entry(&entry_id) => {
+                self.install_package(entry_id, row_id, name);
+            }
+            CatalogRequest::Install { entry_id, .. } => {
                 let reply = crate::library::install(&self.catalog, &entry_id);
                 self.send(reply);
             }
+        }
+    }
+
+    /// Installs a Windows app store package with winget as a job, then adds
+    /// its tile (`packages.rs`). One at a time: winget runs one install well,
+    /// and the TV says one thing at a time.
+    fn install_package(&mut self, entry_id: String, row_id: Option<String>, name: Option<String>) {
+        use launcher_core::protocol::CatalogReply;
+        if self.package_install.is_some() {
+            let message = "Another app is still being added. Try again when it is done.".to_string();
+            let reply = CatalogReply::Failed { entry_id: Some(entry_id), message };
+            return self.send(DaemonMessage::Catalog { reply });
+        }
+        self.log(format!("library: installing {entry_id} from the Windows app store"));
+        self.package_install = Some(entry_id.clone());
+        let (scripts, dir) = (self.services.scripts.clone(), self.services.scripts_dir.clone());
+        let (scan, paths) = (self.services.apps.clone(), self.opts.paths.clone());
+        let started = self.job("package", move |outbox| {
+            let job = crate::packages::InstallJob {
+                scripts: scripts.as_ref(),
+                dir: dir.as_deref(),
+                scan: scan.as_ref(),
+                paths: &paths,
+            };
+            let mut progress = |m: DaemonMessage| {
+                let _ = outbox.send(m);
+            };
+            let (reply, changed) =
+                crate::packages::install(&job, &entry_id, name.as_deref(), row_id.as_deref(), &mut progress);
+            JobDone {
+                messages: vec![reply],
+                changed: changed.then_some(ConfigFile::Apps),
+                package_done: true,
+                ..JobDone::default()
+            }
+        });
+        if !started {
+            self.package_install = None;
         }
     }
 
@@ -1331,7 +1383,8 @@ impl<D: Desktop> Daemon<D> {
     /// Runs slow work (downloads, installers) off the loop. `work` may send
     /// progress to the UI through the outbox it is given; what it returns
     /// comes back as `Incoming::JobDone`. Without a job channel it runs now.
-    fn job(&mut self, name: &str, work: impl FnOnce(&UiOutbox) -> JobDone + Send + 'static) {
+    /// False when it could not start (the viewer was told).
+    fn job(&mut self, name: &str, work: impl FnOnce(&UiOutbox) -> JobDone + Send + 'static) -> bool {
         match self.services.jobs.clone() {
             Some(tx) => {
                 let outbox = self.outbox.clone();
@@ -1341,16 +1394,22 @@ impl<D: Desktop> Daemon<D> {
                 });
                 if let Err(e) = spawned {
                     self.notice(format!("Tenfoot could not start this ({e})."));
+                    return false;
                 }
+                true
             }
             None => {
                 let done = work(&self.outbox);
                 self.job_done(done);
+                true
             }
         }
     }
 
     fn job_done(&mut self, done: JobDone) {
+        if done.package_done {
+            self.package_install = None;
+        }
         if done.rescan_browsers {
             self.opts.browsers = find_browsers();
         }

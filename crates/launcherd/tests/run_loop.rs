@@ -1749,3 +1749,150 @@ fn an_older_themes_text_size_moves_into_the_one_text_size_at_start() {
     assert_eq!(launcher_core::theme::load_saved_skin(&paths, &name).unwrap().text_scale, 1.0);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// App search and install from the TV (owner, 12 December 2026): `packages`
+/// runs Find-Package.ps1 as a job; installing a package runs
+/// Install-Package.ps1, says how far it got, then adds a tile for the app
+/// that appeared. One install at a time; bad IDs never reach the script.
+#[test]
+fn windows_app_store_search_and_install() {
+    use launcher_core::apps::RowsFile;
+    use launcher_core::protocol::{CatalogReply, CatalogRequest, InstallStage, InstalledApp, InstalledKind};
+    use launcherd::platform::fake::apps::FakeAppScan;
+
+    let found = r#"RESULT: {"ok":true,"packages":[{"name":"VLC media player","id":"VideoLAN.VLC","version":"3.0.24","source":"winget"},{"name":"VLC","id":"XPDM1ZW6815MQM","source":"msstore"},{"name":"Bad","id":"-x","source":"winget"}]}"#;
+    let installed = r#"RESULT: {"component":"package","ok":true,"message":"Installed.","name":"VLC media player"}"#;
+    let scripts =
+        Arc::new(FakeScripts::default().answer("Find-Package.ps1", &["Tenfoot: Windows app store", found], 0).answer(
+            "Install-Package.ps1",
+            &["STAGE: downloading", "  winget output", "STAGE: installing", "STAGE: done", installed],
+            0,
+        ));
+    let shortcut = |name: &str| InstalledApp {
+        name: name.into(),
+        kind: InstalledKind::Shortcut,
+        target: format!(r"C:\Start\{name}.lnk"),
+    };
+    let scan = Arc::new(
+        FakeAppScan::new(vec![shortcut("Kodi")], vec![])
+            .with_later(vec![shortcut("VLC media player"), shortcut("Uninstall VLC media player")]),
+    );
+    let mut r = Rig::new("packages", &[], &[]);
+    let paths = ConfigPaths::new(&r.root);
+    launcher_core::config::write_json(&paths.rows_file(), &RowsFile::single_row(vec![])).unwrap();
+    let row = RowsFile::single_row(vec![]).rows[0].id.clone();
+    let services = |scripts: Arc<FakeScripts>, apps: Arc<FakeAppScan>| Services {
+        scripts,
+        scripts_dir: Some(PathBuf::from("C:/setup")),
+        apps,
+        ..Services::default()
+    };
+    r.d.set_services(services(scripts.clone(), scan));
+    r.drain();
+    let catalog = |m: &[DaemonMessage]| -> Vec<CatalogReply> {
+        m.iter()
+            .filter_map(|x| match x {
+                DaemonMessage::Catalog { reply } => Some(reply.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+
+    // The search: both sources, a bad ID from the script left out.
+    r.ui(UiMessage::Catalog(CatalogRequest::Packages { query: "vlc".into() }));
+    let replies = catalog(&r.drain());
+    let [CatalogReply::Packages { query, packages, message: None }] = replies.as_slice() else { panic!("{replies:?}") };
+    assert_eq!(query, "vlc");
+    let ids: Vec<String> = packages.iter().map(|p| p.entry_id()).collect();
+    assert_eq!(ids, ["winget:VideoLAN.VLC", "msstore:XPDM1ZW6815MQM"]);
+    assert_eq!(scripts.calls(), ["Find-Package.ps1 -Query vlc"]);
+    // A query that could be read as an option is refused here.
+    r.ui(UiMessage::Catalog(CatalogRequest::Packages { query: "--help".into() }));
+    let replies = catalog(&r.drain());
+    assert!(matches!(&replies[..], [CatalogReply::Packages { message: Some(_), packages, .. }] if packages.is_empty()));
+    assert_eq!(scripts.calls().len(), 1, "the script did not run");
+
+    // Install: progress, the new shortcut found, a tile in the row.
+    let install = |entry: &str| {
+        UiMessage::Catalog(CatalogRequest::Install {
+            entry_id: entry.into(),
+            row_id: Some(row.clone()),
+            name: Some("VLC media player".into()),
+        })
+    };
+    r.ui(install("winget:VideoLAN.VLC"));
+    let m = r.drain();
+    let replies = catalog(&m);
+    let stages: Vec<InstallStage> = replies
+        .iter()
+        .filter_map(|x| match x {
+            CatalogReply::Progress { stage, .. } => Some(*stage),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stages, [InstallStage::Checking, InstallStage::Downloading, InstallStage::Installing]);
+    let Some(CatalogReply::Done { entry_id, app_id: Some(app_id), message }) = replies.last() else {
+        panic!("{replies:?}")
+    };
+    assert_eq!(entry_id, "winget:VideoLAN.VLC");
+    assert_eq!(message, "VLC media player is installed and on your home screen.");
+    assert!(m.contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }), "the home screen hears of it");
+    let app: AppEntry = launcher_core::config::read_json(&paths.app_file(app_id)).unwrap().unwrap();
+    assert_eq!(app.name, "VLC media player");
+    assert!(matches!(&app.launch, Launch::Shortcut { path } if path.ends_with("VLC media player.lnk")), "{app:?}");
+    let rows: RowsFile = launcher_core::config::read_json(&paths.rows_file()).unwrap().unwrap();
+    assert_eq!(rows.rows[0].apps, std::slice::from_ref(app_id));
+    assert_eq!(scripts.calls()[1], "Install-Package.ps1 -Id VideoLAN.VLC -Source winget");
+
+    // Installed, but nothing new appeared (a Store app already listed, say).
+    r.d.set_services(services(scripts.clone(), Arc::new(FakeAppScan::new(vec![shortcut("Kodi")], vec![]))));
+    r.ui(install("msstore:XPDM1ZW6815MQM"));
+    let replies = catalog(&r.drain());
+    assert!(
+        matches!(replies.last(), Some(CatalogReply::Done { app_id: None, message, .. })
+            if message == "VLC media player is installed. Find it under Apps on this PC to add it."),
+        "{replies:?}"
+    );
+    assert_eq!(scripts.calls()[2], "Install-Package.ps1 -Id XPDM1ZW6815MQM -Source msstore");
+
+    // Bad IDs are refused before any script runs.
+    for bad in ["winget:-h", "winget:a b", "msstore:abc", "msstore:XPDM1ZW6815MQM;calc"] {
+        r.ui(install(bad));
+        let replies = catalog(&r.drain());
+        assert!(matches!(replies.as_slice(), [CatalogReply::Failed { .. }]), "{bad}: {replies:?}");
+    }
+    assert_eq!(scripts.calls().len(), 3);
+
+    // One at a time: while the first runs (its answer not yet back on the
+    // loop), a second is refused. A failed install says why, plainly.
+    let failing = Arc::new(FakeScripts::default().answer(
+        "Install-Package.ps1",
+        &["STAGE: failed", r#"RESULT: {"ok":false,"message":"VLC could not be installed: winget stopped (code 5)."}"#],
+        1,
+    ));
+    let (jobs, done) = channel();
+    r.d.set_services(Services { jobs: Some(jobs), ..services(failing, Arc::new(FakeAppScan::default())) });
+    r.ui(install("winget:VideoLAN.VLC"));
+    r.ui(install("winget:Other.App"));
+    let replies = catalog(&r.drain());
+    assert!(
+        replies.iter().any(|x| matches!(x, CatalogReply::Failed { entry_id: Some(e), message }
+            if e == "winget:Other.App" && message.starts_with("Another app is still being added"))),
+        "{replies:?}"
+    );
+    let first = done.recv_timeout(std::time::Duration::from_secs(10)).expect("the job ends");
+    r.d.handle(first, r.now);
+    let replies = catalog(&r.drain());
+    assert!(
+        matches!(replies.last(), Some(CatalogReply::Failed { message, .. }) if message.contains("code 5")),
+        "{replies:?}"
+    );
+    // Its end lets the next one start.
+    r.ui(install("winget:Other.App"));
+    let next = done.recv_timeout(std::time::Duration::from_secs(10)).expect("the second install ran");
+    r.d.handle(next, r.now);
+    let replies = catalog(&r.drain());
+    assert!(
+        !replies.iter().any(|x| matches!(x, CatalogReply::Failed { message, .. } if message.starts_with("Another")))
+    );
+}

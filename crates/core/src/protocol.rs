@@ -1287,11 +1287,62 @@ pub enum CatalogRequest {
         entry_id: String,
         row_id: String,
     },
-    /// Download and install a Windows app entry (checked first).
+    /// Download and install a Windows app entry (checked first). A package
+    /// from the Windows app store (`winget:<id>` or `msstore:<id>`, from a
+    /// `packages` answer) is installed with winget and added as a tile in
+    /// `rowId` (the first row when absent); `name` is the package's name as
+    /// listed, to find its new shortcut afterwards.
     #[serde(rename_all = "camelCase")]
     Install {
         entry_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        row_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
     },
+    /// Search the Windows app store (winget's own `winget` source and the
+    /// Microsoft Store's `msstore`): answered with `packages`.
+    Packages {
+        query: String,
+    },
+}
+
+/// Where a Windows app store package comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PackageSource {
+    /// winget's own community source.
+    Winget,
+    /// The Microsoft Store.
+    Msstore,
+}
+
+impl PackageSource {
+    /// The source's name on winget's command line and in entry IDs.
+    pub fn name(self) -> &'static str {
+        match self {
+            PackageSource::Winget => "winget",
+            PackageSource::Msstore => "msstore",
+        }
+    }
+}
+
+/// One package found in the Windows app store (`catalog packages`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Package {
+    pub name: String,
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    pub source: PackageSource,
+}
+
+impl Package {
+    /// The `entryId` that installs it (`winget:VideoLAN.VLC`).
+    pub fn entry_id(&self) -> String {
+        format!("{}:{}", self.source.name(), self.id)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1419,6 +1470,14 @@ pub enum CatalogReply {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         entry_id: Option<String>,
         message: String,
+    },
+    /// The answer to `packages`: what the Windows app store has for `query`;
+    /// `message` says plainly why it could not be searched (no winget).
+    Packages {
+        query: String,
+        packages: Vec<Package>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
     },
 }
 
@@ -1879,6 +1938,19 @@ mod tests {
                 UiMessage::Catalog(CatalogRequest::Add { entry_id: "e".into(), row_id: "watch".into() }),
                 r#"{"type":"catalog","action":"add","entryId":"e","rowId":"watch"}"#,
             ),
+            // App search and install from the TV (12 December 2026).
+            (
+                UiMessage::Catalog(CatalogRequest::Packages { query: "vlc".into() }),
+                r#"{"type":"catalog","action":"packages","query":"vlc"}"#,
+            ),
+            (
+                UiMessage::Catalog(CatalogRequest::Install {
+                    entry_id: "winget:VideoLAN.VLC".into(),
+                    row_id: Some("watch".into()),
+                    name: Some("VLC media player".into()),
+                }),
+                r#"{"type":"catalog","action":"install","entryId":"winget:VideoLAN.VLC","rowId":"watch","name":"VLC media player"}"#,
+            ),
             (UiMessage::CallForHelp { note: None }, r#"{"type":"callForHelp"}"#),
         ]);
         daemon_cases(vec![
@@ -1943,6 +2015,21 @@ mod tests {
                 DaemonMessage::Catalog { reply: CatalogReply::Failed { entry_id: None, message: "No.".into() } },
                 r#"{"type":"catalog","reply":{"kind":"failed","message":"No."}}"#,
             ),
+            (
+                DaemonMessage::Catalog {
+                    reply: CatalogReply::Packages {
+                        query: "vlc".into(),
+                        packages: vec![Package {
+                            name: "VLC".into(),
+                            id: "XPDM1ZW6815MQM".into(),
+                            version: None,
+                            source: PackageSource::Msstore,
+                        }],
+                        message: None,
+                    },
+                },
+                r#"{"type":"catalog","reply":{"kind":"packages","query":"vlc","packages":[{"name":"VLC","id":"XPDM1ZW6815MQM","source":"msstore"}]}}"#,
+            ),
             (DaemonMessage::HelpSent { url: "https://x".into() }, r#"{"type":"helpSent","url":"https://x"}"#),
             (DaemonMessage::HelpFailed { message: "No.".into() }, r#"{"type":"helpFailed","message":"No."}"#),
         ]);
@@ -1953,6 +2040,12 @@ mod tests {
         .unwrap();
         let DaemonMessage::NowPlaying { session: Some(old) } = old else { panic!("nowPlaying") };
         assert_eq!((old.position_ms, old.duration_ms, old.position_at), (None, None, None));
+        // An install from before the Windows app store: no row, no name.
+        let old: UiMessage = serde_json::from_str(r#"{"type":"catalog","action":"install","entryId":"vlc"}"#).unwrap();
+        assert_eq!(
+            old,
+            UiMessage::Catalog(CatalogRequest::Install { entry_id: "vlc".into(), row_id: None, name: None })
+        );
         // A station straight from the Radio Browser API.
         let s: Station = serde_json::from_str(
             r#"{"stationuuid":"9617a958","name":"Classic","url_resolved":"https://s/x.mp3","favicon":"","country":"UK","tags":"classical,jazz","votes":3}"#,

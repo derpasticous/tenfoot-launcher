@@ -17,6 +17,9 @@ pub struct FakeAppScan {
     pub programs: Vec<String>,
     /// `installed` also says this.
     pub message: Option<String>,
+    /// Apps that appear from the second `installed` on (an app installed in
+    /// between, for the Windows app store's installs).
+    pub later: Vec<InstalledApp>,
     scans: AtomicUsize,
     scanned: Mutex<bool>,
 }
@@ -24,6 +27,12 @@ pub struct FakeAppScan {
 impl FakeAppScan {
     pub fn new(apps: Vec<InstalledApp>, programs: Vec<String>) -> FakeAppScan {
         FakeAppScan { apps, programs, ..FakeAppScan::default() }
+    }
+
+    /// These apps appear from the second `installed` on.
+    pub fn with_later(mut self, later: Vec<InstalledApp>) -> FakeAppScan {
+        self.later = later;
+        self
     }
 
     /// How many times `installed` ran.
@@ -34,11 +43,15 @@ impl FakeAppScan {
 
 impl AppScan for FakeAppScan {
     fn installed(&self) -> (Vec<InstalledApp>, Option<String>) {
-        self.scans.fetch_add(1, Ordering::SeqCst);
+        let earlier = self.scans.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut s) = self.scanned.lock() {
             *s = true;
         }
-        (self.apps.clone(), self.message.clone())
+        let mut apps = self.apps.clone();
+        if earlier > 0 {
+            apps.extend(self.later.iter().cloned());
+        }
+        (apps, self.message.clone())
     }
 
     fn find_program(&self, paths: &[String]) -> Option<String> {

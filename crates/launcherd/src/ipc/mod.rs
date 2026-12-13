@@ -54,6 +54,8 @@ pub struct JobDone {
     /// A background picture checked and copied on a worker: the run loop
     /// makes the active skin use it (or reports why not).
     pub wallpaper: Option<Result<launcher_core::theme::PreparedWallpaper, String>>,
+    /// An install from the Windows app store ended: another may start.
+    pub package_done: bool,
 }
 
 /// Messages to the UI; the pipe server writes them as lines.

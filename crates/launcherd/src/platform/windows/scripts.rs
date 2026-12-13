@@ -33,8 +33,15 @@ impl Scripts for HiddenPowerShell {
             .spawn()
             .map_err(|e| format!("Windows PowerShell could not start ({e})"))?;
         if let Some(out) = child.stdout.take() {
-            for text in BufReader::new(out).lines().map_while(Result::ok) {
-                line(text.trim_end_matches('\r'));
+            // Read as bytes: a line in the console's code page (winget's
+            // progress bar, a name with accents) must not end the reading
+            // before the RESULT line.
+            let mut reader = BufReader::new(out);
+            let mut bytes = Vec::new();
+            while reader.read_until(b'\n', &mut bytes).is_ok_and(|n| n > 0) {
+                let text = String::from_utf8_lossy(&bytes);
+                line(text.trim_end_matches(['\r', '\n']));
+                bytes.clear();
             }
         }
         let status = child.wait().map_err(|e| e.to_string())?;

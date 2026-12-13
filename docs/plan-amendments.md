@@ -1629,7 +1629,7 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
     find a profile setting that allows it ahead of time. So Helium can be the default for all
     services once the Wyse test confirms DRM playback.
 
-## App search and install from the TV (owner, 12 December 2026; later phase)
+## App search and install from the TV (owner, 12 December 2026; built the same day)
 
 An "Add an app" screen, driven by the remote: one search over winget's own repository and the
 Microsoft Store (winget's `msstore` source), results side by side; choosing one makes the daemon
@@ -1638,5 +1638,16 @@ same screen can offer "Update all". Through the winget command line or its COM i
 (Microsoft.Management.Deployment). Tiny10 may lack winget (App Installer): `MISSING:` line and a
 plain message. Chocolatey left out (mostly needs admin) or optional. UniGetUI (open source, many
 package managers) is the reference for the idea, not something to embed. The Microsoft Store has
-no public search API of its own; winget's `msstore` source is the way in. Not built; from memory,
-check before building.
+no public search API of its own; winget's `msstore` source is the way in.
+
+**Built (owner asked for it on 12 December 2026), on the existing Add an app screen** rather than a
+screen of its own: a finished search (2 letters or more) also lists the Windows app store's
+packages under Tenfoot's own list ("From the Windows app store": winget's source, then the Store).
+OK on one makes the daemon install it through the winget command line (`Find-Package.ps1`,
+`Install-Package.ps1` in `scripts/setup/`; `--scope user` on winget's source, no administrator:
+a package that only installs for everyone is refused plainly), with progress, then it adds a
+tile for the app that appeared (by name; else it says to add it from Apps on this PC). One
+install at a time. Checked while building: the Store's IDs are 12 characters (`9N…`, Store apps)
+or 14 (`XP…`, programs sold through the Store); the `msstore` source finds VLC by name but not
+Spotify or Netflix. "Update all" and the COM interface are not built. Protocol: `docs/contracts.md`
+§4 (`catalog packages`, `catalog install` with `rowId` and `name`). Needs device test.

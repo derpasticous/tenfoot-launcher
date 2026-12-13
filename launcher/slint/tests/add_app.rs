@@ -12,7 +12,7 @@ mod common;
 use std::path::PathBuf;
 
 use launcher_core::apps::{Launch, WindowMode};
-use launcher_core::protocol::{Action, CatalogRequest, UiMessage};
+use launcher_core::protocol::{Action, CatalogReply, CatalogRequest, DaemonMessage, InstallStage, UiMessage};
 use slint::platform::Key;
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::AddAppState;
@@ -28,6 +28,8 @@ fn add_app() {
     the_library_lists_searches_and_filters(&app);
     one_press_adds_a_website(&app);
     a_windows_app_must_be_on_this_pc(&app);
+    the_windows_app_store_is_searched_and_installs(&app);
+    an_install_says_how_far_it_got(&app);
     apps_on_this_pc_are_added_as_shortcuts_and_store_apps(&app);
     a_website_or_web_app_is_typed(&app);
     a_program_with_options_or_a_shortcut_is_typed(&app);
@@ -185,6 +187,115 @@ fn a_windows_app_must_be_on_this_pc(app: &AppRc) {
     assert!(
         matches!(last_sent(app), Some(UiMessage::Catalog(CatalogRequest::Add { entry_id, .. })) if entry_id == "steam-big-picture")
     );
+}
+
+fn package_names(app: &AppRc) -> Vec<String> {
+    let a = app.borrow();
+    a.ui().global::<AddAppState>().get_packages().iter().map(|e| e.name.to_string()).collect()
+}
+
+fn store_message(app: &AppRc) -> String {
+    app.borrow().ui().global::<AddAppState>().get_store_message().to_string()
+}
+
+fn packages_asked(app: &AppRc) -> Vec<String> {
+    let sent = app.borrow().sent();
+    sent.iter()
+        .filter_map(|m| match m {
+            UiMessage::Catalog(CatalogRequest::Packages { query }) => Some(query.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// App search and install from the TV (owner, 12 December 2026): a finished
+/// search also asks the Windows app store; its packages are a second list;
+/// OK installs one through the daemon, which says how far it got.
+fn the_windows_app_store_is_searched_and_installs(app: &AppRc) {
+    open(app, "");
+    let s = || app.borrow().ui().global::<AddAppState>().get_store_shown();
+    assert!(!s(), "no store list before a search");
+    let asked = packages_asked(app).len();
+    // One letter: Tenfoot's list is searched, the store is not.
+    type_into(app, "add-search", "v");
+    assert_eq!(packages_asked(app).len(), asked, "one letter is not sent to the store");
+    assert!(!s());
+    // A finished search of two letters or more: asked once, not at every key.
+    type_into(app, "add-search", "vlc");
+    assert_eq!(packages_asked(app)[asked..], ["vlc".to_string()], "asked once, after Done");
+    assert!(s());
+    assert_eq!(package_names(app), ["VLC media player", "VLC"]);
+    let row = app.borrow().ui().global::<AddAppState>().get_packages().row_data(1).unwrap();
+    assert_eq!((row.about.as_str(), row.status.as_str()), ("From the Microsoft Store", "Install"));
+    // A late answer to an older search is dropped.
+    app.borrow_mut().receive(DaemonMessage::Catalog {
+        reply: CatalogReply::Packages { query: "vl".into(), packages: vec![], message: None },
+    });
+    common::settle();
+    assert_eq!(package_names(app).len(), 2, "the stale answer changed nothing");
+    // OK on a package installs it, in the chosen row; the progress and the
+    // result show under the store's list.
+    press(app, "add-pkg-0");
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::Catalog(CatalogRequest::Install {
+            entry_id: "winget:VideoLAN.VLC".into(),
+            row_id: Some("watch".into()),
+            name: Some("VLC media player".into()),
+        }))
+    );
+    assert_eq!(store_message(app), "VLC media player is installed and on your home screen.");
+    assert_eq!(message(app).0, "", "not in the line over Tenfoot's list");
+    let status = app.borrow().ui().global::<AddAppState>().get_packages().row_data(0).unwrap().status;
+    assert_eq!(status, "Added");
+    // Installed already: OK sends nothing more.
+    let before = app.borrow().sent().len();
+    press(app, "add-pkg-0");
+    assert_eq!(app.borrow().sent().len(), before);
+    // No winget: a plain line in place of the list.
+    app.borrow_mut().receive(DaemonMessage::Catalog {
+        reply: CatalogReply::Packages {
+            query: "vlc".into(),
+            packages: vec![],
+            message: Some("This PC has no winget, so Tenfoot can't look in the Windows app store.".into()),
+        },
+    });
+    common::settle();
+    let note = app.borrow().ui().global::<AddAppState>().get_store_note().to_string();
+    assert!(note.contains("no winget"), "{note}");
+    // Nothing found.
+    type_into(app, "add-search", "Quilting club");
+    let note = app.borrow().ui().global::<AddAppState>().get_store_note().to_string();
+    assert_eq!(note, "Nothing in the Windows app store for that.");
+    type_into(app, "add-search", "");
+    assert!(!s(), "an empty search hides the store's list");
+}
+
+/// The daemon's progress and its "one at a time" answer show under the
+/// store's list (the offline link itself finishes an install at once).
+fn an_install_says_how_far_it_got(app: &AppRc) {
+    open(app, "store");
+    assert_eq!(focused(app), "add-pkg-0", "the store view focuses the first package");
+    press(app, "add-pkg-1");
+    assert!(matches!(last_sent(app), Some(UiMessage::Catalog(CatalogRequest::Install { entry_id, .. }))
+        if entry_id == "msstore:XPDM1ZW6815MQM"));
+    app.borrow_mut().receive(DaemonMessage::Catalog {
+        reply: CatalogReply::Progress {
+            entry_id: "msstore:XPDM1ZW6815MQM".into(),
+            stage: InstallStage::Downloading,
+            message: "Downloading VLC…".into(),
+        },
+    });
+    common::settle();
+    assert_eq!(store_message(app), "Downloading VLC…");
+    app.borrow_mut().receive(DaemonMessage::Catalog {
+        reply: CatalogReply::Failed {
+            entry_id: Some("winget:Other.App".into()),
+            message: "Another app is still being added. Try again when it is done.".into(),
+        },
+    });
+    common::settle();
+    assert!(store_message(app).starts_with("Another app"), "{}", store_message(app));
 }
 
 fn apps_on_this_pc_are_added_as_shortcuts_and_store_apps(app: &AppRc) {

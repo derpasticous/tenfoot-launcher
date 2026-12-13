@@ -20,8 +20,9 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, SessionState, ThemeRequest, UiMessage, UpdateRequest,
-    UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
+    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, SessionState, ThemeRequest,
+    UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork,
+    WifiRequest,
 };
 use launcher_core::sentences;
 use launcher_core::skin::SkinV1;
@@ -152,6 +153,20 @@ pub fn sample_code_files() -> Vec<(String, String)> {
 
 /// The library's Windows apps that are "on this PC" offline.
 pub const SAMPLE_PROGRAMS: [&str; 2] = ["steam-big-picture", "kodi"];
+
+/// The Windows app store offline: VLC from winget and from the Microsoft
+/// Store, as the real search for "vlc" lists them.
+pub fn sample_packages() -> Vec<Package> {
+    vec![
+        Package {
+            name: "VLC media player".into(),
+            id: "VideoLAN.VLC".into(),
+            version: Some("3.0.24".into()),
+            source: PackageSource::Winget,
+        },
+        Package { name: "VLC".into(), id: "XPDM1ZW6815MQM".into(), version: None, source: PackageSource::Msstore },
+    ]
+}
 
 /// Made-up apps "on this PC" offline (never the names of a real PC's apps).
 pub fn sample_installed() -> Vec<InstalledApp> {
@@ -483,7 +498,35 @@ impl OfflineLink {
                     message: "That app is not in Tenfoot's list.".into(),
                 },
             },
-            CatalogRequest::Install { entry_id } => CatalogReply::Failed {
+            // The Windows app store (owner, 12 December 2026): two sample
+            // packages; installing one "installs" it and adds its tile.
+            CatalogRequest::Packages { query } => {
+                let words = catalog::words(query);
+                let packages = sample_packages()
+                    .into_iter()
+                    .filter(|p| words.iter().any(|w| p.name.to_lowercase().contains(w.as_str())))
+                    .collect();
+                CatalogReply::Packages { query: query.clone(), packages, message: None }
+            }
+            CatalogRequest::Install { entry_id, name, .. }
+                if entry_id.starts_with("winget:") || entry_id.starts_with("msstore:") =>
+            {
+                let name = name.clone().unwrap_or_else(|| entry_id.clone());
+                self.answer(DaemonMessage::Catalog {
+                    reply: CatalogReply::Progress {
+                        entry_id: entry_id.clone(),
+                        stage: launcher_core::protocol::InstallStage::Installing,
+                        message: format!("Installing {name}…"),
+                    },
+                });
+                self.config_changed(ConfigFile::Apps);
+                CatalogReply::Done {
+                    entry_id: entry_id.clone(),
+                    app_id: Some(catalog::slug(&name)),
+                    message: format!("{name} is installed and on your home screen."),
+                }
+            }
+            CatalogRequest::Install { entry_id, .. } => CatalogReply::Failed {
                 entry_id: Some(entry_id.clone()),
                 message: sentences::catalog_no_installs(list.find(entry_id).map_or("This app", |e| e.name.as_str())),
             },

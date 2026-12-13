@@ -4,12 +4,15 @@
 // Rust (src/screens/add_app) holds the state and asks the daemon; this file
 // only draws it. The rail on the left shows which of the four ways is open.
 //
-// Views (AddAppState.view): "library", "installed", "website", "program".
+// Views (AddAppState.view): "library", "installed", "website", "program", "browse".
+// Under Tenfoot's own list, a search also lists what the Windows app store
+// (winget and the Microsoft Store) has; the daemon installs the one chosen.
 // Focus ids:
 //   every view: "add-back"
 //   library:    "add-open-installed", "add-open-website", "add-open-program",
 //               "add-row-<row id>", "add-search", "add-cat-<all|0..>", "add-entry-<i>",
-//               "add-nothing-website" (nothing found: add it as a website)
+//               "add-nothing-website" (nothing found: add it as a website),
+//               "add-pkg-<i>" (the Windows app store's list: OK installs it)
 //   installed:  "add-installed-filter", "add-installed-<i>",
 //               "add-nothing-program" (nothing found: add a program)
 //   website:    "add-web-address", "add-web-name", "add-web-mode-<full|app>", "add-web-add"
@@ -53,6 +56,16 @@ export global AddAppState {
     // What is happening or the last result; a problem in the warning colour.
     in property <string> message;
     in property <bool> message-warning;
+    // The Windows app store's list (a search of 2 letters or more): shown,
+    // the line over it ("Looking…", "Nothing…", no winget), the packages,
+    // and an install's progress or result (in the warning colour when
+    // message-warning), with dots while it installs.
+    in property <bool> store-shown;
+    in property <string> store-note;
+    in property <bool> store-waiting;
+    in property <[LibEntry]> packages;
+    in property <string> store-message;
+    in property <bool> store-busy;
     // The tile just added by hand (website or program): "Choose its picture".
     in property <string> picture-for;
     // A line under a list ("Looking for apps…", "No app matches …").
@@ -304,6 +317,26 @@ export component AddAppScreen inherits ConsoleFrame {
         for e[i] in AddAppState.entries: EntryRow {
             fid: "add-entry-" + i;
             entry: e;
+        }
+    }
+
+    // What the Windows app store has for the search: OK installs it.
+    if AddAppState.view == "library" && AddAppState.store-shown: Section {
+        title: "From the Windows app store";
+        StatusLine {
+            text: AddAppState.store-message;
+            warning: AddAppState.message-warning;
+            waiting: AddAppState.store-busy;
+        }
+
+        StatusLine {
+            text: AddAppState.store-note;
+            waiting: AddAppState.store-waiting;
+        }
+
+        for p[i] in AddAppState.packages: EntryRow {
+            fid: "add-pkg-" + i;
+            entry: p;
         }
     }
 

@@ -12,11 +12,19 @@
 //! - **A website or web app** (full screen, or a PWA-style app window) and **a
 //!   program or shortcut** (`.exe` with options, `.lnk`, `.url`), typed with
 //!   the core's text entry (`Ctx::request_text`, the keyboard choice).
+//! - **The Windows app store** (owner, 12 December 2026): a finished search
+//!   of 2 letters or more also asks the daemon (`catalog packages`), which
+//!   looks in winget's own source and the Microsoft Store; the packages are
+//!   a second list under Tenfoot's own. OK on one asks the daemon to install
+//!   it (`catalog install`, `winget:<id>` or `msstore:<id>`), which then adds
+//!   its tile; one install at a time.
 //!
 //! Rule 1: the screen starts and scans nothing itself; the daemon writes the
 //! tile under a free ID (nothing is overwritten) in the chosen row.
 //!
-//! Views: "" (the library), "installed", "website", "program".
+//! Views: "" (the library), "installed", "website", "program", and for the
+//! pictures "nothing" (nothing found), "browse" (the file browser) and
+//! "store" (the library searched for "vlc", the Windows app store's list).
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -26,7 +34,7 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::icons::requests::BrowseWant;
 use launcher_core::protocol::{
     CatalogEntry, CatalogKind, CatalogReply, CatalogRequest, DaemonMessage, IconsRequest, InstalledApp, InstalledKind,
-    UiMessage,
+    Package, PackageSource, UiMessage,
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -34,11 +42,15 @@ use super::{Ctx, Screen, TextMode, TextRequest};
 use crate::core::browser::{self, Answer, Chosen, FileBrowser, First};
 use crate::{AddAppState, ChoiceData, LibEntry};
 
-pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing", "browse"];
+pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing", "browse", "store"];
 
 /// The "nothing" view's search (the empty-results state, redesign §3.8):
 /// words no app in the list has.
 const NOTHING_QUERY: &str = "Quilting club";
+/// The "store" view's search (the Windows app store's list, for the pictures).
+const STORE_QUERY: &str = "vlc";
+/// The shortest search sent to the Windows app store.
+const STORE_MIN_CHARS: usize = 2;
 
 /// The Back handler of the views under the library.
 const SUB: &str = "add-sub";
@@ -128,6 +140,21 @@ struct AddApp {
     prog_name: String,
     /// The "nothing" view: focus the way on once the empty answer is in.
     focus_escape: bool,
+    /// The Windows app store: the search its list is for ("" when none was
+    /// asked), the packages, and whether the answer is still on its way.
+    store_query: String,
+    packages: Vec<Package>,
+    store_looking: bool,
+    /// Why the store could not be searched (no winget), from the daemon.
+    store_note: Option<String>,
+    /// The package being installed (its entry ID): one at a time.
+    installing: Option<String>,
+    /// Packages installed during this visit: entry ID and whether a tile was added.
+    installed_pkgs: Vec<(String, bool)>,
+    /// The last message is about a package (it shows under the store's list).
+    message_in_store: bool,
+    /// The "store" view: focus the first package once the answer is in.
+    focus_store: bool,
     /// Choosing the program's file (the shared file browser).
     browser: FileBrowser,
 }
@@ -193,6 +220,109 @@ impl AddApp {
         ctx.send(UiMessage::Catalog(CatalogRequest::Search { query: self.query.clone(), category }));
     }
 
+    /// Asks the Windows app store for the search (once it is finished, not at
+    /// every key): 2 letters or more, else its list goes away.
+    fn find_packages(&mut self, ctx: &mut Ctx) {
+        let query = self.query.trim().to_string();
+        self.packages.clear();
+        self.store_note = None;
+        if query.chars().count() < STORE_MIN_CHARS {
+            self.store_query.clear();
+            self.store_looking = false;
+            return;
+        }
+        self.store_query = query.clone();
+        self.store_looking = true;
+        ctx.send(UiMessage::Catalog(CatalogRequest::Packages { query }));
+    }
+
+    /// A package as a row of the store's list.
+    fn package_entry(&self, p: &Package) -> LibEntry {
+        let id = p.entry_id();
+        let from = match p.source {
+            PackageSource::Winget => "From winget",
+            PackageSource::Msstore => "From the Microsoft Store",
+        };
+        let done = self.installed_pkgs.iter().find(|(e, _)| *e == id).map(|(_, tile)| *tile);
+        let (status, ready, said) = match done {
+            _ if self.installing.as_deref() == Some(id.as_str()) => ("Installing…", false, "Installing now."),
+            Some(true) => ("Added", false, "Installed and on the home screen."),
+            Some(false) => ("Installed", false, "Installed. Find it under Apps on this PC."),
+            None => ("Install", true, "Press OK to install it and add it to the home screen."),
+        };
+        let version = p.version.as_deref().map(|v| format!("Version {v}")).unwrap_or_default();
+        LibEntry {
+            name: p.name.as_str().into(),
+            about: from.into(),
+            label: format!("{}. {from}. {said}", p.name).into(),
+            tags: version.into(),
+            status: status.into(),
+            ready,
+        }
+    }
+
+    /// The line over the store's list: looking, nothing found, or why not.
+    fn store_list_note(&self) -> String {
+        if self.store_looking {
+            "Looking in the Windows app store…".into()
+        } else if let Some(note) = &self.store_note {
+            note.clone()
+        } else if self.packages.is_empty() && !self.store_query.is_empty() {
+            "Nothing in the Windows app store for that.".into()
+        } else {
+            String::new()
+        }
+    }
+
+    fn install_package(&mut self, ctx: &mut Ctx, index: usize) {
+        let Some(p) = self.packages.get(index).cloned() else { return };
+        let id = p.entry_id();
+        if self.installing.is_some() {
+            return self.say_store(ctx, "Another app is still being added. Try again when it is done.", false);
+        }
+        if self.installed_pkgs.iter().any(|(e, _)| *e == id) {
+            return self.say_store(ctx, format!("{} is already installed.", p.name), false);
+        }
+        let row_id = Some(self.row_id(ctx)).filter(|r| !r.is_empty());
+        ctx.send(UiMessage::Catalog(CatalogRequest::Install {
+            entry_id: id.clone(),
+            row_id,
+            name: Some(p.name.clone()),
+        }));
+        self.installing = Some(id);
+        self.say_store(ctx, format!("Getting {} from the Windows app store…", p.name), false);
+    }
+
+    fn say_store(&mut self, ctx: &Ctx, text: impl Into<String>, problem: bool) {
+        self.message = Some((text.into(), problem));
+        self.message_in_store = true;
+        self.show(ctx);
+    }
+
+    /// An install's progress or end (`catalog progress / done / failed`).
+    fn package_reply(&mut self, reply: &CatalogReply) {
+        let (entry, message, problem) = match reply {
+            CatalogReply::Progress { entry_id, message, .. } => (Some(entry_id), message, false),
+            CatalogReply::Done { entry_id, message, .. } => (Some(entry_id), message, false),
+            CatalogReply::Failed { entry_id, message } => (entry_id.as_ref(), message, true),
+            _ => return,
+        };
+        let ours = entry.is_some_and(|e| self.installing.as_ref() == Some(e));
+        self.message = Some((message.clone(), problem));
+        self.message_in_store = ours || entry.is_some_and(|e| e.starts_with("winget:") || e.starts_with("msstore:"));
+        if !ours {
+            return;
+        }
+        match reply {
+            CatalogReply::Done { entry_id, app_id, .. } => {
+                self.installing = None;
+                self.installed_pkgs.push((entry_id.clone(), app_id.is_some()));
+            }
+            CatalogReply::Failed { .. } => self.installing = None,
+            _ => {}
+        }
+    }
+
     /// The installed apps that match the filter, at most `MAX_INSTALLED`.
     fn shown_installed(&self) -> (Vec<&InstalledApp>, usize) {
         let wanted = catalog::words(&self.filter);
@@ -256,8 +386,17 @@ impl AddApp {
         s.set_entries(model(entries));
         s.set_picture_for(self.picture_for.clone().unwrap_or_default().into());
         let (message, warning) = self.message.clone().unwrap_or_default();
-        s.set_message(message.into());
+        // A package's progress shows under the store's list, where the focus is.
+        let (here, store) = if self.message_in_store { ("", message.as_str()) } else { (message.as_str(), "") };
+        s.set_message(here.into());
         s.set_message_warning(warning);
+        s.set_store_message(store.into());
+        s.set_store_shown(!self.store_query.is_empty());
+        s.set_store_note(self.store_list_note().into());
+        s.set_store_waiting(self.store_looking);
+        s.set_store_busy(self.installing.is_some());
+        let packages: Vec<LibEntry> = self.packages.iter().map(|p| self.package_entry(p)).collect();
+        s.set_packages(model(packages));
         let (installed, total) = self.shown_installed();
         let rows_installed: Vec<LibEntry> = installed
             .iter()
@@ -439,6 +578,7 @@ impl AddApp {
 
     fn say(&mut self, ctx: &Ctx, text: impl Into<String>, problem: bool) {
         self.message = Some((text.into(), problem));
+        self.message_in_store = false;
         self.show(ctx);
     }
 
@@ -522,8 +662,14 @@ impl Screen for AddApp {
             self.query = NOTHING_QUERY.into();
             self.focus_escape = true;
         }
+        if view == "store" {
+            self.query = STORE_QUERY.into();
+            self.focus_store = true;
+        }
         ctx.send(UiMessage::Catalog(CatalogRequest::Categories));
         self.search(ctx);
+        // Words said aloud (or a picture's search) are a finished search.
+        self.find_packages(ctx);
         self.show(ctx);
         match view {
             "installed" => self.open_view(ctx, View::Installed),
@@ -593,6 +739,8 @@ impl Screen for AddApp {
                     self.browse_entry(ctx, i);
                 } else if let Some(i) = index("add-entry-") {
                     self.add_entry(ctx, i);
+                } else if let Some(i) = index("add-pkg-") {
+                    self.install_package(ctx, i);
                 } else if let Some(i) = index("add-installed-") {
                     self.add_installed(ctx, i);
                 } else if let Some(cat) = item.strip_prefix("add-cat-") {
@@ -615,11 +763,15 @@ impl Screen for AddApp {
         }
     }
 
-    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, _done: bool) {
+    fn text_entered(&mut self, ctx: &mut Ctx, key: &str, text: &str, done: bool) {
         match key {
             "search" => {
                 self.query = text.to_string();
                 self.search(ctx);
+                // The Windows app store is slow: asked once the search is finished.
+                if done {
+                    self.find_packages(ctx);
+                }
             }
             "filter" => self.filter = text.to_string(),
             "web-address" => self.web_address = text.to_string(),
@@ -652,9 +804,20 @@ impl Screen for AddApp {
                         ctx.focus_item("add-nothing-website");
                     }
                 }
-                CatalogReply::Done { message, .. } => self.message = Some((message.clone(), false)),
-                CatalogReply::Failed { message, .. } => self.message = Some((message.clone(), true)),
-                CatalogReply::Progress { message, .. } => self.message = Some((message.clone(), false)),
+                CatalogReply::Done { .. } | CatalogReply::Failed { .. } | CatalogReply::Progress { .. } => {
+                    self.package_reply(reply)
+                }
+                // A late answer to an older search is dropped.
+                CatalogReply::Packages { query, .. } if *query != self.store_query => return,
+                CatalogReply::Packages { packages, message, .. } => {
+                    self.store_looking = false;
+                    self.packages = packages.clone();
+                    self.store_note = message.clone();
+                    if std::mem::take(&mut self.focus_store) && !self.packages.is_empty() {
+                        self.show(ctx);
+                        ctx.focus_item("add-pkg-0");
+                    }
+                }
             },
             DaemonMessage::InstalledApps { apps, message } => {
                 self.installed = Some(apps.clone());
@@ -667,6 +830,7 @@ impl Screen for AddApp {
                     self.added.insert(target);
                 }
                 self.message = Some((message.clone(), !ok));
+                self.message_in_store = false;
                 let by_hand = matches!(self.view, View::Website | View::Program);
                 self.picture_for = app_id.clone().filter(|_| *ok && by_hand);
                 if self.picture_for.is_some() && ctx.screen_id() == "add-app" {
@@ -678,7 +842,10 @@ impl Screen for AddApp {
             DaemonMessage::ConfigChanged { .. } => {}
             DaemonMessage::Icons { reply } if self.view == View::Browse => match self.browser.reply(reply) {
                 Some(Answer::Shown) => return self.folder_shown(ctx),
-                Some(Answer::Failed(said)) => self.message = Some((said, true)),
+                Some(Answer::Failed(said)) => {
+                    self.message = Some((said, true));
+                    self.message_in_store = false;
+                }
                 None => return,
             },
             _ => return,

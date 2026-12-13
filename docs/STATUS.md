@@ -4,6 +4,23 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **App search and install from the TV (owner, 12 December).** In Add an app, a finished search of
+  2 letters or more also asks the daemon (`catalog packages`), which runs
+  `scripts/setup/Find-Package.ps1` (winget's own source and the Microsoft Store, `msstore`); the
+  packages show under Tenfoot's own list as "From the Windows app store" (`add-pkg-<i>`). OK on one
+  sends `catalog install` with `winget:<id>` or `msstore:<id>`: the daemon (`packages.rs`) checks
+  the ID, lists the apps on this PC, runs `Install-Package.ps1` (`winget install --exact --silent`,
+  `--scope user` on winget's source, no administrator), streams `progress`, lists the apps again
+  and adds a tile for the new one whose name fits the package (else says to find it under Apps on
+  this PC). One install at a time. Queries and IDs are checked in Rust and again in the scripts.
+  The script runner now reads output as bytes (a line in the console's code page no longer ends the
+  reading early). Tests: `packages` unit tests, `run_loop`
+  `windows_app_store_search_and_install`, `add_app` (the store list, install, progress),
+  `Find-Package.ps1 -SelfTest`; searched for real on the laptop (vlc: 8 from winget, 2 from the
+  Store) and `Install-Package.ps1 -DryRun`. **Needs device test:** a real install with the remote on
+  the Wyse (Tiny10 may lack winget or the Store; the tile found after the install; winget run
+  hidden under the daemon).
+
 - **Colours apply at once, with an Undo (owner, 12 December).** Look and colours has no Save button:
   each colour, Lighter/Darker press or ready-made set goes to the daemon as `theme save` and is in
   use once its `skin` comes back ("Colours changed. Undo puts them back."). While one change waits,

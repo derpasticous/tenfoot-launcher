@@ -13,6 +13,7 @@ pub mod jellyfin;
 pub mod library;
 pub mod media;
 pub mod network;
+pub mod packages;
 pub mod platform;
 pub mod registry;
 pub mod session;

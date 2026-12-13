@@ -337,7 +337,16 @@ export type CatalogRequest =
   | { action: "categories" }
   | { action: "search"; query: string; category?: string }
   | { action: "add"; entryId: string; rowId: string }
-  | { action: "install"; entryId: string };
+  | { action: "install"; entryId: string; rowId?: string; name?: string }
+  | { action: "packages"; query: string };
+
+/** A package in the Windows app store (winget's own source or the Microsoft Store). */
+export interface Package {
+  name: string;
+  id: string;
+  version?: string | null;
+  source: "winget" | "msstore";
+}
 
 export interface CatalogEntry {
   id: string;
@@ -359,7 +368,8 @@ export type CatalogReply =
   | { kind: "results"; entries: CatalogEntry[] }
   | { kind: "progress"; entryId: string; stage: InstallStage; message: string }
   | { kind: "done"; entryId: string; appId?: string; message: string }
-  | { kind: "failed"; entryId?: string; message: string };
+  | { kind: "failed"; entryId?: string; message: string }
+  | { kind: "packages"; query: string; packages: Package[]; message?: string };
 
 // ---- App registry (crates/core/src/apps.rs, docs/contracts.md §1) ----
 

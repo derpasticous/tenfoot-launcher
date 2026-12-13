@@ -141,10 +141,11 @@ impl<D: Desktop> Daemon<D> {
             // stick can stall): a worker does it, and the loop applies it in
             // `wallpaper_ready`.
             ThemeRequest::Wallpaper { file: Some(file) } => {
-                return self.job("wallpaper", move |_| JobDone {
+                self.job("wallpaper", move |_| JobDone {
                     wallpaper: Some(theme::prepare_wallpaper(&paths, std::path::Path::new(&file))),
                     ..JobDone::default()
                 });
+                return;
             }
             ThemeRequest::Wallpaper { file: None } => theme::use_wallpaper(&paths, None).map(|_| None),
             ThemeRequest::Import { code } => theme::import_code(&paths, &code).map(|(_, message)| Some(message)),
