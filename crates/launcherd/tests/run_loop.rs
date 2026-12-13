@@ -455,6 +455,43 @@ fn an_automatic_website_keeps_the_browser_it_is_signed_in_with() {
     assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Brave\brave.exe"), "new: Brave");
 }
 
+/// The tile menu's "Browser": Describe offers Automatic and the browsers
+/// here (in Auto's order); the choice is saved in the app file and used.
+#[test]
+fn a_website_tile_chooses_its_browser() {
+    use launcher_core::icons::requests::{IconsReply, IconsRequest};
+    let browsers = [(BrowserKind::Edge, r"C:\Edge\msedge.exe"), (BrowserKind::Brave, r"C:\Brave\brave.exe")];
+    let apps = [website("stremio", BrowserChoice::Auto), program("game", FullscreenMode::Auto)];
+    let mut r = Rig::new("choose-browser", &apps, &browsers);
+    r.ui(UiMessage::Icons { request: IconsRequest::Describe { app_id: "stremio".into() } });
+    let offered = r.drain().into_iter().find_map(|m| match m {
+        DaemonMessage::Icons { reply: IconsReply::Tile { browser, browsers, .. } } => Some((browser, browsers)),
+        _ => None,
+    });
+    assert_eq!(
+        offered,
+        Some((Some(BrowserChoice::Auto), vec![BrowserChoice::Auto, BrowserChoice::Brave, BrowserChoice::Edge]))
+    );
+    r.ui(UiMessage::Icons { request: IconsRequest::Describe { app_id: "game".into() } });
+    let program_offer = r.drain().into_iter().find_map(|m| match m {
+        DaemonMessage::Icons { reply: IconsReply::Tile { browser, browsers, .. } } => Some((browser, browsers)),
+        _ => None,
+    });
+    assert_eq!(program_offer, Some((None, vec![])), "a program has no browser");
+
+    r.ui(UiMessage::SetAppBrowser { app_id: "stremio".into(), browser: BrowserChoice::Edge });
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    r.ui(UiMessage::Launch { app_id: "stremio".into() });
+    assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Edge\msedge.exe"));
+    // A program refuses, plainly.
+    r.ui(UiMessage::SetAppBrowser { app_id: "game".into(), browser: BrowserChoice::Edge });
+    assert!(
+        r.drain().iter().any(
+            |m| matches!(m, DaemonMessage::Notice { message } if message.starts_with("The browser was not changed"))
+        )
+    );
+}
+
 /// Brother's report (12 December 2026): a site opened in a Windows Edge too
 /// old for it. Too-old browsers are never used (`find_browsers` leaves them
 /// out); when nothing else is there, the failure says so and how to fix it.

@@ -7,9 +7,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use launcher_core::apps::BrowserChoice;
+use launcher_core::browsers::BrowserKind;
 use launcher_core::config::clean_shell_options;
 use launcher_core::config::{ConfigPaths, HomeWidgets, OnScreenKeyboard, clean_home_widgets, snap_text_scale};
-use launcher_core::icons::requests::{self as icon_requests, Context as IconContext, IconsRequest};
+use launcher_core::icons::requests::{self as icon_requests, Context as IconContext, IconsReply, IconsRequest};
 use launcher_core::icons::{BundledSet, Fetched, Fetcher, HttpFetcher, IconSources};
 use launcher_core::protocol::{
     ConfigFile, DaemonMessage, SetupEvent, SetupRequest, ThemeRequest, TvAccountAction, TvAccountStatus, WeatherRequest,
@@ -80,9 +82,29 @@ impl<D: Desktop> Daemon<D> {
         if matches!(request, IconsRequest::Refresh { .. } | IconsRequest::Preview { .. }) {
             self.job("icons", move |_| icons_done(run_icons(&paths, &request)));
         } else {
-            let done = icons_done(run_icons(&paths, &request));
+            let mut done = icons_done(run_icons(&paths, &request));
+            for m in &mut done.messages {
+                if let DaemonMessage::Icons { reply: IconsReply::Tile { browser: Some(_), browsers, .. } } = m {
+                    *browsers = self.browser_choices();
+                }
+            }
             self.job_done(done);
         }
+    }
+
+    /// What a website tile's "Browser" offers: Auto, then the browsers on
+    /// this PC new enough for streaming sites, in Auto's own order.
+    pub(super) fn browser_choices(&self) -> Vec<BrowserChoice> {
+        let order = [
+            (BrowserKind::Helium, BrowserChoice::Helium),
+            (BrowserKind::Brave, BrowserChoice::Brave),
+            (BrowserKind::Edge, BrowserChoice::Edge),
+            (BrowserKind::Chrome, BrowserChoice::Chrome),
+            (BrowserKind::Firefox, BrowserChoice::Firefox),
+        ];
+        std::iter::once(BrowserChoice::Auto)
+            .chain(order.into_iter().filter(|(k, _)| self.opts.browsers.contains_key(k)).map(|(_, c)| c))
+            .collect()
     }
 
     // ----- theme and display -------------------------------------------------------

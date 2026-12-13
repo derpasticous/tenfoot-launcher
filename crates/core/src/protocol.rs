@@ -72,6 +72,13 @@ pub enum UiMessage {
         app_id: String,
         name: String,
     },
+    /// The tile menu's "Browser": which browser a website tile opens in
+    /// (the daemon writes the app file; `auto` lets Tenfoot choose).
+    #[serde(rename_all = "camelCase")]
+    SetAppBrowser {
+        app_id: String,
+        browser: crate::apps::BrowserChoice,
+    },
     /// The tile menu: a new title for a row (the daemon writes rows.json).
     #[serde(rename_all = "camelCase")]
     RenameRow {

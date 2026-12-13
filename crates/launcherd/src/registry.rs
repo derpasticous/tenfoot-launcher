@@ -3,7 +3,7 @@
 //! that does not read, or would not save, stops it before anything is written, instead of leaving
 //! an app with no tile or a tile with no app.
 
-use launcher_core::apps::{AppEntry, RowsFile, is_valid_id};
+use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile, is_valid_id};
 use launcher_core::config::{ConfigPaths, read_json, write_json};
 
 /// Puts `id` at the end of `row_id` (the first row when absent or unknown); with no rows at all it
@@ -79,6 +79,21 @@ pub fn rename_app(paths: &ConfigPaths, id: &str, name: &str) -> Result<(), Strin
     let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
     let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
     app.name = name.trim().to_string();
+    paths.save_app(&app)
+}
+
+/// The tile menu's "Browser": the website tile opens in `browser` from now
+/// on. Only a website with Tenfoot's own profile has a choice.
+pub fn set_app_browser(paths: &ConfigPaths, id: &str, browser: BrowserChoice) -> Result<(), String> {
+    if !is_valid_id(id) {
+        return Err(format!("there is no app called {id}"));
+    }
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
+    match &mut app.launch {
+        Launch::Website { browser: b, profile, .. } if !matches!(profile, ProfileMode::UserProfile(_)) => *b = browser,
+        _ => return Err(format!("{} is not a website with its own browser", app.name)),
+    }
     paths.save_app(&app)
 }
 

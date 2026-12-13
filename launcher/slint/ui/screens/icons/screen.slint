@@ -80,6 +80,11 @@ export global IconsState {
     // automatic Recently used row is on.
     in property <[string]> rows;
     in property <bool> recent-on;
+    // A website tile's browser ("Automatic"); empty: no choice (programs).
+    in property <string> web-browser;
+    // What "Browser" offers, and which one is chosen.
+    in property <[string]> web-browser-choices;
+    in property <int> web-browser-chosen;
 
     in property <[PictureRow]> bundled;
 
@@ -240,7 +245,7 @@ export component IconsScreen inherits SettingsFrame {
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
-        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" || IconsState.view == "row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" || IconsState.view == "row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : IconsState.view == "browser" ? "Browser for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
 
         if IconsState.view == "tiles": NoteRow {
@@ -383,6 +388,10 @@ export component IconsScreen inherits SettingsFrame {
                     fid: "icons-move";
                     text: "Move to another row";
                 }
+                if IconsState.web-browser != "": Action {
+                    fid: "icons-browser";
+                    text: "Browser: " + IconsState.web-browser;
+                }
                 Action {
                     fid: "icons-bundled";
                     text: "Choose one of our pictures";
@@ -443,6 +452,32 @@ export component IconsScreen inherits SettingsFrame {
                 if IconsState.row-title != "" && IconsState.can-remove-row: Action {
                     fid: "icons-remove-row";
                     text: "Remove the row";
+                }
+            }
+        }
+
+        // ----- Which browser a website tile opens in -----
+        if IconsState.view == "browser": HorizontalLayout {
+            spacing: SettingsTokens.gap-xl;
+            alignment: start;
+            Current {
+                caption: IconsState.tile.name;
+                TilePicture {
+                    tile: IconsState.tile;
+                    large: true;
+                }
+            }
+
+            ActionList {
+                Hint {
+                    text: "Each browser keeps its own sign-in: after a change, sign in to " + IconsState.tile.name + " once more.";
+                }
+
+                for name[i] in IconsState.web-browser-choices: Action {
+                    fid: "icons-browser-" + i;
+                    text: name;
+                    choice: true;
+                    pressed: i == IconsState.web-browser-chosen;
                 }
             }
         }

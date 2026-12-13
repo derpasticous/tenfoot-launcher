@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use launcher_core::apps::{IconSource, TileBackground};
+use launcher_core::apps::{BrowserChoice, IconSource, TileBackground};
 use launcher_core::icons::picture;
 use launcher_core::icons::requests::{
     BrowseWant, Colors, EntryKind, FolderEntry, IconPick, IconsReply, IconsRequest, PREVIEW_SIZE, base64,
@@ -70,6 +70,9 @@ impl Mock {
                 source: if self.custom.contains(app_id) { IconSource::Custom } else { IconSource::Monogram },
                 background: self.backgrounds.get(app_id).cloned().unwrap_or_default(),
                 auto_colors: colors(),
+                // The sample's websites, on a PC with Helium, Brave and Edge.
+                browser: ["stremio", "roku", "youtube"].contains(&app_id.as_str()).then_some(BrowserChoice::Auto),
+                browsers: vec![BrowserChoice::Auto, BrowserChoice::Helium, BrowserChoice::Brave, BrowserChoice::Edge],
             },
             IconsRequest::Browse { path: None, want } => IconsReply::Folder {
                 path: None,

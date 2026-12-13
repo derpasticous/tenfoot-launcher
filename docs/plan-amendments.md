@@ -1514,6 +1514,11 @@ Owner's decision: Auto stays the default, made smarter, and a per-tile choice ov
    when the app opens: "This PC's browsers are too old for this site. How to fix: add Brave in
    Settings, This computer."
 
+   *Item 2 built 12 December 2026 (needs device test):* a website tile's menu has "Browser:
+   Automatic (recommended)"; it lists Automatic and the browsers on this PC new enough for streaming
+   sites (the daemon's `describe` answer), says that each browser keeps its own sign-in, and saves the
+   choice with `setAppBrowser`. Not offered for programs or a web app in the person's own profile.
+
    *Built 12 December 2026 (items 1 and 3; needs device test):* `browsers::installed_major_version`
    reads the version folder next to a Chromium browser's program (Firefox: `application.ini`;
    Helium's folder is its own version, so it always counts); `find_browsers` leaves out a browser

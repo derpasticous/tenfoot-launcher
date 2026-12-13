@@ -1078,6 +1078,12 @@ impl<D: Desktop> Daemon<D> {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
                 Err(e) => self.notice(format!("The tile was not renamed: {e}.")),
             },
+            UiMessage::SetAppBrowser { app_id, browser } => {
+                match crate::registry::set_app_browser(&self.opts.paths, &app_id, browser) {
+                    Ok(()) => self.config_changed(ConfigFile::Apps),
+                    Err(e) => self.notice(format!("The browser was not changed: {e}.")),
+                }
+            }
             UiMessage::RenameRow { row_id, title } => match rename_row(&self.opts.paths, &row_id, &title) {
                 Ok(()) => self.config_changed(ConfigFile::Rows),
                 Err(e) => self.notice(format!("The row was not renamed: {e}.")),

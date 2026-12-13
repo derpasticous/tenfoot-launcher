@@ -26,7 +26,7 @@ mod tile_menu;
 
 use std::rc::Rc;
 
-use launcher_core::apps::{IconSource, RowOrder, TileBackground};
+use launcher_core::apps::{BrowserChoice, IconSource, RowOrder, TileBackground};
 use launcher_core::icons::requests::{BrowseWant, IconPick};
 use launcher_core::icons::{Crop, FitMode};
 use launcher_core::protocol::{ConfigFile, DaemonMessage, IconsReply, IconsRequest, UiMessage};
@@ -38,7 +38,8 @@ use crate::core::browser::{Chosen, FileBrowser, First};
 use crate::data::TileAction;
 use crate::{IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
-pub const VIEWS: &[&str] = &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row", "row"];
+pub const VIEWS: &[&str] =
+    &["", "menu", "bundled", "browse", "crop", "colour", "remove", "move", "remove-row", "row", "browser"];
 
 /// `tile=<app id>/<row id>`: one tile's menu, from a home screen.
 pub const TILE_VIEW: &str = "tile=";
@@ -105,6 +106,8 @@ enum View {
     Move,
     /// Remove the tile's row: asked once.
     RemoveRow,
+    /// Which browser a website tile opens in.
+    Browser,
     /// One row chosen in Settings > Tiles' list of rows (also an empty one).
     Row,
 }
@@ -122,6 +125,7 @@ impl View {
             View::Move => "move",
             View::RemoveRow => "remove-row",
             View::Row => "row",
+            View::Browser => "browser",
         }
     }
 
@@ -206,6 +210,10 @@ struct Icons {
     looking: Option<String>,
     mock: mock::Mock,
     bundled_images: Vec<Image>,
+    /// A website tile's browser choice (`None`: not a website) and what
+    /// "Browser" offers (from the daemon's `Describe` answer).
+    web_browser: Option<BrowserChoice>,
+    web_browsers: Vec<BrowserChoice>,
 }
 
 /// A row or tile change waiting for the daemon's answer.
@@ -278,6 +286,8 @@ impl Default for Icons {
             looking: None,
             mock: mock::Mock::default(),
             bundled_images: Vec::new(),
+            web_browser: None,
+            web_browsers: Vec::new(),
         }
     }
 }
@@ -466,6 +476,10 @@ impl Icons {
             }
             View::RemoveRow => ctx.focus_item("icons-remove-row-no"),
             View::Row => ctx.focus_item(RENAME_ROW),
+            View::Browser => {
+                let chosen = self.web_browser.and_then(|b| self.web_browsers.iter().position(|c| *c == b)).unwrap_or(0);
+                ctx.focus_item(&format!("icons-browser-{chosen}"));
+            }
             View::Bundled => {
                 self.show_bundled(ctx);
                 if let Some((name, ..)) = BUNDLED.first() {
@@ -484,10 +498,13 @@ impl Icons {
 
     fn reply(&mut self, ctx: &mut Ctx, reply: IconsReply) {
         match reply {
-            IconsReply::Tile { app_id, source, background, auto_colors } => {
+            IconsReply::Tile { app_id, source, background, auto_colors, browser, browsers } => {
                 if self.tile_id.as_deref() != Some(app_id.as_str()) {
                     return;
                 }
+                self.web_browser = browser;
+                self.web_browsers = browsers;
+                self.show_browser(ctx);
                 state(ctx).set_custom(source == IconSource::Custom);
                 self.described = Some(Described { background, auto_background: auto_colors.background });
                 if self.view == View::Colour {
@@ -563,6 +580,7 @@ impl Icons {
             "move" => self.go(ctx, View::Move),
             "remove-row" => self.go(ctx, View::RemoveRow),
             "row" => self.open_row(ctx, 0),
+            "browser" => self.go(ctx, View::Browser),
             _ => {}
         }
     }
@@ -638,6 +656,7 @@ impl Screen for Icons {
             "icons-move-left" => self.move_along(ctx, app_id, -1),
             "icons-move-right" => self.move_along(ctx, app_id, 1),
             MOVE => self.go(ctx, View::Move),
+            "icons-browser" => self.go(ctx, View::Browser),
             NEW_ROW => self.new_row_name(ctx),
             "icons-remove" => self.go(ctx, View::Remove),
             "icons-remove-no" => self.go(ctx, View::Menu),
@@ -698,6 +717,19 @@ impl Screen for Icons {
                         let background = TileBackground::Color { color: s.background };
                         self.ask(ctx, IconsRequest::Background { app_id, background });
                     }
+                } else if let Some(i) = item.strip_prefix("icons-browser-").and_then(|i| i.parse::<usize>().ok()) {
+                    let Some(browser) = self.web_browsers.get(i).copied() else { return };
+                    let (name, chosen) = (self.tile_name(ctx), browser_name(browser));
+                    self.web_browser = Some(browser);
+                    self.show_browser(ctx);
+                    self.go(ctx, View::Menu);
+                    ctx.focus_item("icons-browser");
+                    let said = match browser {
+                        BrowserChoice::Auto => format!("Tenfoot chooses the browser for {name} again."),
+                        _ => format!("{name} opens in {chosen} from now on."),
+                    };
+                    let pending = Pending { answer: ConfigFile::Apps, ..Pending::rows(said) };
+                    self.send_pending(ctx, UiMessage::SetAppBrowser { app_id, browser }, pending);
                 } else if let Some(i) = item.strip_prefix("icons-to-row-").and_then(|i| i.parse::<usize>().ok()) {
                     let Some(row_id) = self.other_rows.get(i).cloned() else { return };
                     let title = ctx.shared.rows.iter().find(|r| r.id == row_id).map(|r| r.title.clone());
@@ -831,6 +863,29 @@ impl Screen for Icons {
             View::Colour => self.show_colours(ctx),
             _ => {}
         }
+    }
+}
+
+impl Icons {
+    /// The menu's "Browser" item and the choices (empty for programs).
+    fn show_browser(&self, ctx: &Ctx) {
+        let s = state(ctx);
+        s.set_web_browser(self.web_browser.map(browser_name).unwrap_or_default().into());
+        s.set_web_browser_choices(model(self.web_browsers.iter().map(|b| browser_name(*b).into()).collect()));
+        let chosen = self.web_browser.and_then(|b| self.web_browsers.iter().position(|c| *c == b));
+        s.set_web_browser_chosen(chosen.map_or(-1, |i| i as i32));
+    }
+}
+
+/// A browser choice as the menu says it.
+fn browser_name(choice: BrowserChoice) -> &'static str {
+    match choice {
+        BrowserChoice::Auto => "Automatic (recommended)",
+        BrowserChoice::Helium => "Helium",
+        BrowserChoice::Brave => "Brave",
+        BrowserChoice::Edge => "Microsoft Edge",
+        BrowserChoice::Chrome => "Google Chrome",
+        BrowserChoice::Firefox => "Firefox",
     }
 }
 

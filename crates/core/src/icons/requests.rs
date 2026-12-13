@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::picture::{self, Crop};
 use super::resolve::{self, IconSources};
 use super::store::IconStore;
-use crate::apps::{AppEntry, IconSource, TileBackground};
+use crate::apps::{AppEntry, BrowserChoice, IconSource, Launch, ProfileMode, TileBackground};
 use crate::config::{ConfigPaths, read_json};
 use crate::skin::HexColor;
 
@@ -118,7 +118,20 @@ pub struct FolderEntry {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum IconsReply {
     #[serde(rename_all = "camelCase")]
-    Tile { app_id: String, source: IconSource, background: TileBackground, auto_colors: Colors },
+    Tile {
+        app_id: String,
+        source: IconSource,
+        background: TileBackground,
+        auto_colors: Colors,
+        /// A website's browser choice (the tile menu's "Browser"); `None`
+        /// for programs and for a web app in the person's own profile.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        browser: Option<BrowserChoice>,
+        /// What "Browser" offers: `auto`, then the browsers on this PC new
+        /// enough for streaming sites (the daemon fills it in).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        browsers: Vec<BrowserChoice>,
+    },
     /// `parent`: `None` at the list of places; `Some("")` means "back to the list of places".
     #[serde(rename_all = "camelCase")]
     Folder { path: Option<String>, parent: Option<String>, entries: Vec<FolderEntry>, more: bool },
@@ -191,6 +204,13 @@ fn run(request: &IconsRequest, ctx: &Context) -> Result<Handled, String> {
                     source: look.source,
                     background: app.tile.background.clone(),
                     auto_colors: Colors { background: look.colors.background, foreground: look.colors.foreground },
+                    browser: match &app.launch {
+                        Launch::Website { browser, profile, .. } if !matches!(profile, ProfileMode::UserProfile(_)) => {
+                            Some(*browser)
+                        }
+                        _ => None,
+                    },
+                    browsers: Vec::new(),
                 },
                 apps_changed: false,
             })

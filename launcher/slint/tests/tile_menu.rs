@@ -37,6 +37,7 @@ fn tile_menu() {
     add_a_row_from_home(&app);
     the_recently_used_switch(&app);
     empty_rows_are_listed_and_changed(&app, &replies);
+    choose_a_websites_browser(&app);
 }
 
 // ----- Helpers -----
@@ -424,6 +425,31 @@ fn empty_rows_are_listed_and_changed(app: &AppRc, replies: &Replies) {
 
 // ----- Review of 12 December 2026 -----
 
+/// The brother's report (12 December 2026): a website tile chooses its own
+/// browser. "Browser" lists Automatic and the browsers on this PC; the
+/// choice is sent for the daemon to save, and said once it has.
+fn choose_a_websites_browser(app: &AppRc) {
+    use launcher_core::apps::BrowserChoice;
+    menu_on_stremio(app);
+    let label = app.borrow().ui().global::<IconsState>().get_web_browser().to_string();
+    assert_eq!(label, "Automatic (recommended)");
+    press(app, "icons-browser");
+    assert_eq!(view(app), "browser");
+    assert_eq!(focused(app), "icons-browser-0", "the current choice has the focus");
+    let choices: Vec<String> =
+        app.borrow().ui().global::<IconsState>().get_web_browser_choices().iter().map(|c| c.to_string()).collect();
+    assert_eq!(choices, ["Automatic (recommended)", "Helium", "Brave", "Microsoft Edge"]);
+    press(app, "icons-browser-2");
+    assert_eq!(
+        last_sent(app),
+        Some(UiMessage::SetAppBrowser { app_id: "stremio".into(), browser: BrowserChoice::Brave })
+    );
+    assert_eq!(view(app), "menu");
+    assert_eq!(focused(app), "icons-browser");
+    assert_eq!(status(app).0, "Stremio opens in Brave from now on.");
+    assert_eq!(app.borrow().ui().global::<IconsState>().get_web_browser(), "Brave");
+}
+
 fn fresh(replies: &Replies) -> AppRc {
     common::init();
     let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
@@ -519,6 +545,8 @@ fn the_colour_picker_shows_the_tile_as_drawn() {
             source: IconSource::Custom,
             background: TileBackground::Auto,
             auto_colors: Colors { background: grey, foreground: white },
+            browser: None,
+            browsers: Vec::new(),
         },
     });
     common::settle();
