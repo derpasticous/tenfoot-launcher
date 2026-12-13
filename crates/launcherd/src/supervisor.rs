@@ -843,8 +843,10 @@ impl<D: Desktop> Daemon<D> {
         if !self.apps.contains_key(app_id) {
             return Err(format!("There is no app called {app_id}."));
         }
-        if *self.session.state() != State::Home {
-            return Err("Another app is still open or starting.".into());
+        match self.session.state() {
+            State::Home => {}
+            State::Booting { .. } => return Err("Tenfoot is still starting. Try again in a moment.".into()),
+            _ => return Err("Another app is still open or starting.".into()),
         }
         self.feed(Event::LaunchRequested(app_id.into()), now);
         Ok(())

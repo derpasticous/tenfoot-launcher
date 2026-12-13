@@ -145,7 +145,7 @@ impl Mock {
                 74,
                 "C:/Users/tv/AppData/Local/Programs/backwhentv-windows/BackWhenTV.exe",
             ),
-            status(ComponentId::GraphicsDriver, true, Some("AMD Radeon HD 8330E"), Vec::new()),
+            status(ComponentId::GraphicsDriver, true, Some("Radeon Graphics"), Vec::new()),
         ]
     }
 

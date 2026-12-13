@@ -338,10 +338,24 @@ function Find-BackWhenTV {
 
 # The display adapter and whether a real driver is in use (not Microsoft's basic one).
 function Get-GraphicsStatus {
-    $gpu = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1
+    # A real graphics card (PCI) before virtual displays from streaming or
+    # remote-desktop tools, which Windows may list first.
+    $gpu = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
+        Sort-Object { if ([string]$_.PNPDeviceID -like 'PCI\*') { 0 } else { 1 } } |
+        Select-Object -First 1
     if (-not $gpu) { return [pscustomobject]@{ Present = $false; Name = 'No display adapter found' } }
     $basic = $gpu.Name -match 'Basic Display|Basic Render' -or -not $gpu.DriverVersion
-    return [pscustomobject]@{ Present = -not $basic; Name = [string]$gpu.Name; Driver = [string]$gpu.DriverVersion }
+    # The maker comes from the hardware ID, which Windows keeps even with its
+    # basic driver (then the name is only "Microsoft Basic Display Adapter").
+    $vendor = switch -Regex ([string]$gpu.PNPDeviceID) {
+        'VEN_1002' { 'AMD'; break }
+        'VEN_10DE' { 'NVIDIA'; break }
+        'VEN_8086' { 'Intel'; break }
+        default { '' }
+    }
+    return [pscustomobject]@{
+        Present = -not $basic; Name = [string]$gpu.Name; Driver = [string]$gpu.DriverVersion; Vendor = $vendor
+    }
 }
 
 # ---- The common flow of every installer script ----

@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Setup's graphics-driver help names your PC's own graphics maker, and opening an app while Tenfoot starts says so plainly.
 - Pluto TV plays again: sites that refuse ad blockers open with blocking off, and every website tile's menu has "Block adverts: On/Off".
 - Tenfoot now spells "color" the American way everywhere, such as Settings, Look and colors.
 - A website tile's menu has a "Browser" choice: Automatic (recommended) or any up-to-date browser on the PC. Each browser keeps its own sign-in.

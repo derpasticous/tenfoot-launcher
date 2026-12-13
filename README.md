@@ -20,7 +20,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 [Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Roadmap](ROADMAP.md) ·
 [If something goes wrong](#if-something-goes-wrong) · [Build from source](#build-from-source)
 
-<img src="docs/images/hero.jpg" alt="The Living Room home screen: a large clock and date at the top left, a weather card with a five-day forecast at the top right, and a row of app tiles on a translucent dock over a dusk-coloured wallpaper." width="100%">
+<img src="docs/images/hero.jpg" alt="The Living Room home screen: a large clock and date at the top left, a weather card with a five-day forecast at the top right, and a row of app tiles on a translucent dock over a dusk-colored wallpaper." width="100%">
 
 </div>
 
@@ -38,7 +38,7 @@ brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open so
 - **Nothing to learn.** The same buttons do the same things on every screen and in every layout.
 - **Light on the hardware.** One native program, no web view, nothing moving when nothing changes. If it
   is smooth on a low-power thin client, it is smooth on almost anything.
-- **Yours to style.** Five home screens, ready-made colours, a colour editor, and looks you can share as a short code.
+- **Yours to style.** Five home screens, ready-made colors, a color editor, and looks you can share as a short code.
 
 ## Features
 
@@ -48,9 +48,9 @@ What is built today. What comes next is in the [roadmap](ROADMAP.md).
 
 | | |
 |---|---|
-| **Five home screens** | Whole layouts, not recolours: Living Room (the default), Living Room one row, Lavender, Guide and Split. Each has its own movement and original artwork. |
-| **A look per home screen** | Each layout keeps its own colours, settings and widgets. Switch back and they return. |
-| **Colour editor** | Change any colour with a live preview. Tenfoot warns when text gets hard to read. |
+| **Five home screens** | Whole layouts, not recolors: Living Room (the default), Living Room one row, Lavender, Guide and Split. Each has its own movement and original artwork. |
+| **A look per home screen** | Each layout keeps its own colors, settings and widgets. Switch back and they return. |
+| **Color editor** | Change any color with a live preview. Tenfoot warns when text gets hard to read. |
 | **Theme codes** | Share a look as a short text code (`TVL2-…`). Paste one in and Tenfoot checks it, and raises the contrast if it is too low. |
 | **Theme packs** | A zip with a skin, wallpapers and icons. A `pack.css` file can style named parts (tiles, dock, clock, weather card) with a safe subset of CSS. It can never move the layout or hide the focus ring. |
 | **Widgets** | Clock, date, weather and the network chip, each shown or hidden in one of four places. |
@@ -91,9 +91,9 @@ Accessibility is a rule here, not a setting. A screen does not ship until it pas
 
 | | |
 |---|---|
-| **Contrast** | Text at least 7:1 on its background, labels at least 4.5:1, checked by tests for every layout and colour. |
+| **Contrast** | Text at least 7:1 on its background, labels at least 4.5:1, checked by tests for every layout and color. |
 | **Large text** | Any size from 0.75× to 2×, one step at a time, applied at once. Every screen is tested at both ends. |
-| **Focus ring** | Drawn by Tenfoot's core over every layout, visible on every tile colour. A thick outline is available as an option. |
+| **Focus ring** | Drawn by Tenfoot's core over every layout, visible on every tile color. A thick outline is available as an option. |
 | **Lite mode** | Keeps only simple movement and fades and drops the shadow pictures. Movement can also be switched off. |
 | **Screen readers** | The focused item is passed to Windows' accessibility tree. Narrator and NVDA still need a real test. |
 
@@ -121,7 +121,7 @@ the site's own page or inside the program, as it does on your PC.
 | <img src="docs/images/one-row.jpg" alt="Living Room, one row: the clock and weather above a single row of large tiles."> **Living Room, one row.** The same calm room with one big row of apps. | <img src="docs/images/lavender.jpg" alt="Lavender: a deep purple screen with the focused app's name written large and rows of app names as plain words."> **Lavender.** The focused app's name written large; rows as plain words. |
 | <img src="docs/images/guide.jpg" alt="Guide: a list like a TV guide, each row's name in capitals over one line per app, the date, time and weather at the top."> **Guide.** One line per app, like a TV guide; the player sits beside the app that plays. | <img src="docs/images/split.jpg" alt="Split: a misty road photo on the left with the focused app's name, the apps in two columns by row on deep teal on the right."> **Split.** A photo with what plays on one side, your apps in two columns on the other. |
 | <img src="docs/images/now-playing.jpg" alt="The Living Room home screen with a now-playing card under the clock: a music note where the album art goes, the song and artist, and previous, pause and next buttons."> **Now playing.** What plays on the PC, with its buttons, on the home screen. | <img src="docs/images/large-text.jpg" alt="The Living Room home screen with text at twice the normal size."> **Large text at 2×.** The layout makes room; nothing is cut off. |
-| <img src="docs/images/themes-colours.jpg" alt="Look and colours: ready-made colour sets and colour choices for the Living Room beside a live preview of the home screen."> **Colours.** Ready-made sets, or every colour with a live preview and contrast warnings. | <img src="docs/images/theme-code.jpg" alt="Share this look: buttons to show the theme code or save it to a file, beside a live preview."> **Theme codes.** Share a whole look as a short code. |
+| <img src="docs/images/themes-colours.jpg" alt="Look and colors: ready-made color sets and color choices for the Living Room beside a live preview of the home screen."> **Colors.** Ready-made sets, or every color with a live preview and contrast warnings. | <img src="docs/images/theme-code.jpg" alt="Share this look: buttons to show the theme code or save it to a file, beside a live preview."> **Theme codes.** Share a whole look as a short code. |
 | <img src="docs/images/add-app.jpg" alt="The app library: categories on the left and a list of common TV apps to add."> **App library.** Search common TV apps and add them in one press. | <img src="docs/images/settings.jpg" alt="The Settings screen with a list of sections."> **Settings.** One list, reachable with the remote alone. |
 | <img src="docs/images/setup.jpg" alt="The setup wizard's look step with miniatures of the home screens."> **Setup wizard.** Pick a look on the first start. | |
 
@@ -141,7 +141,7 @@ release signature.
 1. Start Tenfoot. The setup wizard opens on the first start and walks you through the rest.
 2. Add apps from the app library, from the apps on your PC, or as a website.
 3. Press **OK** on a tile to open it. Press **Home** on the remote to come back.
-4. Change the look in **Settings → Look and colours**. Text size, Lite mode and the settings code are in Settings too.
+4. Change the look in **Settings → Look and colors**. Text size, Lite mode and the settings code are in Settings too.
 
 ## Known limits
 
@@ -201,7 +201,7 @@ The older React/Tauri screen in `launcher/ui/` stays until it is retired.
 ## Contributing and themes
 
 Ideas and bug reports are welcome as [issues](https://github.com/tenfoot-tv/tenfoot/issues).
-Before changing code, read [`CLAUDE.md`](CLAUDE.md) (the project rules: every colour and size from the
+Before changing code, read [`CLAUDE.md`](CLAUDE.md) (the project rules: every color and size from the
 theme tokens, accessibility checks that block a screen, `npm run check` before every commit) and
 [`docs/STATUS.md`](docs/STATUS.md). Made a look you like? Share its theme code in an issue. Docs for
 theme authors are on the [roadmap](ROADMAP.md#later).

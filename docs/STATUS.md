@@ -571,12 +571,11 @@ Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
   The soak ran 20 000 steps; memory levels off after about 1 000 steps but still creeps by about
   0.2 MB per 1 000 steps (8 December: the heap keeping freed room committed, not a leak; see the
   soak entry below).
-- **Open:**
-  - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) ship in the release build (focus walk).
-  - The setup wizard's loading view has no focusable item while the daemon is slow.
-  - A setup Look card is 1193 px tall at 2× text in Lite.
-  - The focus style: the owner's pick is pending (C, the accent ring, is recommended); it is on branch
-    `worktree-agent-a26c268d94527aaf0`.
+- **Open (checked 13 December 2026):**
+  - `i-slint-backend-testing` and `i-slint-core` (exact 1.19.1) are in the release build on purpose: the
+    focus core reads the live element tree through them (`src/core/walk.rs`); no test renderer ships.
+  - Settled since: the setup loading view has "Leave setup for now", the Look card fits at 2×, and the
+    focus style is the owner's choice C (PRODUCT.md).
 - **Shell packs (spike 0.14, merged behind the `shell-packs` feature; `spikes/0.14-shell-packs/RESULTS.md`):**
   - A pack is `.slint` code loaded at run time (`--shell-pack <folder>`, about 10–25 ms to compile). The
     focus, Home, Back, the overlays and Lite mode keep working. `--check-pack` passes the two sample
@@ -1429,6 +1428,11 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
+- **Fixed (13 December 2026):** small fixes before 0.1.5. The graphics-driver help no longer names
+  the Wyse's chip: it names the PC's own maker (AMD, NVIDIA or Intel, from the hardware ID) and its
+  support page, and it looks at a real graphics card before a virtual display (a streaming tool's
+  display came first on the build laptop). Opening an app while Tenfoot starts says "Tenfoot is still
+  starting. Try again in a moment." The README pictures were made again (Tiles, "colors").
 - **Done (13 December 2026, needs device test):** sites that refuse ad blockers (brother's Pluto TV
   "Error Code 3304"). The list marks them, they open with blocking off (Brave with Shields down for the
   site, or a browser without a blocker; Helium cannot turn its blocker off), and every website tile's

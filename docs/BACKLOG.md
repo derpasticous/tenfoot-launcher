@@ -7,15 +7,8 @@ read it before saying what is left.
 
 ## Next (agreed order)
 
-1. **Small fixes before 0.1.5:**
-   - The graphics-driver help script still names the Wyse's AMD Radeon HD 8330E and opens amd.com on
-     any PC (`scripts/setup/Get-GraphicsDriverHelp.ps1`); the offline sample shows the same chip.
-   - LibreWolf (and Waterfox) recognised as browsers (`crates/core/src/browsers.rs`).
-   - Opening an app while Tenfoot is starting says "Another app is still open or starting".
-   - The two Slint testing libraries ship in the release build (`launcher/slint/Cargo.toml`).
-   - README pictures still say "Icons" instead of "Tiles".
-   - STATUS.md's "Open" list names three things already fixed (Setup loading view, Look card at 2×,
-     the Updates screen); tidy it.
+1. **Small fixes before 0.1.5:** LibreWolf (and Waterfox) recognised as browsers
+   (`crates/core/src/browsers.rs`).
 2. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
    Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
    (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
@@ -23,7 +16,9 @@ read it before saying what is left.
 
 ## Not built
 
-*Built since this list was made: sites that refuse ad blockers (13 December, needs device test).*
+*Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
+driver help for any PC's maker; the starting-up wording; the README pictures. Checked and not needed:
+the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
 - Keep an app open (`keepOpen`): Home always closes the app today. Blocks "music by the fire".
@@ -98,7 +93,6 @@ read it before saying what is left.
 
 ## Waiting on the owner
 
-- The focus style: C, the accent ring, is the default; confirm.
 - Design audit: move the on-screen keyboard choice to General (Q3); Lavender's small row labels (Q5);
   Guide's empty cells (Q6); the now-playing song as a focus stop on Guide and Split (Q7).
 - Audit fixes the design direction overruled: an On | Off pair for switches, the check on the open

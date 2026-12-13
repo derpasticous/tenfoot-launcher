@@ -769,6 +769,20 @@ fn missing_heartbeat_restarts_the_ui() {
     assert_ne!(r.ui_pid(), first);
 }
 
+/// An app chosen while Tenfoot is still starting said "Another app is still
+/// open or starting" (STATUS, wording to fix): it says Tenfoot is starting.
+#[test]
+fn opening_an_app_while_tenfoot_starts_says_so() {
+    let mut r = Rig::new("launch-while-booting", &[website("youtube", BrowserChoice::Auto)], &[]);
+    r.d.desktop_mut().end_tree(UI_KEY, 1);
+    r.wait(2_000);
+    r.ui_appears();
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION + 1, shell: "x".into() });
+    assert!(matches!(r.d.state(), State::Booting { .. }));
+    let now = r.now;
+    assert_eq!(r.d.launch("youtube", now), Err("Tenfoot is still starting. Try again in a moment.".into()));
+}
+
 #[test]
 fn wrong_protocol_is_not_ready() {
     let mut r = Rig::new("protocol", &[], &[]);
