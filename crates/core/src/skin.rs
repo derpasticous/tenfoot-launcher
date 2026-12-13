@@ -74,7 +74,7 @@ impl Serialize for HexColor {
 impl<'de> Deserialize<'de> for HexColor {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let text = String::deserialize(d)?;
-        HexColor::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("\"{text}\" is not a #rrggbb colour")))
+        HexColor::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("\"{text}\" is not a #rrggbb color")))
     }
 }
 
@@ -192,7 +192,7 @@ impl ColorRoles {
     /// a deep one otherwise. Both pairs are over 7:1.
     pub fn default_selected(text: &HexColor, background: &HexColor) -> (HexColor, HexColor) {
         let (fill, ink) = if text.luminance() >= background.luminance() { SELECTED_ON_DARK } else { SELECTED_ON_LIGHT };
-        let parse = |s: &str| HexColor::parse(s).expect("a literal colour");
+        let parse = |s: &str| HexColor::parse(s).expect("a literal color");
         (parse(fill), parse(ink))
     }
 
@@ -403,7 +403,7 @@ impl SkinV1 {
             if !is_token_name(name) || !allowed_shell_tokens.contains(&name.as_str()) {
                 p.push(format!("shell {} has no token called \"{name}\"", self.shell));
             } else if !is_token_value(value) {
-                p.push(format!("token {name}: \"{value}\" is not a colour or size"));
+                p.push(format!("token {name}: \"{value}\" is not a color or size"));
             }
         }
         if p.is_empty() { Ok(()) } else { Err(p) }
@@ -422,8 +422,8 @@ impl SkinV1 {
         };
         need(&c.text, &c.background, 7.0, "text on the background");
         need(&c.text_muted, &c.background, 4.5, "muted text on the background");
-        need(&c.on_accent, &c.accent, 4.5, "text on the accent colour");
-        need(&c.on_selected, &c.selected, 7.0, "text on the chosen colour");
+        need(&c.on_accent, &c.accent, 4.5, "text on the accent color");
+        need(&c.on_selected, &c.selected, 7.0, "text on the chosen color");
         need(&c.focus, &c.focus_inner, 3.0, "focus outline against its inner ring");
         w
     }

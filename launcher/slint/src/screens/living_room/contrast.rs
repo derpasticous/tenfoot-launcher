@@ -13,9 +13,9 @@ fn app_colours() -> Vec<launcher_core::skin::HexColor> {
         swatches.split(',').filter_map(|c| HexColor::parse(c.trim().trim_start_matches('[').trim())).collect();
     for name in ["sample-tile-1:", "sample-tile-2:", "sample-tile-3:"] {
         let value = tokens.split(name).nth(1).and_then(|s| s.split(';').next()).expect(name);
-        out.push(HexColor::parse(value.trim()).expect("a sample colour"));
+        out.push(HexColor::parse(value.trim()).expect("a sample color"));
     }
-    assert!(out.len() >= 15, "the tile colours were not all read from tokens.slint");
+    assert!(out.len() >= 15, "the tile colors were not all read from tokens.slint");
     out
 }
 
@@ -29,7 +29,7 @@ fn plate(
     let ((fr, fg, fb), (br, bg, bb)) = (face.rgb(), strong.rgb());
     let mix = |f: u8, b: u8| (f64::from(f) * TINT + f64::from(b) * (1.0 - TINT)).round() as u8;
     launcher_core::skin::HexColor::parse(&format!("#{:02x}{:02x}{:02x}", mix(fr, br), mix(fg, bg), mix(fb, bb)))
-        .expect("a colour")
+        .expect("a color")
 }
 
 /// Monogram placeholders (ui/core/placeholder/placeholder.slint): the

@@ -354,7 +354,7 @@ component RoleButton inherits Focusable {
 component Swatch inherits Focusable {
     in property <int> index;
     in property <color> colour;
-    label: "Colour " + (index + 1);
+    label: "Color " + (index + 1);
     checkable: true;
     checked: ThemesState.swatch-chosen == index;
     width: ThemesTokens.swatch-size;
@@ -383,7 +383,7 @@ component Swatch inherits Focusable {
 }
 
 // A message line that screen readers can read.
-// Read aloud when it changes ("Colours changed. Undo puts them back.").
+// Read aloud when it changes ("Colors changed. Undo puts them back.").
 component Status inherits Text {
     in property <bool> warning;
     accessible-role: AccessibleRole.text;
@@ -469,7 +469,7 @@ export component ThemesScreen inherits ScreenFrame {
         }
 
         Text {
-            text: "Look and colours";
+            text: "Look and colors";
             vertical-alignment: center;
             wrap: word-wrap;
             font-family: Tokens.font-display;
@@ -498,7 +498,7 @@ export component ThemesScreen inherits ScreenFrame {
 
             if ThemesState.safe: WarningPanel {
                 Text {
-                    text: "The launcher is using its own colours because the chosen theme did not start. Choose a theme again to try it.";
+                    text: "The launcher is using its own colors because the chosen theme did not start. Choose a theme again to try it.";
                     wrap: word-wrap;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-body;
@@ -528,7 +528,7 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             NoteRow {
-                text: "Each look keeps its own colours, settings and widgets. Switch back, and they come back.";
+                text: "Each look keeps its own colors, settings and widgets. Switch back, and they come back.";
             }
 
             // ----- Background picture (your own, from a folder or USB stick) -----
@@ -570,7 +570,7 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             if !ThemesState.browsing: NoteRow {
-                text: "A photo from this computer or a USB stick. Tenfoot keeps a copy and picks a matching colour for the focus.";
+                text: "A photo from this computer or a USB stick. Tenfoot keeps a copy and picks a matching color for the focus.";
             }
 
             // ----- The look's own settings -----
@@ -601,12 +601,12 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             Section {
-                title: "Colours";
+                title: "Colors";
             }
 
             if ThemesState.presets.length > 0: ChoiceRow {
-                text: "Ready-made colours";
-                hint: "One press uses a set made for this look. Reset brings its own colours back.";
+                text: "Ready-made colors";
+                hint: "One press uses a set made for this look. Reset brings its own colors back.";
                 fid-prefix: "themes-preset";
                 choices: ThemesState.presets;
                 value: ThemesState.preset;
@@ -697,7 +697,7 @@ export component ThemesScreen inherits ScreenFrame {
 
             if ThemesState.warnings.length > 0: WarningPanel {
                 Text {
-                    text: "Some text may be hard to read. Undo puts the colours back.";
+                    text: "Some text may be hard to read. Undo puts the colors back.";
                     wrap: word-wrap;
                     font-family: Tokens.font-body;
                     font-size: Tokens.font-size-body;
@@ -725,7 +725,7 @@ export component ThemesScreen inherits ScreenFrame {
                 alignment: start;
                 ThemeButton {
                     fid: "themes-undo";
-                    text: "Undo colour changes";
+                    text: "Undo color changes";
                     primary: true;
                 }
             }
@@ -756,7 +756,7 @@ export component ThemesScreen inherits ScreenFrame {
             }
 
             NoteRow {
-                text: "A theme code carries this look's colours and settings, never pictures. Type it on another TV, or save it to a file.";
+                text: "A theme code carries this look's colors and settings, never pictures. Type it on another TV, or save it to a file.";
             }
 
             HorizontalLayout {

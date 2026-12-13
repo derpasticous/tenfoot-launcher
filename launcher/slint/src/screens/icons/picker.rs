@@ -115,7 +115,7 @@ impl Icons {
         let st = state(ctx);
         match &shown {
             Some(s) => {
-                let words = if s.readable() { s.verdict() } else { "Hard to read: choose another colour" };
+                let words = if s.readable() { s.verdict() } else { "Hard to read: choose another color" };
                 st.set_check(format!("{words} (contrast {})", ratio_text(s.ratio)).into());
                 st.set_check_problem(!s.readable());
             }

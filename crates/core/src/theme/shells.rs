@@ -195,7 +195,7 @@ pub fn validate_skin(skin: &SkinV1) -> Result<(), Vec<String>> {
 /// The Living Room default skin as code: used only if the bundled JSON files
 /// cannot be read, so safe theme mode works even in a broken build.
 fn emergency_skin() -> SkinV1 {
-    let c = |s: &str| HexColor::parse(s).unwrap_or_else(|| HexColor::parse("#000000").expect("literal colour"));
+    let c = |s: &str| HexColor::parse(s).unwrap_or_else(|| HexColor::parse("#000000").expect("literal color"));
     SkinV1 {
         version: 1,
         name: "Living Room".into(),

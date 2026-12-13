@@ -87,7 +87,7 @@ fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Res
     let path = match skin.wallpaper.parse_ref() {
         Some(WallpaperRef::None) => return Ok(None),
         Some(WallpaperRef::Bundled(id)) => {
-            let assets = assets.ok_or("the wallpapers folder is missing; showing the colour")?;
+            let assets = assets.ok_or("the wallpapers folder is missing; showing the color")?;
             find(assets.join("themes/default/wallpapers"), id)
         }
         Some(WallpaperRef::Pack(file)) => {
@@ -99,7 +99,7 @@ fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Res
         None => return Err(format!("\"{}\" is not a wallpaper reference", skin.wallpaper.reference)),
     };
     let path =
-        path.ok_or_else(|| format!("the wallpaper {} is missing; showing the colour", skin.wallpaper.reference))?;
+        path.ok_or_else(|| format!("the wallpaper {} is missing; showing the color", skin.wallpaper.reference))?;
     Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
 }
 

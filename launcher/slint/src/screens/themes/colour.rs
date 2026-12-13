@@ -63,8 +63,8 @@ fn pairs(c: &ColorRoles) -> [(&HexColor, &HexColor, f64, &'static str); 5] {
     [
         (&c.text, &c.background, 7.0, "Text on the background"),
         (&c.text_muted, &c.background, 4.5, "Quiet text on the background"),
-        (&c.on_accent, &c.accent, 4.5, "Text on the highlight colour"),
-        (&c.on_selected, &c.selected, 7.0, "Text on the chosen colour"),
+        (&c.on_accent, &c.accent, 4.5, "Text on the highlight color"),
+        (&c.on_selected, &c.selected, 7.0, "Text on the chosen color"),
         (&c.focus, &c.focus_inner, 3.0, "The focus outline against its inner ring"),
     ]
 }
@@ -92,7 +92,7 @@ fn alpha_suffix(hex: &HexColor) -> &str {
 fn to_hex(rgb: [f64; 3], alpha: &str) -> HexColor {
     let b = |c: f64| c.clamp(0.0, 255.0).round() as u8;
     let text = format!("#{:02x}{:02x}{:02x}{alpha}", b(rgb[0]), b(rgb[1]), b(rgb[2]));
-    HexColor::parse(&text).unwrap_or_else(|| HexColor::parse("#000000").expect("a literal colour"))
+    HexColor::parse(&text).unwrap_or_else(|| HexColor::parse("#000000").expect("a literal color"))
 }
 
 /// Puts `picked` (opaque) in place of `current`, keeping current's transparency.
@@ -143,7 +143,7 @@ mod tests {
     use super::*;
 
     fn hex(s: &str) -> HexColor {
-        HexColor::parse(s).expect("a colour")
+        HexColor::parse(s).expect("a color")
     }
 
     #[test]

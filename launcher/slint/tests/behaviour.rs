@@ -202,7 +202,7 @@ fn frame(app: &AppRc) -> Frame {
 /// the overlay's words on it, nothing of the home screen and nothing white.
 fn assert_opening_frame(app: &AppRc, when: &str) {
     let f = frame(app);
-    assert!(f.background > 0.9, "only {:.0} % of the frame is the overlay colour {when}", f.background * 100.0);
+    assert!(f.background > 0.9, "only {:.0} % of the frame is the overlay color {when}", f.background * 100.0);
     assert!(f.white < 0.05, "{:.0} % of the frame is white {when}", f.white * 100.0);
 }
 
@@ -715,7 +715,7 @@ fn the_pointer_home_button_is_not_yellow() {
             }
         }
     }
-    assert_eq!(yellow, 0, "the on-screen Home button has {yellow} pixels in the focus colour");
+    assert_eq!(yellow, 0, "the on-screen Home button has {yellow} pixels in the focus color");
 }
 
 /// `Nav.notice-in-screen` (a screen drawing notices itself) stays while that

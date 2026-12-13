@@ -135,13 +135,13 @@ pub const SAMPLE_CODES_FOLDER: &str = r"%APPDATA%\tv-launcher\theme-codes";
 pub fn sample_code_files() -> Vec<(String, String)> {
     let mut lavender = theme::safe_skin("lavender");
     lavender.name = "Grandma's lavender".into();
-    lavender.colors.accent = launcher_core::skin::HexColor::parse("#f6c8e4").expect("a colour");
+    lavender.colors.accent = launcher_core::skin::HexColor::parse("#f6c8e4").expect("a color");
     let options = BTreeMap::from([("name".to_string(), "on".to_string())]);
     let look = |skin, options| SharedLook { skin, options, pack_hint: None };
     let good = share::encode_look(&look(lavender, options)).unwrap_or_default();
     let mut grey = theme::safe_skin("one-row");
     grey.name = "Dim room".into();
-    grey.colors.text = launcher_core::skin::HexColor::parse("#3a3a44").expect("a colour");
+    grey.colors.text = launcher_core::skin::HexColor::parse("#3a3a44").expect("a color");
     // Text too dim to read: a code may carry it, the reader raises it.
     let dim = share::encode_look(&look(grey, BTreeMap::new())).unwrap_or_default();
     vec![

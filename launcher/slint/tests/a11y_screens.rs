@@ -126,7 +126,7 @@ fn the_picture_status_is_read_aloud(app: &AppRc) {
     app.borrow_mut().show_view("themes", "");
     common::settle();
     let ui = app.borrow().ui().clone_strong();
-    let words = "One moment: your colour change is still being saved.";
+    let words = "One moment: your color change is still being saved.";
     ui.global::<ThemesState>().set_picture_status(words.into());
     common::settle();
     let status = said(app, |_, label| label == words).expect("the status line is on the screen");

@@ -65,7 +65,7 @@ fn a_set_is_chosen_with_one_press() {
     let app = common::app();
     open(&app);
     assert_eq!(sets(&app), ["midnight Midnight", "ember Ember", "high-contrast High contrast"]);
-    assert_eq!(chosen(&app), "", "the screen's own colours are no set");
+    assert_eq!(chosen(&app), "", "the screen's own colors are no set");
 
     choose(&app, "themes-preset-ember");
     let sent = saved(&app);
@@ -117,7 +117,7 @@ fn each_screen_has_its_own_sets() {
         common::settle();
         open(&app);
         assert_eq!(sets(&app), want, "{name}");
-        assert_eq!(chosen(&app), "", "{name}: its own colours are no set");
+        assert_eq!(chosen(&app), "", "{name}: its own colors are no set");
         choose(&app, &format!("themes-preset-{pick}"));
         let sent = saved(&app);
         assert_eq!(sent.last().map(|s| s.shell.as_str()), Some(shell));
@@ -128,10 +128,10 @@ fn each_screen_has_its_own_sets() {
 
 // ----- Colours apply at once, with an Undo (owner, 12 December 2026) -----
 
-const CHANGED: &str = "Colours changed. Undo puts them back.";
-const UNDONE: &str = "Your colours are back to how they were.";
-const SAFE: &str = "Colours can be changed once safe mode ends.";
-const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
+const CHANGED: &str = "Colors changed. Undo puts them back.";
+const UNDONE: &str = "Your colors are back to how they were.";
+const SAFE: &str = "Colors can be changed once safe mode ends.";
+const NEW_LOOK: &str = "The new look is in use, with its own colors, settings and widgets.";
 
 fn status(app: &AppRc) -> String {
     app.borrow().ui().global::<ThemesState>().get_status().to_string()
@@ -184,7 +184,7 @@ fn undo_brings_back_the_colours_themes_opened_with() {
     choose(&app, "themes-undo");
     // The look's own colours: `theme reset` brings them back (no copy saved).
     assert!(app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Theme(ThemeRequest::Reset))));
-    assert_eq!(shown_text_colour(&app), opened, "the opening colours");
+    assert_eq!(shown_text_colour(&app), opened, "the opening colors");
     assert_eq!(status(&app), UNDONE);
     assert!(!can_undo(&app), "nothing left to undo");
     assert_ne!(focused(&app), "", "the focus stays on the screen");
@@ -215,7 +215,7 @@ fn quick_changes_send_the_latest_after_each_answer() {
     });
     common::settle();
     let all = saved(&app);
-    assert_eq!(all.len(), 2, "the latest colours, once");
+    assert_eq!(all.len(), 2, "the latest colors, once");
     assert_ne!(all[1].colors, all[0].colors);
     assert_eq!(status(&app), CHANGED);
 }
@@ -235,7 +235,7 @@ fn a_change_lost_with_the_link_shows_the_colours_in_use() {
     app.borrow_mut().receive(DaemonMessage::Skin { shell: "living-room".into(), skin: None, safe: false });
     common::settle();
     assert!(status(&app).starts_with("That change was not made"), "{}", status(&app));
-    assert_eq!(shown_text_colour(&app), in_use, "the colours in use, not the lost ones");
+    assert_eq!(shown_text_colour(&app), in_use, "the colors in use, not the lost ones");
 }
 
 /// A skin that is not the one sent (a reconnect, another change) does not
@@ -266,10 +266,10 @@ fn a_refused_change_shows_the_colours_in_use() {
     let replies = Replies::default();
     let app = themes_with(&replies);
     let in_use = shown_text_colour(&app);
-    replies.push("theme", vec![DaemonMessage::ThemeError { message: "The colours could not be saved.".into() }]);
+    replies.push("theme", vec![DaemonMessage::ThemeError { message: "The colors could not be saved.".into() }]);
     choose(&app, "themes-role-text");
     choose(&app, "themes-swatch-8");
-    assert_eq!(status(&app), "The colours could not be saved.");
+    assert_eq!(status(&app), "The colors could not be saved.");
     assert_eq!(shown_text_colour(&app), in_use);
 }
 
@@ -299,7 +299,7 @@ fn a_pick_never_undoes_a_new_picture() {
     // The person's own picture is in use.
     let mut own = launcher_core::theme::safe_skin("living-room");
     let looks_own = own.wallpaper.reference.clone();
-    own.name = "Living Room (my colours)".into();
+    own.name = "Living Room (my colors)".into();
     own.wallpaper.reference = "user:holiday.jpg".into();
     app.borrow_mut().receive(DaemonMessage::Skin {
         shell: "living-room".into(),
@@ -325,7 +325,7 @@ fn a_pick_never_undoes_a_new_picture() {
     let sent = saved(&app).pop().expect("the pick goes after the picture");
     assert_eq!(sent.wallpaper.reference, looks_own, "the new picture stays");
     assert_eq!(sent.colors.accent, pictured.colors.accent, "its highlight stays");
-    assert_ne!(sent.colors.text, pictured.colors.text, "the picked colour is in");
+    assert_ne!(sent.colors.text, pictured.colors.text, "the picked color is in");
 }
 
 /// A pick made while a theme code is made goes once the code is in.
@@ -405,12 +405,12 @@ fn every_change_is_said() {
     let first = status(&app);
     choose(&app, "themes-lighter");
     let second = status(&app);
-    assert!(first.starts_with("Colours changed") && second.starts_with("Colours changed"), "{first} / {second}");
+    assert!(first.starts_with("Colors changed") && second.starts_with("Colors changed"), "{first} / {second}");
     assert_ne!(first, second, "the second change is announced too");
 }
 
 /// Undo when Themes opened on the look's own colours goes back to them
-/// (`theme reset`), instead of saving a copy named "(my colours)".
+/// (`theme reset`), instead of saving a copy named "(my colors)".
 #[test]
 fn undo_to_the_looks_own_colours_saves_no_copy() {
     let app = themes_with(&Replies::default());
@@ -418,7 +418,7 @@ fn undo_to_the_looks_own_colours_saves_no_copy() {
     choose(&app, "themes-swatch-8");
     let saves = saved(&app).len();
     choose(&app, "themes-undo");
-    assert_eq!(saved(&app).len(), saves, "no copy of the look's own colours is saved");
+    assert_eq!(saved(&app).len(), saves, "no copy of the look's own colors is saved");
     assert!(app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Theme(ThemeRequest::Reset))));
     assert_eq!(status(&app), UNDONE);
     assert!(!can_undo(&app));

@@ -114,7 +114,7 @@ impl Mock {
             }
             IconsRequest::Background { app_id, background } => {
                 self.backgrounds.insert(app_id.clone(), background.clone());
-                done(app_id, "The tile colour is saved.")
+                done(app_id, "The tile color is saved.")
             }
         }
     }

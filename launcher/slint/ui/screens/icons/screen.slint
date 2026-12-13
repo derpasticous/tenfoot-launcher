@@ -245,11 +245,11 @@ export component IconsScreen inherits SettingsFrame {
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 
     Section {
-        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" || IconsState.view == "row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile colour for " + IconsState.tile.name : IconsState.view == "browser" ? "Browser for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
+        title: IconsState.view == "tiles" ? "Your tiles" : IconsState.view == "menu" || IconsState.view == "remove" ? IconsState.tile.name : IconsState.view == "move" ? "Move " + IconsState.tile.name : IconsState.view == "remove-row" || IconsState.view == "row" ? "The row “" + IconsState.row-title + "”" : IconsState.view == "colour" ? "Tile color for " + IconsState.tile.name : IconsState.view == "browser" ? "Browser for " + IconsState.tile.name : "Picture for " + IconsState.tile.name;
         spacing: SettingsTokens.gap-m;
 
         if IconsState.view == "tiles": NoteRow {
-            text: "Choose a tile to rename it, change its picture or colour, or remove it from home. On the home screen, the Menu button does the same for the tile in focus.";
+            text: "Choose a tile to rename it, change its picture or color, or remove it from home. On the home screen, the Menu button does the same for the tile in focus.";
         }
 
         // The last answer; one line high even when empty, so nothing jumps.
@@ -409,7 +409,7 @@ export component IconsScreen inherits SettingsFrame {
 
                 Action {
                     fid: "icons-colour";
-                    text: "Change the tile colour";
+                    text: "Change the tile color";
                 }
 
                 if IconsState.custom: Action {
@@ -708,7 +708,7 @@ export component IconsScreen inherits SettingsFrame {
             spacing: SettingsTokens.gap-m;
             alignment: start;
             Hint {
-                text: "The words on a tile must be easy to read from the sofa. Each colour says whether they are.";
+                text: "The words on a tile must be easy to read from the sofa. Each color says whether they are.";
             }
 
             Text {

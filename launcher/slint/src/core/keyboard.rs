@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn delete_takes_a_whole_emoji_or_accented_letter() {
         // A family (joined emoji), a flag (two halves), an accent typed as a
-        // combining mark and a heart with its colour selector: one press each.
+        // combining mark and a heart with its color selector: one press each.
         for (text, left) in [
             ("Kids \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "Kids "),
             ("UK \u{1F1EC}\u{1F1E7}", "UK "),

@@ -283,7 +283,7 @@ pub fn presets(shell: &str) -> Vec<&'static Preset> {
 
 impl Preset {
     fn roles(&self) -> ColorRoles {
-        let c = |i: usize| HexColor::parse(self.colors[i]).expect("a ready-made colour");
+        let c = |i: usize| HexColor::parse(self.colors[i]).expect("a ready-made color");
         ColorRoles {
             background: c(0),
             surface: c(1),
@@ -387,11 +387,11 @@ mod tests {
         assert_eq!(ember.name, "Living Room: Ember");
         assert_eq!((&ember.fonts, &ember.wallpaper.reference), (&own.fonts, &own.wallpaper.reference));
         assert_eq!(ember.wallpaper.accent, AccentMode::Manual, "the set's accent is kept");
-        assert_eq!(preset_of(&own), None, "the screen's own colours are no set");
+        assert_eq!(preset_of(&own), None, "the screen's own colors are no set");
         // Mutation-testing gap: both the name and the colours must match.
-        let renamed = SkinV1 { name: "My colours".into(), ..ember.clone() };
+        let renamed = SkinV1 { name: "My colors".into(), ..ember.clone() };
         assert_eq!(preset_of(&renamed), None, "a renamed copy is the person's own skin");
         let recoloured = SkinV1 { colors: own.colors.clone(), ..ember };
-        assert_eq!(preset_of(&recoloured), None, "a changed colour makes it the person's own");
+        assert_eq!(preset_of(&recoloured), None, "a changed color makes it the person's own");
     }
 }

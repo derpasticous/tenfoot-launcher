@@ -75,13 +75,13 @@ fn towards(from: &HexColor, to: (u8, u8, u8), ok: impl Fn(&HexColor) -> bool) ->
 }
 
 fn rgb_color((r, g, b): (u8, u8, u8)) -> HexColor {
-    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("six hex digits are a colour")
+    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("six hex digits are a color")
 }
 
 /// The colour with new red, green and blue, keeping its alpha.
 fn with_rgb(c: &HexColor, (r, g, b): (u8, u8, u8)) -> HexColor {
     let alpha = c.as_str().get(7..9).unwrap_or("");
-    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}{alpha}")).expect("six or eight hex digits are a colour")
+    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}{alpha}")).expect("six or eight hex digits are a color")
 }
 
 #[cfg(test)]

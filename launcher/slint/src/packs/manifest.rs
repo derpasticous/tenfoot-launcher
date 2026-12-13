@@ -211,7 +211,7 @@ fn setting_ok(problems: &mut Vec<String>, s: &Setting) {
     match &s.kind {
         SettingKind::Color { default } => {
             if parse_color(default).is_none() {
-                problems.push(format!("pack.json: {} default {default:?} is not a colour like #1a2b3c", s.id));
+                problems.push(format!("pack.json: {} default {default:?} is not a color like #1a2b3c", s.id));
             }
         }
         SettingKind::Number { default, min, max, unit } => {

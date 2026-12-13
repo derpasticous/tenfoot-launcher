@@ -1131,7 +1131,7 @@ mod tile_label_tests {
             let face = Color::from_rgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
             let (shown, _) = tile_label(face, LIGHT, DARK, &s);
             if worst_contrast(face, LIGHT, &s).max(worst_contrast(face, DARK, &s)) >= TILE_LABEL_CONTRAST {
-                assert_eq!(shown, face, "{hex:06x} kept its colour");
+                assert_eq!(shown, face, "{hex:06x} kept its color");
             }
         }
     }

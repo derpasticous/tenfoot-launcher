@@ -41,7 +41,7 @@ pub enum AccentError {
 impl AccentError {
     pub fn message(&self) -> String {
         match self {
-            AccentError::NotAnImage => "The picture cannot be read, so the colour was not changed.".into(),
+            AccentError::NotAnImage => "The picture cannot be read, so the color was not changed.".into(),
         }
     }
 }
@@ -210,8 +210,8 @@ pub fn accent_pair_from(source: Lab, background: &HexColor) -> AccentPair {
     let mut on_hex = on_hex_first;
     // Last resort: black or white always reaches 4.5:1 against something.
     if accent_hex.contrast(&on_hex) < ON_ACCENT_CONTRAST {
-        let black = HexColor::parse("#000000").expect("literal colour");
-        let white = HexColor::parse("#ffffff").expect("literal colour");
+        let black = HexColor::parse("#000000").expect("literal color");
+        let white = HexColor::parse("#ffffff").expect("literal color");
         on_hex = if accent_hex.contrast(&black) >= accent_hex.contrast(&white) { black } else { white };
     }
     AccentPair { accent: accent_hex, on_accent: on_hex }
@@ -298,7 +298,7 @@ impl Lab {
 
     pub fn to_hex(&self) -> HexColor {
         let [r, g, b] = self.linear_rgb().map(|c| (from_linear(c) * 255.0).round() as u8);
-        HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("formatted colour")
+        HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("formatted color")
     }
 }
 

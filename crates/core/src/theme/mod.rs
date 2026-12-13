@@ -235,7 +235,7 @@ pub fn set_active_skin(paths: &ConfigPaths, name: &str) -> Result<String, String
 /// Back to the active shell's own skin.
 pub fn reset_skin(paths: &ConfigPaths) -> Result<String, String> {
     set_active_skin(paths, DEFAULT_SKIN)?;
-    Ok("The theme is back to the look's own colours.".into())
+    Ok("The theme is back to the look's own colors.".into())
 }
 
 fn shell_info(shell: &str) -> Result<ShellInfo, String> {
@@ -503,7 +503,7 @@ pub fn prepare_wallpaper(paths: &ConfigPaths, file: &Path) -> Result<PreparedWal
 /// The quick half: makes the active skin use a prepared picture, with the
 /// accent from it (`None`: back to the look's own picture; an accent the
 /// person chose by hand stays). A skin the person saved is updated in place;
-/// the look's own colours become "<look> (my colours)". Returns a sentence.
+/// the look's own colours become "<look> (my colors)". Returns a sentence.
 pub fn use_wallpaper(paths: &ConfigPaths, picture: Option<&PreparedWallpaper>) -> Result<String, String> {
     let active = load_active_skin(paths, false);
     let mut skin = active.skin;
@@ -654,7 +654,7 @@ mod tests {
             assert_eq!(name, slug(&skin.name));
             assert_eq!(load_saved_skin(&paths, &name).unwrap().colors, skin.colors);
         }
-        assert_eq!(fs::read_dir(paths.skins_dir()).unwrap().count(), 1, "one file for the person's colours");
+        assert_eq!(fs::read_dir(paths.skins_dir()).unwrap().count(), 1, "one file for the person's colors");
         // Another theme with the same name for another look is not overwritten.
         let mut lavender = safe_skin("lavender");
         lavender.name = blue().name;
@@ -783,7 +783,7 @@ mod tests {
     }
 
     /// Review #11: choosing pictures updates the person's saved colours in
-    /// place (no new "(my colours)-N" each time), and the look's own picture
+    /// place (no new "(my colors)-N" each time), and the look's own picture
     /// keeps an accent the person chose by hand.
     #[test]
     fn pictures_update_the_saved_colours_in_place() {

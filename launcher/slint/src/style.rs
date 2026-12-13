@@ -153,12 +153,12 @@ fn gradient(part: &mut PartStyle, args: &[Tok]) -> Result<(), String> {
         _ => (180.0, &groups[..]),
     };
     if !(2..=3).contains(&stops.len()) {
-        return Err("linear-gradient takes two or three colours".into());
+        return Err("linear-gradient takes two or three colors".into());
     }
     let n = stops.len() as f32 - 1.0;
     let mut out = Vec::new();
     for (i, stop) in stops.iter().enumerate() {
-        let c = stop.first().and_then(colour).ok_or("linear-gradient colours must be #rrggbb or #rrggbbaa")?;
+        let c = stop.first().and_then(colour).ok_or("linear-gradient colors must be #rrggbb or #rrggbbaa")?;
         let pos = match stop.get(1) {
             Some(Tok::Pct(p)) => p / 100.0,
             None => i as f32 / n,
@@ -193,12 +193,12 @@ fn declaration(part: &mut PartStyle, sel: &str, name: &str, value: &[Tok], pack:
                 part.set_bg_image = true;
             }
             t => {
-                part.bg = colour(t).ok_or("background must be a colour, linear-gradient(...) or url(...)")?;
+                part.bg = colour(t).ok_or("background must be a color, linear-gradient(...) or url(...)")?;
                 part.set_bg = true;
             }
         },
         "border-color" => {
-            part.border_color = one().ok().and_then(colour).ok_or("border-color must be a colour")?;
+            part.border_color = one().ok().and_then(colour).ok_or("border-color must be a color")?;
             part.set_border_color = true;
         }
         "border-width" => {

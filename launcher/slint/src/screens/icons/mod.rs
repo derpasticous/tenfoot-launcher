@@ -318,7 +318,7 @@ fn per_row(text_scale: f32, normal: usize) -> usize {
 
 fn hex(c: Color) -> HexColor {
     HexColor::parse(&format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue()))
-        .unwrap_or_else(|| HexColor::parse("#000000").expect("a colour"))
+        .unwrap_or_else(|| HexColor::parse("#000000").expect("a color"))
 }
 
 fn color(h: &HexColor) -> Color {

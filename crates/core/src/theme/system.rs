@@ -15,7 +15,7 @@ use crate::skin::{ColorRoles, HexColor, Radii};
 pub const RING_CONTRAST: f64 = 3.0;
 
 fn hex(s: &str) -> HexColor {
-    HexColor::parse(s).expect("a literal colour")
+    HexColor::parse(s).expect("a literal color")
 }
 
 /// The Neutral palette (redesign prompt §3.4). `accent` is the default the

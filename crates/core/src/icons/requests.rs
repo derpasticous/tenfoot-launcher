@@ -266,7 +266,7 @@ fn run(request: &IconsRequest, ctx: &Context) -> Result<Handled, String> {
             let mut app = load_app(ctx.paths, app_id)?;
             app.tile.background = background.clone();
             ctx.paths.save_app(&app)?;
-            Ok(done(app_id, "The tile colour is saved."))
+            Ok(done(app_id, "The tile color is saved."))
         }
     }
 }

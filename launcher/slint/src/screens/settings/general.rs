@@ -41,7 +41,7 @@ impl Settings {
         state(ctx).set_keyboard(keyboard::value_of(self.keyboard.unwrap_or(ctx.shared.keyboard)).into());
     }
 
-    /// The look in use, by name: the "Look and colours" row's value.
+    /// The look in use, by name: the "Look and colors" row's value.
     pub(super) fn show_look(&self, ctx: &Ctx) {
         let name = launcher_core::theme::find_shell(&ctx.shared.home).map_or_else(String::new, |s| s.name);
         state(ctx).set_look_name(name.into());

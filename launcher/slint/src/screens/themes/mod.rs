@@ -53,19 +53,19 @@ const STEP: f64 = 0.05;
 /// The theme code box (a text field: OK asks the core for the text).
 const CODE_BOX: &str = "themes-code-input";
 
-const CHANGED: &str = "Colours changed. Undo puts them back.";
+const CHANGED: &str = "Colors changed. Undo puts them back.";
 /// The next change in a row says this, so a screen reader announces it too.
-const CHANGED_AGAIN: &str = "Colours changed again. Undo puts them back.";
+const CHANGED_AGAIN: &str = "Colors changed again. Undo puts them back.";
 /// Safe theme mode shows its own colours, not the saved ones: an editor
 /// built on them would save the safe colours over the person's.
-const SAFE: &str = "Colours can be changed once safe mode ends.";
-const CHANGED_SAFE: &str = "Colours changed. They are used once safe mode ends.";
-const UNDONE: &str = "Your colours are back to how they were.";
+const SAFE: &str = "Colors can be changed once safe mode ends.";
+const CHANGED_SAFE: &str = "Colors changed. They are used once safe mode ends.";
+const UNDONE: &str = "Your colors are back to how they were.";
 /// A new picture saves the look in use: it waits for a colour change in flight.
-const WAIT: &str = "One moment: your colour change is still being saved.";
+const WAIT: &str = "One moment: your color change is still being saved.";
 /// The link to Tenfoot's service dropped while a change waited: it was lost.
 const LOST: &str = "That change was not made: Tenfoot lost touch with its service. Try again.";
-const NEW_LOOK: &str = "The new look is in use, with its own colours, settings and widgets.";
+const NEW_LOOK: &str = "The new look is in use, with its own colors, settings and widgets.";
 
 /// The look's own settings: "themes-opt-<option>-<value>".
 const OPTION: &str = "themes-opt-";
@@ -457,7 +457,7 @@ impl Themes {
         }
     }
 
-    /// "Colours changed", worded apart from the line before so it is heard.
+    /// "Colors changed", worded apart from the line before so it is heard.
     fn say_changed(&mut self) {
         let again = self.message.as_ref().is_some_and(|(m, _)| m == CHANGED);
         self.say(if again { CHANGED_AGAIN } else { CHANGED }, false);
@@ -990,7 +990,7 @@ impl Screen for Themes {
                         self.draft = None;
                         self.remember_opened(ctx);
                         let name = shell_name(shell);
-                        self.say(format!("{name} is back to how it comes: its colours, settings and widgets."), false);
+                        self.say(format!("{name} is back to how it comes: its colors, settings and widgets."), false);
                     }
                     Some(Pending::Shell) => {
                         self.draft = None;

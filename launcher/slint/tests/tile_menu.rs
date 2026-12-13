@@ -537,8 +537,8 @@ fn the_colour_picker_shows_the_tile_as_drawn() {
     let app = fresh(&replies);
     app.borrow_mut().show_view("icons", "colour");
     common::settle();
-    let grey = HexColor::parse("#767676").expect("a colour");
-    let white = HexColor::parse("#ffffff").expect("a colour");
+    let grey = HexColor::parse("#767676").expect("a color");
+    let white = HexColor::parse("#ffffff").expect("a color");
     app.borrow_mut().receive(DaemonMessage::Icons {
         reply: IconsReply::Tile {
             app_id: "stremio".into(),

@@ -25,11 +25,11 @@ pub struct TileColors {
 }
 
 fn hex(r: u8, g: u8, b: u8) -> HexColor {
-    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("six hex digits are a colour")
+    HexColor::parse(&format!("#{r:02x}{g:02x}{b:02x}")).expect("six hex digits are a color")
 }
 
 fn constant(text: &str) -> HexColor {
-    HexColor::parse(text).expect("built-in colours are valid")
+    HexColor::parse(text).expect("built-in colors are valid")
 }
 
 /// The colour most of the icon is, ignoring clear pixels. Near-white and

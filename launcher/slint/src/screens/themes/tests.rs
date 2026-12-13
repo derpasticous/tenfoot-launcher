@@ -93,7 +93,7 @@ fn themes_screen() {
         let ui = app.borrow().ui().clone_strong();
         let state = ui.global::<ThemesState>();
         assert!(state.get_can_undo());
-        assert_eq!(state.get_status(), "Colours changed. Undo puts them back.");
+        assert_eq!(state.get_status(), "Colors changed. Undo puts them back.");
         assert!(state.get_warnings().iter().any(|w| w.starts_with("Text on the background is hard to read")));
         shot(&app, &out, &format!("colours-{label}"));
         reach(&app, "themes-lighter");
@@ -102,7 +102,7 @@ fn themes_screen() {
         // Undo brings the colours Themes opened with back.
         choose(&app, "themes-undo");
         assert!(!app.borrow().ui().global::<ThemesState>().get_can_undo());
-        assert_eq!(app.borrow().ui().global::<ThemesState>().get_status(), "Your colours are back to how they were.");
+        assert_eq!(app.borrow().ui().global::<ThemesState>().get_status(), "Your colors are back to how they were.");
 
         // Theme codes: show mine, then use one, then a damaged one.
         choose(&app, "themes-export");

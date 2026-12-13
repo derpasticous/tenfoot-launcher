@@ -113,7 +113,7 @@ fn unsaved_colours_are_never_thrown_away() {
     let before = wallpapers_sent(&app).len();
     choose(&app, "themes-own-picture");
     assert!(!state().get_browsing(), "the browser stays shut");
-    assert_eq!(state().get_picture_status(), "One moment: your colour change is still being saved.");
+    assert_eq!(state().get_picture_status(), "One moment: your color change is still being saved.");
     assert_eq!(focused(&app), "themes-own-picture");
     assert_eq!(wallpapers_sent(&app).len(), before, "nothing sent");
 
@@ -127,7 +127,7 @@ fn unsaved_colours_are_never_thrown_away() {
             _ => None,
         })
         .next_back()
-        .expect("the colour change");
+        .expect("the color change");
     app.borrow_mut().receive(DaemonMessage::Skin {
         shell: sent.shell.clone(),
         skin: Some(Box::new(sent)),

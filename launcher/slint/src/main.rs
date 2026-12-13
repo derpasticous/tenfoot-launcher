@@ -231,7 +231,7 @@ fn run(
     let ui = AppWindow::new()?;
     if !tenfoot_ui::fonts::prefer_monochrome_symbols() {
         println!(
-            "MISSING: the Segoe UI Symbol font (emoji in names show in colour and may be hard to read)  How to fix: install Windows' optional fonts, or rename rows and apps without emoji"
+            "MISSING: the Segoe UI Symbol font (emoji in names show in color and may be hard to read)  How to fix: install Windows' optional fonts, or rename rows and apps without emoji"
         );
     }
     let scripts = tenfoot_ui::fonts::add_script_fallbacks();

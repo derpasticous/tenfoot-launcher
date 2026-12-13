@@ -114,7 +114,7 @@ fn cases() -> Vec<Case> {
             view: "colours",
             pick: key,
             light: false,
-            what: "colour swatch",
+            what: "color swatch",
         },
         Case {
             name: "setup-buttons",

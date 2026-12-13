@@ -77,9 +77,9 @@ pub struct ReadCode {
     pub notes: Vec<String>,
 }
 
-/// A saved skin's automatic name ("Lavender (my colours)", see the Themes screen).
+/// A saved skin's automatic name ("Lavender (my colors)", see the Themes screen).
 pub fn my_colours_name(shell_name: &str) -> String {
-    format!("{shell_name} (my colours)").chars().take(40).collect()
+    format!("{shell_name} (my colors)").chars().take(40).collect()
 }
 
 /// Writes a look as a `TVL2-` code.
@@ -542,7 +542,7 @@ mod tests {
 
     #[test]
     fn my_colours_names_fit_the_name_limit() {
-        assert_eq!(my_colours_name("Lavender"), "Lavender (my colours)");
+        assert_eq!(my_colours_name("Lavender"), "Lavender (my colors)");
         let long = my_colours_name(&"x".repeat(40));
         assert_eq!(long.chars().count(), 40);
         assert!(long.chars().all(|c| c == 'x'));
