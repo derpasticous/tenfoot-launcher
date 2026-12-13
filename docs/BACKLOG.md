@@ -11,12 +11,15 @@ read it before saying what is left.
    Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
    (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
    Dusk need the photos from the Stitch zip; Rainy Window needs artwork we may ship.
+2. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
+   ko-fi.com/derpasticous and one quiet line. Never a pop-up, never locks anything. The GitHub
+   Sponsor button and the README section are done.
 
 ## Not built
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
-recognised as browsers (needs device test); the Pop Sticker home screen (needs device test). Checked and not needed:
+recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the Ko-fi Sponsor button and README section. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**

@@ -206,6 +206,11 @@ theme tokens, accessibility checks that block a screen, `npm run check` before e
 [`docs/STATUS.md`](docs/STATUS.md). Made a look you like? Share its theme code in an issue. Docs for
 theme authors are on the [roadmap](ROADMAP.md#later).
 
+## Support Tenfoot
+
+Tenfoot is free and stays free. If it's useful to you, you can buy the developer a coffee on
+[Ko-fi](https://ko-fi.com/derpasticous). Nothing in Tenfoot is locked behind it.
+
 ## Licence
 
 Copyright © 2026 the Tenfoot contributors. Tenfoot is free and open source under the
