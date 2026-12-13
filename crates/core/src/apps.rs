@@ -63,6 +63,10 @@ pub enum Launch {
         /// Set for a progressive web app installed in the profile (`--app-id`).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         installed_app_id: Option<String>,
+        /// The tile menu's "Block adverts". `None`: on, unless Tenfoot's list
+        /// says the site refuses ad blockers (`catalog::refuses_ad_blockers`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block_ads: Option<bool>,
     },
     /// An ordinary program (.exe).
     #[serde(rename_all = "camelCase")]
@@ -714,6 +718,7 @@ mod tests {
                 user_agent: UserAgent::Television,
                 profile: ProfileMode::Separate,
                 installed_app_id: None,
+                block_ads: None,
             },
             icon: IconSettings::default(),
             tile: TileStyle::default(),
@@ -781,6 +786,7 @@ mod tests {
             user_agent: UserAgent::Default,
             profile: ProfileMode::Shared("../x".into()),
             installed_app_id: None,
+            block_ads: None,
         };
         let problems = app.validate().unwrap_err();
         assert_eq!(problems.len(), 4, "{problems:?}");
@@ -795,6 +801,7 @@ mod tests {
                 user_agent: UserAgent::Default,
                 profile: ProfileMode::UserProfile(profile.into()),
                 installed_app_id: app_id.map(str::to_string),
+                block_ads: None,
             },
             ..website()
         }

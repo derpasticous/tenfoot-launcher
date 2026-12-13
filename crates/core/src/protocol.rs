@@ -79,6 +79,13 @@ pub enum UiMessage {
         app_id: String,
         browser: crate::apps::BrowserChoice,
     },
+    /// The tile menu's "Block adverts": on or off for a website tile (the
+    /// daemon writes the app file).
+    #[serde(rename_all = "camelCase")]
+    SetAppBlockAds {
+        app_id: String,
+        block: bool,
+    },
     /// The tile menu: a new title for a row (the daemon writes rows.json).
     #[serde(rename_all = "camelCase")]
     RenameRow {
@@ -1423,6 +1430,11 @@ pub struct CatalogEntry {
     /// More words search finds it by.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
+    /// A website that refuses to play with an ad blocker (Pluto TV's
+    /// "Error Code 3304"): its tile opens without blocking unless the
+    /// person turns "Block adverts" on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refuses_ad_blockers: bool,
 }
 
 /// What kind of thing an installed app is (`installedApps`).

@@ -632,7 +632,12 @@ impl<D: Desktop> Daemon<D> {
     /// The browser for a website tile. A missing choice is never a failure:
     /// another installed browser stands in. `profile` is the tile's profile
     /// folder name (`None` for the person's own profile).
-    fn pick_browser(&mut self, choice: BrowserChoice, profile: Option<&str>) -> Result<(BrowserKind, PathBuf), String> {
+    fn pick_browser(
+        &mut self,
+        choice: BrowserChoice,
+        profile: Option<&str>,
+        block_ads: bool,
+    ) -> Result<(BrowserKind, PathBuf), String> {
         let wanted = match choice {
             BrowserChoice::Auto => self.config.default_browser,
             BrowserChoice::Edge => Some(BrowserKind::Edge),
@@ -653,10 +658,18 @@ impl<D: Desktop> Daemon<D> {
         // Edge, which every Windows has, stands in. But a site that already
         // has a profile folder in a browser (signed in there) stays in it, so
         // installing Helium or Brave signs nobody out.
-        let order =
-            [BrowserKind::Helium, BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox];
+        // A site that refuses ad blockers (Pluto TV) needs blocking off:
+        // Helium's blocker cannot be turned off from outside, so it comes
+        // last and an old Helium profile does not keep the site there.
+        let order = if block_ads {
+            [BrowserKind::Helium, BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox]
+        } else {
+            [BrowserKind::Brave, BrowserKind::Chrome, BrowserKind::Edge, BrowserKind::Firefox, BrowserKind::Helium]
+        };
         let used = |kind: BrowserKind| {
-            profile.is_some_and(|name| self.opts.profiles_root.join(format!("{name}-{}", kind_name(kind))).is_dir())
+            (block_ads || kind != BrowserKind::Helium)
+                && profile
+                    .is_some_and(|name| self.opts.profiles_root.join(format!("{name}-{}", kind_name(kind))).is_dir())
         };
         let kind = order
             .into_iter()
@@ -686,7 +699,8 @@ impl<D: Desktop> Daemon<D> {
     /// The program and arguments for an app (plan §3.6 step 1).
     fn command_for(&mut self, app: &AppEntry) -> Result<(PathBuf, Vec<String>, Option<PathBuf>), String> {
         match &app.launch {
-            Launch::Website { url, browser, window_mode, user_agent, profile, installed_app_id } => {
+            Launch::Website { url, browser, window_mode, user_agent, profile, installed_app_id, block_ads } => {
+                let block_ads = block_ads.unwrap_or_else(|| !launcher_core::catalog::refuses_ad_blockers(url));
                 let (kind, exe) = match (profile, installed_browser(*browser)) {
                     // An installed web app lives in one browser: no other stands in.
                     (ProfileMode::UserProfile(_), Some(kind)) => match self.opts.browsers.get(&kind) {
@@ -701,7 +715,7 @@ impl<D: Desktop> Daemon<D> {
                             ProfileMode::Shared(name) => Some(name.as_str()),
                             ProfileMode::UserProfile(_) => None,
                         };
-                        self.pick_browser(*browser, folder)?
+                        self.pick_browser(*browser, folder, block_ads)?
                     }
                 };
                 let monitor = self.desk.tv_monitor();
@@ -717,7 +731,12 @@ impl<D: Desktop> Daemon<D> {
                     profiles_root: &self.opts.profiles_root,
                     screen,
                 };
-                Ok((exe, backend(kind).args(&launch), None))
+                let note = ad_blocking(&app.id, kind, &launch, block_ads);
+                let args = backend(kind).args(&launch);
+                if let Some(line) = note {
+                    self.log(line);
+                }
+                Ok((exe, args, None))
             }
             Launch::Program { command, args, working_dir } => {
                 let program = PathBuf::from(command);
@@ -1082,6 +1101,12 @@ impl<D: Desktop> Daemon<D> {
                 match crate::registry::set_app_browser(&self.opts.paths, &app_id, browser) {
                     Ok(()) => self.config_changed(ConfigFile::Apps),
                     Err(e) => self.notice(format!("The browser was not changed: {e}.")),
+                }
+            }
+            UiMessage::SetAppBlockAds { app_id, block } => {
+                match crate::registry::set_app_block_ads(&self.opts.paths, &app_id, block) {
+                    Ok(()) => self.config_changed(ConfigFile::Apps),
+                    Err(e) => self.notice(format!("Ad blocking was not changed: {e}.")),
                 }
             }
             UiMessage::RenameRow { row_id, title } => match rename_row(&self.opts.paths, &row_id, &title) {
@@ -1845,6 +1870,37 @@ pub fn touch_allowed(laptop_test: bool, window_pid: Option<u32>, ours: &BTreeSet
 
 /// The refusal for a synthetic key press in laptop test mode.
 pub const NO_SYNTHETIC_INPUT: &str = "laptop test: no synthetic input";
+
+/// "Block adverts" for a website tile in a profile Tenfoot owns: Brave
+/// gets Shields down (or back up) for the site before it starts; Helium's
+/// blocker cannot be turned off, which is logged. Never stops a launch;
+/// returns a line for the log.
+fn ad_blocking(id: &str, kind: BrowserKind, launch: &WebLaunch<'_>, block_ads: bool) -> Option<String> {
+    let host = launcher_core::catalog::host_of(launch.url)?;
+    match kind {
+        BrowserKind::Brave => {
+            let dir = backend(kind).profile_dir(launch)?;
+            let file = dir.join("Default").join("Preferences");
+            let old = std::fs::read_to_string(&file).unwrap_or_default();
+            let result = launcher_core::browsers::brave_shields(&old, &host, !block_ads).and_then(|new| match new {
+                Some(text) => std::fs::create_dir_all(file.parent().unwrap_or(&dir))
+                    .and_then(|()| std::fs::write(&file, text))
+                    .map_err(|e| e.to_string())
+                    .map(|()| true),
+                None => Ok(false),
+            });
+            match result {
+                Ok(true) => Some(format!("{id}: Brave Shields {} for {host}", if block_ads { "up" } else { "down" })),
+                Ok(false) => None,
+                Err(e) => Some(format!("{id}: Brave Shields for {host} were not changed: {e}")),
+            }
+        }
+        BrowserKind::Helium if !block_ads => {
+            Some(format!("{id}: Helium always blocks adverts; {host} may refuse to play"))
+        }
+        _ => None,
+    }
+}
 
 #[cfg(test)]
 mod tests {

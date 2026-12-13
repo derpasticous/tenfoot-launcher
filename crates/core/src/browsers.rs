@@ -218,6 +218,49 @@ pub fn is_too_old(kind: BrowserKind, major: u32) -> bool {
     }
 }
 
+/// Brave's Shields for one site, in a profile's `Preferences` text:
+/// `off` writes "Shields down for this site" (Brave's own per-site
+/// setting, `braveShields` = block), otherwise removes Tenfoot's entry.
+/// Only for profiles Tenfoot owns, before Brave starts with them. Returns
+/// the new text, or `None` when nothing changes.
+pub fn brave_shields(prefs: &str, host: &str, off: bool) -> Result<Option<String>, String> {
+    let mut root: serde_json::Value = if prefs.trim().is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::from_str(prefs).map_err(|e| format!("Brave's settings do not read: {e}"))?
+    };
+    let key = format!("[*.]{host},*");
+    let obj = root.as_object_mut().ok_or("Brave's settings are not an object")?;
+    let exceptions = obj
+        .entry("profile")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("Brave's profile settings are not an object")?
+        .entry("content_settings")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("Brave's content settings are not an object")?
+        .entry("exceptions")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("Brave's site exceptions are not an object")?
+        .entry("braveShields")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("Brave's Shields list is not an object")?;
+    // 2 is Chromium's CONTENT_SETTING_BLOCK: for braveShields, Shields down.
+    let wanted = serde_json::json!({ "setting": 2 });
+    let changed = if !off {
+        exceptions.remove(&key).is_some()
+    } else if exceptions.get(&key) == Some(&wanted) {
+        false
+    } else {
+        exceptions.insert(key, wanted);
+        true
+    };
+    Ok(changed.then(|| root.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +270,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("a temp folder");
         root
+    }
+
+    #[test]
+    fn brave_shields_go_down_for_one_site_and_back_up() {
+        let prefs = r#"{"profile":{"name":"Pluto","content_settings":{"exceptions":{"braveShields":{"[*.]other.com,*":{"setting":1}}}}},"x":1}"#;
+        let off = brave_shields(prefs, "pluto.tv", true).unwrap().expect("a change");
+        let v: serde_json::Value = serde_json::from_str(&off).unwrap();
+        let shields = &v["profile"]["content_settings"]["exceptions"]["braveShields"];
+        assert_eq!(shields["[*.]pluto.tv,*"]["setting"], 2);
+        assert_eq!(shields["[*.]other.com,*"]["setting"], 1, "other sites are kept");
+        assert_eq!(v["profile"]["name"], "Pluto");
+        assert_eq!(v["x"], 1);
+        assert_eq!(brave_shields(&off, "pluto.tv", true).unwrap(), None, "already down");
+        let on = brave_shields(&off, "pluto.tv", false).unwrap().expect("a change");
+        assert!(!on.contains("pluto.tv"));
+        assert_eq!(brave_shields(&on, "pluto.tv", false).unwrap(), None);
+        // A profile Brave has not started yet has no file.
+        let fresh = brave_shields("", "pluto.tv", true).unwrap().unwrap();
+        assert!(fresh.contains("[*.]pluto.tv,*"));
+        assert!(brave_shields("not json", "pluto.tv", true).is_err());
     }
 
     #[test]

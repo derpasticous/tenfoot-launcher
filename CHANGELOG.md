@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Pluto TV plays again: sites that refuse ad blockers open with blocking off, and every website tile's menu has "Block adverts: On/Off".
 - Tenfoot now spells "color" the American way everywhere, such as Settings, Look and colors.
 - A website tile's menu has a "Browser" choice: Automatic (recommended) or any up-to-date browser on the PC. Each browser keeps its own sign-in.
 - When a website opens a pop-up window over itself, Home (or holding Back) now closes the pop-up and brings the site back. Press Home again to go home.

@@ -1671,3 +1671,21 @@ install at a time. Checked while building: the Store's IDs are 12 characters (`9
 or 14 (`XP…`, programs sold through the Store); the `msstore` source finds VLC by name but not
 Spotify or Netflix. "Update all" and the COM interface are not built. Protocol: `docs/contracts.md`
 §4 (`catalog packages`, `catalog install` with `rowId` and `name`). Needs device test.
+
+## Sites that refuse ad blockers (brother's Pluto TV report, owner, 12–13 December 2026)
+
+Pluto TV said "Error Code 3304": its player refuses to play when adverts are blocked, and Helium and
+Brave both block. The owner chose both automatic and a switch: Tenfoot's list marks such sites, and
+every website tile's menu has "Block adverts: On/Off" for the rest.
+
+*Built 13 December 2026 (needs device test):* `catalog.json` marks Pluto TV, Tubi and The Roku Channel
+`refusesAdBlockers` (Pluto TV is confirmed; the other two are the same kind of free, advert-funded site,
+not yet tried). A tile's `blockAds` absent follows the list; the menu's "Block adverts" saves it
+(`setAppBlockAds`). Blocking off: Automatic prefers Brave, then Chrome, Edge, Firefox, and Helium last
+(and an old Helium profile does not keep the site there); Brave gets Shields down for the site in the
+tile's own profile `Preferences` (`browsers::brave_shields`, Brave's own per-site setting, removed again
+when blocking is turned back on). Helium's blocker is a built-in extension that `--disable-extensions`
+does not stop (tested 13 December) and whose switch is in protected settings, so a tile that opens in
+Helium says "Off, but Helium blocks them anyway". Not tested here: this PC's network already blocks
+advert addresses for every program.
+

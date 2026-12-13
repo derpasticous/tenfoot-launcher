@@ -73,6 +73,8 @@ impl Mock {
                 // The sample's websites, on a PC with Helium, Brave and Edge.
                 browser: ["stremio", "roku", "youtube"].contains(&app_id.as_str()).then_some(BrowserChoice::Auto),
                 browsers: vec![BrowserChoice::Auto, BrowserChoice::Helium, BrowserChoice::Brave, BrowserChoice::Edge],
+                // The Roku Channel refuses ad blockers (Tenfoot's list).
+                block_ads: ["stremio", "roku", "youtube"].contains(&app_id.as_str()).then_some(app_id != "roku"),
             },
             IconsRequest::Browse { path: None, want } => IconsReply::Folder {
                 path: None,

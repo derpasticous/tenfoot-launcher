@@ -85,6 +85,8 @@ export global IconsState {
     // What "Browser" offers, and which one is chosen.
     in property <[string]> web-browser-choices;
     in property <int> web-browser-chosen;
+    // A website tile's "Block adverts" ("On", "Off"); empty: no choice.
+    in property <string> web-ads;
 
     in property <[PictureRow]> bundled;
 
@@ -391,6 +393,10 @@ export component IconsScreen inherits SettingsFrame {
                 if IconsState.web-browser != "": Action {
                     fid: "icons-browser";
                     text: "Browser: " + IconsState.web-browser;
+                }
+                if IconsState.web-ads != "": Action {
+                    fid: "icons-ads";
+                    text: "Block adverts: " + IconsState.web-ads;
                 }
                 Action {
                     fid: "icons-bundled";

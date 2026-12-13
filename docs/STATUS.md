@@ -1429,6 +1429,10 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
+- **Done (13 December 2026, needs device test):** sites that refuse ad blockers (brother's Pluto TV
+  "Error Code 3304"). The list marks them, they open with blocking off (Brave with Shields down for the
+  site, or a browser without a blocker; Helium cannot turn its blocker off), and every website tile's
+  menu has "Block adverts". See plan-amendments, "Sites that refuse ad blockers"; checklist step 38.
 - **Done (12 December 2026, needs device test):** too-old browsers are never used (brother's Stremio
   "externref" error and blank YouTube: a Windows Edge under Chromium 96). See plan-amendments,
   "Browser choice and too-old browsers", items 1 and 3. Items 2 (the tile's "Browser" choice) and 4

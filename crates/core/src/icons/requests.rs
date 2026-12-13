@@ -131,6 +131,10 @@ pub enum IconsReply {
         /// enough for streaming sites (the daemon fills it in).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         browsers: Vec<BrowserChoice>,
+        /// A website's "Block adverts", as it applies (off by itself for a
+        /// site Tenfoot's list says refuses ad blockers); `None` as `browser`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block_ads: Option<bool>,
     },
     /// `parent`: `None` at the list of places; `Some("")` means "back to the list of places".
     #[serde(rename_all = "camelCase")]
@@ -211,6 +215,14 @@ fn run(request: &IconsRequest, ctx: &Context) -> Result<Handled, String> {
                         _ => None,
                     },
                     browsers: Vec::new(),
+                    block_ads: match &app.launch {
+                        Launch::Website { url, profile, block_ads, .. }
+                            if !matches!(profile, ProfileMode::UserProfile(_)) =>
+                        {
+                            Some(block_ads.unwrap_or_else(|| !crate::catalog::refuses_ad_blockers(url)))
+                        }
+                        _ => None,
+                    },
                 },
                 apps_changed: false,
             })

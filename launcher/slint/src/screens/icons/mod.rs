@@ -214,6 +214,8 @@ struct Icons {
     /// "Browser" offers (from the daemon's `Describe` answer).
     web_browser: Option<BrowserChoice>,
     web_browsers: Vec<BrowserChoice>,
+    /// A website's "Block adverts" (`None` for programs).
+    web_ads: Option<bool>,
 }
 
 /// A row or tile change waiting for the daemon's answer.
@@ -288,6 +290,7 @@ impl Default for Icons {
             bundled_images: Vec::new(),
             web_browser: None,
             web_browsers: Vec::new(),
+            web_ads: None,
         }
     }
 }
@@ -498,12 +501,13 @@ impl Icons {
 
     fn reply(&mut self, ctx: &mut Ctx, reply: IconsReply) {
         match reply {
-            IconsReply::Tile { app_id, source, background, auto_colors, browser, browsers } => {
+            IconsReply::Tile { app_id, source, background, auto_colors, browser, browsers, block_ads, .. } => {
                 if self.tile_id.as_deref() != Some(app_id.as_str()) {
                     return;
                 }
                 self.web_browser = browser;
                 self.web_browsers = browsers;
+                self.web_ads = block_ads;
                 self.show_browser(ctx);
                 state(ctx).set_custom(source == IconSource::Custom);
                 self.described = Some(Described { background, auto_background: auto_colors.background });
@@ -657,6 +661,7 @@ impl Screen for Icons {
             "icons-move-right" => self.move_along(ctx, app_id, 1),
             MOVE => self.go(ctx, View::Move),
             "icons-browser" => self.go(ctx, View::Browser),
+            "icons-ads" => self.toggle_ads(ctx),
             NEW_ROW => self.new_row_name(ctx),
             "icons-remove" => self.go(ctx, View::Remove),
             "icons-remove-no" => self.go(ctx, View::Menu),
@@ -874,6 +879,42 @@ impl Icons {
         s.set_web_browser_choices(model(self.web_browsers.iter().map(|b| browser_name(*b).into()).collect()));
         let chosen = self.web_browser.and_then(|b| self.web_browsers.iter().position(|c| *c == b));
         s.set_web_browser_chosen(chosen.map_or(-1, |i| i as i32));
+        let ads = match self.web_ads {
+            None => "",
+            Some(true) => "On",
+            Some(false) if self.opens_in_helium() => "Off, but Helium blocks them anyway",
+            Some(false) => "Off",
+        };
+        s.set_web_ads(ads.into());
+    }
+
+    /// Whether the tile opens in Helium, whose blocker cannot be turned off:
+    /// chosen, or Automatic with no other browser on this PC.
+    fn opens_in_helium(&self) -> bool {
+        match self.web_browser {
+            Some(BrowserChoice::Helium) => true,
+            Some(BrowserChoice::Auto) => {
+                self.web_browsers.iter().all(|b| matches!(b, BrowserChoice::Auto | BrowserChoice::Helium))
+                    && self.web_browsers.contains(&BrowserChoice::Helium)
+            }
+            _ => false,
+        }
+    }
+
+    /// "Block adverts", one press: on to off and back, saved by the daemon.
+    fn toggle_ads(&mut self, ctx: &mut Ctx) {
+        let (Some(on), Some(app_id)) = (self.web_ads, self.tile_id.clone()) else { return };
+        let block = !on;
+        self.web_ads = Some(block);
+        self.show_browser(ctx);
+        let name = self.tile_name(ctx);
+        let said = if block {
+            format!("{name} blocks adverts again.")
+        } else {
+            format!("{name} opens without blocking adverts from now on.")
+        };
+        let pending = Pending { answer: ConfigFile::Apps, ..Pending::rows(said) };
+        self.send_pending(ctx, UiMessage::SetAppBlockAds { app_id, block }, pending);
     }
 }
 

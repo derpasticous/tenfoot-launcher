@@ -38,6 +38,7 @@ fn tile_menu() {
     the_recently_used_switch(&app);
     empty_rows_are_listed_and_changed(&app, &replies);
     choose_a_websites_browser(&app);
+    block_adverts_on_a_website_tile(&app);
 }
 
 // ----- Helpers -----
@@ -450,6 +451,25 @@ fn choose_a_websites_browser(app: &AppRc) {
     assert_eq!(app.borrow().ui().global::<IconsState>().get_web_browser(), "Brave");
 }
 
+fn block_adverts_on_a_website_tile(app: &AppRc) {
+    let ads = |app: &AppRc| app.borrow().ui().global::<IconsState>().get_web_ads().to_string();
+    menu_on_stremio(app);
+    assert_eq!(ads(app), "On");
+    press(app, "icons-ads");
+    assert_eq!(last_sent(app), Some(UiMessage::SetAppBlockAds { app_id: "stremio".into(), block: false }));
+    assert_eq!(view(app), "menu", "one press, no other view");
+    assert_eq!(focused(app), "icons-ads");
+    assert_eq!(ads(app), "Off");
+    assert_eq!(status(app).0, "Stremio opens without blocking adverts from now on.");
+    // In Helium, whose blocker cannot be turned off, the menu says so.
+    press(app, "icons-browser");
+    press(app, "icons-browser-1");
+    assert_eq!(ads(app), "Off, but Helium blocks them anyway");
+    press(app, "icons-ads");
+    assert_eq!(last_sent(app), Some(UiMessage::SetAppBlockAds { app_id: "stremio".into(), block: true }));
+    assert_eq!(ads(app), "On");
+}
+
 fn fresh(replies: &Replies) -> AppRc {
     common::init();
     let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
@@ -547,6 +567,7 @@ fn the_colour_picker_shows_the_tile_as_drawn() {
             auto_colors: Colors { background: grey, foreground: white },
             browser: None,
             browsers: Vec::new(),
+            block_ads: None,
         },
     });
     common::settle();

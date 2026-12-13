@@ -62,6 +62,7 @@ fn website(id: &str, browser: BrowserChoice) -> AppEntry {
             user_agent: UserAgent::Television,
             profile: ProfileMode::Separate,
             installed_app_id: None,
+            block_ads: None,
         },
         ..program(id, FullscreenMode::Auto)
     }
@@ -490,6 +491,56 @@ fn a_website_tile_chooses_its_browser() {
             |m| matches!(m, DaemonMessage::Notice { message } if message.starts_with("The browser was not changed"))
         )
     );
+}
+
+/// Brother's report (12 December 2026): Pluto TV said "Error Code 3304"
+/// because Helium and Brave block its adverts. A site Tenfoot's list says
+/// refuses ad blockers opens with blocking off: Automatic skips Helium (its
+/// blocker cannot be turned off) and Brave gets Shields down for the site in
+/// the tile's own profile. "Block adverts" in the tile menu changes it.
+#[test]
+fn a_site_that_refuses_ad_blockers_opens_without_blocking() {
+    use launcher_core::icons::requests::{IconsReply, IconsRequest};
+    let pluto = AppEntry {
+        launch: Launch::Website {
+            url: "https://pluto.tv/live-tv".into(),
+            browser: BrowserChoice::Auto,
+            window_mode: WindowMode::Fullscreen,
+            user_agent: UserAgent::Television,
+            profile: ProfileMode::Separate,
+            installed_app_id: None,
+            block_ads: None,
+        },
+        ..program("pluto-tv", FullscreenMode::Auto)
+    };
+    let describe = |r: &mut Rig, id: &str| {
+        r.ui(UiMessage::Icons { request: IconsRequest::Describe { app_id: id.into() } });
+        r.drain().into_iter().find_map(|m| match m {
+            DaemonMessage::Icons { reply: IconsReply::Tile { block_ads, browsers, .. } } => Some((block_ads, browsers)),
+            _ => None,
+        })
+    };
+    let both = [(BrowserKind::Helium, r"C:\Helium\chrome.exe"), (BrowserKind::Brave, r"C:\Brave\brave.exe")];
+    let mut r = Rig::new("refuses-ad-blockers", &[pluto.clone(), website("youtube", BrowserChoice::Auto)], &both);
+    assert_eq!(describe(&mut r, "pluto-tv").unwrap().0, Some(false));
+    assert_eq!(describe(&mut r, "youtube").unwrap().0, Some(true), "other sites keep blocking");
+    assert_eq!(describe(&mut r, "game"), None);
+    r.ui(UiMessage::Launch { app_id: "pluto-tv".into() });
+    assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Brave\brave.exe"));
+    let prefs = r.root.join("profiles").join("pluto-tv-brave").join("Default").join("Preferences");
+    let text = std::fs::read_to_string(&prefs).expect("Brave's settings for the tile");
+    assert!(text.contains("[*.]pluto.tv,*"), "Shields down for Pluto TV: {text}");
+
+    // Turned back on in the tile menu: saved, and said so.
+    r.ui(UiMessage::SetAppBlockAds { app_id: "pluto-tv".into(), block: true });
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    assert_eq!(describe(&mut r, "pluto-tv").unwrap().0, Some(true));
+
+    // Only Helium: it still opens there (the menu says Helium blocks anyway).
+    let mut h = Rig::new("refuses-ad-blockers-helium", &[pluto], &both[..1]);
+    assert_eq!(describe(&mut h, "pluto-tv"), Some((Some(false), vec![BrowserChoice::Auto, BrowserChoice::Helium])));
+    h.ui(UiMessage::Launch { app_id: "pluto-tv".into() });
+    assert_eq!(h.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Helium\chrome.exe"));
 }
 
 /// Brother's report (12 December 2026): a site opened in a Windows Edge too
@@ -1694,6 +1745,7 @@ fn installed_pwa(id: &str) -> AppEntry {
             user_agent: UserAgent::Default,
             profile: ProfileMode::UserProfile("Default".into()),
             installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+            block_ads: None,
         },
         ..program(id, FullscreenMode::Auto)
     }

@@ -97,6 +97,23 @@ pub fn set_app_browser(paths: &ConfigPaths, id: &str, browser: BrowserChoice) ->
     paths.save_app(&app)
 }
 
+/// The tile menu's "Block adverts": on or off for a website tile with
+/// Tenfoot's own profile, from now on.
+pub fn set_app_block_ads(paths: &ConfigPaths, id: &str, block: bool) -> Result<(), String> {
+    if !is_valid_id(id) {
+        return Err(format!("there is no app called {id}"));
+    }
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
+    match &mut app.launch {
+        Launch::Website { block_ads, profile, .. } if !matches!(profile, ProfileMode::UserProfile(_)) => {
+            *block_ads = Some(block);
+        }
+        _ => return Err(format!("{} is not a website with its own browser", app.name)),
+    }
+    paths.save_app(&app)
+}
+
 /// The tile menu's Rename this row: rows.json with a new title (trimmed).
 pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), String> {
     edit_rows(paths, |rows| {

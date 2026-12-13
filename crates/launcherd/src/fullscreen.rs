@@ -521,6 +521,7 @@ mod tests {
             user_agent: UserAgent::Default,
             profile,
             installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+            block_ads: None,
         };
         assert_eq!(AppKind::of(&web(ProfileMode::UserProfile("Default".into()))), AppKind::OutsideTree);
         assert_eq!(AppKind::of(&web(ProfileMode::Separate)), AppKind::Browser);

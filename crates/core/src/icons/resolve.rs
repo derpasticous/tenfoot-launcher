@@ -383,6 +383,7 @@ mod tests {
                 user_agent: UserAgent::Default,
                 profile: ProfileMode::Separate,
                 installed_app_id: None,
+                block_ads: None,
             },
             icon: Default::default(),
             tile: Default::default(),

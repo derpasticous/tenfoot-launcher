@@ -590,6 +590,7 @@ mod tests {
                 user_agent: launcher_core::apps::UserAgent::Default,
                 profile: launcher_core::apps::ProfileMode::UserProfile("Default".into()),
                 installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+                block_ads: None,
             }
         );
 

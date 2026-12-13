@@ -7,11 +7,7 @@ read it before saying what is left.
 
 ## Next (agreed order)
 
-1. **Sites that refuse ad blockers** (brother: Pluto TV "Error Code 3304"). Tenfoot's list marks them
-   (Pluto TV, Paramount+, others checked), they open without blocking, and the tile menu gets
-   "Block adverts: On/Off". Helium: turn its blocker off; Brave: Shields per site in the tile's profile,
-   or fall back to a browser without a blocker.
-2. **Small fixes before 0.1.5:**
+1. **Small fixes before 0.1.5:**
    - The graphics-driver help script still names the Wyse's AMD Radeon HD 8330E and opens amd.com on
      any PC (`scripts/setup/Get-GraphicsDriverHelp.ps1`); the offline sample shows the same chip.
    - LibreWolf (and Waterfox) recognised as browsers (`crates/core/src/browsers.rs`).
@@ -20,12 +16,14 @@ read it before saying what is left.
    - README pictures still say "Icons" instead of "Tiles".
    - STATUS.md's "Open" list names three things already fixed (Setup loading view, Look card at 2×,
      the Updates screen); tidy it.
-3. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
+2. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
    Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
    (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
    Dusk need the photos from the Stitch zip; Rainy Window needs artwork we may ship.
 
 ## Not built
+
+*Built since this list was made: sites that refuse ad blockers (13 December, needs device test).*
 
 **Apps running in the background**
 - Keep an app open (`keepOpen`): Home always closes the app today. Blocks "music by the fire".
@@ -115,7 +113,7 @@ read it before saying what is left.
 
 ## The owner's steps
 
-- Test on the Wyse: `docs/testing/0.1.5-checklist.md` (37 steps), and the "needs device test" items in
+- Test on the Wyse: `docs/testing/0.1.5-checklist.md` (38 steps), and the "needs device test" items in
   STATUS.md (Narrator/NVDA, overnight soak, Wi-Fi, installs, shell mode, voice remotes, small TVs).
 - Phase 0 spikes on the Wyse and their decisions (Windows build, YouTube method).
 - Browser benchmark and DRM test on the Wyse.

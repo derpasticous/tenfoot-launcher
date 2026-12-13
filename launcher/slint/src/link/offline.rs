@@ -742,7 +742,8 @@ impl DaemonLink for OfflineLink {
             UiMessage::SaveApp { .. }
             | UiMessage::DeleteApp { .. }
             | UiMessage::RenameApp { .. }
-            | UiMessage::SetAppBrowser { .. } => self.config_changed(ConfigFile::Apps),
+            | UiMessage::SetAppBrowser { .. }
+            | UiMessage::SetAppBlockAds { .. } => self.config_changed(ConfigFile::Apps),
             UiMessage::RenameRow { .. } => self.config_changed(ConfigFile::Rows),
             // Like the daemon, a change to a row or tile the sample does not
             // have is refused with a notice and nothing changes.

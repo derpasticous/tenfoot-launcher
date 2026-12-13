@@ -423,6 +423,26 @@ fn tile(id: &str, name: &str, launch: Launch, fullscreen: FullscreenMode) -> App
     }
 }
 
+/// Whether Tenfoot's own list says the site at `url` refuses ad blockers
+/// (same host, or a part of it: `www.pluto.tv` is Pluto TV).
+pub fn refuses_ad_blockers(url: &str) -> bool {
+    let Some(host) = host_of(url) else { return false };
+    Catalog::builtin()
+        .entries
+        .iter()
+        .filter(|e| e.refuses_ad_blockers)
+        .filter_map(|e| e.url.as_deref())
+        .any(|u| host_of(u).is_some_and(|listed| host == listed || host.ends_with(&format!(".{listed}"))))
+}
+
+/// The host of an http(s) address, lower case, without `www.`.
+pub fn host_of(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let host = rest.split(['/', '?', '#']).next()?.split(':').next()?.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").map(str::to_string).unwrap_or(host);
+    (!host.is_empty()).then_some(host)
+}
+
 /// A website or web app in a real browser with its own profile folder
 /// (rule 2). `WindowMode::App` opens it as a web app (PWA) window.
 pub fn website_app(name: &str, url: &str, window_mode: WindowMode) -> AppEntry {
@@ -433,6 +453,7 @@ pub fn website_app(name: &str, url: &str, window_mode: WindowMode) -> AppEntry {
         user_agent: UserAgent::Default,
         profile: ProfileMode::Separate,
         installed_app_id: None,
+        block_ads: None,
     };
     tile(name, name, launch, FullscreenMode::Auto)
 }
@@ -446,6 +467,7 @@ pub fn installed_web_app_tile(name: &str, found: &crate::shortcut::InstalledWebA
         user_agent: UserAgent::Default,
         profile: ProfileMode::UserProfile(found.profile_directory.clone()),
         installed_app_id: Some(found.app_id.clone()),
+        block_ads: None,
     };
     tile(name, name, launch, FullscreenMode::Auto)
 }
@@ -524,6 +546,16 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    #[test]
+    fn sites_that_refuse_ad_blockers_come_from_the_list() {
+        assert!(refuses_ad_blockers("https://pluto.tv/live-tv"));
+        assert!(refuses_ad_blockers("https://www.pluto.tv"));
+        assert!(!refuses_ad_blockers("https://www.youtube.com/tv"));
+        assert!(!refuses_ad_blockers("https://notpluto.tv"));
+        assert!(!refuses_ad_blockers("not an address"));
+        assert_eq!(host_of("https://WWW.Example.com:8080/a?b").as_deref(), Some("example.com"));
+    }
+
     fn entry(id: &str, name: &str, category: &str) -> CatalogEntry {
         CatalogEntry {
             id: id.into(),
@@ -543,6 +575,7 @@ mod tests {
             store_app: None,
             fullscreen: None,
             keywords: vec![],
+            refuses_ad_blockers: false,
         }
     }
 
@@ -720,6 +753,7 @@ mod tests {
                 user_agent: UserAgent::Default,
                 profile: ProfileMode::UserProfile("Profile 1".into()),
                 installed_app_id: Some("abcdefghijklmnopabcdefghijklmnop".into()),
+                block_ads: None,
             }
         );
         assert_eq!(app.validate(), Ok(()));
