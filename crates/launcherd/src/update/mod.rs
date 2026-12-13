@@ -39,7 +39,7 @@ use sha2::{Digest, Sha256};
 pub use key::{RELEASE_KEY, key_is_placeholder, release_key};
 
 /// The project's repository (public, open source): where releases come from.
-pub const REPO: &str = "derpasticous/tenfoot-launcher";
+pub const REPO: &str = "tenfoot-tv/tenfoot";
 pub const MANIFEST_NAME: &str = "tenfoot-update.json";
 pub const SIGNATURE_NAME: &str = "tenfoot-update.json.minisig";
 /// Upper bounds for what is read from the network.

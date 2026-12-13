@@ -9,13 +9,13 @@
 Big tiles, the time and the weather, your streaming sites and programs, and a Home button that always
 brings you back. Use it with a remote, a gamepad, a keyboard or a mouse. Open source, for anyone.
 
-[![Latest release](https://img.shields.io/github/v/release/derpasticous/tenfoot-launcher?label=release)](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/tenfoot-tv/tenfoot?label=release)](https://github.com/tenfoot-tv/tenfoot/releases/latest)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2f6feb)](#install)
 [![Built with Rust and Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-b7410e)](#build-from-source)
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-3b7d4f)](#licence)
 [![Early release](https://img.shields.io/badge/status-early-orange)](ROADMAP.md)
 
-### [Download Tenfoot for Windows](https://github.com/derpasticous/tenfoot-launcher/releases/latest)
+### [Download Tenfoot for Windows](https://github.com/tenfoot-tv/tenfoot/releases/latest)
 
 [Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Roadmap](ROADMAP.md) ·
 [If something goes wrong](#if-something-goes-wrong) · [Build from source](#build-from-source)
@@ -128,7 +128,7 @@ the site's own page or inside the program, as it does on your PC.
 ## Install
 
 1. Download `Tenfoot-Setup-<version>.exe` from the
-   [latest release](https://github.com/derpasticous/tenfoot-launcher/releases/latest).
+   [latest release](https://github.com/tenfoot-tv/tenfoot/releases/latest).
 2. Run it. It installs for your user only and needs 64-bit Windows 10 or 11.
 3. **The installer isn't code-signed yet**, so Windows SmartScreen may say "Windows protected your PC".
    Click **More info**, then **Run anyway**.
@@ -170,7 +170,7 @@ anywhere by Tenfoot.
 Not stored: passwords, browsing history, what you watched, or anything inside the browser profiles.
 
 To open the folder, press Windows + R, type `%APPDATA%\tv-launcher\logs` and press Enter. To report a
-problem, [open an issue](https://github.com/derpasticous/tenfoot-launcher/issues) and attach those files.
+problem, [open an issue](https://github.com/tenfoot-tv/tenfoot/issues) and attach those files.
 If the screen keeps crashing, Tenfoot switches to a simple safe theme after three failures in a row. A
 one-step "Make a problem report" in Settings and in the Start menu is planned ([roadmap](ROADMAP.md#next)).
 
@@ -200,7 +200,7 @@ The older React/Tauri screen in `launcher/ui/` stays until it is retired.
 
 ## Contributing and themes
 
-Ideas and bug reports are welcome as [issues](https://github.com/derpasticous/tenfoot-launcher/issues).
+Ideas and bug reports are welcome as [issues](https://github.com/tenfoot-tv/tenfoot/issues).
 Before changing code, read [`CLAUDE.md`](CLAUDE.md) (the project rules: every colour and size from the
 theme tokens, accessibility checks that block a screen, `npm run check` before every commit) and
 [`docs/STATUS.md`](docs/STATUS.md). Made a look you like? Share its theme code in an issue. Docs for

@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Tenfoot has moved to github.com/tenfoot-tv/tenfoot. Updates now come from there; copies already installed are redirected there.
 - A new logo: a black cat watching a warm yellow screen. It is Tenfoot's icon in the taskbar, on the program, the installer and the README.
 - Add an app also looks in the Windows app store: choose an app there and Tenfoot installs it and puts it on the home screen.
 - Website apps now prefer Helium, a fast browser that blocks ads, and Setup offers to add it. Apps already signed in with another browser stay with it.
