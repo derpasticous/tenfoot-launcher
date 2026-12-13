@@ -12,10 +12,11 @@ import { HomeData, TileData, RowData } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { GuideTokens } from "../guide/tokens.slint";
 import { SplitTokens } from "../split/tokens.slint";
+import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
-    // A shell id: "living-room", "one-row", "lavender", "guide" or "split"
+    // A shell id: "living-room", "one-row", "lavender", "guide", "split" or "pop-sticker"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -738,6 +739,128 @@ component MiniSplit inherits Rectangle {
     }
 }
 
+// Pop Sticker (ui/screens/pop-sticker, the owner's design of 8 December
+// 2026): dotted paper, the clock on a cream card, the round dark Settings,
+// and the first apps as ink-outlined stickers with hard shadows in one row,
+// the first one larger with its cream halo. Level here (no tilts): a
+// thumbnail draws no paths.
+component MiniPopSticker inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: user-scale;
+    property <length> line: max(Tokens.hairline, 0.2 * r);
+    property <length> drop: 0.4 * r;
+    property <length> tile-w: 11.2 * r;
+    property <length> tile-h: 12 * r;
+    property <length> hero: 16 * r;
+    background: look.background;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../pop-sticker/dots-14.svg");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        colorize: root.look.background.darker(PopStickerTokens.dot-darker);
+        accessible-role: none;
+    }
+
+    // The clock card.
+    Rectangle {
+        x: 3.2 * r + root.drop;
+        y: 2.4 * r + root.drop;
+        width: 15 * r;
+        height: 7.2 * r;
+        border-radius: 0.8 * r;
+        background: root.look.text;
+    }
+
+    Rectangle {
+        x: 3.2 * r;
+        y: 2.4 * r;
+        width: 15 * r;
+        height: 7.2 * r;
+        border-radius: 0.8 * r;
+        background: root.look.surface-strong;
+        border-width: root.line;
+        border-color: root.look.text;
+        Text {
+            x: 1.6 * r;
+            y: 1 * r;
+            text: HomeData.time;
+            font-family: PopStickerTokens.display;
+            font-size: 3 * r;
+            font-weight: PopStickerTokens.weight-bold;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+
+    // Settings, round and dark.
+    Rectangle {
+        x: parent.width - 3.2 * r - 5.6 * r;
+        y: 3.2 * r;
+        width: 5.6 * r;
+        height: 5.6 * r;
+        border-radius: self.width / 2;
+        background: root.look.text;
+    }
+
+    // The first apps in one row, the first one large.
+    HorizontalLayout {
+        x: 9 * r;
+        y: 20 * r;
+        height: root.hero;
+        spacing: 1.4 * r;
+        alignment: start;
+        for t[j] in root.rows[0].tiles: cell := Rectangle {
+            property <bool> big: j == 0;
+            visible: j < 5;
+            width: self.big ? root.hero : root.tile-w;
+            Rectangle {
+                x: root.drop;
+                y: (parent.height - self.height) / 2 + root.drop;
+                height: cell.big ? root.hero : root.tile-h;
+                border-radius: 1.2 * r;
+                background: root.look.text;
+            }
+
+            if cell.big: Rectangle {
+                x: -0.3 * r;
+                y: -0.3 * r;
+                width: parent.width + 0.6 * r;
+                height: parent.height + 0.6 * r;
+                border-radius: 1.5 * r;
+                background: root.look.surface-strong;
+            }
+
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: cell.big ? root.hero : root.tile-h;
+                border-radius: 1.2 * r;
+                background: t.kind == 2 ? t.face : root.look.surface-strong;
+                border-width: root.line;
+                border-color: root.look.text;
+                Text {
+                    width: parent.width - 2 * r;
+                    text: t.name;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    font-family: PopStickerTokens.display;
+                    font-size: (cell.big ? 2.4 : 1.5) * r * root.ts;
+                    font-weight: PopStickerTokens.weight-bold;
+                    color: t.kind == 2 ? t.fg : root.look.text;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -826,7 +949,15 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split": MiniFallback {
+    if look.shell == "pop-sticker": MiniPopSticker {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

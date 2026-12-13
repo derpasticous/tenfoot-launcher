@@ -61,6 +61,14 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `fonts/newsreader-600.ttf` | Newsreader at weight 600 and its 72 pt optical size, the serif of the title of what plays | Copyright 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader). SIL Open Font License 1.1, text in `fonts/OFL-newsreader.txt`. A static instance of the variable font from the google/fonts repository (`ofl/newsreader`), cut the same way. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 | `screens/split/backdrop.jpg` | The photo on the left of the home screen | "Misty Mountain" by Free Nature Stock, https://stocksnap.io/photo/misty-mountain-FQK6GNZBAL, released under CC0 1.0 (public domain dedication; no attribution required, credited here as thanks). The 960 px download, cropped to the panel (760 x 1080) and graded towards the cool grey-green of the owner's design (less saturation, a little darker, the warm cast taken out) |
 
+## The Pop Sticker home screen (`launcher/slint/ui/screens/pop-sticker/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `fonts/plus-jakarta-sans-600.ttf`, `fonts/plus-jakarta-sans-700.ttf` | Plus Jakarta Sans at weights 600 and 700, Pop Sticker's words (the owner's design is drawn in it) | Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans). SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt`. Static instances of the variable font from the google/fonts repository (`ofl/plusjakartasans`), cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), the two weights given one family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+| `fonts/space-grotesk-700.ttf` | Space Grotesk at weight 700, Pop Sticker's clock, temperature, app names and key caps | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk). SIL Open Font License 1.1, text in `fonts/OFL-space-grotesk.txt`. A static instance of the variable font from the google/fonts repository (`ofl/spacegrotesk`), cut the same way. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+| `screens/pop-sticker/dots-*.svg` | The dotted paper's dot, one file per screen size (a tiled picture does not scale) | Drawn for this project (a circle) |
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

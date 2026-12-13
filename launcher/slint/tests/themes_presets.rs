@@ -95,7 +95,7 @@ fn each_screen_has_its_own_sets() {
     assert_eq!(sent.last().map(|s| s.name.as_str()), Some("Lavender: Rose dusk"));
     assert_eq!(chosen(&app), "rose-dusk");
 
-    // Guide and Split: their own colours stay the default, the sets are options.
+    // Guide, Split and Pop Sticker: their own colours stay the default, the sets are options.
     for (shell, name, want, pick, saved_as) in [
         (
             "guide",
@@ -110,6 +110,13 @@ fn each_screen_has_its_own_sets() {
             ["deep-sea Deep sea", "golden-hour Golden hour", "high-contrast High contrast"],
             "golden-hour",
             "Split: Golden hour",
+        ),
+        (
+            "pop-sticker",
+            "Pop Sticker",
+            ["bubblegum Bubblegum", "mint-paper Mint paper", "high-contrast High contrast"],
+            "mint-paper",
+            "Pop Sticker: Mint paper",
         ),
     ] {
         let app = common::app();

@@ -16,7 +16,7 @@ read it before saying what is left.
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
-recognised as browsers (needs device test). Checked and not needed:
+recognised as browsers (needs device test); the Pop Sticker home screen (needs device test). Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**

@@ -5,7 +5,8 @@
 //! `theme save` as the colour editor, so the daemon stays the only writer.
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
-//! and Split keep their own colours as the default; their sets are options.
+//! Split and Pop Sticker keep their own colours as the default; their sets
+//! are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
 use crate::theme::default_skin;
@@ -28,6 +29,7 @@ const LIVING: &[&str] = &["living-room", "one-row"];
 const LAVENDER: &[&str] = &["lavender"];
 const GUIDE: &[&str] = &["guide"];
 const SPLIT: &[&str] = &["split"];
+const POP_STICKER: &[&str] = &["pop-sticker"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -274,6 +276,67 @@ const PRESETS: &[Preset] = &[
             "#000000",
         ],
     },
+    // ----- Pop Sticker (ink on bright paper) -----
+    Preset {
+        id: "bubblegum",
+        name: "Bubblegum",
+        shells: POP_STICKER,
+        colors: [
+            "#f9c9da",
+            "#fffdf5",
+            "#fffdf5",
+            "#1a1625",
+            "#3b334d",
+            "#1a1625",
+            "#fffdf5",
+            "#1a1625",
+            "#fffdf5",
+            "#00000080",
+            "#7a1608",
+            "#1a1625",
+            "#fffdf5",
+        ],
+    },
+    Preset {
+        id: "mint-paper",
+        name: "Mint paper",
+        shells: POP_STICKER,
+        colors: [
+            "#bfebcf",
+            "#fffdf5",
+            "#fffdf5",
+            "#1a1625",
+            "#3b334d",
+            "#1a1625",
+            "#fffdf5",
+            "#1a1625",
+            "#fffdf5",
+            "#00000080",
+            "#7a1608",
+            "#1a1625",
+            "#fffdf5",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: POP_STICKER,
+        colors: [
+            "#ffffff",
+            "#ffffff",
+            "#ffffff",
+            "#000000",
+            "#1a1625",
+            "#000000",
+            "#ffffff",
+            "#000000",
+            "#ffffff",
+            "#000000cc",
+            "#7a1608",
+            "#000000",
+            "#ffffff",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -367,7 +430,7 @@ mod tests {
     fn each_built_in_home_screen_has_three_sets() {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
-        assert!(all.len() >= 5, "living room, one row, lavender, guide, split");
+        assert!(all.len() >= 6, "living room, one row, lavender, guide, split, pop sticker");
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();
             assert_eq!(ids.len(), 3, "{shell}: {ids:?}");

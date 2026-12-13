@@ -1,0 +1,815 @@
+// Pop Sticker: the owner's Pop Sticker design (stitch-later/01, sent
+// 8 December 2026), built as their picture shows it. Yellow dotted paper;
+// the person's apps as one row of ink-outlined stickers with hard shadows
+// and slight tilts, the focused one larger with a cream halo, its row's
+// name under its own and a "Still open" sticker on its corner while it
+// runs; a clock card with the day at the top left and the weather pill
+// beside it; a round dark Settings button at the top right; the remote's
+// keys at the bottom and how many apps there are.
+//
+// Slint's software renderer (the one the Wyse uses) cannot rotate, so the
+// tilts are drawn: every sticker shape is a Path turned by its angle. The
+// words and icons on them stay level.
+//
+// Widgets in slots (src/core/widgets.rs): "card" (big; the time) and
+// "pill" (small; the weather).
+//
+// Focus ids: "tile-0-<n>" (every app once, in the order of the rows),
+// "pop-sticker-settings" and "pop-sticker-network" (when the network status
+// is placed in a slot).
+
+import { FocusStyle, MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { Placeholder, MonogramFace, PlusGlyph } from "../../core/placeholder/placeholder.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { PopStickerTokens } from "tokens.slint";
+
+export { PopStickerTokens }
+
+export global PopStickerState {
+    // Every app once, in the order of the rows (src/screens/pop_sticker).
+    in property <[TileData]> tiles;
+    // Each app's row name: the focused app's line under its name.
+    in property <[string]> kinds;
+    // The large tile: the focused app; -1 while the focus is off the row
+    // (every tile at rest).
+    in property <int> active: 0;
+    // No apps at all: the one tile is "Add an app".
+    in property <bool> empty;
+    // "6 apps pinned".
+    in property <string> count-text;
+    // What OK does now ("Open YouTube").
+    in property <string> ok-hint;
+    // The widget in each slot ("" = empty).
+    in property <string> slot-card: "clock";
+    in property <string> slot-pill: "weather";
+    // The weather in words ("Partly cloudy") and for screen readers.
+    in property <string> weather-words;
+    in property <string> weather-label: "Weather";
+}
+
+// A rounded rectangle turned by `tilt` around its centre, drawn as a path
+// (the software renderer cannot rotate). `inset`: half the outline, so the
+// outline's outer edge is the box's edge, as a CSS border is.
+component StickerShape inherits Path {
+    in property <length> w;
+    in property <length> h;
+    in property <length> r;
+    in property <angle> tilt;
+    in property <length> inset;
+    in property <length> dx;
+    in property <length> dy;
+    property <length> room: PopStickerTokens.shape-room;
+    property <float> c: cos(root.tilt);
+    property <float> s: sin(root.tilt);
+    property <float> cx: (root.room + root.w / 2) / Tokens.walk-unit;
+    property <float> cy: (root.room + root.h / 2) / Tokens.walk-unit;
+    property <float> a: max(0, (root.w / 2 - root.inset) / Tokens.walk-unit);
+    property <float> b: max(0, (root.h / 2 - root.inset) / Tokens.walk-unit);
+    property <float> k: clamp((root.r - root.inset) / Tokens.walk-unit, 0, min(root.a, root.b));
+    x: root.dx - root.room;
+    y: root.dy - root.room;
+    width: root.w + 2 * root.room;
+    height: root.h + 2 * root.room;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: self.width / Tokens.walk-unit;
+    viewbox-height: self.height / Tokens.walk-unit;
+    accessible-role: none;
+
+    pure function px(u: float, v: float) -> float {
+        return root.cx + u * root.c - v * root.s;
+    }
+    pure function py(u: float, v: float) -> float {
+        return root.cy + u * root.s + v * root.c;
+    }
+
+    MoveTo {
+        x: root.px(-root.a + root.k, -root.b);
+        y: root.py(-root.a + root.k, -root.b);
+    }
+
+    LineTo {
+        x: root.px(root.a - root.k, -root.b);
+        y: root.py(root.a - root.k, -root.b);
+    }
+
+    ArcTo {
+        x: root.px(root.a, -root.b + root.k);
+        y: root.py(root.a, -root.b + root.k);
+        radius-x: root.k;
+        radius-y: root.k;
+        sweep: true;
+    }
+
+    LineTo {
+        x: root.px(root.a, root.b - root.k);
+        y: root.py(root.a, root.b - root.k);
+    }
+
+    ArcTo {
+        x: root.px(root.a - root.k, root.b);
+        y: root.py(root.a - root.k, root.b);
+        radius-x: root.k;
+        radius-y: root.k;
+        sweep: true;
+    }
+
+    LineTo {
+        x: root.px(-root.a + root.k, root.b);
+        y: root.py(-root.a + root.k, root.b);
+    }
+
+    ArcTo {
+        x: root.px(-root.a, root.b - root.k);
+        y: root.py(-root.a, root.b - root.k);
+        radius-x: root.k;
+        radius-y: root.k;
+        sweep: true;
+    }
+
+    LineTo {
+        x: root.px(-root.a, -root.b + root.k);
+        y: root.py(-root.a, -root.b + root.k);
+    }
+
+    ArcTo {
+        x: root.px(-root.a + root.k, -root.b);
+        y: root.py(-root.a + root.k, -root.b);
+        radius-x: root.k;
+        radius-y: root.k;
+        sweep: true;
+    }
+
+    Close { }
+}
+
+// One sticker filling its parent: the hard ink shadow, then the face with
+// its ink outline.
+component Sticker {
+    in property <color> face;
+    in property <angle> tilt;
+    in property <length> radius;
+    in property <length> border;
+    in property <length> shadow;
+
+    StickerShape {
+        w: root.width;
+        h: root.height;
+        r: root.radius;
+        tilt: root.tilt;
+        dx: root.shadow;
+        dy: root.shadow;
+        fill: Tokens.color-text;
+    }
+
+    StickerShape {
+        w: root.width;
+        h: root.height;
+        r: root.radius;
+        tilt: root.tilt;
+        inset: root.border / 2;
+        fill: root.face;
+        stroke: Tokens.color-text;
+        stroke-width: root.border;
+    }
+}
+
+// A sticker sized to what is on it (`round`: a pill).
+component StickerBox inherits Rectangle {
+    in property <color> face: Tokens.color-surface-strong;
+    in property <angle> tilt;
+    in property <length> radius: PopStickerTokens.card-radius;
+    in property <bool> round;
+    in property <length> border: PopStickerTokens.pill-border;
+    in property <length> shadow: PopStickerTokens.pill-shadow;
+    in property <length> pad-x;
+    in property <length> pad-y;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+
+    Sticker {
+        width: parent.width;
+        height: parent.height;
+        face: root.face;
+        tilt: root.tilt;
+        radius: root.round ? self.height / 2 : root.radius;
+        border: root.border;
+        shadow: root.shadow;
+    }
+
+    lay := HorizontalLayout {
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        padding-top: root.pad-y;
+        padding-bottom: root.pad-y;
+        alignment: center;
+        @children
+    }
+}
+
+// An app's picture at `size`: its monogram, the plus of "Add an app", a
+// line symbol in the tile's ink, or its own icon. A glyph on nothing sits on
+// a plate only when it needs one to stand out (the design has none): the
+// faint plate, which data.rs picks when the glyph already stands out, is left out.
+component AppIcon inherits Rectangle {
+    in property <TileData> data;
+    in property <length> size;
+    in property <color> ink;
+    width: root.size;
+    height: root.size;
+
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: PopStickerTokens.icon-radius;
+        letters-size: root.size * PopStickerTokens.monogram-scale;
+    }
+    if Placeholder.is-add(root.data): PlusGlyph {
+        size: root.size;
+        ink: root.ink;
+    }
+    if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+        width: root.size;
+        height: root.size;
+        source: root.data.icon;
+        colorize: root.ink;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: Rectangle {
+        property <bool> plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        property <length> inset: self.plate ? PopStickerTokens.plate-pad : 0;
+        border-radius: PopStickerTokens.icon-radius;
+        background: self.plate ? root.data.plate : transparent;
+        clip: true;
+        Image {
+            x: parent.inset;
+            y: parent.inset;
+            width: parent.width - 2 * parent.inset;
+            height: parent.height - 2 * parent.inset;
+            source: root.data.icon;
+            source-clip-x: root.data.clip-side > 0 ? root.data.clip-x : 0;
+            source-clip-y: root.data.clip-side > 0 ? root.data.clip-y : 0;
+            source-clip-width: root.data.clip-side > 0 ? root.data.clip-side : self.source.width;
+            source-clip-height: root.data.clip-side > 0 ? root.data.clip-side : self.source.height;
+            image-fit: contain;
+            accessible-role: none;
+        }
+    }
+}
+
+// One app. The Focusable reaches `lead` past the sticker at the top and left
+// and `trail` at the bottom and right, so the core's ring sits just outside
+// the cream halo and clear of the hard shadow, where every focus style shows.
+component PopTile inherits Focusable {
+    in property <TileData> data;
+    in property <string> kind;
+    in property <int> index;
+    in property <bool> big;
+    in property <length> lead;
+    in property <length> trail;
+    // A monogram, "Add an app" or a launcher symbol: a plain cream face (the
+    // shared placeholder rules); an app with a colour: its colour.
+    property <bool> plain: root.data.kind == 0 || root.data.kind == 1 || Placeholder.is-add(root.data);
+    property <color> face: root.plain ? Tokens.color-surface-strong : root.data.face;
+    property <color> ink: root.plain ? Tokens.color-text : root.data.fg;
+    property <length> pad: root.big ? PopStickerTokens.hero-pad : PopStickerTokens.tile-pad;
+    property <length> face-w: root.width - root.lead - root.trail;
+    property <length> face-h: root.height - root.lead - root.trail;
+    property <bool> on: root.has-focus;
+    // The height the words and the picture need (the large tile grows to it).
+    out property <length> need: inner.preferred-height + 2 * root.pad + root.lead + root.trail;
+    radius: (root.big ? PopStickerTokens.hero-radius : PopStickerTokens.tile-radius) + root.lead;
+    // The name, "still open", and the row it is in (the large tile shows it).
+    label: (root.data.running ? root.data.name + ", still open" : root.data.name) + (root.kind != "" ? ", in " + root.kind : "");
+
+    Rectangle {
+        // The cream halo around the focused tile (box-shadow 0 0 0 6px);
+        // it fades, only its opacity moves.
+        StickerShape {
+            x: root.lead - PopStickerTokens.halo - PopStickerTokens.shape-room;
+            y: root.lead - PopStickerTokens.halo - PopStickerTokens.shape-room;
+            w: root.face-w + 2 * PopStickerTokens.halo;
+            h: root.face-h + 2 * PopStickerTokens.halo;
+            r: PopStickerTokens.hero-radius + PopStickerTokens.halo;
+            tilt: PopStickerTokens.tilts[mod(root.index, PopStickerTokens.tilts.length)];
+            fill: Tokens.color-surface-strong;
+            opacity: root.on ? 1 : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        Rectangle {
+            x: root.lead;
+            y: root.lead;
+            width: root.face-w;
+            height: root.face-h;
+
+            Sticker {
+                width: parent.width;
+                height: parent.height;
+                face: root.face;
+                tilt: PopStickerTokens.tilts[mod(root.index, PopStickerTokens.tilts.length)];
+                radius: root.big ? PopStickerTokens.hero-radius : PopStickerTokens.tile-radius;
+                border: root.big ? PopStickerTokens.hero-border : PopStickerTokens.card-border;
+                shadow: root.big ? PopStickerTokens.hero-shadow : PopStickerTokens.card-shadow;
+            }
+
+            inner := VerticalLayout {
+                x: root.pad;
+                y: (parent.height - self.height) / 2;
+                width: parent.width - 2 * root.pad;
+                height: self.preferred-height;
+                spacing: root.big ? PopStickerTokens.hero-inner-gap : PopStickerTokens.tile-inner-gap;
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    AppIcon {
+                        data: root.data;
+                        size: root.big ? PopStickerTokens.hero-icon : PopStickerTokens.icon-size;
+                        ink: root.ink;
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: PopStickerTokens.sub-gap;
+                    Label {
+                        text: root.data.name;
+                        horizontal-alignment: center;
+                        max-lines: 2;
+                        // The tile says the whole name (its label).
+                        full-text-elsewhere: true;
+                        font-family: PopStickerTokens.display;
+                        font-size: root.big ? PopStickerTokens.hero-name-size : PopStickerTokens.name-size;
+                        font-weight: PopStickerTokens.weight-bold;
+                        color: root.ink;
+                    }
+
+                    // The row it is in, under the focused app's name.
+                    if root.big && root.kind != "": Label {
+                        text: root.kind;
+                        horizontal-alignment: center;
+                        max-lines: 1;
+                        // The tile says it (its description).
+                        full-text-elsewhere: true;
+                        font-family: PopStickerTokens.font;
+                        font-size: PopStickerTokens.sub-size;
+                        font-weight: PopStickerTokens.weight-semibold;
+                        color: root.ink;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The sticker on the focused tile's corner: a cream pill, its words and a
+// red arrow.
+component CornerSticker inherits StickerBox {
+    in property <string> text;
+    round: true;
+    tilt: PopStickerTokens.label-tilt;
+    pad-x: PopStickerTokens.label-pad-x;
+    pad-y: PopStickerTokens.label-pad-y;
+    HorizontalLayout {
+        spacing: PopStickerTokens.label-gap;
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-family: PopStickerTokens.display;
+            font-size: PopStickerTokens.label-size;
+            font-weight: PopStickerTokens.weight-bold;
+            color: Tokens.color-text;
+            // The tile already says it ("still open").
+            accessible-role: none;
+        }
+
+        Path {
+            width: PopStickerTokens.label-icon;
+            height: PopStickerTokens.label-icon;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 8 5 L 8 19 L 19 12 Z";
+            fill: PopStickerTokens.label-arrow;
+            accessible-role: none;
+        }
+    }
+}
+
+// A key cap in the hint line: "OK", or the left and right arrows.
+component KeyCap inherits StickerBox {
+    in property <string> text;
+    pad-x: PopStickerTokens.key-pad-x;
+    pad-y: PopStickerTokens.key-pad-y;
+    radius: PopStickerTokens.key-radius;
+    if root.text != "": Text {
+        text: root.text;
+        vertical-alignment: center;
+        font-family: PopStickerTokens.display;
+        font-size: PopStickerTokens.key-size;
+        font-weight: PopStickerTokens.weight-bold;
+        color: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.text == "": HorizontalLayout {
+        spacing: PopStickerTokens.key-arrow-gap;
+        // As tall as the OK cap's word.
+        min-height: probe.preferred-height;
+        probe := Text {
+            visible: false;
+            width: 0;
+            text: "OK";
+            font-family: PopStickerTokens.display;
+            font-size: PopStickerTokens.key-size;
+            font-weight: PopStickerTokens.weight-bold;
+            accessible-role: none;
+        }
+
+        Path {
+            y: (parent.height - self.height) / 2;
+            width: PopStickerTokens.key-arrow;
+            height: PopStickerTokens.key-arrow;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 20 3 L 20 21 L 4 12 Z";
+            fill: Tokens.color-text;
+            accessible-role: none;
+        }
+
+        Path {
+            y: (parent.height - self.height) / 2;
+            width: PopStickerTokens.key-arrow;
+            height: PopStickerTokens.key-arrow;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 4 3 L 4 21 L 20 12 Z";
+            fill: Tokens.color-text;
+            accessible-role: none;
+        }
+    }
+}
+
+component HintText inherits Text {
+    vertical-alignment: center;
+    font-family: PopStickerTokens.font;
+    font-size: PopStickerTokens.hint-size;
+    font-weight: PopStickerTokens.weight-bold;
+    color: Tokens.color-text;
+}
+
+// The network status in a slot: a cream pill that opens the network screen.
+component NetworkPill inherits Focusable {
+    in property <length> font-size;
+    fid: "pop-sticker-network";
+    label: HomeData.network-label;
+    radius: self.height / 2;
+    StickerBox {
+        round: true;
+        tilt: PopStickerTokens.pill-tilt;
+        pad-x: PopStickerTokens.pill-pad-x;
+        pad-y: PopStickerTokens.pill-pad-y;
+        Label {
+            text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+            vertical-alignment: center;
+            wrap: no-wrap;
+            font-family: PopStickerTokens.font;
+            font-size: root.font-size;
+            font-weight: PopStickerTokens.weight-bold;
+            color: HomeData.network-warning ? Tokens.color-warning : Tokens.color-text;
+        }
+    }
+}
+
+// The big slot: the clock card (the time over the day), or another widget
+// as large.
+component CardSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        if root.widget == "clock" || root.widget == "date" || root.widget == "weather": StickerBox {
+            tilt: PopStickerTokens.card-tilt;
+            border: PopStickerTokens.card-border;
+            shadow: PopStickerTokens.card-shadow;
+            pad-x: PopStickerTokens.card-pad-x;
+            pad-y: PopStickerTokens.card-pad-y;
+            VerticalLayout {
+                spacing: PopStickerTokens.day-gap;
+                Text {
+                    text: root.widget == "clock" ? HomeData.time : root.widget == "date" ? HomeData.date-short : HomeData.temperature;
+                    font-family: PopStickerTokens.display;
+                    font-size: PopStickerTokens.clock-size;
+                    font-weight: PopStickerTokens.weight-bold;
+                    letter-spacing: PopStickerTokens.clock-tracking * self.font-size;
+                    color: Tokens.color-text;
+                    accessible-label: root.widget == "weather" ? PopStickerState.weather-label + ": " + HomeData.temperature + ", " + PopStickerState.weather-words : self.text + (root.widget == "clock" ? " " + HomeData.period : "");
+                }
+
+                if root.widget != "date": Text {
+                    text: root.widget == "clock" ? HomeData.date : PopStickerState.weather-words;
+                    font-family: PopStickerTokens.font;
+                    font-size: PopStickerTokens.day-size;
+                    font-weight: PopStickerTokens.weight-bold;
+                    color: Tokens.color-text-muted;
+                }
+            }
+        }
+        if root.widget == "network": NetworkPill {
+            font-size: PopStickerTokens.day-size;
+        }
+    }
+}
+
+// The small slot: the weather pill (a picture, the temperature, the words),
+// or another widget as small.
+component PillSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        if root.widget == "weather" || root.widget == "clock" || root.widget == "date": StickerBox {
+            face: root.widget == "weather" ? PopStickerTokens.sky : Tokens.color-surface-strong;
+            round: true;
+            tilt: PopStickerTokens.pill-tilt;
+            pad-x: PopStickerTokens.pill-pad-x;
+            pad-y: PopStickerTokens.pill-pad-y;
+            HorizontalLayout {
+                spacing: PopStickerTokens.pill-icon-gap;
+                if root.widget == "weather": Image {
+                    y: (parent.height - self.height) / 2;
+                    width: PopStickerTokens.pill-icon;
+                    height: PopStickerTokens.pill-icon;
+                    source: HomeData.now-icon;
+                    colorize: Tokens.color-text;
+                    accessible-role: none;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: PopStickerTokens.words-gap;
+                    Text {
+                        text: root.widget == "weather" ? HomeData.temperature : root.widget == "clock" ? HomeData.time : HomeData.date-short;
+                        font-family: PopStickerTokens.display;
+                        font-size: PopStickerTokens.temp-size;
+                        font-weight: PopStickerTokens.weight-bold;
+                        color: Tokens.color-text;
+                        accessible-label: root.widget == "weather" ? PopStickerState.weather-label + ": " + HomeData.temperature + ", " + PopStickerState.weather-words : self.text + (root.widget == "clock" ? " " + HomeData.period : "");
+                    }
+
+                    if root.widget == "weather" && PopStickerState.weather-words != "": Text {
+                        text: PopStickerState.weather-words;
+                        font-family: PopStickerTokens.font;
+                        font-size: PopStickerTokens.words-size;
+                        font-weight: PopStickerTokens.weight-bold;
+                        color: Tokens.color-text.with-alpha(PopStickerTokens.words-alpha);
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+        if root.widget == "network": NetworkPill {
+            font-size: PopStickerTokens.words-size;
+        }
+    }
+}
+
+export component PopStickerScreen inherits Rectangle {
+    property <length> safe-x: PopStickerTokens.safe-x;
+    // Clock and weather only once there is something to show.
+    property <string> card-widget: PopStickerState.slot-card == "weather" && !HomeData.has-weather ? "" : PopStickerState.slot-card;
+    property <string> pill-widget: PopStickerState.slot-pill == "weather" && !HomeData.has-weather ? "" : PopStickerState.slot-pill;
+    // The top line: the card, the pill and Settings, centred on one line.
+    property <length> head-h: max(settings.size, root.card-widget != "" ? card.height : 0, root.pill-widget != "" ? pill.height : 0);
+    property <length> head-mid: PopStickerTokens.safe-top + root.head-h / 2;
+    // The bottom line.
+    property <length> foot-y: self.height - PopStickerTokens.footer-bottom - footer.preferred-height;
+    // The row, centred between the two.
+    property <length> row-mid: (PopStickerTokens.safe-top + root.head-h + root.foot-y) / 2;
+
+    // The tiles: every app's centre, the active one wider by the hero's room.
+    property <int> n: PopStickerState.tiles.length;
+    property <int> a: PopStickerState.active < 0 ? -1 : clamp(PopStickerState.active, 0, max(0, root.n - 1));
+    // The Focusable's reach past a sticker (see PopTile).
+    property <length> lead: max(0, PopStickerTokens.halo - Tokens.focus-gap);
+    property <length> trail: max(root.lead, PopStickerTokens.hero-shadow + PopStickerTokens.tilt-room - Tokens.focus-gap);
+    property <length> tile-w: PopStickerTokens.tile-width;
+    property <length> tile-h: PopStickerTokens.tile-height;
+    property <length> hero: PopStickerTokens.hero-size;
+    property <length> extra: root.a < 0 ? 0 : root.hero - root.tile-w + 2 * PopStickerTokens.hero-margin;
+    property <length> pitch: root.tile-w + PopStickerTokens.tile-gap;
+    property <length> total: root.n == 0 ? 0 : root.n * root.tile-w + (root.n - 1) * PopStickerTokens.tile-gap + root.extra;
+    property <length> view-w: root.width - 2 * root.safe-x;
+    property <length> slide: 0;
+    property <length> start: root.total <= root.view-w ? (root.width - root.total) / 2 : root.safe-x - root.slide;
+    background: Tokens.color-background;
+
+    pure function centre(i: int) -> length {
+        return root.start + i * root.pitch + (root.a >= 0 && i > root.a ? root.extra : 0) + (i == root.a ? PopStickerTokens.hero-margin + root.hero / 2 : root.tile-w / 2);
+    }
+
+    // A row wider than the screen slides only as far as the large tile needs.
+    function fit() {
+        if root.a < 0 {
+            root.slide = clamp(root.slide, 0, max(0, root.total - root.view-w));
+            return;
+        }
+        let most = max(0, root.total - root.view-w);
+        let left = root.a * root.pitch;
+        let right = left + root.extra + root.tile-w;
+        if right - root.slide > root.view-w {
+            root.slide = right - root.view-w;
+        } else if left < root.slide {
+            root.slide = left;
+        }
+        root.slide = clamp(root.slide, 0, most);
+    }
+    changed a => {
+        fit();
+    }
+    changed total => {
+        fit();
+    }
+    changed view-w => {
+        fit();
+    }
+
+    // The dotted paper: one dot every 1.6 rem, from the prepared size
+    // nearest the screen's (tiled pictures do not scale).
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.rem < 12.5 * Tokens.walk-unit ? @image-url("dots-14.svg") : Tokens.rem < 17 * Tokens.walk-unit ? @image-url("dots-21.svg") : Tokens.rem < 23.5 * Tokens.walk-unit ? @image-url("dots-32.svg") : Tokens.rem < 33.5 * Tokens.walk-unit ? @image-url("dots-43.svg") : @image-url("dots-64.svg");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        colorize: Tokens.color-background == PopStickerTokens.paper ? PopStickerTokens.dot : Tokens.color-background.darker(PopStickerTokens.dot-darker);
+        accessible-role: none;
+    }
+
+    // The apps come first in the tree, so Home lands on the first one.
+    for t[i] in PopStickerState.tiles: Glide {
+        property <bool> big: i == root.a;
+        to-x: root.centre(i) - root.tile-w / 2 - root.lead;
+        to-y: root.row-mid - root.tile-h / 2 - root.lead;
+        width: root.tile-w + root.lead + root.trail;
+        height: root.tile-h + root.lead + root.trail;
+
+        // The large tile grows by moving its corners out (only x and y
+        // move; the size follows them), as the Living Room's tiles do.
+        tile := PopTile {
+            property <length> grow-x: (root.hero - root.tile-w) / 2;
+            property <length> grow-y: (max(root.hero + root.lead + root.trail, self.need) - parent.height) / 2;
+            fid: "tile-0-" + i;
+            data: t;
+            kind: i < PopStickerState.kinds.length ? PopStickerState.kinds[i] : "";
+            index: i;
+            big: parent.big;
+            lead: root.lead;
+            trail: root.trail;
+            x: parent.big ? -self.grow-x : 0;
+            y: parent.big ? -self.grow-y : 0;
+            width: parent.width - 2 * self.x;
+            height: parent.height - 2 * self.y;
+            animate x, y {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        // "Still open" on the focused tile's corner, over its halo.
+        if tile.has-focus && t.running: CornerSticker {
+            text: "Still open";
+            x: tile.x + tile.width - root.trail + PopStickerTokens.label-out - self.width;
+            y: tile.y + root.lead - PopStickerTokens.label-out;
+        }
+    }
+
+    // The top line.
+    card := CardSlot {
+        x: root.safe-x;
+        y: root.head-mid - self.height / 2;
+        widget: root.card-widget;
+    }
+
+    pill := PillSlot {
+        x: root.card-widget != "" ? card.x + card.width + PopStickerTokens.pill-gap : root.safe-x;
+        y: root.head-mid - self.height / 2;
+        widget: root.pill-widget;
+    }
+
+    settings := Focusable {
+        // Room for its word and gear at every text size (measured by a probe,
+        // not the layout inside, which takes its size from this one).
+        property <length> size: max(PopStickerTokens.settings-size, word-probe.preferred-width + 2 * PopStickerTokens.settings-pad, PopStickerTokens.settings-icon + PopStickerTokens.settings-gap + word-probe.preferred-height + 2 * PopStickerTokens.settings-pad);
+        // The Focusable reaches past the button and its shadow onto the
+        // paper, so a ring in the ink colour shows in every focus style.
+        property <length> room: PopStickerTokens.settings-room;
+        fid: "pop-sticker-settings";
+        label: "Settings";
+        x: root.width - root.safe-x - self.size - self.room;
+        y: PopStickerTokens.safe-top + (root.head-h - self.size) / 2 - self.room;
+        width: self.size + 2 * self.room;
+        height: self.width;
+        // Round, as the button. The lift style's thin rim, round, changes too
+        // few pixels for Focus Appearance (a circle has less edge than its
+        // box): there it rounds only the corners.
+        radius: Tokens.focus-style == FocusStyle.lift ? self.width * PopStickerTokens.settings-lift-corner : self.width / 2;
+        Rectangle {
+            Rectangle {
+                x: settings.room + PopStickerTokens.card-shadow;
+                y: settings.room + PopStickerTokens.card-shadow;
+                width: settings.size;
+                height: settings.size;
+                border-radius: self.width / 2;
+                background: Tokens.color-text;
+            }
+
+            Rectangle {
+                x: settings.room;
+                y: settings.room;
+                width: settings.size;
+                height: settings.size;
+                border-radius: self.width / 2;
+                background: Tokens.color-text;
+            }
+
+            stack := VerticalLayout {
+                y: (parent.height - self.preferred-height) / 2;
+                height: self.preferred-height;
+                spacing: PopStickerTokens.settings-gap;
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        width: PopStickerTokens.settings-icon;
+                        height: PopStickerTokens.settings-icon;
+                        source: HomeData.gear-icon;
+                        colorize: Tokens.color-background;
+                        accessible-role: none;
+                    }
+                }
+
+                word := Label {
+                    text: "Settings";
+                    horizontal-alignment: center;
+                    wrap: no-wrap;
+                    font-family: PopStickerTokens.font;
+                    font-size: PopStickerTokens.settings-text;
+                    font-weight: PopStickerTokens.weight-bold;
+                    color: Tokens.color-background;
+                }
+            }
+        }
+    }
+
+    word-probe := Text {
+        visible: false;
+        text: "Settings";
+        font-family: PopStickerTokens.font;
+        font-size: PopStickerTokens.settings-text;
+        font-weight: PopStickerTokens.weight-bold;
+        accessible-role: none;
+    }
+
+    // The bottom line: what OK does, what the arrows do; the count at the right.
+    footer := HorizontalLayout {
+        x: root.safe-x;
+        y: root.foot-y;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: PopStickerTokens.hint-gap;
+        KeyCap {
+            text: "OK";
+        }
+
+        HintText {
+            text: PopStickerState.ok-hint;
+        }
+
+        HintText {
+            text: "·";
+            color: Tokens.color-text.with-alpha(PopStickerTokens.hint-dot-alpha);
+            accessible-role: none;
+        }
+
+        KeyCap { }
+
+        HintText {
+            text: "Switch apps";
+        }
+    }
+
+    Text {
+        x: root.width - root.safe-x - self.width;
+        y: root.foot-y + (footer.preferred-height - self.height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        text: PopStickerState.count-text;
+        font-family: PopStickerTokens.font;
+        font-size: PopStickerTokens.count-size;
+        font-weight: PopStickerTokens.weight-bold;
+        color: Tokens.color-text.with-alpha(PopStickerTokens.count-alpha);
+    }
+}

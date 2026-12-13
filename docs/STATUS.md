@@ -4,6 +4,20 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Pop Sticker home screen (owner's design `stitch-later/01`, 13 December).** A sixth shell,
+  `pop-sticker`: yellow dotted paper, every app once in one row of ink-outlined stickers with hard
+  shadows and the design's tilts (-2, 1, -1, 2, -1, 1 degrees, repeating), the focused app larger
+  (320 px against 224 x 240) with a cream halo (all tiles rest while Settings has the focus), its row's name under its name and a "Still open"
+  sticker on its corner while it runs; the clock card with the date, the weather pill, a round
+  Settings button, the OK and arrow hints and "N apps pinned". Slots: "card" (clock) and "pill"
+  (weather). Three ready-made colour sets (Bubblegum, Mint paper, High contrast) and a Themes
+  miniature. The software renderer cannot rotate, so the tilted shapes are paths; the words and
+  icons on them stay level. Plus Jakarta Sans (600, 700) and Space Grotesk (700) bundled (OFL).
+  Tests: `pop_sticker` (the remote; `--ignored` draws the pictures), the shell contract, sizes.
+  Differences from the design (contrast floors, real data): see the shell's tokens and screen
+  comments. **Needs device test:** the paths and the tiled dots on the Wyse (frame time while the
+  row moves), the remote and the controller.
+
 - **App search and install from the TV (owner, 12 December).** In Add an app, a finished search of
   2 letters or more also asks the daemon (`catalog packages`), which runs
   `scripts/setup/Find-Package.ps1` (winget's own source and the Microsoft Store, `msstore`); the

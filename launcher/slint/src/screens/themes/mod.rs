@@ -91,6 +91,7 @@ pub(crate) fn description(shell: &str) -> &'static str {
         "guide" => "Your apps as a TV guide: one line each under its row's name, with what plays on top.",
         "one-row" => "The Living Room with just your apps: each row's name above it, no panel around them.",
         "split" => "A misty road on the left with what's playing, your apps in two columns on deep teal on the right.",
+        "pop-sticker" => "Your apps as bright stickers in one row on yellow dotted paper, the one you are on larger.",
         _ => "",
     }
 }

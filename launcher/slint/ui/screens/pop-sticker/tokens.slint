@@ -1,0 +1,136 @@
+// Pop Sticker tokens: the owner's Pop Sticker design (stitch-later/01, sent
+// 8 December 2026), read from its HTML (Tailwind sizes) and its 1920 x 1080
+// render. Sizes in rem: 1 rem = 20 px at 1920 px. The colours are the
+// skin's (skin.json): background (the yellow paper), text (the ink: text,
+// outlines and the hard shadows), text-muted (the day line), surface-strong
+// (the cream cards, pills and plain tiles), accent (the focus ring). Only
+// what no skin role covers lives here.
+
+import { Tokens } from "../../tokens.slint";
+
+export global PopStickerTokens {
+    // The owner's faces, bundled (ui/fonts, OFL): Plus Jakarta Sans for the
+    // words, Space Grotesk for the clock, the temperature, the app names
+    // and the key caps.
+    out property <string> font: "Plus Jakarta Sans";
+    out property <string> display: "Space Grotesk";
+    out property <int> weight-semibold: 600;
+    out property <int> weight-bold: 700;
+
+    // The page: px-16 and py-12. The footer sits where the design's
+    // 1024-high page ends (its picture leaves the rest of the 1080 yellow).
+    out property <length> safe-x: 3.2 * Tokens.rem;
+    out property <length> safe-top: 2.4 * Tokens.rem;
+    out property <length> footer-bottom: 5.2 * Tokens.rem;
+
+    // The dotted paper: a dot of 2.5 px every 32 px (1.6 rem).
+    out property <color> paper: #f8df72;
+    out property <color> dot: #dfbe46;
+    // On another background (a ready-made colour set) the dots are it, darker.
+    out property <float> dot-darker: 0.12;
+
+    // Every sticker: an ink outline and a hard ink shadow down and right.
+    out property <length> card-border: 0.2 * Tokens.rem;
+    out property <length> card-shadow: 0.4 * Tokens.rem;
+    out property <length> pill-border: 0.175 * Tokens.rem;
+    out property <length> pill-shadow: 0.25 * Tokens.rem;
+    // How far a tilted corner reaches past its box (2 degrees of a large tile).
+    out property <length> tilt-room: 0.3 * Tokens.rem;
+    // Room around a tilted shape for its corners and its shadow.
+    out property <length> shape-room: 1 * Tokens.rem;
+
+    // The clock card, top left, tilted back a degree.
+    out property <angle> card-tilt: -1deg;
+    out property <length> card-radius: 0.8 * Tokens.rem;
+    out property <length> card-pad-x: 1.6 * Tokens.rem;
+    out property <length> card-pad-y: 1 * Tokens.rem;
+    // The clock is fixed, like every clock.
+    out property <length> clock-size: 3 * Tokens.rem;
+    out property <float> clock-tracking: -0.025;
+    out property <length> day-size: max(Tokens.font-size-label-floor, 1 * Tokens.rem * Tokens.text-scale);
+    out property <length> day-gap: 0.4 * Tokens.rem;
+
+    // The weather pill beside it, tilted forward a degree, on sky blue.
+    out property <length> pill-gap: 1.2 * Tokens.rem;
+    out property <angle> pill-tilt: 1deg;
+    out property <color> sky: #84d2f6;
+    out property <length> pill-pad-x: 1.4 * Tokens.rem;
+    out property <length> pill-pad-y: 0.8 * Tokens.rem;
+    out property <length> pill-icon: 1.6 * Tokens.rem * Tokens.text-scale;
+    out property <length> pill-icon-gap: 0.8 * Tokens.rem;
+    out property <length> temp-size: max(Tokens.font-size-label-floor, 1.2 * Tokens.rem * Tokens.text-scale);
+    // The design's 16 px line, raised to the 1 rem floor.
+    out property <length> words-size: max(Tokens.font-size-label-floor, 0.8 * Tokens.rem * Tokens.text-scale);
+    out property <length> words-gap: 0.1 * Tokens.rem;
+    out property <float> words-alpha: 0.85;
+
+    // Settings: a round ink button, top right.
+    // At least the design's 112 px; wider when its word needs the room.
+    out property <length> settings-size: 5.6 * Tokens.rem;
+    out property <length> settings-pad: 0.8 * Tokens.rem;
+    // Paper around the button and its shadow inside its focus area.
+    out property <length> settings-room: 0.7 * Tokens.rem;
+    // Its focus area's corners in the lift style, as a share of its width.
+    out property <float> settings-lift-corner: 0.3;
+    out property <length> settings-icon: 1.8 * Tokens.rem * Tokens.text-scale;
+    out property <length> settings-gap: 0.3 * Tokens.rem;
+    // The design's 14 px word, raised to the 1 rem floor.
+    out property <length> settings-text: max(Tokens.font-size-label-floor, 0.7 * Tokens.rem * Tokens.text-scale);
+
+    // The tiles: one row, centred, the focused tile larger with a cream
+    // halo. Larger text makes every tile larger (half as fast as the text).
+    out property <float> grow: max(1, (1 + Tokens.text-scale) / 2);
+    out property <length> tile-width: 11.2 * Tokens.rem * grow;
+    out property <length> tile-height: 12 * Tokens.rem * grow;
+    out property <length> hero-size: 16 * Tokens.rem * grow;
+    out property <length> tile-gap: 1.4 * Tokens.rem;
+    out property <length> hero-margin: 0.8 * Tokens.rem;
+    out property <length> tile-radius: 1.2 * Tokens.rem;
+    out property <length> hero-radius: 1.6 * Tokens.rem;
+    out property <length> hero-border: 0.25 * Tokens.rem;
+    out property <length> hero-shadow: 0.7 * Tokens.rem;
+    out property <length> halo: 0.3 * Tokens.rem;
+    out property <length> tile-pad: 1.2 * Tokens.rem;
+    out property <length> hero-pad: 1.6 * Tokens.rem;
+    out property <length> icon-size: 3.2 * Tokens.rem * grow;
+    out property <length> hero-icon: 4.8 * Tokens.rem * grow;
+    out property <length> icon-radius: 0.6 * Tokens.rem * grow;
+    out property <length> plate-pad: 0.4 * Tokens.rem * grow;
+    out property <float> monogram-scale: 0.45;
+    out property <length> tile-inner-gap: 0.8 * Tokens.rem;
+    out property <length> hero-inner-gap: 1 * Tokens.rem;
+    // No larger than a line of the tile holds a whole long word at (the
+    // largest text sizes), so only a word too long for any tile breaks.
+    out property <length> name-size: max(Tokens.font-size-label-floor, min(1.5 * Tokens.rem * Tokens.text-scale, (tile-width - 2 * tile-pad) / Tokens.word-break-min-ems));
+    out property <length> hero-name-size: max(Tokens.font-size-label-floor, min(2.4 * Tokens.rem * Tokens.text-scale, (hero-size - 2 * hero-pad) / Tokens.word-break-min-ems));
+    out property <length> sub-size: max(Tokens.font-size-label-floor, 0.9 * Tokens.rem * Tokens.text-scale);
+    out property <length> sub-gap: 0.4 * Tokens.rem;
+    out property <float> sub-alpha: 0.9;
+    // The studio tilts, in the design's order (Tunes, Arcade, Reel,
+    // Kitchen, Photos, Kids), then again.
+    out property <[angle]> tilts: [-2deg, 1deg, -1deg, 2deg, -1deg, 1deg];
+
+    // The sticker on the focused tile's top right corner ("Still open").
+    out property <length> label-out: 1.2 * Tokens.rem;
+    out property <angle> label-tilt: 3deg;
+    out property <length> label-pad-x: 1 * Tokens.rem;
+    out property <length> label-pad-y: 0.5 * Tokens.rem;
+    out property <length> label-size: max(Tokens.font-size-label-floor, 0.9 * Tokens.rem * Tokens.text-scale);
+    out property <length> label-icon: 1 * Tokens.rem * Tokens.text-scale;
+    out property <length> label-gap: 0.4 * Tokens.rem;
+    out property <color> label-arrow: #ee5236;
+
+    // The remote hints at the bottom, and how many apps there are.
+    out property <length> key-pad-x: 0.8 * Tokens.rem;
+    out property <length> key-pad-y: 0.4 * Tokens.rem;
+    out property <length> key-radius: 0.6 * Tokens.rem;
+    out property <length> key-size: max(Tokens.font-size-label-floor, 0.9 * Tokens.rem * Tokens.text-scale);
+    out property <length> key-arrow: 0.7 * Tokens.rem * Tokens.text-scale;
+    out property <length> key-arrow-gap: 0.4 * Tokens.rem;
+    out property <length> hint-gap: 1 * Tokens.rem;
+    out property <length> hint-size: max(Tokens.font-size-label-floor, 1 * Tokens.rem * Tokens.text-scale);
+    out property <float> hint-dot-alpha: 0.4;
+    out property <length> count-size: max(Tokens.font-size-label-floor, 0.9 * Tokens.rem * Tokens.text-scale);
+    // The design's 75 % ink, raised to 78 % so the count keeps 7:1 on the paper.
+    out property <float> count-alpha: 0.78;
+}

@@ -33,8 +33,15 @@ const SIZES: [(u32, u32, &str); 10] = [
     (3840, 2160, "4K"),
 ];
 
-const VIEWS: [(&str, &str); 6] =
-    [("living-room", ""), ("one-row", ""), ("lavender", ""), ("guide", ""), ("split", ""), ("settings", "")];
+const VIEWS: [(&str, &str); 7] = [
+    ("living-room", ""),
+    ("one-row", ""),
+    ("lavender", ""),
+    ("guide", ""),
+    ("split", ""),
+    ("pop-sticker", ""),
+    ("settings", ""),
+];
 
 fn save_png(path: &Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
     let file = std::fs::File::create(path).expect("the picture file");

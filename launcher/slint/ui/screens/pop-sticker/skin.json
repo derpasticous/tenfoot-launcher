@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Pop Sticker",
+  "shell": "pop-sticker",
+  "colors": {
+    "background": "#f8df72",
+    "surface": "#fffdf5",
+    "surfaceStrong": "#fffdf5",
+    "text": "#1a1625",
+    "textMuted": "#3b334d",
+    "accent": "#1a1625",
+    "onAccent": "#fffdf5",
+    "focus": "#1a1625",
+    "focusInner": "#fffdf5",
+    "scrim": "#00000080",
+    "warning": "#8a1c0c",
+    "selected": "#1a1625",
+    "onSelected": "#fffdf5"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 1.2, "card": 0.8, "dock": 0.8 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": false },
+  "shellTokens": {}
+}

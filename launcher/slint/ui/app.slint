@@ -18,6 +18,9 @@ import "fonts/figtree-500.ttf";
 import "fonts/figtree-600.ttf";
 import "fonts/figtree-700.ttf";
 import "fonts/newsreader-600.ttf";
+import "fonts/plus-jakarta-sans-600.ttf";
+import "fonts/plus-jakarta-sans-700.ttf";
+import "fonts/space-grotesk-700.ttf";
 
 import { Tokens, FocusStyle } from "tokens.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
@@ -31,6 +34,7 @@ import { LavenderScreen } from "screens/lavender/screen.slint";
 import { GuideScreen } from "screens/guide/screen.slint";
 import { OneRowScreen } from "screens/one-row/screen.slint";
 import { SplitScreen } from "screens/split/screen.slint";
+import { PopStickerScreen } from "screens/pop-sticker/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -50,6 +54,7 @@ export { LavenderState, LavenderTokens } from "screens/lavender/screen.slint";
 export { GuideState, GuideTokens, GuideLine } from "screens/guide/screen.slint";
 export { OneRowState, OneRowTokens } from "screens/one-row/screen.slint";
 export { SplitState, SplitTokens } from "screens/split/screen.slint";
+export { PopStickerState, PopStickerTokens } from "screens/pop-sticker/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState, ComputerState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -135,6 +140,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "split": SplitScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "pop-sticker": PopStickerScreen {
             width: parent.width;
             height: parent.height;
         }
