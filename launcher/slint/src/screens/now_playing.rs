@@ -76,6 +76,8 @@ pub fn source_name(source: &str) -> String {
         "firefox" => "Firefox".into(),
         "brave" => "Brave".into(),
         "helium" => "Helium".into(),
+        "librewolf" => "LibreWolf".into(),
+        "waterfox" => "Waterfox".into(),
         "spotify" => "Spotify".into(),
         _ => name.to_string(),
     }

@@ -20,6 +20,11 @@ pub enum BrowserKind {
     Firefox,
     /// Helium (imput): Chromium with ads and trackers blocked by default.
     Helium,
+    /// LibreWolf: Firefox with privacy hardening; recognised, never preferred.
+    #[serde(rename = "librewolf")]
+    LibreWolf,
+    /// Waterfox: Firefox-based, self-updating; recognised, never preferred.
+    Waterfox,
 }
 
 /// How YouTube is kept on H.264 on the Wyse (spike 0.4 candidates).
@@ -81,6 +86,8 @@ pub fn kind_name(kind: BrowserKind) -> &'static str {
         BrowserKind::Brave => "brave",
         BrowserKind::Firefox => "firefox",
         BrowserKind::Helium => "helium",
+        BrowserKind::LibreWolf => "librewolf",
+        BrowserKind::Waterfox => "waterfox",
     }
 }
 
@@ -139,11 +146,12 @@ impl BrowserBackend for Chromium {
 }
 
 /// Firefox keeps instances apart by profile folder, not by a switch (plan §4.3).
-pub struct Firefox;
+/// LibreWolf and Waterfox are Firefox underneath and take the same switches.
+pub struct Firefox(pub BrowserKind);
 
 impl BrowserBackend for Firefox {
     fn kind(&self) -> BrowserKind {
-        BrowserKind::Firefox
+        self.0
     }
 
     fn args(&self, l: &WebLaunch<'_>) -> Vec<String> {
@@ -165,7 +173,7 @@ impl BrowserBackend for Firefox {
 
 pub fn backend(kind: BrowserKind) -> Box<dyn BrowserBackend> {
     match kind {
-        BrowserKind::Firefox => Box::new(Firefox),
+        BrowserKind::Firefox | BrowserKind::LibreWolf | BrowserKind::Waterfox => Box::new(Firefox(kind)),
         other => Box::new(Chromium(other)),
     }
 }
@@ -181,13 +189,14 @@ pub const OLDEST_FIREFOX: u32 = 100;
 /// A browser's major version, read from its install folder: Chromium
 /// browsers keep their files in a folder named after the version next to the
 /// program (the newest counts when an update waits); Firefox writes
-/// `Version=` in `application.ini`. `None` when it cannot be read, and for
-/// Helium, whose folder carries its own version (0.23), not Chromium's.
+/// `Version=` in `application.ini` (LibreWolf too). `None` when it cannot be
+/// read, and for Helium and Waterfox, which number their own versions (0.23,
+/// 6.7), not Chromium's or Firefox's.
 pub fn installed_major_version(kind: BrowserKind, exe: &Path) -> Option<u32> {
     let dir = exe.parent()?;
     match kind {
-        BrowserKind::Helium => None,
-        BrowserKind::Firefox => {
+        BrowserKind::Helium | BrowserKind::Waterfox => None,
+        BrowserKind::Firefox | BrowserKind::LibreWolf => {
             let ini = std::fs::read_to_string(dir.join("application.ini")).ok()?;
             ini.lines().find_map(|l| l.strip_prefix("Version=")).and_then(major)
         }
@@ -212,8 +221,8 @@ fn major(version: &str) -> Option<u32> {
 /// Whether a browser of this major version is too old for streaming sites.
 pub fn is_too_old(kind: BrowserKind, major: u32) -> bool {
     match kind {
-        BrowserKind::Firefox => major < OLDEST_FIREFOX,
-        BrowserKind::Helium => false,
+        BrowserKind::Firefox | BrowserKind::LibreWolf => major < OLDEST_FIREFOX,
+        BrowserKind::Helium | BrowserKind::Waterfox => false,
         BrowserKind::Edge | BrowserKind::Chrome | BrowserKind::Brave => major < OLDEST_CHROMIUM,
     }
 }
@@ -313,6 +322,16 @@ mod tests {
         assert_eq!(installed_major_version(BrowserKind::Firefox, &firefox.join("firefox.exe")), Some(91));
         assert!(is_too_old(BrowserKind::Firefox, 91));
         assert!(!is_too_old(BrowserKind::Firefox, 154));
+        // LibreWolf follows Firefox's numbers.
+        let librewolf = temp("librewolf");
+        std::fs::write(librewolf.join("application.ini"), "[App]\r\nVendor=LibreWolf\r\nVersion=146.0.1\r\n").unwrap();
+        assert_eq!(installed_major_version(BrowserKind::LibreWolf, &librewolf.join("librewolf.exe")), Some(146));
+        assert!(!is_too_old(BrowserKind::LibreWolf, 146));
+        assert!(is_too_old(BrowserKind::LibreWolf, 91));
+        // Waterfox counts its own versions (6.x), not Firefox's.
+        let waterfox = temp("waterfox");
+        std::fs::write(waterfox.join("application.ini"), "[App]\r\nVendor=Waterfox\r\nVersion=6.7.10\r\n").unwrap();
+        assert_eq!(installed_major_version(BrowserKind::Waterfox, &waterfox.join("waterfox.exe")), None);
 
         // Helium's folder is its own version; nothing to read, never too old.
         let helium = temp("helium");
@@ -376,6 +395,14 @@ mod tests {
         let ff = backend(BrowserKind::Firefox).args(&l);
         assert_eq!(ff[0], "-profile");
         assert!(ff.contains(&"--kiosk".to_string()));
+        // LibreWolf and Waterfox take Firefox's switches, each with its own profile folder.
+        for (kind, end) in [(BrowserKind::LibreWolf, "youtube-librewolf"), (BrowserKind::Waterfox, "youtube-waterfox")]
+        {
+            let args = backend(kind).args(&l);
+            assert_eq!(args[0], "-profile");
+            assert!(args[1].ends_with(end), "{args:?}");
+            assert!(args.contains(&"--kiosk".to_string()));
+        }
     }
 
     /// An installed web app runs in the person's own profile, where it is

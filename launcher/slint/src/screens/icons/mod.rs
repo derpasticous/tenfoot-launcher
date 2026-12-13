@@ -927,6 +927,8 @@ fn browser_name(choice: BrowserChoice) -> &'static str {
         BrowserChoice::Edge => "Microsoft Edge",
         BrowserChoice::Chrome => "Google Chrome",
         BrowserChoice::Firefox => "Firefox",
+        BrowserChoice::LibreWolf => "LibreWolf",
+        BrowserChoice::Waterfox => "Waterfox",
     }
 }
 

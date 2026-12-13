@@ -1428,6 +1428,13 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 
 ## Housekeeping
 
+- **Added (13 December 2026):** LibreWolf and Waterfox are browsers Tenfoot recognises (owner,
+  12 December). Found in `Program Files\LibreWolf` and `Program Files\Waterfox`; they take Firefox's
+  switches with one profile folder per tile (`<app>-librewolf`, `<app>-waterfox`), appear in a website
+  tile's "Browser" choice, and Automatic uses them only after every other browser (before Helium when
+  ad blocking is off). LibreWolf's version is checked like Firefox's; Waterfox counts its own (6.x),
+  so it is never called too old; Waterfox Classic is left out. Needs device test: neither is installed
+  on the build laptop, and LibreWolf has DRM off by default.
 - **Fixed (13 December 2026):** small fixes before 0.1.5. The graphics-driver help no longer names
   the Wyse's chip: it names the PC's own maker (AMD, NVIDIA or Intel, from the hardware ID) and its
   support page, and it looks at a real graphics card before a virtual display (a streaming tool's

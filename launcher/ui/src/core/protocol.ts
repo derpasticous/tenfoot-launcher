@@ -373,7 +373,7 @@ export type CatalogReply =
 
 // ---- App registry (crates/core/src/apps.rs, docs/contracts.md §1) ----
 
-export type BrowserChoice = "auto" | "edge" | "chrome" | "brave" | "firefox" | "helium";
+export type BrowserChoice = "auto" | "edge" | "chrome" | "brave" | "firefox" | "helium" | "librewolf" | "waterfox";
 export type WindowMode = "app" | "fullscreen" | "kiosk";
 export type FullscreenMode = "auto" | "sendF11" | "maximiseOnly" | "off";
 export type UserAgent = "default" | "television" | { custom: string };

@@ -543,6 +543,51 @@ fn a_site_that_refuses_ad_blockers_opens_without_blocking() {
     assert_eq!(h.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Helium\chrome.exe"));
 }
 
+/// Owner, 12 December 2026: LibreWolf and Waterfox are browsers Tenfoot
+/// recognises. A tile can choose either (each gets its own Firefox-style
+/// profile folder); Automatic still prefers the Chromium browsers and uses
+/// one of them only when nothing else is there.
+#[test]
+fn librewolf_and_waterfox_are_browsers_tenfoot_knows() {
+    use launcher_core::icons::requests::{IconsReply, IconsRequest};
+    let browsers = [
+        (BrowserKind::Edge, r"C:\Edge\msedge.exe"),
+        (BrowserKind::LibreWolf, r"C:\LibreWolf\librewolf.exe"),
+        (BrowserKind::Waterfox, r"C:\Waterfox\waterfox.exe"),
+    ];
+    let apps = [
+        website("youtube", BrowserChoice::LibreWolf),
+        website("netflix", BrowserChoice::Waterfox),
+        website("tubi", BrowserChoice::Auto),
+    ];
+    let mut r = Rig::new("gecko-browsers", &apps, &browsers);
+    r.ui(UiMessage::Icons { request: IconsRequest::Describe { app_id: "tubi".into() } });
+    let choices = r.drain().into_iter().find_map(|m| match m {
+        DaemonMessage::Icons { reply: IconsReply::Tile { browsers, .. } } => Some(browsers),
+        _ => None,
+    });
+    assert_eq!(
+        choices,
+        Some(vec![BrowserChoice::Auto, BrowserChoice::Edge, BrowserChoice::LibreWolf, BrowserChoice::Waterfox])
+    );
+    r.ctl(CtlRequest::Launch { app_id: "youtube".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\LibreWolf\librewolf.exe"));
+    assert_eq!(s.args[0], "-profile");
+    assert!(s.args[1].ends_with("youtube-librewolf"), "{:?}", s.args);
+    let mut r = Rig::new("gecko-waterfox", &apps, &browsers);
+    r.ctl(CtlRequest::Launch { app_id: "netflix".into() });
+    let s = r.d.desktop().spawned.last().unwrap().clone();
+    assert_eq!(s.program, PathBuf::from(r"C:\Waterfox\waterfox.exe"));
+
+    let mut r = Rig::new("gecko-auto", &apps, &browsers);
+    r.ctl(CtlRequest::Launch { app_id: "tubi".into() });
+    assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\Edge\msedge.exe"));
+    let mut r = Rig::new("gecko-only", &apps, &browsers[1..]);
+    r.ctl(CtlRequest::Launch { app_id: "tubi".into() });
+    assert_eq!(r.d.desktop().spawned.last().unwrap().program, PathBuf::from(r"C:\LibreWolf\librewolf.exe"));
+}
+
 /// Brother's report (12 December 2026): a site opened in a Windows Edge too
 /// old for it. Too-old browsers are never used (`find_browsers` leaves them
 /// out); when nothing else is there, the failure says so and how to fix it.

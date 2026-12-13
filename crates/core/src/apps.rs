@@ -97,6 +97,9 @@ pub enum BrowserChoice {
     Brave,
     Firefox,
     Helium,
+    #[serde(rename = "librewolf")]
+    LibreWolf,
+    Waterfox,
 }
 
 /// Plan §4.3 window modes.

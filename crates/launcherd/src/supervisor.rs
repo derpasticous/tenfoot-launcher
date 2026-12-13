@@ -640,11 +640,7 @@ impl<D: Desktop> Daemon<D> {
     ) -> Result<(BrowserKind, PathBuf), String> {
         let wanted = match choice {
             BrowserChoice::Auto => self.config.default_browser,
-            BrowserChoice::Edge => Some(BrowserKind::Edge),
-            BrowserChoice::Chrome => Some(BrowserKind::Chrome),
-            BrowserChoice::Brave => Some(BrowserKind::Brave),
-            BrowserChoice::Firefox => Some(BrowserKind::Firefox),
-            BrowserChoice::Helium => Some(BrowserKind::Helium),
+            named => installed_browser(named),
         };
         if let Some(kind) = wanted {
             if let Some(path) = self.opts.browsers.get(&kind) {
@@ -661,10 +657,13 @@ impl<D: Desktop> Daemon<D> {
         // A site that refuses ad blockers (Pluto TV) needs blocking off:
         // Helium's blocker cannot be turned off from outside, so it comes
         // last and an old Helium profile does not keep the site there.
+        // LibreWolf and Waterfox come after Firefox: recognised, not preferred
+        // (no app window per site, more memory; owner, 12 December).
+        use BrowserKind as B;
         let order = if block_ads {
-            [BrowserKind::Helium, BrowserKind::Brave, BrowserKind::Edge, BrowserKind::Chrome, BrowserKind::Firefox]
+            [B::Helium, B::Brave, B::Edge, B::Chrome, B::Firefox, B::LibreWolf, B::Waterfox]
         } else {
-            [BrowserKind::Brave, BrowserKind::Chrome, BrowserKind::Edge, BrowserKind::Firefox, BrowserKind::Helium]
+            [B::Brave, B::Chrome, B::Edge, B::Firefox, B::LibreWolf, B::Waterfox, B::Helium]
         };
         let used = |kind: BrowserKind| {
             (block_ads || kind != BrowserKind::Helium)
@@ -1802,6 +1801,8 @@ fn installed_browser(choice: BrowserChoice) -> Option<BrowserKind> {
         BrowserChoice::Brave => Some(BrowserKind::Brave),
         BrowserChoice::Firefox => Some(BrowserKind::Firefox),
         BrowserChoice::Helium => Some(BrowserKind::Helium),
+        BrowserChoice::LibreWolf => Some(BrowserKind::LibreWolf),
+        BrowserChoice::Waterfox => Some(BrowserKind::Waterfox),
     }
 }
 
@@ -1813,6 +1814,8 @@ fn browser_name(kind: BrowserKind) -> &'static str {
         BrowserKind::Brave => "Brave",
         BrowserKind::Firefox => "Firefox",
         BrowserKind::Helium => "Helium",
+        BrowserKind::LibreWolf => "LibreWolf",
+        BrowserKind::Waterfox => "Waterfox",
     }
 }
 
@@ -1839,13 +1842,16 @@ pub fn find_browsers() -> (HashMap<BrowserKind, PathBuf>, Vec<(BrowserKind, u32)
         .iter()
         .filter_map(|v| std::env::var_os(v).map(PathBuf::from))
         .collect();
-    let candidates: [(BrowserKind, &str); 5] = [
+    let candidates: [(BrowserKind, &str); 7] = [
         (BrowserKind::Edge, r"Microsoft\Edge\Application\msedge.exe"),
         (BrowserKind::Brave, r"BraveSoftware\Brave-Browser\Application\brave.exe"),
         (BrowserKind::Chrome, r"Google\Chrome\Application\chrome.exe"),
         (BrowserKind::Firefox, r"Mozilla Firefox\firefox.exe"),
         // Helium's program is chrome.exe too; its folder tells it apart.
         (BrowserKind::Helium, r"imput\Helium\Application\chrome.exe"),
+        (BrowserKind::LibreWolf, r"LibreWolf\librewolf.exe"),
+        // Waterfox Classic (Firefox 56) has its own folder and is left out.
+        (BrowserKind::Waterfox, r"Waterfox\waterfox.exe"),
     ];
     let (mut found, mut too_old) = (HashMap::new(), Vec::new());
     for (kind, rel) in candidates {

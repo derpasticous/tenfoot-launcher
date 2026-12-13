@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Tenfoot now recognises LibreWolf and Waterfox: a website tile can open in either, each with its own sign-in.
 - Setup's graphics-driver help names your PC's own graphics maker, and opening an app while Tenfoot starts says so plainly.
 - Pluto TV plays again: sites that refuse ad blockers open with blocking off, and every website tile's menu has "Block adverts: On/Off".
 - Tenfoot now spells "color" the American way everywhere, such as Settings, Look and colors.

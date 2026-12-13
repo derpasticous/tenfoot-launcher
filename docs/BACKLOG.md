@@ -7,9 +7,7 @@ read it before saying what is left.
 
 ## Next (agreed order)
 
-1. **Small fixes before 0.1.5:** LibreWolf (and Waterfox) recognised as browsers
-   (`crates/core/src/browsers.rs`).
-2. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
+1. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
    Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
    (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
    Dusk need the photos from the Stitch zip; Rainy Window needs artwork we may ship.
@@ -17,7 +15,8 @@ read it before saying what is left.
 ## Not built
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
-driver help for any PC's maker; the starting-up wording; the README pictures. Checked and not needed:
+driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
+recognised as browsers (needs device test). Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**

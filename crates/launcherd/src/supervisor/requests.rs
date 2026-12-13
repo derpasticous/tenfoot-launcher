@@ -101,6 +101,8 @@ impl<D: Desktop> Daemon<D> {
             (BrowserKind::Edge, BrowserChoice::Edge),
             (BrowserKind::Chrome, BrowserChoice::Chrome),
             (BrowserKind::Firefox, BrowserChoice::Firefox),
+            (BrowserKind::LibreWolf, BrowserChoice::LibreWolf),
+            (BrowserKind::Waterfox, BrowserChoice::Waterfox),
         ];
         std::iter::once(BrowserChoice::Auto)
             .chain(order.into_iter().filter(|(k, _)| self.opts.browsers.contains_key(k)).map(|(_, c)| c))
