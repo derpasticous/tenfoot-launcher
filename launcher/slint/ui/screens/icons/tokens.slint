@@ -16,6 +16,9 @@ export global IconsTokens {
     out property <length> tile-large: 3.5 * Tokens.space-xxl * SettingsTokens.compact;
     // Monogram letters: the display size, but never wider than the tile allows.
     out property <float> letters-share: 0.5;
+    // A glyph on nothing sits on its plate with this share of the tile
+    // around it, as on the home screen.
+    out property <float> plate-share: 0.12;
 
     // Grid choices (tiles, pictures, colours).
     out property <length> choice-min: 2.5 * Tokens.space-xxl * SettingsTokens.compact;

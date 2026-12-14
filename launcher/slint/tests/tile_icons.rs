@@ -121,3 +121,59 @@ fn a_glyph_like_its_tile_gets_a_plate_it_stands_out_on() {
     let faded = data::TileStates { rest_opacity: 0.3, ..plain };
     assert_ne!(data::icon_plate(rgb(200, 20, 30), [rgb(255, 255, 255); 2], plates, &faded), plates[0]);
 }
+
+/// Settings, Tiles draws a glyph on nothing on the plate the home screen
+/// gives it (owner, 13 December: Spotify's green logo, its stripes cut out,
+/// vanished into its own green tile there).
+#[test]
+fn the_tiles_page_puts_a_glyph_on_its_plate() {
+    use slint::Color;
+    common::init();
+    let dir = std::env::temp_dir().join(format!("tenfoot-tile-plate-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // A green ring on nothing (its middle cut out), on a tile of that green.
+    let (r, g, b) = (30u8, 215u8, 96u8);
+    let mut pixels = Vec::with_capacity(512 * 512 * 4);
+    for y in 0..512u32 {
+        for x in 0..512u32 {
+            let ring = (56..456).contains(&x)
+                && (56..456).contains(&y)
+                && !((156..356).contains(&x) && (156..356).contains(&y));
+            pixels.extend_from_slice(&if ring { [r, g, b, 255] } else { [0, 0, 0, 0] });
+        }
+    }
+    let path = dir.join("ring.png");
+    let mut encoder = png::Encoder::new(std::fs::File::create(&path).unwrap(), 512, 512);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    let mut ring = tile("ring", path);
+    ring.colors = TileColors::Own { face: Color::from_rgb_u8(r, g, b) };
+    let app = common::app();
+    let row = Row { id: "listen".into(), title: "Listen".into(), tiles: vec![ring], most_used: false };
+    app.borrow_mut().set_rows_for_test(vec![row]);
+    common::settle();
+    let shown = shown(&app);
+    assert!(shown[0].bare, "a glyph on nothing");
+    let (plate, face) = (shown[0].plate, shown[0].face);
+    // The plate over the tile's face, as the screen shows it.
+    let a = f32::from(plate.alpha()) / 255.0;
+    let ch = |t: u8, f: u8| (f32::from(t) * a + f32::from(f) * (1.0 - a)).round() as i32;
+    let behind = [ch(plate.red(), face.red()), ch(plate.green(), face.green()), ch(plate.blue(), face.blue())];
+    app.borrow_mut().show_view("icons", "");
+    common::settle();
+    let ui = app.borrow().ui().clone_strong();
+    let shot = ui.window().take_snapshot().expect("a snapshot");
+    let on_plate = shot
+        .as_slice()
+        .iter()
+        .copied()
+        .filter(|p| {
+            (i32::from(p.r) - behind[0]).abs() <= 3
+                && (i32::from(p.g) - behind[1]).abs() <= 3
+                && (i32::from(p.b) - behind[2]).abs() <= 3
+        })
+        .count();
+    assert!(on_plate > 200, "the plate shows behind the glyph on Settings, Tiles ({on_plate} pixels of {behind:?})");
+    let _ = std::fs::remove_dir_all(&dir);
+}

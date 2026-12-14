@@ -116,11 +116,24 @@ component TilePicture inherits Rectangle {
     border-radius: Tokens.radius-tile;
     background: tile.face;
     clip: true;
-    if tile.kind == 2: Image {
-        width: parent.width;
-        height: parent.height;
-        source: root.tile.icon;
-        image-fit: contain;
+    // An app's own icon as the home screen shows it: only its visible
+    // square, and a glyph on nothing on its plate (else a green logo with
+    // its stripes cut out vanishes into its own green tile).
+    if tile.kind == 2: Rectangle {
+        property <length> inset: root.tile.bare ? parent.width * IconsTokens.plate-share : 0;
+        background: root.tile.bare ? root.tile.plate : transparent;
+        Image {
+            x: parent.inset;
+            y: parent.inset;
+            width: parent.width - 2 * parent.inset;
+            height: parent.height - 2 * parent.inset;
+            source: root.tile.icon;
+            source-clip-x: root.tile.clip-side > 0 ? root.tile.clip-x : 0;
+            source-clip-y: root.tile.clip-side > 0 ? root.tile.clip-y : 0;
+            source-clip-width: root.tile.clip-side > 0 ? root.tile.clip-side : self.source.width;
+            source-clip-height: root.tile.clip-side > 0 ? root.tile.clip-side : self.source.height;
+            image-fit: contain;
+        }
     }
     if tile.kind == 1: Image {
         width: parent.width * IconsTokens.letters-share;

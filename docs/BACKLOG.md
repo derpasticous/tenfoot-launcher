@@ -22,10 +22,7 @@ read it before saying what is left.
    site) are enlarged to 512 px and look pixelated on big tiles. Take the largest icon a site offers
    (manifest, apple-touch-icon), keep the original size with the cached picture, and let a theme draw
    a small one at a size it holds (colour fill with the icon centred) instead of stretching it.
-3. **Bug: an icon vanishes into its tile colour** (found 13 December): Settings, Tiles shows Spotify
-   as a plain green square, the green logo on the green fill from its own dominant colour. Home
-   screens show it. Root cause first; a regression test with a logo the colour of its fill.
-4. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
+3. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
    ko-fi.com/derpasticous and one quiet line. Never a pop-up, never locks anything. The GitHub
    Sponsor button and the README section are done.
 
@@ -33,7 +30,7 @@ read it before saying what is left.
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
-recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the Ko-fi Sponsor button and README section. Checked and not needed:
+recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the Ko-fi Sponsor button and README section; a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
