@@ -18,10 +18,11 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
-2. **Big icons stay sharp** (found 13 December): websites that offer only a small icon (Spotify's
-   site) are enlarged to 512 px and look pixelated on big tiles. Take the largest icon a site offers
-   (manifest, apple-touch-icon), keep the original size with the cached picture, and let a theme draw
-   a small one at a size it holds (colour fill with the icon centred) instead of stretching it.
+2. **Big icons stay sharp** (found 13 December). Fixed: Spotify's CDN gzips its manifest unasked,
+   the downloader read it as broken JSON and fell back to the 32 px favicon; gzip bodies are now
+   unpacked (capped unpacked). Still open: Netflix and YouTube Music still resolve to a favicon (cause
+   not yet looked at); keep the original size with the cached picture, and let a theme draw a small
+   one at a size it holds (colour fill with the icon centred) instead of stretching it.
 3. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
    ko-fi.com/derpasticous and one quiet line. Never a pop-up, never locks anything. The GitHub
    Sponsor button and the README section are done.

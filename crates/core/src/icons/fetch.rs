@@ -66,10 +66,25 @@ impl Fetcher for HttpFetcher {
             return Err(format!("{url} is too large"));
         }
         let final_url = response.url().to_string();
-        let content_type =
-            response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(str::to_owned);
-        let body = read_capped(response, max_bytes).map_err(|e| format!("{url}: {e}"))?;
+        let header = |name| {
+            response.headers().get(name).and_then(|v: &reqwest::header::HeaderValue| v.to_str().ok()).map(str::to_owned)
+        };
+        let content_type = header(reqwest::header::CONTENT_TYPE);
+        let encoding = header(reqwest::header::CONTENT_ENCODING);
+        let body = read_body(encoding.as_deref(), response, max_bytes).map_err(|e| format!("{url}: {e}"))?;
         Ok(Fetched { final_url, content_type, body })
+    }
+}
+
+/// Reads a body sent with `encoding` (the Content-Encoding header). Some
+/// servers gzip a reply that never asked for it (Spotify's manifest), so a
+/// gzip body is unpacked here; the cap applies to the unpacked bytes.
+pub fn read_body(encoding: Option<&str>, reader: impl Read, max_bytes: usize) -> Result<Vec<u8>, String> {
+    match encoding.map(str::trim) {
+        Some(e) if e.eq_ignore_ascii_case("gzip") || e.eq_ignore_ascii_case("x-gzip") => {
+            read_capped(flate2::read::GzDecoder::new(reader), max_bytes)
+        }
+        _ => read_capped(reader, max_bytes),
     }
 }
 
@@ -123,6 +138,25 @@ pub(crate) mod tests {
     fn size_cap_is_exact() {
         assert_eq!(read_capped(&b"12345"[..], 5).unwrap().len(), 5);
         assert!(read_capped(&b"123456"[..], 5).is_err());
+    }
+
+    /// Spotify's CDN sends its manifest gzip-compressed even unasked
+    /// (owner, 13 December: Spotify's tile fell back to a 32 px favicon).
+    #[test]
+    fn a_gzip_body_is_unpacked_and_capped_unpacked() {
+        use std::io::Write;
+        let gzip = |plain: &[u8]| {
+            let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+            e.write_all(plain).unwrap();
+            e.finish().unwrap()
+        };
+        let manifest = br#"{"icons":[{"src":"/512.png","sizes":"512x512"}]}"#;
+        assert_eq!(read_body(Some("gzip"), gzip(manifest).as_slice(), 1024).unwrap(), manifest);
+        assert_eq!(read_body(Some("GZIP"), gzip(manifest).as_slice(), 1024).unwrap(), manifest);
+        assert_eq!(read_body(None, &manifest[..], 1024).unwrap(), manifest);
+        // A small download that unpacks past the cap is refused.
+        assert!(read_body(Some("gzip"), gzip(&[b'a'; 4096]).as_slice(), 1024).is_err());
+        assert!(read_body(Some("gzip"), &b"not gzip"[..], 1024).is_err());
     }
 
     #[test]
