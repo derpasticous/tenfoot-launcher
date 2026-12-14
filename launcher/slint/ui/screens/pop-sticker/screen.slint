@@ -278,6 +278,7 @@ component PopTile inherits Focusable {
     property <length> face-w: root.width - root.lead - root.trail;
     property <length> face-h: root.height - root.lead - root.trail;
     property <bool> on: root.has-focus;
+    property <length> drop: root.big ? PopStickerTokens.hero-shadow : PopStickerTokens.card-shadow;
     // The height the words and the picture need (the large tile grows to it).
     out property <length> need: inner.preferred-height + 2 * root.pad + root.lead + root.trail;
     radius: (root.big ? PopStickerTokens.hero-radius : PopStickerTokens.tile-radius) + root.lead;
@@ -285,16 +286,16 @@ component PopTile inherits Focusable {
     label: (root.data.running ? root.data.name + ", still open" : root.data.name) + (root.kind != "" ? ", in " + root.kind : "");
 
     Rectangle {
-        // The cream halo around the focused tile (box-shadow 0 0 0 6px);
-        // it fades, only its opacity moves.
-        StickerShape {
-            x: root.lead - PopStickerTokens.halo - PopStickerTokens.shape-room;
-            y: root.lead - PopStickerTokens.halo - PopStickerTokens.shape-room;
-            w: root.face-w + 2 * PopStickerTokens.halo;
-            h: root.face-h + 2 * PopStickerTokens.halo;
-            r: PopStickerTokens.hero-radius + PopStickerTokens.halo;
-            tilt: PopStickerTokens.tilts[mod(root.index, PopStickerTokens.tilts.length)];
-            fill: Tokens.color-surface-strong;
+        // The cream halo: the focused tile sits on cream that fills the whole
+        // focus ring, so no background shows inside it (the owner, 13
+        // December); it fades, only its opacity moves.
+        Rectangle {
+            x: -Tokens.focus-gap;
+            y: -Tokens.focus-gap;
+            width: parent.width + 2 * Tokens.focus-gap;
+            height: parent.height + 2 * Tokens.focus-gap;
+            border-radius: root.radius + Tokens.focus-gap;
+            background: Tokens.color-surface-strong;
             opacity: root.on ? 1 : 0;
             animate opacity {
                 duration: Tokens.motion-focus;
@@ -315,7 +316,7 @@ component PopTile inherits Focusable {
                 tilt: PopStickerTokens.tilts[mod(root.index, PopStickerTokens.tilts.length)];
                 radius: root.big ? PopStickerTokens.hero-radius : PopStickerTokens.tile-radius;
                 border: root.big ? PopStickerTokens.hero-border : PopStickerTokens.card-border;
-                shadow: root.big ? PopStickerTokens.hero-shadow : PopStickerTokens.card-shadow;
+                shadow: root.drop;
             }
 
             inner := VerticalLayout {
@@ -594,7 +595,7 @@ export component PopStickerScreen inherits Rectangle {
     property <int> a: PopStickerState.active < 0 ? -1 : clamp(PopStickerState.active, 0, max(0, root.n - 1));
     // The Focusable's reach past a sticker (see PopTile).
     property <length> lead: max(0, PopStickerTokens.halo - Tokens.focus-gap);
-    property <length> trail: max(root.lead, PopStickerTokens.hero-shadow + PopStickerTokens.tilt-room - Tokens.focus-gap);
+    property <length> trail: max(root.lead, PopStickerTokens.hero-shadow + PopStickerTokens.halo + PopStickerTokens.tilt-room - Tokens.focus-gap);
     property <length> tile-w: PopStickerTokens.tile-width;
     property <length> tile-h: PopStickerTokens.tile-height;
     property <length> hero: PopStickerTokens.hero-size;

@@ -36,11 +36,13 @@ use tenfoot_ui::HomeData;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::data::{config_rows, sample_rows};
 
-const SHELLS: [&str; 5] = ["living-room", "one-row", "lavender", "guide", "split"];
+const SHELLS: [&str; 6] = ["living-room", "one-row", "lavender", "guide", "split", "pop-sticker"];
 
 /// (screen, view, picture name) over the default home with the README's rows.
-const SYSTEM: [(&str, &str, &str); 5] = [
+const SYSTEM: [(&str, &str, &str); 7] = [
     ("settings", "list", "settings"),
+    ("icons", "", "icons"),
+    ("icons", "bundled", "icons-bundled"),
     ("themes", "colours", "themes-colours"),
     ("themes", "share", "themes-share"),
     ("add-app", "", "add-app"),

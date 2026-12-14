@@ -7,11 +7,25 @@ read it before saying what is left.
 
 ## Next (agreed order)
 
-1. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order:
-   Rainy Window, Pop Sticker, Room Home, Room Cinema, Discover Rail, What's On The Box, Cinematic Dusk
-   (`tenfoot-design/stitch-later/`), and Side A (`tenfoot-design/study/`). Discover Rail and Cinematic
-   Dusk need the photos from the Stitch zip; Rainy Window needs artwork we may ship.
-2. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
+1. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order.
+   Round 2 of the picks (13 December) keeps: Rainy Window (the owner's dusk city, version 3, with the
+   rain loop: `tenfoot-design/stitch-later/rainy_bg_v3.png`, `rainy-window-loop-v3-source.html`),
+   Discover Rail (Stitch's latest, flat drawn art, no photos), Geometric cards, and Split Horizon as the main family in two versions,
+   Standard and Minimal (Ambient Cinema and the warm sidebar fold into it). Needs work: Cinematic
+   Dusk, Ambient Cinema. Nebula (aurora, faux glass from a pre-blurred wallpaper) is under review.
+   Thrown out: Room Home, Room Cinema, Side A, the night-sky family, the warm cinema sidebar.
+   Shelved, maybe later: What's On The Box (the owner couldn't settle on it; the last tries, a giant
+   app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
+   are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
+   library page becomes the Play page every theme opens, not a theme.
+2. **Big icons stay sharp** (found 13 December): websites that offer only a small icon (Spotify's
+   site) are enlarged to 512 px and look pixelated on big tiles. Take the largest icon a site offers
+   (manifest, apple-touch-icon), keep the original size with the cached picture, and let a theme draw
+   a small one at a size it holds (colour fill with the icon centred) instead of stretching it.
+3. **Bug: an icon vanishes into its tile colour** (found 13 December): Settings, Tiles shows Spotify
+   as a plain green square, the green logo on the green fill from its own dominant colour. Home
+   screens show it. Root cause first; a regression test with a logo the colour of its fill.
+4. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
    ko-fi.com/derpasticous and one quiet line. Never a pop-up, never locks anything. The GitHub
    Sponsor button and the README section are done.
 
