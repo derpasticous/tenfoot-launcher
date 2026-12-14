@@ -21,6 +21,10 @@ export struct TileData {
     // The plate behind a bare glyph: faint, light or dark, so the glyph
     // stands out from the tile (data.rs icon_plate).
     plate: color,
+    // A picture with its own solid background: that colour, for the room
+    // around it when it is drawn smaller than its place (AppPicture);
+    // transparent otherwise.
+    fill: color,
     // The tile colour, already contrast-checked against `fg`.
     face: color,
     fg: color,

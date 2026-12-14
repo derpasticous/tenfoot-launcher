@@ -6,7 +6,7 @@
 //! - `discover`: reads a page for `<link rel=manifest>`, `apple-touch-icon` and
 //!   favicons, and a manifest for its icons, and ranks them (pure).
 //! - `fetch`: downloads with a size cap and a 15-second timeout, https first.
-//! - `picture`: decodes PNG, JPG, ICO and SVG and crops and fits to 512 x 512.
+//! - `picture`: decodes PNG, JPG, ICO and SVG and crops and fits to a square of at most 512 x 512.
 //! - `color`: the dominant colour, the contrast-checked tile colours and the
 //!   monogram fallback.
 //! - `bundled`: the bundled icon set in `resources/icons`.
@@ -36,7 +36,8 @@ pub use picture::{Crop, FitMode};
 pub use resolve::{ExeIcons, IconSources, Resolution, TileLook, TileLookIcon};
 pub use store::IconStore;
 
-/// Every icon in the cache is a square PNG of this many pixels (plan §4.2).
+/// Every icon in the cache is a square PNG of at most this many pixels (plan
+/// §4.2); a smaller picture keeps its own size, so it is never blown up.
 pub const ICON_SIZE: u32 = 512;
 
 /// The extractor for this platform: the .exe reader on Windows, nothing elsewhere.

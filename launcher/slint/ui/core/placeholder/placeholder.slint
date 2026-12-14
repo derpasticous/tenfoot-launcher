@@ -7,6 +7,9 @@
 // - The one "Add an app" tile (src/screens/living_room `shown_rows`) is quiet:
 //   the shell's surface, a drawn plus, a muted label. Never a dashed outline.
 // - "N apps" never counts that tile.
+// - An app's own picture (AppPicture) is never stretched past its own
+//   pixels: a small one is drawn at its size, centred on its plate or on its
+//   own background colour.
 
 import { Tokens } from "../../tokens.slint";
 import { TileData, RowData } from "../data.slint";
@@ -92,4 +95,38 @@ export component PlusGlyph inherits Path {
     stroke-line-cap: round;
     fill: transparent;
     accessible-role: none;
+}
+
+// An app's own picture (TileData kind 2), filling its parent: only its
+// visible square (logos saved with wide empty borders show as large as the
+// rest), a glyph on nothing on its plate when `plate` is set, inset by
+// `inset`. Never drawn larger than its own pixels (BACKLOG, 13 December
+// 2026): a small one (Netflix offers only 64 px) sits at its own size in the
+// middle, and the room around it takes the plate, or the picture's own
+// background colour, so it still reads as one icon.
+export component AppPicture inherits Rectangle {
+    in property <TileData> data;
+    in property <bool> plate;
+    in property <length> inset;
+    in property <length> radius;
+    // The picture's size on screen at one of its pixels per screen pixel.
+    property <length> own: (root.data.clip-side > 0 ? root.data.clip-side : max(picture.source.width, picture.source.height)) * PlaceholderTokens.picture-pixel;
+    property <length> room: min(root.width, root.height) - 2 * root.inset;
+    property <length> side: min(root.room, root.own);
+    border-radius: root.radius;
+    background: root.plate ? root.data.plate : root.side < root.room ? root.data.fill : transparent;
+    clip: true;
+    picture := Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.side;
+        height: root.side;
+        source: root.data.icon;
+        source-clip-x: root.data.clip-side > 0 ? root.data.clip-x : 0;
+        source-clip-y: root.data.clip-side > 0 ? root.data.clip-y : 0;
+        source-clip-width: root.data.clip-side > 0 ? root.data.clip-side : self.source.width;
+        source-clip-height: root.data.clip-side > 0 ? root.data.clip-side : self.source.height;
+        image-fit: contain;
+        accessible-role: none;
+    }
 }

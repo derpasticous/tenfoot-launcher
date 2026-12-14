@@ -1479,6 +1479,14 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
   support page, and it looks at a real graphics card before a virtual display (a streaming tool's
   display came first on the build laptop). Opening an app while Tenfoot starts says "Tenfoot is still
   starting. Try again in a moment." The README pictures were made again (Tiles, "colors").
+- **Done (14 December 2026, needs device test):** small icons drawn small (BACKLOG Next 2). An icon
+  found automatically is cached at its own size when it is under 512 px (Netflix's 64 px touch icon,
+  an old program's 48 px icon), never blown up, so the file says how large it can be drawn. Every
+  home screen and Settings, Tiles draw an app's picture through `AppPicture`
+  (`ui/core/placeholder/placeholder.slint`): at most one picture pixel to one screen pixel, centred,
+  with the room around it in the plate (a glyph on nothing) or the picture's own background colour
+  (`VisibleBox::fill`, its four solid corners). Big icons look as before. Icons cached before this
+  stay blown up until they are found again (`launcherctl icons refresh`). Test: `tile_icons`.
 - **Done (13 December 2026, needs device test):** sites that refuse ad blockers (brother's Pluto TV
   "Error Code 3304"). The list marks them, they open with blocking off (Brave with Shields down for the
   site, or a browser without a blocker; Helium cannot turn its blocker off), and every website tile's

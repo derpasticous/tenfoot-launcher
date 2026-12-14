@@ -177,3 +177,61 @@ fn the_tiles_page_puts_a_glyph_on_its_plate() {
     assert!(on_plate > 200, "the plate shows behind the glyph on Settings, Tiles ({on_plate} pixels of {behind:?})");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A `size` square PNG: a dark background with a red square in the middle.
+fn badge(dir: &Path, name: &str, size: u32) -> PathBuf {
+    let mut pixels = Vec::with_capacity((size * size * 4) as usize);
+    let middle = size / 4..size - size / 4;
+    for y in 0..size {
+        for x in 0..size {
+            let inside = middle.contains(&x) && middle.contains(&y);
+            pixels.extend_from_slice(if inside { &[229, 9, 20, 255] } else { &[12, 12, 12, 255] });
+        }
+    }
+    let path = dir.join(format!("{name}.png"));
+    let mut encoder = png::Encoder::new(std::fs::File::create(&path).unwrap(), size, size);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    path
+}
+
+/// A small picture is drawn at its own size, never stretched (BACKLOG, 13
+/// December 2026: Netflix offers only a 64 px icon), in the middle of its
+/// place, and the room around it takes the picture's own background.
+#[test]
+fn a_small_icon_is_drawn_at_its_own_size_on_its_background() {
+    use i_slint_backend_testing::ElementHandle;
+    use slint::Color;
+    common::init();
+    let dir = std::env::temp_dir().join(format!("tenfoot-tile-small-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let small = badge(&dir, "small", 64);
+    let big = badge(&dir, "big", 512);
+    let app = common::app();
+    let row = Row {
+        id: "watch".into(),
+        title: "Watch".into(),
+        tiles: vec![tile("small", small), tile("big", big)],
+        most_used: false,
+    };
+    app.borrow_mut().set_rows_for_test(vec![row]);
+    common::settle();
+    let tiles = shown(&app);
+    assert_eq!(tiles[0].fill, Color::from_rgb_u8(12, 12, 12), "its own background carries on around it");
+    let ui = app.borrow().ui().clone_strong();
+    let scale = ui.window().scale_factor();
+    let mut pictures: Vec<_> = ElementHandle::find_by_element_id(&ui, "AppPicture::picture")
+        .filter(|e| e.size().width > 0.0)
+        .map(|e| (e.absolute_position().x, e.size().width))
+        .collect();
+    pictures.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(pictures.len() >= 2, "both pictures are drawn: {pictures:?}");
+    let (small_side, big_side) = (pictures[0].1, pictures[1].1);
+    assert!(
+        small_side <= 64.0 / scale + 0.5,
+        "64 pixels are drawn at most 64 screen pixels wide ({small_side} at scale {scale})"
+    );
+    assert!(big_side > small_side, "a big picture still fills its place ({big_side} against {small_side})");
+    let _ = std::fs::remove_dir_all(&dir);
+}

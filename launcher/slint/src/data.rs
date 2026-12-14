@@ -474,6 +474,9 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
                 &tile_states(ui),
             )
         }),
+        // A small picture with its own background is drawn at its own size;
+        // the room around it takes that background (AppPicture).
+        fill: visible.and_then(|v| v.fill).map_or(Color::default(), |[r, g, b]| Color::from_rgb_u8(r, g, b)),
         face,
         fg,
         running: t.running,

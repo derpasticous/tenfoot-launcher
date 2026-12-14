@@ -17,19 +17,13 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
-2. **Big icons stay sharp** (found 13 December). Fixed: Spotify's CDN gzips its manifest unasked,
-   the downloader read it as broken JSON and fell back to the 32 px favicon; gzip bodies are now
-   unpacked (capped unpacked). YouTube Music answered the old `TV-Launcher/` browser name with an
-   "upgrade your browser" page and no manifest; downloads now give an ordinary browser name (aa32375).
-   Netflix only offers a 64 px touch icon. Still open: keep the original size with the cached
-   picture, and let a theme draw a small one at a size it holds (colour fill with the icon centred)
-   instead of stretching it.
+
 ## Not built
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
 recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the support link (a Ko-fi QR code and one line on Settings, above the licence buttons; the licence note, which sat under the last button where a remote could never scroll, moved up with it); the
-Rainy Window home screen with its rain setting (14 December, needs device test); the Ko-fi Sponsor button and README section; a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
+Rainy Window home screen with its rain setting (14 December, needs device test); the Ko-fi Sponsor button and README section; big icons stay sharp (Spotify's gzipped manifest and YouTube Music's browser check fixed; a small icon such as Netflix's 64 px one is cached at its own size and drawn at a size it holds on its own background, 14 December, needs device test); a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**

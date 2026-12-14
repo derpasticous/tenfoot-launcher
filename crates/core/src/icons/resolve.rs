@@ -417,7 +417,7 @@ mod tests {
         </head></html>"#;
 
     #[test]
-    fn manifest_wins_and_is_cached_as_512_png() {
+    fn manifest_wins_and_is_cached_at_its_own_size() {
         let paths = temp_paths("manifest");
         let store = IconStore::new(&paths);
         let fetcher = FakeFetcher::default()
@@ -433,7 +433,7 @@ mod tests {
         let found = resolve_auto(&site("tv", "http://tv.example/"), &sources(&fetcher, &set, None), &store);
         assert_eq!(found.icon.source, IconSource::Manifest, "{:?}", found.tried);
         let cached = store.load(&found.icon.file).unwrap();
-        assert_eq!(cached.dimensions(), (ICON_SIZE, ICON_SIZE));
+        assert_eq!(cached.dimensions(), (256, 256), "a 256 px icon is not blown up to 512");
         assert_eq!(found.icon.dominant_color, Some(HexColor::parse("#c81e28").unwrap()));
         // https was tried first; the page was fetched once; the broken 512 was skipped.
         let asked = fetcher.asked.borrow();

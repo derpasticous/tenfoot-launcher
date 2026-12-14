@@ -22,7 +22,7 @@ import { FocusStyle, MotionTokens, Tokens } from "../../tokens.slint";
 import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, TileData } from "../../core/data.slint";
-import { Placeholder, MonogramFace, PlusGlyph } from "../../core/placeholder/placeholder.slint";
+import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { PopStickerTokens } from "tokens.slint";
 
@@ -237,25 +237,14 @@ component AppIcon inherits Rectangle {
         colorize: root.ink;
         accessible-role: none;
     }
-    if root.data.kind == 2: Rectangle {
-        property <bool> plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
-        property <length> inset: self.plate ? PopStickerTokens.plate-pad : 0;
-        border-radius: PopStickerTokens.icon-radius;
-        background: self.plate ? root.data.plate : transparent;
-        clip: true;
-        Image {
-            x: parent.inset;
-            y: parent.inset;
-            width: parent.width - 2 * parent.inset;
-            height: parent.height - 2 * parent.inset;
-            source: root.data.icon;
-            source-clip-x: root.data.clip-side > 0 ? root.data.clip-x : 0;
-            source-clip-y: root.data.clip-side > 0 ? root.data.clip-y : 0;
-            source-clip-width: root.data.clip-side > 0 ? root.data.clip-side : self.source.width;
-            source-clip-height: root.data.clip-side > 0 ? root.data.clip-side : self.source.height;
-            image-fit: contain;
-            accessible-role: none;
-        }
+    if root.data.kind == 2: AppPicture {
+        property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        width: root.size;
+        height: root.size;
+        data: root.data;
+        plate: self.needs-plate;
+        inset: self.needs-plate ? PopStickerTokens.plate-pad : 0;
+        radius: PopStickerTokens.icon-radius;
     }
 }
 

@@ -43,7 +43,7 @@ impl IconStore {
         &self.root
     }
 
-    /// Writes a 512 x 512 icon and returns its path inside the cache (`auto/x-1a2b3c4d.png`).
+    /// Writes a square icon (at most 512 x 512) and returns its path inside the cache (`auto/x-1a2b3c4d.png`).
     pub fn save(&self, shelf: Shelf, id: &str, icon: &RgbaImage) -> Result<String, String> {
         if !crate::apps::is_valid_id(id) {
             return Err(format!("app ID \"{id}\" is not valid"));

@@ -21,6 +21,7 @@ import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
+import { AppPicture } from "../../core/placeholder/placeholder.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
 import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { NoteRow, Section, StateChip, StatusLine, ToggleRow } from "../../core/controls.slint";
@@ -119,21 +120,12 @@ component TilePicture inherits Rectangle {
     // An app's own icon as the home screen shows it: only its visible
     // square, and a glyph on nothing on its plate (else a green logo with
     // its stripes cut out vanishes into its own green tile).
-    if tile.kind == 2: Rectangle {
-        property <length> inset: root.tile.bare ? parent.width * IconsTokens.plate-share : 0;
-        background: root.tile.bare ? root.tile.plate : transparent;
-        Image {
-            x: parent.inset;
-            y: parent.inset;
-            width: parent.width - 2 * parent.inset;
-            height: parent.height - 2 * parent.inset;
-            source: root.tile.icon;
-            source-clip-x: root.tile.clip-side > 0 ? root.tile.clip-x : 0;
-            source-clip-y: root.tile.clip-side > 0 ? root.tile.clip-y : 0;
-            source-clip-width: root.tile.clip-side > 0 ? root.tile.clip-side : self.source.width;
-            source-clip-height: root.tile.clip-side > 0 ? root.tile.clip-side : self.source.height;
-            image-fit: contain;
-        }
+    if tile.kind == 2: AppPicture {
+        width: parent.width;
+        height: parent.height;
+        data: root.tile;
+        plate: root.tile.bare;
+        inset: root.tile.bare ? parent.width * IconsTokens.plate-share : 0;
     }
     if tile.kind == 1: Image {
         width: parent.width * IconsTokens.letters-share;

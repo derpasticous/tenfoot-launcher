@@ -1,4 +1,4 @@
-//! Decoding pictures and fitting them into the 512 x 512 tile icon.
+//! Decoding pictures and fitting them into the square tile icon (at most 512 x 512).
 //!
 //! PNG, JPG, ICO (the largest picture inside) and SVG (drawn at 512 pixels,
 //! without text or embedded pictures). Every decode is limited in size, so a
@@ -187,9 +187,13 @@ pub fn crop_and_fit(picture: &RgbaImage, crop: &Crop, size: u32) -> RgbaImage {
     canvas
 }
 
-/// The 512 x 512 icon for an automatically found picture: whole picture, centred.
+/// The icon for an automatically found picture: the whole picture, centred on
+/// a square. A big one is fitted to 512 x 512; a smaller one keeps its own
+/// pixels (never blown up), so the cached file says how large it can be drawn
+/// and still be sharp (BACKLOG, 13 December 2026: Netflix offers only 64 px).
 pub fn to_icon(picture: &RgbaImage) -> RgbaImage {
-    crop_and_fit(picture, &Crop::default(), ICON_SIZE)
+    let side = picture.width().max(picture.height()).min(ICON_SIZE);
+    crop_and_fit(picture, &Crop::default(), side)
 }
 
 /// Encodes a PNG.
@@ -218,6 +222,11 @@ pub struct VisibleBox {
     /// white logo is a grey that neither half is (second review of
     /// 12 December 2026, #7).
     pub inks: [[u8; 3]; 2],
+    /// A picture with its own solid background: that colour (the mean of its
+    /// four opaque corners), so a tile that draws a small picture at its own
+    /// size can fill the room around it and keep one icon (BACKLOG, 13
+    /// December 2026). `None` for a glyph on nothing or a soft edge.
+    pub fill: Option<[u8; 3]>,
 }
 
 /// Alpha at or above which a pixel counts as visible.
@@ -259,7 +268,7 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
     let inks = [1, 9].map(|tenths| ink_at(&bins, tenths));
     if !bare {
         // Its own background: drawn whole, whatever its shape.
-        return Some(VisibleBox { x: 0, y: 0, side: 0, bare: false, inks });
+        return Some(VisibleBox { x: 0, y: 0, side: 0, bare: false, inks, fill: edge_fill(picture) });
     }
     // A square around the glyph's middle, at least a quarter of the picture,
     // moved to stay inside the picture.
@@ -269,7 +278,20 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
         let mid = (lo + hi).div_ceil(2);
         mid.saturating_sub(side / 2).min(limit - side)
     };
-    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true, inks })
+    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true, inks, fill: None })
+}
+
+/// Alpha at or above which a corner counts as solid.
+const SOLID_ALPHA: u8 = 250;
+
+/// The mean colour of the picture's four corners when all of them are solid.
+fn edge_fill(picture: &RgbaImage) -> Option<[u8; 3]> {
+    let (w, h) = picture.dimensions();
+    let corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)].map(|(x, y)| picture.get_pixel(x, y).0);
+    if corners.iter().any(|c| c[3] < SOLID_ALPHA) {
+        return None;
+    }
+    Some([0, 1, 2].map(|i| (corners.iter().map(|c| u32::from(c[i])).sum::<u32>() / 4) as u8))
 }
 
 /// The colour `tenths` of the way up the glyph's lightness (by weight): the
@@ -361,6 +383,47 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_small_picture_is_cached_at_its_own_size() {
+        // Netflix only offers a 64 px touch icon (13 December 2026): blown up
+        // to 512 it is blurred for good. The cache keeps its own pixels, so a
+        // theme can draw it at a size it holds.
+        assert_eq!(to_icon(&two_colour(64, 64)).dimensions(), (64, 64));
+        let wide = to_icon(&two_colour(64, 32));
+        assert_eq!(wide.dimensions(), (64, 64), "still square, the picture centred");
+        assert_eq!(wide.get_pixel(32, 2).0[3], 0);
+        assert_eq!(wide.get_pixel(2, 32).0, [255, 0, 0, 255]);
+        // A big one is still fitted to the cache size.
+        assert_eq!(to_icon(&two_colour(1024, 1024)).dimensions(), (ICON_SIZE, ICON_SIZE));
+        assert_eq!(to_icon(&two_colour(300, 600)).dimensions(), (ICON_SIZE, ICON_SIZE));
+        assert_eq!(to_icon(&two_colour(300, 200)).dimensions(), (300, 300));
+    }
+
+    #[test]
+    fn a_picture_with_its_own_background_gives_its_edge_colour() {
+        // A small picture drawn at its own size leaves room around it; the
+        // tile fills that room with the picture's background so it still
+        // reads as one icon.
+        let dark = RgbaImage::from_fn(64, 64, |x, y| {
+            if (20..44).contains(&x) && (20..44).contains(&y) {
+                Rgba([229, 9, 20, 255])
+            } else {
+                Rgba([10, 10, 10, 255])
+            }
+        });
+        assert_eq!(visible_box(&dark).unwrap().fill, Some([10, 10, 10]));
+        // A glyph on nothing has no background to carry on.
+        let glyph =
+            RgbaImage::from_fn(64, 64, |x, _| if (20..44).contains(&x) { Rgba([0, 0, 0, 255]) } else { Rgba([0; 4]) });
+        assert_eq!(visible_box(&glyph).unwrap().fill, None);
+        // Corners that are not solid (a soft or partly see-through edge) are
+        // not carried on either: a fill would show a seam.
+        let soft = RgbaImage::from_fn(64, 64, |x, y| {
+            if x == 0 && y == 0 { Rgba([10, 10, 10, 120]) } else { Rgba([10, 10, 10, 255]) }
+        });
+        assert_eq!(visible_box(&soft).unwrap().fill, None);
+    }
+
+    #[test]
     fn fit_keeps_the_whole_picture() {
         let out = crop_and_fit(&two_colour(200, 100), &Crop::default(), 512);
         assert_eq!(out.dimensions(), (512, 512));
@@ -423,8 +486,8 @@ pub(crate) mod tests {
         let small = visible_box(&glyph(512, 192, 192, 128)).unwrap();
         let full = visible_box(&glyph(512, 16, 16, 480)).unwrap();
         let red = [200, 30, 30];
-        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true, inks: [red, red] });
-        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true, inks: [red, red] });
+        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true, inks: [red, red], fill: None });
+        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true, inks: [red, red], fill: None });
     }
 
     #[test]
@@ -437,7 +500,10 @@ pub(crate) mod tests {
                 pic.put_pixel(px, py, Rgba([0, 0, 0, 255]));
             }
         }
-        assert_eq!(visible_box(&pic), Some(VisibleBox { x: 28, y: 0, side: 200, bare: true, inks: [[0, 0, 0]; 2] }));
+        assert_eq!(
+            visible_box(&pic),
+            Some(VisibleBox { x: 28, y: 0, side: 200, bare: true, inks: [[0, 0, 0]; 2], fill: None })
+        );
     }
 
     #[test]

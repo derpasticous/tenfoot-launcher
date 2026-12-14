@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.
 - Settings now shows a QR code to support Tenfoot on Ko-fi, next to the licence. Nothing is locked and nothing pops up. The licence note, which sat where the remote could not reach, is now on screen too.
 - A new home screen, Rainy Window: a painted town at dusk behind a dock of your apps, with falling rain if you turn it on in Themes. Choose it in Settings, Look and colors.
 - A new home screen, Pop Sticker: bright sticker tiles on dotted yellow paper. Choose it in Settings, Look and colors.

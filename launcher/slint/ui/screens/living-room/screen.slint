@@ -26,7 +26,7 @@ import { HomeData, Nav, TileData, RowData, DayData, NowPlaying } from "../../cor
 import { NowPlayingCard } from "../../core/now-playing/card.slint";
 import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "tokens.slint";
-import { Placeholder, MonogramFace, PlusGlyph } from "../../core/placeholder/placeholder.slint";
+import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
 
 export { LivingRoomTokens }
@@ -544,23 +544,13 @@ component Tile inherits Focusable {
                         // visible square, so logos saved with wide empty
                         // borders show as large as the rest; a glyph on
                         // nothing sits on a plate.
-                        if data.kind == 2: Rectangle {
-                            property <length> inset: data.bare ? LivingRoomTokens.plate-pad : 0;
-                            border-radius: LivingRoomTokens.icon-radius;
-                            background: data.bare ? data.plate : transparent;
-                            clip: true;
-                            Image {
-                                x: parent.inset;
-                                y: parent.inset;
-                                width: parent.width - 2 * parent.inset;
-                                height: parent.height - 2 * parent.inset;
-                                source: data.icon;
-                                source-clip-x: data.clip-side > 0 ? data.clip-x : 0;
-                                source-clip-y: data.clip-side > 0 ? data.clip-y : 0;
-                                source-clip-width: data.clip-side > 0 ? data.clip-side : self.source.width;
-                                source-clip-height: data.clip-side > 0 ? data.clip-side : self.source.height;
-                                image-fit: contain;
-                            }
+                        if data.kind == 2: AppPicture {
+                            width: parent.width;
+                            height: parent.height;
+                            data: data;
+                            plate: data.bare;
+                            inset: data.bare ? LivingRoomTokens.plate-pad : 0;
+                            radius: LivingRoomTokens.icon-radius;
                         }
                     }
                 }

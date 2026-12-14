@@ -13,4 +13,7 @@ export global PlaceholderTokens {
     out property <float> fold-inset-share: 0.35;
     out property <length> plus-size: 2.4 * Tokens.rem;
     out property <length> plus-stroke: max(2px, 0.12 * Tokens.rem);
+    // An app's own picture is drawn at most one of its pixels to one screen
+    // pixel (AppPicture): a small icon stays sharp instead of being stretched.
+    out property <physical-length> picture-pixel: 1phx;
 }
