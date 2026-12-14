@@ -12,6 +12,11 @@ pub const MANIFEST_LIMIT: usize = 512 * 1024;
 pub const IMAGE_LIMIT: usize = 5 * 1024 * 1024;
 /// Plan §4.2.
 pub const TIMEOUT: Duration = Duration::from_secs(15);
+/// How icon downloads introduce themselves: as an ordinary desktop browser.
+/// Some sites answer an unknown browser name with an "upgrade your browser"
+/// page that has no app icon on it (YouTube Music did, with `TV-Launcher/`).
+pub const BROWSER_NAME: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 /// A finished download.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +50,7 @@ impl HttpFetcher {
             .timeout(TIMEOUT)
             .connect_timeout(TIMEOUT)
             .redirect(reqwest::redirect::Policy::limited(5))
-            .user_agent(concat!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) TV-Launcher/", env!("CARGO_PKG_VERSION")))
+            .user_agent(BROWSER_NAME)
             .build()
             .map_err(|e| format!("the network client could not start ({e})"))?;
         Ok(HttpFetcher { client })
@@ -104,6 +109,14 @@ pub(crate) mod tests {
     use std::collections::HashMap;
 
     use super::*;
+
+    #[test]
+    fn downloads_introduce_themselves_as_an_ordinary_browser() {
+        // Sites that sniff the browser name hide their app icons from
+        // anything they do not recognise.
+        assert!(BROWSER_NAME.contains("Chrome/") && BROWSER_NAME.contains("Safari/"));
+        assert!(!BROWSER_NAME.to_ascii_lowercase().contains("launcher"));
+    }
 
     /// Serves fixtures by address and records every request, in order.
     #[derive(Default)]
