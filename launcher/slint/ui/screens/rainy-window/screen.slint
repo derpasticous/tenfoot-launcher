@@ -1,0 +1,460 @@
+// Rainy Window: the owner's Rainy Window design (Stitch, final HTML re-sent
+// 13 December 2026), on the owner's dusk city picture (version 3), built as
+// the design shows it. The picture fills the screen under a shade (darker at
+// the top and the bottom); the clock and the weather line sit at the top
+// left; the person's apps are one dock of five tiles across at the bottom
+// (glass tiles, the focused one amber with a white edge and a warm glow);
+// Settings sits under the dock at the right.
+//
+// The owner's rain loop is an option ("Falling rain", off by default, plan
+// amendment "Live wallpapers"): two prepared layers of streaks moved along
+// their slant 20 times a second, and a few windows whose glow flickers by
+// opacity. Off in Lite mode and with movement off; it stops after five
+// minutes without a key and while an app is in front (the window is hidden).
+//
+// Widgets in slots (src/core/widgets.rs): "clock" (big; the time) and "line"
+// (small, under it; the weather).
+//
+// Focus ids: "tile-0-<n>" (every app once, in the order of the rows),
+// "rainy-window-settings" and "rainy-window-network" (when the network
+// status is placed in a slot).
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { Placeholder, MonogramFace, PlusGlyph } from "../../core/placeholder/placeholder.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { RainyWindowTokens } from "tokens.slint";
+
+export { RainyWindowTokens }
+
+export global RainyWindowState {
+    // Every app once, in the order of the rows (src/screens/rainy_window).
+    in property <[TileData]> tiles;
+    // The focused app; -1 while the focus is off the dock.
+    in property <int> active: 0;
+    // The widget in each slot ("" = empty).
+    in property <string> slot-clock: "clock";
+    in property <string> slot-line: "weather";
+    // The weather in words ("Rain") and for screen readers.
+    in property <string> weather-words;
+    in property <string> weather-label: "Weather";
+    // The shell's setting "Falling rain".
+    in property <bool> rain;
+    // Bumped on every key (src/screens/rainy_window): the rain runs again
+    // and its five minutes start over.
+    in property <int> wake;
+    // The owner's picture; a pack may replace it.
+    out property <image> backdrop: @image-url("backdrop.jpg");
+    out property <image> rain-far: @image-url("rain-far.png");
+    out property <image> rain-near: @image-url("rain-near.png");
+    out property <image> window-glow: @image-url("window-glow.png");
+    // The focused tile's glow (plan §6.4 rule 4: shadows are pictures).
+    out property <image> focus-glow: @image-url("focus-glow.png");
+}
+
+// An app's picture at `size`: its monogram, the plus of "Add an app", a
+// line symbol in the tile's ink, or its own icon (a glyph on nothing on its
+// plate when it needs one to stand out).
+component AppIcon inherits Rectangle {
+    in property <TileData> data;
+    in property <length> size;
+    in property <color> ink;
+    width: root.size;
+    height: root.size;
+
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: RainyWindowTokens.icon-radius;
+        letters-size: root.size * RainyWindowTokens.monogram-scale;
+    }
+    if Placeholder.is-add(root.data): PlusGlyph {
+        size: root.size;
+        ink: root.ink;
+    }
+    if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+        width: root.size;
+        height: root.size;
+        source: root.data.icon;
+        colorize: root.ink;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: Rectangle {
+        property <bool> plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        property <length> inset: self.plate ? RainyWindowTokens.plate-pad : 0;
+        border-radius: RainyWindowTokens.icon-radius;
+        background: self.plate ? root.data.plate : transparent;
+        clip: true;
+        Image {
+            x: parent.inset;
+            y: parent.inset;
+            width: parent.width - 2 * parent.inset;
+            height: parent.height - 2 * parent.inset;
+            source: root.data.icon;
+            source-clip-x: root.data.clip-side > 0 ? root.data.clip-x : 0;
+            source-clip-y: root.data.clip-side > 0 ? root.data.clip-y : 0;
+            source-clip-width: root.data.clip-side > 0 ? root.data.clip-side : self.source.width;
+            source-clip-height: root.data.clip-side > 0 ? root.data.clip-side : self.source.height;
+            image-fit: contain;
+            accessible-role: none;
+        }
+    }
+}
+
+// One app on the dock: glass at rest; amber with a white edge and a warm
+// glow while focused (only colours and the glow's opacity change).
+component DockTile inherits Focusable {
+    in property <TileData> data;
+    property <bool> on: root.has-focus;
+    property <color> ink: root.on ? Tokens.color-on-accent : Tokens.color-text;
+    radius: RainyWindowTokens.tile-radius;
+    label: root.data.running ? root.data.name + ", still open" : root.data.name;
+
+    Rectangle {
+        // The glow, a prepared picture faded in (dropped in Lite mode).
+        Image {
+            x: -parent.width * RainyWindowTokens.glow-room-x;
+            y: -parent.height * RainyWindowTokens.glow-room-y;
+            width: parent.width * (1 + 2 * RainyWindowTokens.glow-room-x);
+            height: parent.height * (1 + 2 * RainyWindowTokens.glow-room-y);
+            source: RainyWindowState.focus-glow;
+            image-fit: fill;
+            opacity: root.on ? Tokens.shadow-opacity-focused : 0;
+            accessible-role: none;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        // The glass.
+        Rectangle {
+            border-radius: RainyWindowTokens.tile-radius;
+            background: RainyWindowTokens.glass.with-alpha(RainyWindowTokens.glass-alpha);
+            border-width: RainyWindowTokens.glass-border;
+            border-color: Tokens.color-text.with-alpha(RainyWindowTokens.glass-border-alpha);
+        }
+
+        // The amber face, faded in over the glass.
+        Rectangle {
+            border-radius: RainyWindowTokens.tile-radius;
+            background: Tokens.color-accent;
+            border-width: RainyWindowTokens.focus-edge-width;
+            border-color: RainyWindowTokens.focus-edge;
+            opacity: root.on ? 1 : 0;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        inner := VerticalLayout {
+            x: RainyWindowTokens.tile-pad;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - 2 * RainyWindowTokens.tile-pad;
+            height: min(self.preferred-height, parent.height - 2 * RainyWindowTokens.tile-pad);
+            spacing: RainyWindowTokens.icon-gap;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                AppIcon {
+                    data: root.data;
+                    size: RainyWindowTokens.icon-size;
+                    ink: root.ink;
+                }
+            }
+
+            Label {
+                text: root.data.name;
+                horizontal-alignment: center;
+                max-lines: 2;
+                // The tile says the whole name (its label).
+                full-text-elsewhere: true;
+                font-family: RainyWindowTokens.font;
+                font-size: RainyWindowTokens.name-size;
+                font-weight: RainyWindowTokens.weight-semibold;
+                color: root.ink;
+            }
+        }
+    }
+}
+
+// The network status in a slot: its words, a button to the network screen.
+component NetworkWords inherits Focusable {
+    in property <length> font-size;
+    fid: "rainy-window-network";
+    label: HomeData.network-label;
+    radius: RainyWindowTokens.icon-radius;
+    HorizontalLayout {
+        padding-left: RainyWindowTokens.settings-pad-x;
+        padding-right: RainyWindowTokens.settings-pad-x;
+        padding-top: RainyWindowTokens.settings-pad-y;
+        padding-bottom: RainyWindowTokens.settings-pad-y;
+        Label {
+            text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+            wrap: no-wrap;
+            font-family: RainyWindowTokens.font;
+            font-size: root.font-size;
+            font-weight: RainyWindowTokens.weight-semibold;
+            color: HomeData.network-warning ? Tokens.color-warning : Tokens.color-text;
+        }
+    }
+}
+
+// The big slot: the clock (or the date, the temperature, the network).
+component ClockSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        spacing: RainyWindowTokens.line-gap;
+        if root.widget == "clock" || root.widget == "date" || root.widget == "weather": Text {
+            text: root.widget == "clock" ? HomeData.time : root.widget == "date" ? HomeData.date-short : HomeData.temperature;
+            font-family: RainyWindowTokens.font;
+            font-size: RainyWindowTokens.clock-size;
+            font-weight: RainyWindowTokens.weight-regular;
+            letter-spacing: RainyWindowTokens.clock-tracking * self.font-size;
+            color: Tokens.color-text;
+            accessible-label: root.widget == "weather" ? RainyWindowState.weather-label + ": " + HomeData.temperature + ", " + RainyWindowState.weather-words : self.text + (root.widget == "clock" ? " " + HomeData.period : "");
+        }
+        // "PM" beside a 12-hour clock, on the clock's last line.
+        if root.widget == "clock" && HomeData.period != "": VerticalLayout {
+            alignment: end;
+            Text {
+                text: HomeData.period;
+                font-family: RainyWindowTokens.font;
+                font-size: RainyWindowTokens.line-size;
+                font-weight: RainyWindowTokens.weight-semibold;
+                color: Tokens.color-text;
+                accessible-role: none;
+            }
+        }
+        if root.widget == "network": NetworkWords {
+            font-size: RainyWindowTokens.line-size;
+        }
+    }
+}
+
+// The small slot: the weather line ("Rain • 12°"), or another widget as small.
+component LineSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        if root.widget == "weather" || root.widget == "clock" || root.widget == "date": Text {
+            text: root.widget == "weather" ? (RainyWindowState.weather-words != "" ? RainyWindowState.weather-words + " • " + HomeData.temperature : HomeData.temperature) : root.widget == "clock" ? HomeData.time + " " + HomeData.period : HomeData.date;
+            font-family: RainyWindowTokens.font;
+            font-size: RainyWindowTokens.line-size;
+            font-weight: RainyWindowTokens.weight-regular;
+            color: Tokens.color-text;
+            accessible-label: root.widget == "weather" ? RainyWindowState.weather-label + ": " + HomeData.temperature + ", " + RainyWindowState.weather-words : self.text;
+        }
+        if root.widget == "network": NetworkWords {
+            font-size: RainyWindowTokens.line-size;
+        }
+    }
+}
+
+// One layer of rain: the prepared streaks repeated over the screen, moved
+// down and along their slant by `fall` (only x and y change).
+component RainLayer inherits Image {
+    in property <float> fall;
+    property <float> tile: RainyWindowTokens.rain-tile-n;
+    x: -mod(root.fall * RainyWindowTokens.rain-slant, root.tile) * RainyWindowTokens.rain-px;
+    y: (mod(root.fall, root.tile) - root.tile) * RainyWindowTokens.rain-px;
+    horizontal-tiling: repeat;
+    vertical-tiling: repeat;
+    accessible-role: none;
+}
+
+export component RainyWindowScreen inherits Rectangle {
+    property <length> safe-x: RainyWindowTokens.safe-x;
+    // Clock and weather only once there is something to show.
+    property <string> clock-widget: RainyWindowState.slot-clock == "weather" && !HomeData.has-weather ? "" : RainyWindowState.slot-clock;
+    property <string> line-widget: RainyWindowState.slot-line == "weather" && !HomeData.has-weather ? "" : RainyWindowState.slot-line;
+
+    // The dock: five tiles across the page; more apps slide.
+    property <int> n: RainyWindowState.tiles.length;
+    property <int> a: RainyWindowState.active < 0 ? -1 : clamp(RainyWindowState.active, 0, max(0, root.n - 1));
+    property <length> view-w: root.width - 2 * root.safe-x;
+    property <length> gap: RainyWindowTokens.tile-gap;
+    property <length> tile-w: (root.view-w - (RainyWindowTokens.across - 1) * root.gap) / RainyWindowTokens.across;
+    property <length> tile-h: RainyWindowTokens.tile-height;
+    property <length> pitch: root.tile-w + root.gap;
+    property <length> total: root.n == 0 ? 0 : root.n * root.tile-w + (root.n - 1) * root.gap;
+    property <length> slide: 0;
+    property <length> settings-y: root.height - RainyWindowTokens.safe-bottom - settings.height;
+    property <length> dock-y: root.settings-y - RainyWindowTokens.settings-gap - root.tile-h;
+
+    // The picture, covering the screen: where it lies (for the lights).
+    property <length> pic-w: max(root.width, root.height * RainyWindowTokens.picture-aspect);
+    property <length> pic-h: root.pic-w / RainyWindowTokens.picture-aspect;
+    property <length> pic-x: (root.width - root.pic-w) / 2;
+    property <length> pic-y: (root.height - root.pic-h) / 2;
+
+    // The rain: on when chosen, never in Lite mode or with movement off,
+    // and asleep after five minutes without a key.
+    property <bool> awake: true;
+    property <bool> raining: RainyWindowState.rain && root.awake && !Tokens.lite && !Tokens.reduce-motion;
+    property <int> tick;
+    property <float> secs: root.tick * RainyWindowTokens.rain-step-s;
+    property <float> loop-turns: root.secs / RainyWindowTokens.light-loop-s;
+    background: Tokens.color-background;
+    clip: true;
+
+    pure function left-of(i: int) -> length {
+        return root.safe-x - root.slide + i * root.pitch;
+    }
+
+    // A dock wider than the screen slides only as far as the focused tile needs.
+    function fit() {
+        let most = max(0, root.total - root.view-w);
+        if root.a >= 0 {
+            let left = root.a * root.pitch;
+            let right = left + root.tile-w;
+            if right - root.slide > root.view-w {
+                root.slide = right - root.view-w;
+            } else if left < root.slide {
+                root.slide = left;
+            }
+        }
+        root.slide = clamp(root.slide, 0, most);
+    }
+    changed a => {
+        fit();
+    }
+    changed total => {
+        fit();
+    }
+    changed view-w => {
+        fit();
+    }
+    changed wake => {
+        root.awake = true;
+        idle.restart();
+    }
+    property <int> wake: RainyWindowState.wake;
+
+    tick-timer := Timer {
+        interval: RainyWindowTokens.rain-step;
+        running: root.raining;
+        triggered => {
+            root.tick += 1;
+        }
+    }
+
+    idle := Timer {
+        interval: RainyWindowTokens.rain-idle;
+        running: RainyWindowState.rain && root.awake;
+        triggered => {
+            root.awake = false;
+        }
+    }
+
+    Image {
+        x: root.pic-x;
+        y: root.pic-y;
+        width: root.pic-w;
+        height: root.pic-h;
+        source: RainyWindowState.backdrop;
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    // The windows that flicker (only their opacity moves).
+    if root.raining: Rectangle {
+        for light in RainyWindowTokens.lights: Image {
+            property <length> size: RainyWindowTokens.light-size * root.pic-w;
+            x: root.pic-x + light.x * root.pic-w - self.size / 2;
+            y: root.pic-y + light.y * root.pic-h - self.size / 2;
+            width: self.size;
+            height: self.size;
+            source: RainyWindowState.window-glow;
+            opacity: 0.07 + 0.05 * sin(720deg * root.loop-turns + light.phase * 1rad) + 0.02 * sin(1800deg * root.loop-turns + light.phase * 1rad);
+            accessible-role: none;
+        }
+    }
+
+    if root.raining: RainLayer {
+        source: RainyWindowState.rain-far;
+        width: root.width + RainyWindowTokens.rain-tile;
+        height: root.height + RainyWindowTokens.rain-tile;
+        fall: root.secs * RainyWindowTokens.rain-far-n;
+    }
+
+    if root.raining: RainLayer {
+        source: RainyWindowState.rain-near;
+        width: root.width + RainyWindowTokens.rain-tile;
+        height: root.height + RainyWindowTokens.rain-tile;
+        fall: root.secs * RainyWindowTokens.rain-near-n;
+    }
+
+    // The shade: darker at the top (the clock) and the bottom (the dock).
+    Rectangle {
+        background: @linear-gradient(180deg, Tokens.color-scrim.with-alpha(RainyWindowTokens.shade-top) 0%, Tokens.color-scrim.with-alpha(0) RainyWindowTokens.shade-clear-from * 100%, Tokens.color-scrim.with-alpha(0) RainyWindowTokens.shade-clear-to * 100%, Tokens.color-scrim.with-alpha(RainyWindowTokens.shade-bottom) 100%);
+    }
+
+    // The apps come first in the tree, so Home lands on the first one.
+    for t[i] in RainyWindowState.tiles: Glide {
+        to-x: root.left-of(i);
+        to-y: root.dock-y;
+        width: root.tile-w;
+        height: root.tile-h;
+        DockTile {
+            fid: "tile-0-" + i;
+            data: t;
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+
+    // Top left: the clock, the weather line under it.
+    clock := ClockSlot {
+        x: root.safe-x;
+        y: RainyWindowTokens.safe-top;
+        widget: root.clock-widget;
+    }
+
+    LineSlot {
+        x: root.safe-x;
+        y: root.clock-widget != "" ? clock.y + clock.height + RainyWindowTokens.line-gap : RainyWindowTokens.safe-top;
+        widget: root.line-widget;
+    }
+
+    // Under the dock at the right: Settings.
+    settings := Focusable {
+        fid: "rainy-window-settings";
+        label: "Settings";
+        radius: RainyWindowTokens.icon-radius;
+        x: root.width - root.safe-x - self.width;
+        y: root.settings-y;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        HorizontalLayout {
+            padding-left: RainyWindowTokens.settings-pad-x;
+            padding-right: RainyWindowTokens.settings-pad-x;
+            padding-top: RainyWindowTokens.settings-pad-y;
+            padding-bottom: RainyWindowTokens.settings-pad-y;
+            spacing: RainyWindowTokens.settings-icon-gap;
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: RainyWindowTokens.settings-icon;
+                height: RainyWindowTokens.settings-icon;
+                source: HomeData.gear-icon;
+                colorize: Tokens.color-text;
+                accessible-role: none;
+            }
+
+            Label {
+                text: "Settings";
+                vertical-alignment: center;
+                wrap: no-wrap;
+                font-family: RainyWindowTokens.font;
+                font-size: RainyWindowTokens.settings-size;
+                font-weight: RainyWindowTokens.weight-semibold;
+                color: Tokens.color-text;
+            }
+        }
+    }
+}

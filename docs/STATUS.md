@@ -4,6 +4,31 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Rainy Window home screen (owner's design, final Stitch HTML re-sent 13 December; built 14
+  December).** A seventh shell, `rainy-window`, on the owner's dusk city picture (version 3,
+  `backdrop.jpg`, 1920 x 1080) under the design's shade (25 % at the top, 55 % at the bottom): the
+  clock (76 px, regular) and the weather line ("Rain • 12°C") at the top left, every app once in a
+  dock of five across at the bottom (160 px tall, 24 px apart, radius 20; more apps slide), glass
+  tiles at rest and the focused one amber with a 2 px white edge and a prepared warm glow, Settings
+  (gear and word) under the dock at the right. Slots: "clock" and "line". Three ready-made colour
+  sets (Lamplight, Blue hour, High contrast) and a Themes miniature. Plus Jakarta Sans 400 bundled
+  (OFL). **Falling rain** is a Themes setting, off by default (plan amendment "Live wallpapers"):
+  two prepared layers of slanted streaks moved by x and y 20 times a second and six window glows
+  whose opacity flickers, from the owner's rain loop (v3). It never runs in Lite mode or with
+  movement off, stops after five minutes without a key (a key starts it again), and does not run
+  while an app is in front (the window is hidden). Differences from the design: the glass is #483948 at 85 %
+  (design #4a344f at 75 %): it is the skin's dark strong surface lifted by 13 % of the text colour,
+  so monogram letters keep 7:1 on every app colour and the names keep 7:1 over the brightest
+  windows; the symbol is 72 px (design 30 px:
+  a tile carries the app's own picture); the weather line is 20 px (design 18 px, the label floor);
+  Settings' word is 20 px (design 16 px); the soft drop shadows under the clock, the weather line
+  and Settings are left out (no blur; the shade gives the clock 9:1 and the line 8:1, Settings
+  6.6:1, a label); a 12-hour clock shows "PM" small beside the time; the focused tile does not
+  grow (the design has no growth). Tests: `rainy_window` (the remote, the dock's sizes, the rain
+  setting; `--ignored` draws the pictures), the shell contract, sizes, Themes sets. **Needs device
+  test:** frame time on the Wyse with the rain on (two full-screen tiled layers at 20 fps on the
+  software renderer) and off, the remote and the controller.
+
 - **Pop Sticker home screen (owner's design `stitch-later/01`, 13 December).** A sixth shell,
   `pop-sticker`: yellow dotted paper, every app once in one row of ink-outlined stickers with hard
   shadows and the design's tilts (-2, 1, -1, 2, -1, 1 degrees, repeating), the focused app larger

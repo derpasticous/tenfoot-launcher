@@ -8,9 +8,8 @@ read it before saying what is left.
 ## Next (agreed order)
 
 1. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order.
-   Round 2 of the picks (13 December) keeps: Rainy Window (the owner's dusk city, version 3, with the
-   rain loop: `tenfoot-design/stitch-later/rainy_bg_v3.png`, `rainy-window-loop-v3-source.html`),
-   Discover Rail (Stitch's latest, flat drawn art, no photos), Geometric cards, and Split Horizon as the main family in two versions,
+   Round 2 of the picks (13 December) keeps: Rainy Window (**built 14 December**, the rain as a
+   Themes setting off by default; needs device test), Discover Rail (Stitch's latest, flat drawn art, no photos), Geometric cards, and Split Horizon as the main family in two versions,
    Standard and Minimal (Ambient Cinema and the warm sidebar fold into it). Needs work: Cinematic
    Dusk, Ambient Cinema. Nebula (aurora, faux glass from a pre-blurred wallpaper) is under review.
    Thrown out: Room Home, Room Cinema, Side A, the night-sky family, the warm cinema sidebar.
@@ -20,9 +19,11 @@ read it before saying what is left.
    library page becomes the Play page every theme opens, not a theme.
 2. **Big icons stay sharp** (found 13 December). Fixed: Spotify's CDN gzips its manifest unasked,
    the downloader read it as broken JSON and fell back to the 32 px favicon; gzip bodies are now
-   unpacked (capped unpacked). Still open: Netflix and YouTube Music still resolve to a favicon (cause
-   not yet looked at); keep the original size with the cached picture, and let a theme draw a small
-   one at a size it holds (colour fill with the icon centred) instead of stretching it.
+   unpacked (capped unpacked). YouTube Music answered the old `TV-Launcher/` browser name with an
+   "upgrade your browser" page and no manifest; downloads now give an ordinary browser name (aa32375).
+   Netflix only offers a 64 px touch icon. Still open: keep the original size with the cached
+   picture, and let a theme draw a small one at a size it holds (colour fill with the icon centred)
+   instead of stretching it.
 3. **Support link in the app** (owner, 13 December): a Settings, About page with a QR code to
    ko-fi.com/derpasticous and one quiet line. Never a pop-up, never locks anything. The GitHub
    Sponsor button and the README section are done.
@@ -31,7 +32,8 @@ read it before saying what is left.
 
 *Built since this list was made (13 December): sites that refuse ad blockers (needs device test); the
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
-recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the Ko-fi Sponsor button and README section; a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
+recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the
+Rainy Window home screen with its rain setting (14 December, needs device test); the Ko-fi Sponsor button and README section; a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
@@ -50,7 +52,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Right-click opens the tile menu (today right-click is Back: owner to say which wins).
 - Fit/fill choice for your own background picture.
 - "Find a picture online" for tile pictures (idea).
-- Live wallpapers (rain, fireplace).
+- Live wallpapers: the fireplace (the rain is built on Rainy Window, 14 December; needs the Wyse measurement).
 - Optional UI sounds.
 - Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
   as a widget in a slot.

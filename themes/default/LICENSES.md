@@ -69,6 +69,15 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `fonts/space-grotesk-700.ttf` | Space Grotesk at weight 700, Pop Sticker's clock, temperature, app names and key caps | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk). SIL Open Font License 1.1, text in `fonts/OFL-space-grotesk.txt`. A static instance of the variable font from the google/fonts repository (`ofl/spacegrotesk`), cut the same way. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 | `screens/pop-sticker/dots-*.svg` | The dotted paper's dot, one file per screen size (a tiled picture does not scale) | Drawn for this project (a circle) |
 
+## The Rainy Window home screen (`launcher/slint/ui/screens/rainy-window/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/rainy-window/backdrop.jpg` | The painted town at dusk behind the home screen | Made by the project's owner for Tenfoot (their "dusk city, version 3"), shipped with the project under its licence. Scaled to 1920 x 1080 |
+| `screens/rainy-window/rain-far.png`, `screens/rainy-window/rain-near.png` | The two layers of falling rain (the "Falling rain" setting) | Drawn for this project by a script (slanted streaks, after the owner's rain loop) |
+| `screens/rainy-window/window-glow.png`, `screens/rainy-window/focus-glow.png` | A window's warm light and the focused tile's glow, drawn once so nothing blurs at run time | Drawn for this project by a script |
+| `fonts/plus-jakarta-sans-400.ttf` | Plus Jakarta Sans at weight 400, Rainy Window's clock and weather line | As the 600 and 700 weights above: the google/fonts variable font, instanced and cut the same way. SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt` |
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

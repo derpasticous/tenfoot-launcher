@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Rainy Window",
+  "shell": "rainy-window",
+  "colors": {
+    "background": "#0f1624",
+    "surface": "#241a29",
+    "surfaceStrong": "#2e2133",
+    "text": "#f6ecd9",
+    "textMuted": "#cbd5e1",
+    "accent": "#f7a53b",
+    "onAccent": "#2b1b12",
+    "focus": "#fce4b8",
+    "focusInner": "#0f1624",
+    "scrim": "#080d18cc",
+    "warning": "#fee2e2",
+    "selected": "#f7a53b",
+    "onSelected": "#2b1b12"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 1, "card": 0.8, "dock": 0.8 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}

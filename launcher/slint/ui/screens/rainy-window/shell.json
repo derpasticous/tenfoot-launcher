@@ -1,0 +1,13 @@
+{
+  "id": "rainy-window",
+  "name": "Rainy Window",
+  "tokens": [],
+  "options": [
+    {
+      "id": "rain",
+      "name": "Falling rain",
+      "hint": "Rain runs down the picture and the windows flicker. Off in Lite mode; it stops after five minutes without a key.",
+      "choices": [["off", "Off"], ["on", "On"]]
+    }
+  ]
+}
