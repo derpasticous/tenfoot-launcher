@@ -53,3 +53,37 @@ export component SettingsFrame inherits ConsoleFrame {
     rail: Rails.settings;
     rail-title: "Settings";
 }
+
+// The support link (owner, 13 December 2026): a QR code to the Ko-fi page
+// and one quiet line. Nothing to focus and nothing locked; the code carries
+// its own white quiet zone so phones read it on any skin.
+export component SupportRow inherits Rectangle {
+    in property <string> text;
+    border-radius: Tokens.radius-card;
+    background: Tokens.color-surface;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: SettingsTokens.pad-x;
+        padding-right: SettingsTokens.pad-x;
+        padding-top: SettingsTokens.pad-y;
+        padding-bottom: SettingsTokens.pad-y;
+        spacing: SettingsTokens.gap-l;
+        code := Image {
+            source: @image-url("kofi-qr.svg");
+            width: SettingsTokens.support-code;
+            height: SettingsTokens.support-code;
+            image-fit: contain;
+            accessible-role: AccessibleRole.image;
+            accessible-label: "QR code for ko-fi.com/derpasticous";
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.text;
+            font-size: Tokens.font-size-body;
+            color: Tokens.color-text-muted;
+        }
+    }
+}

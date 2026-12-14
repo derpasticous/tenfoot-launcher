@@ -45,4 +45,8 @@ export global SettingsTokens {
 
     // The town field's edge.
     out property <length> field-border: Tokens.hairline;
+
+    // The support code on the licence page: big enough for a phone across
+    // the room to read (the code is 37 modules with its quiet zone).
+    out property <length> support-code: 11 * Tokens.rem;
 }

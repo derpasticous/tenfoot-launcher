@@ -27,7 +27,7 @@
 import { Tokens } from "../../tokens.slint";
 import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, KeyboardChoiceRow, NoteRow, PlainButton, PushRow, Section, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
-import { SettingsFrame, SettingsButton, Note } from "controls.slint";
+import { SettingsFrame, SettingsButton, Note, SupportRow } from "controls.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
 import { UpdatesState, UpdatesView, WhatsNewView } from "updates.slint";
 import { ComputerState, ComputerView } from "computer.slint";
@@ -314,6 +314,17 @@ export component SettingsScreen inherits Rectangle {
 
         if root.view == "list": Section {
             title: "Tenfoot";
+            // About first: the list scrolls only as far as its last button,
+            // so a note under "Back to home" could never be seen from a remote.
+            // The licence, and the Slint credit.
+            NoteRow {
+                text: "Tenfoot is free and open source under the GNU GPL, version 3 or later: anyone may use, change and share it, and every copy stays open source. Its screens are made with Slint (slint.dev), used under the GNU GPL version 3.";
+            }
+
+            SupportRow {
+                text: "Tenfoot is free. To support it, scan the code or visit ko-fi.com/derpasticous";
+            }
+
             PushRow {
                 fid: "settings-setup";
                 text: "Run setup again";
@@ -324,11 +335,6 @@ export component SettingsScreen inherits Rectangle {
                 fid: "settings-close";
                 text: "Back to home";
                 push: false;
-            }
-
-            // About: the licence, and the Slint credit.
-            NoteRow {
-                text: "Tenfoot is free and open source under the GNU GPL, version 3 or later: anyone may use, change and share it, and every copy stays open source. Its screens are made with Slint (slint.dev), used under the GNU GPL version 3.";
             }
         }
 
