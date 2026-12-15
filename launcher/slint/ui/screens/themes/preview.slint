@@ -15,12 +15,13 @@ import { SplitTokens } from "../split/tokens.slint";
 import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
+import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
-    // "pop-sticker", "rainy-window", "split-horizon" or
-    // "horizon-minimal"
+    // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal" or
+    // "discover-rail"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -991,6 +992,116 @@ component MiniSplitHorizon inherits Rectangle {
     }
 }
 
+// Discover Rail (ui/screens/discover-rail, the owner's design): the rail of
+// rows on the left (the first chosen), the bold clock, the first row as
+// three cards of drawn shapes (the first ringed) and the next as four.
+component MiniDiscoverRail inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: user-scale;
+    property <length> rail-w: 10 * r;
+    property <length> x0: root.rail-w + 2.4 * r;
+    property <length> view-w: root.width - root.x0 - 2.4 * r;
+    property <length> gap: 0.9 * r;
+    property <length> big-w: (root.view-w - 2 * root.gap) / 3;
+    property <length> small-w: (root.view-w - 3 * root.gap) / 4;
+    background: look.background;
+    clip: true;
+
+    Rectangle {
+        x: 0;
+        width: root.rail-w;
+        background: root.look.background.mix(DiscoverRailTokens.shade, DiscoverRailTokens.rail-shade);
+    }
+
+    for row[i] in root.rows: Rectangle {
+        visible: i < 5;
+        x: 0.8 * r;
+        y: 5 * r + i * 2.6 * r;
+        width: root.rail-w - 1.6 * r;
+        height: 2.2 * r;
+        border-radius: 0.4 * r;
+        background: i == 0 ? root.look.accent.mix(root.look.background, DiscoverRailTokens.ambient-mix) : transparent;
+        Text {
+            x: 0.8 * r;
+            width: parent.width - 1.6 * r;
+            text: row.title;
+            overflow: elide;
+            vertical-alignment: center;
+            font-family: DiscoverRailTokens.font-body;
+            font-size: 1 * r * root.ts;
+            font-weight: DiscoverRailTokens.weight-medium;
+            color: i == 0 ? root.look.text : root.look.text-muted;
+            accessible-role: none;
+        }
+    }
+
+    Text {
+        x: root.x0;
+        y: 1.6 * r;
+        text: HomeData.time;
+        font-family: DiscoverRailTokens.font-display;
+        font-size: 3 * r * root.ts;
+        font-weight: DiscoverRailTokens.weight-bold;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    for t[j] in root.rows[0].tiles: Rectangle {
+        visible: j < 3;
+        x: root.x0 + j * (root.big-w + root.gap);
+        y: 7.4 * r;
+        width: root.big-w;
+        height: root.big-w / DiscoverRailTokens.big-aspect + 3 * r;
+        border-radius: 0.5 * r;
+        background: j == 0 ? root.look.surface-strong : root.look.surface;
+        border-width: j == 0 ? max(Tokens.hairline, 0.2 * r) : 0;
+        border-color: root.look.accent;
+        clip: true;
+        Image {
+            y: 0;
+            width: parent.width;
+            height: parent.width / DiscoverRailTokens.big-aspect;
+            source: DiscoverRailTokens.art[mod(j, DiscoverRailTokens.art.length)];
+            image-fit: cover;
+            accessible-role: none;
+        }
+        Text {
+            x: 0.7 * r;
+            y: parent.width / DiscoverRailTokens.big-aspect + 0.6 * r;
+            width: parent.width - 1.4 * r;
+            text: t.name;
+            overflow: elide;
+            font-family: DiscoverRailTokens.font-display;
+            font-size: 1.2 * r * root.ts;
+            font-weight: DiscoverRailTokens.weight-bold;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+
+    if root.rows.length > 1: Rectangle {
+        for t[j] in root.rows[1].tiles: Rectangle {
+            visible: j < 4;
+            x: root.x0 + j * (root.small-w + root.gap);
+            y: 7.4 * r + root.big-w / DiscoverRailTokens.big-aspect + 4.2 * r;
+            width: root.small-w;
+            height: root.small-w / DiscoverRailTokens.small-aspect;
+            border-radius: 0.5 * r;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: DiscoverRailTokens.art[mod(4 + j, DiscoverRailTokens.art.length)];
+                image-fit: cover;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -1104,7 +1215,15 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal": MiniFallback {
+    if look.shell == "discover-rail": MiniDiscoverRail {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

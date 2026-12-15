@@ -95,7 +95,7 @@ fn each_screen_has_its_own_sets() {
     assert_eq!(sent.last().map(|s| s.name.as_str()), Some("Lavender: Rose dusk"));
     assert_eq!(chosen(&app), "rose-dusk");
 
-    // Guide, Split, Pop Sticker, Rainy Window and Split Horizon: their own colours stay the default, the sets are options.
+    // Guide, Split, Pop Sticker, Rainy Window, Split Horizon and Discover Rail: their own colours stay the default, the sets are options.
     for (shell, name, want, pick, saved_as) in [
         (
             "guide",
@@ -138,6 +138,13 @@ fn each_screen_has_its_own_sets() {
             ["evergreen Evergreen", "charcoal Charcoal", "high-contrast High contrast"],
             "evergreen",
             "Split Horizon Minimal: Evergreen",
+        ),
+        (
+            "discover-rail",
+            "Discover Rail",
+            ["midnight-tide Midnight", "warm-ember Ember", "high-contrast High contrast"],
+            "warm-ember",
+            "Discover Rail: Ember",
         ),
     ] {
         let app = common::app();

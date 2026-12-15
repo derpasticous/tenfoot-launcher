@@ -36,7 +36,7 @@ use tenfoot_ui::HomeData;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::data::{config_rows, sample_rows};
 
-const SHELLS: [&str; 9] = [
+const SHELLS: [&str; 10] = [
     "living-room",
     "one-row",
     "lavender",
@@ -46,6 +46,7 @@ const SHELLS: [&str; 9] = [
     "rainy-window",
     "split-horizon",
     "horizon-minimal",
+    "discover-rail",
 ];
 
 /// (screen, view, picture name) over the default home with the README's rows.

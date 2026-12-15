@@ -4,6 +4,36 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Discover Rail home screen (owner's design, round 3 `discover-rail/d-local`, 13 December; built
+  14 December).** A shell, `discover-rail` (`ui/screens/discover-rail`), on deep teal (#071a21) with
+  a soft light (a prepared picture). On the left a rail (288 px at 1920) with one entry per row
+  (line icon by the row's name: discover, TV, film, music, games, recent, else apps), the chosen row
+  on a lighter plate, Settings at the bottom. On the page (64 px margins): the date, the clock in
+  Mulish Bold, the weather in words at the top right; the chosen row big (three cards across, a
+  2:1 drawn picture over the app's name) with its name and "N apps", and the next row under it
+  (four across, 21:9). Cards are apps: the app's icon or monogram on the picture; "Playing now" or
+  "Paused" with the song for the app that plays (and its progress line when the position is
+  known), "Still open" for a running one; nothing invented. Keys: Left and Right along a row, Left
+  from the first card to the rail, Down to the next row (from the small row the next row comes up),
+  Up back, Back to the rail, Up and Down on the rail show each row, Right or OK goes to its cards;
+  Home lands on the first card of the first row. The hints say these keys. Slots: "line" (date),
+  "clock", "corner" (weather). Three colour sets (Midnight, Ember, High contrast) and a Themes
+  miniature. Fonts Mulish 700, Instrument Sans 400/500, Spline Sans Mono 500 (OFL). Seven drawn
+  pictures and the line icons made for this project. **Differences from the design:** cards are
+  apps (no episodes, no "3 titles in progress"); the headings are the row's name and its count,
+  the second section is the next row (the design: "Continue watching", "Recently added"); the
+  progress line shows only on the playing app; the rail lists your rows with our line icons (the
+  design: fixed categories with filled Material symbols); no brand mark and no profile circle (the
+  owner: Tenfoot has no profiles; the newest design has neither); the focus is the core's ring a gap
+  outside the card with a prepared glow (the design: a 2 px border and a drop shadow; no glow in
+  Lite); the app's icon on each card; focus moves in 150 ms (the design: 120); the hints name the
+  real keys, with drawn arrows (the fonts have none); with large text two cards across and three
+  below, the rail widens, and on short screens or at 2x the small row is left out (Down brings each
+  row up). Tests: `discover_rail` (the remote, the 1080p layout, many apps, the playing app,
+  Back from another screen; `--ignored` draws the pictures), the shell contract, sizes, Themes sets.
+  **Needs device test:** the remote and the controller on the Wyse, and the time to draw the SVG
+  pictures and the light on the software renderer.
+
 - **Split Horizon home screens, Standard and Minimal (owner's design `stitch_couch_pc_tv_launcher_ui/
   4._split_horizon`; the family and its two versions agreed 13 December; built 14 December).** Two
   shells, `split-horizon` and `horizon-minimal`, one screen (`ui/screens/split-horizon`).

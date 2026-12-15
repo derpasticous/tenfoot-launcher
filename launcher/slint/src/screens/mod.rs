@@ -9,6 +9,7 @@
 
 pub mod add_app;
 pub mod buttons;
+pub mod discover_rail;
 pub mod guide;
 pub mod icons;
 pub mod lavender;
@@ -60,6 +61,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "rainy-window", home: true, views: &[""], make: rainy_window::make },
     ScreenDef { id: "split-horizon", home: true, views: &[""], make: split_horizon::make },
     ScreenDef { id: "horizon-minimal", home: true, views: &[""], make: split_horizon::make_minimal },
+    ScreenDef { id: "discover-rail", home: true, views: HOME_WITH_CARD, make: discover_rail::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

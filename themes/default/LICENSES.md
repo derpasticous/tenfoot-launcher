@@ -85,6 +85,17 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `screens/split-horizon/art-*.svg` | The six flat drawn pictures on the tiles (hills, rings, blocks, peaks, moon, steps) | Drawn for this project (circles, arcs and polygons in sage, mustard, slate and cream), after the style of the owner's design, not copied from it |
 | `fonts/plus-jakarta-sans-300.ttf` | Plus Jakarta Sans at weight 300, Split Horizon's clock | As the 600 and 700 weights above: the google/fonts variable font, instanced and cut the same way. SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt` |
 
+## The Discover Rail home screen (`launcher/slint/ui/screens/discover-rail/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/discover-rail/art-*.svg` | The seven flat drawn pictures on the cards (tide, beacon, mesa, kites, grid, bars, sunrise) | Drawn for this project (circles, arcs, bands and polygons), after the style of the owner's design, not copied from it |
+| `screens/discover-rail/icon-*.svg`, `screens/discover-rail/key-*.svg` | The rail's line icons (apps, compass, recent, TV, film, music, games) and the arrows on the key hints | Drawn for this project (24-unit line drawings) |
+| `screens/discover-rail/ambient.png`, `screens/discover-rail/card-glow.png` | The page's soft light and the focused card's glow, drawn once so nothing blurs at run time | Drawn for this project by a script |
+| `fonts/mulish-700.ttf` | Mulish at weight 700, Discover Rail's clock, headings and card titles | Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish). SIL Open Font License 1.1, text in `fonts/OFL-mulish.txt`. Static instance of the google/fonts variable font (`ofl/mulish`), instanced at weight 700 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+| `fonts/instrument-sans-400.ttf`, `fonts/instrument-sans-500.ttf` | Instrument Sans at weights 400 and 500, Discover Rail's words and rail | Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans). SIL Open Font License 1.1, text in `fonts/OFL-instrument-sans.txt`. Static instances of the google/fonts variable font (`ofl/instrumentsans`), instanced at weight 400 and 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+| `fonts/spline-sans-mono-500.ttf` | Spline Sans Mono at weight 500, the key names on Discover Rail's hints | Copyright 2022 The Spline Sans Mono Project Authors (https://github.com/SorkinType/SplineSansMono). SIL Open Font License 1.1, text in `fonts/OFL-spline-sans-mono.txt`. Static instance of the google/fonts variable font (`ofl/splinesansmono`), instanced at weight 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

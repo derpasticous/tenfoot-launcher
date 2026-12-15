@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- A new home screen, Discover Rail: your rows in a rail on the left, the chosen row as big cards of drawn shapes and the next one under it, on deep teal. Choose it in Settings, Look and colors.
 - Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn shapes on one and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
 - Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.
 - Settings now shows a QR code to support Tenfoot on Ko-fi, next to the licence. Nothing is locked and nothing pops up. The licence note, which sat where the remote could not reach, is now on screen too.

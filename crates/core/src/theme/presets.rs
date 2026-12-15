@@ -5,9 +5,9 @@
 //! `theme save` as the colour editor, so the daemon stays the only writer.
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
-//! Split, Pop Sticker, Rainy Window and Split Horizon (both versions, one
-//! palette, so they share their sets) keep their own colours as the
-//! default; their sets are options.
+//! Split, Pop Sticker, Rainy Window, Split Horizon (both versions, one
+//! palette, so they share their sets) and Discover Rail keep their own
+//! colours as the default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
 use crate::theme::default_skin;
@@ -33,6 +33,7 @@ const SPLIT: &[&str] = &["split"];
 const POP_STICKER: &[&str] = &["pop-sticker"];
 const RAINY_WINDOW: &[&str] = &["rainy-window"];
 const SPLIT_HORIZON: &[&str] = &["split-horizon", "horizon-minimal"];
+const DISCOVER_RAIL: &[&str] = &["discover-rail"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -462,6 +463,67 @@ const PRESETS: &[Preset] = &[
             "#000000",
         ],
     },
+    // ----- Discover Rail (bright cyan on deep teal) -----
+    Preset {
+        id: "midnight-tide",
+        name: "Midnight",
+        shells: DISCOVER_RAIL,
+        colors: [
+            "#0b1220",
+            "#152036",
+            "#18243c",
+            "#f5f7fb",
+            "#b8c2d6",
+            "#7cb8ff",
+            "#06162e",
+            "#7cb8ff",
+            "#0b1220",
+            "#050a14cc",
+            "#fecaca",
+            "#1d3a66",
+            "#f5f7fb",
+        ],
+    },
+    Preset {
+        id: "warm-ember",
+        name: "Ember",
+        shells: DISCOVER_RAIL,
+        colors: [
+            "#1a1210",
+            "#2a1d19",
+            "#2e201b",
+            "#fbf4ef",
+            "#d4c3b8",
+            "#ffb36b",
+            "#2a1406",
+            "#ffb36b",
+            "#1a1210",
+            "#0d0806cc",
+            "#fecaca",
+            "#5a3220",
+            "#fbf4ef",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: DISCOVER_RAIL,
+        colors: [
+            "#000000",
+            "#111111",
+            "#1a1a1a",
+            "#ffffff",
+            "#e5e5e5",
+            "#5ef0ff",
+            "#000000",
+            "#5ef0ff",
+            "#000000",
+            "#000000cc",
+            "#ffb4b4",
+            "#0d4d5c",
+            "#ffffff",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -556,8 +618,8 @@ mod tests {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
         assert!(
-            all.len() >= 9,
-            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two)"
+            all.len() >= 10,
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail"
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();

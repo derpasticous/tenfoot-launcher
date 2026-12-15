@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Discover Rail",
+  "shell": "discover-rail",
+  "colors": {
+    "background": "#071a21",
+    "surface": "#102831",
+    "surfaceStrong": "#133440",
+    "text": "#f4fafc",
+    "textMuted": "#b4c6cd",
+    "accent": "#4ce0f7",
+    "onAccent": "#001f24",
+    "focus": "#4ce0f7",
+    "focusInner": "#071a21",
+    "scrim": "#030c10cc",
+    "warning": "#fecaca",
+    "selected": "#0e3b48",
+    "onSelected": "#f4fafc"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.6, "card": 0.6, "dock": 0.6 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}
