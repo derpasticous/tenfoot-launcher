@@ -23,7 +23,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 
 | Feature | Code | Test |
 |---|---|---|
-| Add, rename, move and remove a row; move a tile along its row or to another row | `launcher/slint/src/screens/icons/rows.rs`, `launcher/slint/src/screens/icons/tile_menu.rs`, `crates/launcherd/src/registry.rs` | `launcher/slint/tests/tile_menu.rs` |
+| Add, rename, move and remove a row; move a tile along its row or to another row. On Blue Bar: Menu on the row's word | `launcher/slint/src/screens/icons/rows.rs`, `launcher/slint/src/screens/icons/tile_menu.rs`, `crates/launcherd/src/registry.rs` | `launcher/slint/tests/tile_menu.rs` |
 | Recently used row; a row ordered by most used | `launcher/slint/src/data.rs`, `launcher/slint/src/screens/icons/rows.rs` | `launcher/slint/tests/tile_menu.rs` |
 | Add an app: library, websites, programs, Store apps, install from the list | `launcher/slint/src/screens/add_app`, `crates/launcherd/src/library.rs`, `crates/launcherd/src/packages.rs` | `launcher/slint/tests/add_app.rs` |
 | Rename, remove or repicture a tile (Menu button) | `launcher/slint/src/screens/icons` | `launcher/slint/tests/tile_menu.rs` |

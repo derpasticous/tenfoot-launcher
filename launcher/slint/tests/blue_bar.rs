@@ -401,6 +401,23 @@ fn save(app: &AppRc, out: &Path, name: &str) {
 }
 
 /// The time and date of the original's picture (DEMO data).
+/// The sample home has a settings code.
+fn enter_code_if_asked(app: &AppRc) {
+    // The sample's settings code (1234) protects changing apps.
+    if app.borrow().current_screen() == "settings" {
+        for digit in [Action::Digit1, Action::Digit2, Action::Digit3, Action::Digit4] {
+            act(app, digit);
+        }
+    }
+}
+
+/// A picture from a behaviour test, only when a folder for it is named.
+fn picture(app: &AppRc, name: &str) {
+    if std::env::var_os("TENFOOT_SHOTS_DIR").is_some() {
+        save(app, &out_dir(), name);
+    }
+}
+
 fn demo(app: &AppRc) {
     let a = app.borrow();
     let home = a.ui().global::<HomeData>();
@@ -490,6 +507,87 @@ fn home_from_settings_goes_to_the_first_word() {
     act(app, Action::Home);
     assert_eq!(focused(app), word(0), "Home goes to the first word from any screen");
     assert_eq!(state(app, |s| s.get_row()), 0);
+}
+
+/// A new row is on the bar at once, with a card that adds an app to it, and
+/// Menu on a word opens that row's own menu.
+#[test]
+fn rows_are_added_filled_and_managed_from_the_bar() {
+    use tenfoot_ui::data::{Row, sample_rows};
+    common::init();
+    let app = tenfoot_ui::offline_app(Default::default(), common::SIZE).expect("the window");
+    on_blue_bar(&app, 1.0, false);
+    let with = |rows: Vec<Row>| {
+        app.borrow_mut().set_rows_for_test(rows);
+        common::settle();
+    };
+    let games = || Row { id: "games".into(), title: "Games".into(), tiles: vec![], most_used: false };
+    let before = sample_rows();
+    let words = |app: &AppRc| {
+        let words = state(app, |s| s.get_words());
+        words.iter().map(|w| w.label.to_string()).collect::<Vec<_>>()
+    };
+    assert!(!words(&app).contains(&"Games".to_string()));
+
+    // Add a row: back on the new word.
+    assert!(common::focus(&app, &sub(1)));
+    act(&app, Action::Ok);
+    enter_code_if_asked(&app);
+    assert_eq!(app.borrow().current_screen(), "icons");
+    let mut rows = before.clone();
+    rows.push(games());
+    with(rows.clone());
+    while app.borrow().current_screen() != SHELL {
+        act(&app, Action::Back);
+    }
+    let at = state(&app, |s| s.get_row()) as usize;
+    assert_eq!(focused(&app), word(at), "on the new row's word");
+    assert_eq!(state(&app, |s| s.get_shelf_title()), "Games");
+    assert_eq!(state(&app, |s| s.get_cards()).row_count(), 1, "one card: Add an app");
+    picture(&app, "blue-bar-new-row");
+
+    // Its card adds to this row, and so does the button under the word.
+    for from in [format!("tile-{at}-0"), sub(0)] {
+        assert!(common::focus(&app, &from));
+        act(&app, Action::Ok);
+        enter_code_if_asked(&app);
+        assert_eq!(app.borrow().current_screen(), "add-app");
+        assert_eq!(app.borrow().ui().global::<tenfoot_ui::AddAppState>().get_row(), "games", "from {from}");
+        act(&app, Action::Back);
+        assert_eq!(focused(&app), from);
+    }
+
+    // Menu on the word: the row's menu; Back comes home.
+    assert!(common::focus(&app, &word(at)));
+    act(&app, Action::Menu);
+    enter_code_if_asked(&app);
+    assert_eq!(app.borrow().current_screen(), "icons");
+    assert_eq!(app.borrow().ui().global::<tenfoot_ui::IconsState>().get_row_title(), "Games");
+    assert_eq!(focused(&app), "icons-rename-row");
+    picture(&app, "blue-bar-row-menu");
+    // Moved to the top meanwhile: Back lands on it there.
+    with(std::iter::once(games()).chain(before.clone()).collect());
+    act(&app, Action::Back);
+    assert_eq!(app.borrow().current_screen(), SHELL, "not Settings");
+    assert_eq!((focused(&app), state(&app, |s| s.get_shelf_title()).to_string()), (word(0), "Games".into()));
+
+    // Removed after one question, and home again.
+    act(&app, Action::Menu);
+    enter_code_if_asked(&app);
+    assert!(common::focus(&app, "icons-remove-row"));
+    act(&app, Action::Ok);
+    assert_eq!(focused(&app), "icons-remove-row-no", "the safe answer first");
+    assert!(common::focus(&app, "icons-remove-row-yes"));
+    act(&app, Action::Ok);
+    assert!(app.borrow().sent().contains(&UiMessage::RemoveRow { row_id: "games".into() }));
+    assert_eq!(app.borrow().current_screen(), SHELL);
+
+    // SYSTEM is not a row: Menu does nothing.
+    with(before);
+    act(&app, Action::Home);
+    act(&app, Action::Left);
+    act(&app, Action::Menu);
+    assert_eq!(app.borrow().current_screen(), SHELL);
 }
 
 /// Icons in their own colours or the theme's.

@@ -960,6 +960,10 @@ impl App {
                 }
                 Command::Open { screen, view } => self.open(&screen, &view),
                 Command::Close => self.close(),
+                Command::Swap { screen, view } => {
+                    self.pop_screen();
+                    self.open(&screen, &view);
+                }
                 Command::Home => self.go_home(true),
                 Command::Focus(id) => focus = Some(id),
                 Command::PushBack(key) => self.core.push_back(from, &key),

@@ -14,9 +14,10 @@ impl Settings {
             // The tile menu or Add a row from a home screen: Settings was only the code on
             // the way, so Back (and Remove) from the tile go home, not here.
             if super::super::icons::opened_from_home(&view) {
-                ctx.close();
+                ctx.swap(screen, &view);
+            } else {
+                ctx.open(screen, &view);
             }
-            ctx.open(screen, &view);
         }
     }
 

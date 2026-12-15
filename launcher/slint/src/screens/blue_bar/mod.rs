@@ -22,7 +22,7 @@ use launcher_core::icons::tint::{self, Tones};
 use launcher_core::protocol::{Action, MediaRequest, UiMessage};
 use slint::{Color, ComponentHandle, Image, Model, ModelRc, VecModel};
 
-use super::living_room::shown_rows;
+use super::living_room::{ADD_APP_TILE, add_app_tile, is_add_app_tile, shown_rows};
 use super::{Ctx, Screen, Shared, icons, now_playing};
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
 use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model_in, slint_image, tones_of};
@@ -168,6 +168,26 @@ enum Job {
     Widgets,
 }
 
+/// The rows on the bar: as the other home screens show them, and the person's
+/// empty rows too, each with one card that adds an app to it (a new row is
+/// there at once, with a way to fill it).
+fn bar_rows(rows: &[Row]) -> Vec<Row> {
+    let shown = shown_rows(rows);
+    let empty = |r: &Row| r.tiles.is_empty() && r.id != crate::data::RECENT_ROW;
+    if rows.len() < 2 || !rows.iter().any(empty) {
+        return shown;
+    }
+    rows.iter()
+        .filter_map(|row| match shown.iter().find(|s| s.id == row.id) {
+            Some(shown) => Some(shown.clone()),
+            None if empty(row) => {
+                Some(Row { tiles: vec![add_app_tile(&format!("{ADD_APP_TILE}-{}", row.id))], ..row.clone() })
+            }
+            None => None,
+        })
+        .collect()
+}
+
 /// The buttons under a row's word.
 const ROW_JOBS: &[(&str, Job)] =
     &[("Add an app", Job::AddApp), ("Add a row", Job::AddRow), ("Tiles", Job::Tiles), ("Themes", Job::Themes)];
@@ -276,6 +296,38 @@ impl BlueBar {
         }
     }
 
+    /// While a menu is on top: its row moved, or Add a row made one. Back then
+    /// lands on that row's word, wherever it is now.
+    fn follow_row(&mut self, was: &[Row]) {
+        let to = match self.away.as_deref().map(target) {
+            Some(Target::Word(i)) => was.get(i).and_then(|old| self.rows.iter().position(|r| r.id == old.id)),
+            Some(Target::Sub(i)) if matches!(ROW_JOBS.get(i), Some((_, Job::AddRow))) && self.word < was.len() => self
+                .rows
+                .iter()
+                .position(|r| r.tiles.iter().all(is_add_app_tile) && was.iter().all(|old| old.id != r.id)),
+            _ => None,
+        };
+        if let Some(to) = to {
+            self.word = to;
+            self.away = Some(menu_id(to));
+        }
+    }
+
+    /// The chosen word's row when it is one of the person's own (not the
+    /// automatic Recently used row, nor the stand-in for no rows at all).
+    fn own_row(&self, ctx: &Ctx, i: usize) -> Option<String> {
+        let id = &self.rows.get(i)?.id;
+        ctx.shared.rows.iter().any(|r| r.id == *id).then(|| id.clone())
+    }
+
+    /// "Add an app", into the chosen word's row.
+    fn add_app(&self, ctx: &mut Ctx) {
+        match self.own_row(ctx, self.word) {
+            Some(row) => ctx.open_add_app(&row),
+            None => ctx.open_tile(&add_app_tile(ADD_APP_TILE)),
+        }
+    }
+
     /// The card to land on in the chosen row, if it has a shelf.
     fn card(&self) -> Option<String> {
         let len = self.rows.get(self.word)?.tiles.len();
@@ -284,7 +336,8 @@ impl BlueBar {
     }
 
     fn show(&mut self, ctx: &mut Ctx) {
-        self.rows = shown_rows(&ctx.shared.home_rows());
+        let was = std::mem::replace(&mut self.rows, bar_rows(&ctx.shared.home_rows()));
+        self.follow_row(&was);
         self.last_col.resize(self.rows.len(), 0);
         self.word = self.word.min(self.rows.len());
         self.turn = nearest(self.turn, self.word, self.words());
@@ -416,7 +469,7 @@ impl BlueBar {
             }
         };
         match job {
-            Job::AddApp => screen(ctx, "addApp"),
+            Job::AddApp => self.add_app(ctx),
             Job::AddRow => ctx.open_icons(icons::ADD_ROW_VIEW),
             Job::Tiles => ctx.open_icons(""),
             Job::Themes => screen(ctx, "themes"),
@@ -556,6 +609,13 @@ impl Screen for BlueBar {
     }
 
     fn menu(&mut self, ctx: &mut Ctx, focused: &str) {
+        if let Target::Word(i) = target(focused)
+            && let Some(row) = self.own_row(ctx, i)
+        {
+            ctx.open_row_menu(&row);
+            self.leave_for(ctx, focused);
+            return;
+        }
         if let Target::Card(r, c) = target(focused)
             && self.rows.get(r).and_then(|row| row.tiles.get(c)).is_some_and(|t| t.action == TileAction::App)
         {
@@ -577,7 +637,11 @@ impl Screen for BlueBar {
             Target::Word(_) => ctx.open("settings", ""),
             Target::Card(r, c) => {
                 let Some(tile) = self.rows.get(r).and_then(|row| row.tiles.get(c)).cloned() else { return };
-                ctx.open_tile(&tile);
+                if is_add_app_tile(&tile) {
+                    self.add_app(ctx);
+                } else {
+                    ctx.open_tile(&tile);
+                }
             }
             Target::Sub(i) => {
                 let Some((_, job)) = self.jobs().get(i) else { return };

@@ -238,6 +238,11 @@ pub enum Command {
         view: String,
     },
     Close,
+    /// This screen gives its place to another: the one below is not back in between.
+    Swap {
+        screen: String,
+        view: String,
+    },
     Home,
     Focus(String),
     PushBack(String),
@@ -286,6 +291,12 @@ impl Ctx<'_> {
     /// Closes this screen (what Back does when no sub-view takes it).
     pub fn close(&mut self) {
         self.commands.push(Command::Close);
+    }
+
+    /// Opens `screen` in this one's place (the code on the way to it): Back
+    /// from there goes to the screen below, which keeps its place until then.
+    pub fn swap(&mut self, screen: &str, view: &str) {
+        self.commands.push(Command::Swap { screen: screen.into(), view: view.into() });
     }
 
     /// Goes home, as the Home button does.
@@ -393,6 +404,25 @@ impl Ctx<'_> {
     /// code when "adding apps" does.
     pub fn open_tile_menu(&mut self, app_id: &str, row_id: &str) {
         self.open_icons(&format!("{}{app_id}/{row_id}", icons::TILE_VIEW));
+    }
+
+    /// The menu of one of the person's rows, from a home screen: rename, move,
+    /// remove. Behind the settings code as the tile menu is.
+    pub fn open_row_menu(&mut self, row_id: &str) {
+        self.open_icons(&format!("{}{row_id}", icons::ROW_VIEW));
+    }
+
+    /// "Add an app" with the row new tiles go in already chosen.
+    pub fn open_add_app(&mut self, row_id: &str) {
+        if self.shared.launching.is_some() {
+            return;
+        }
+        let view = format!("{}{row_id}", add_app::ROW_VIEW);
+        if self.needs_code(Guarded::AddingApps) {
+            self.open("settings", &format!("code-then-add-app/{view}"));
+        } else {
+            self.open("add-app", &view);
+        }
     }
 
     /// A view of Tiles from a home screen (the tile menu, Add a row), behind

@@ -1722,6 +1722,10 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   works with the plain `mpv.exe`. Each home screen would pass its colours and style to the script. Cost: the
   player's controls are drawn in Lua, not with our Slint parts, so focus, text size and contrast need their own tests.
   Couchfin itself runs on Linux only (Unix sockets); on Windows the same works over mpv's named pipe. Try this first.
+- **Also test playing from a Jellyfin server (owner, 15 December 2026):** the same clips, after the run from the
+  drive, so a slow network isn't taken for a slow box. Two cases: the original file over the network (direct play), and
+  the server converting what the box can't play (4K or HEVC to 1080p H.264). Record the box's connection (cable or
+  Wi-Fi), time to start, time to jump, stalls and dropped frames. `stress.ps1` only takes folders so far.
 - **Stress test first:** `spikes/0.11-local-playback/README.md`, on both of the owner's old thin clients.
 
 ## Where Tenfoot goes next (owner, 15 December 2026; intentions, no dates promised)
@@ -1743,4 +1747,19 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
     remote. **Hey Stream** (Shweepsi, GPL-3.0, sent by the owner): a live TV player, one Rust core with Kotlin
     screens through UniFFI.
   - Linux: **Arinn** (LimeBeck, GPL-3.0, pre-alpha): a TV shell for KDE on Wayland and XFCE on X11, with notes on both.
+- **More projects (the owner's research agent, 16 December 2026; the points below checked in the code or on GitHub,
+  nothing run):**
+  - **cablebox** (ice1man, GPL-2.0-or-later, so we may reuse it with credit): a TV shell for Linux in Slint. mpv draws
+    into the window first and Slint paints over it (`crates/app/src/main.rs`, `crates/player/src/lib.rs`). Needs a
+    GPU renderer (femtovg); no Windows code; one author, quiet since 31 October. Read first for the Linux version.
+  - **mpv-engine** (ophymx, MIT or Apache-2.0): puts mpv inside a program, on Windows too, but there through
+    `WGL_NV_DX_interop2` with a copy per frame, checked by its author on NVIDIA and Intel, not AMD. Not needed while mpv
+    runs as its own program; read it if we ever put mpv in our window.
+  - **rustylight** (affectman, GPL-3.0): one Slint app for Windows, Android TV and LG TVs. Read for the Android version.
+  - **patina-iptv** (teng-lin) and **nori** (norifm): AGPL-3.0. Ideas only: copied code would stay under the AGPL.
+  - **rustream-player** (drnagel, MIT): Slint and mpv with Stremio addons, days old. **Laterna** has no licence: don't copy.
+  - mpv facts: sound that stays away after sleep is fixed from **0.42.0** (PR 17851; not in 0.41), so ship 0.42 or newer.
+    `gpu-next` becomes the default inside other programs after 0.42 (PR 18845): test again before any newer version.
+  - Slint on Android TV: a memory leak with Skia on Mali chips is open (issue 14397), one Back press can arrive twice on
+    Android 16 (15380), and Slint has no gamepad events (12854; ours come from the daemon).
 - **A map for any AI tool:** `docs/MAP.md` and `AGENTS.md`.

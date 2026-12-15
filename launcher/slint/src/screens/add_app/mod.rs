@@ -46,6 +46,9 @@ use crate::{AddAppState, ChoiceData, LibEntry};
 
 pub const VIEWS: &[&str] = &["", "installed", "website", "program", "nothing", "browse", "store"];
 
+/// `row=<row id>`: opened from a home screen's row, which new tiles go in.
+pub const ROW_VIEW: &str = "row=";
+
 /// The "nothing" view's search (the empty-results state, redesign §3.8):
 /// words no app in the list has.
 const NOTHING_QUERY: &str = "Quilting club";
@@ -675,6 +678,8 @@ impl AddApp {
 impl Screen for AddApp {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
         *self = AddApp { searching: true, ..AddApp::default() };
+        self.row =
+            view.strip_prefix(ROW_VIEW).filter(|id| ctx.shared.rows.iter().any(|r| r.id == *id)).map(str::to_owned);
         // "search <words>" said aloud (voice to text) opens the library on those words.
         if let Some(words) = ctx.shared.voice_search.borrow_mut().take() {
             self.query = words;

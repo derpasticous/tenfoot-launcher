@@ -30,6 +30,14 @@ Add `-Software` for a second pass on the processor alone.
 `hwdec` says `no` when the processor did the work. Dropped frames are mpv's own count; someone in the room
 still confirms that it looks smooth. The verdict limits are our choice, not a standard.
 
+## From a USB stick
+
+For a PC with no usable network, or for someone else to run. Put `clips`, `made`, `players/mpv`, `stress.ps1`,
+`stress.lua` and `Start the video test.cmd` on a stick (8 GB, exFAT) and double-click the last one. It plays `made`, then
+`clips` (about 25 minutes), and leaves two files on the stick: the results, saved after each clip, and the PC's model,
+processor, graphics and Windows version. Windows only. A very slow stick can itself cause stutters in the largest clips
+(up to 150 Mbps): copy a clip that stutters to the PC's own drive and play it again before blaming the PC.
+
 ## Over SSH
 
 A program started over SSH runs outside the signed-in person's session, so its window is not on the TV. Start it

@@ -63,6 +63,11 @@ impl Icons {
                 let first = ctx.shared.rows.iter().find(|r| r.id != row_id).map(|r| (r.id.clone(), r.title.clone()));
                 let Some((first_id, first_title)) = first else { return true };
                 let words = format!("The row “{title}” is removed. Its tiles are in “{first_title}” now.");
+                if self.tile_id.is_none() && self.from_home {
+                    ctx.send(UiMessage::RemoveRow { row_id });
+                    ctx.close();
+                    return true;
+                }
                 if self.tile_id.is_some() {
                     self.row_id = Some(first_id);
                     self.show_row(ctx);

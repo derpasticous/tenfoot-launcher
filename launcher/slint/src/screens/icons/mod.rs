@@ -43,6 +43,8 @@ pub const VIEWS: &[&str] =
 
 /// `tile=<app id>/<row id>`: one tile's menu, from a home screen.
 pub const TILE_VIEW: &str = "tile=";
+/// `row=<row id>`: one row's menu, from a home screen.
+pub const ROW_VIEW: &str = "row=";
 const RENAME_TILE: &str = "icons-rename";
 const RENAME_ROW: &str = "icons-rename-row";
 /// The home screen's Add a row tile: a name for a new, empty row.
@@ -57,7 +59,7 @@ const ADD_ROW: &str = "icons-add-row";
 /// A view of this screen opened from a home screen (the tile menu, Add a
 /// row): Back from it goes home, not to Settings.
 pub fn opened_from_home(view: &str) -> bool {
-    view.starts_with(TILE_VIEW) || view == ADD_ROW_VIEW
+    view.starts_with(TILE_VIEW) || view.starts_with(ROW_VIEW) || view == ADD_ROW_VIEW
 }
 
 /// Back goes up one view while a view below the tiles is open.
@@ -613,6 +615,11 @@ impl Screen for Icons {
             self.from_home = true;
             self.row_id = Some(row.to_string()).filter(|r| !r.is_empty());
             self.open_tile(ctx, app);
+        } else if let Some(row) = view.strip_prefix(ROW_VIEW) {
+            if let Some(at) = ctx.shared.rows.iter().position(|r| r.id == row) {
+                self.from_home = true;
+                self.open_row(ctx, at);
+            }
         } else if view == ADD_ROW_VIEW {
             self.from_home = true;
             self.new_row_name(ctx);
@@ -782,6 +789,8 @@ impl Screen for Icons {
         }
         if self.view == View::Menu {
             self.leave_menu(ctx);
+        } else if self.view == View::Row && self.from_home {
+            ctx.close();
         } else if self.view == View::Row {
             self.back_to_rows(ctx);
         } else if let Some(parent) = self.parent_view() {

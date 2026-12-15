@@ -4,6 +4,10 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Rows on Blue Bar (the owner, 15 December).** No limit on rows and no second bar. An empty row is a word at
+  once, with an "Add an app" card; "Add an app" and Search add to the chosen row; Menu on a word opens that row's
+  menu, and Back returns to the word even when the row moved. The settings code now gives its place to the next
+  page (`Ctx::swap`), so every home screen keeps its place. Test: `tests/blue_bar.rs`. **Needs device test.**
 - **Interface sounds, Blue Bar first (the owner, 15 December).** Off until turned on in Settings, General
   ("Sounds", config.json `uiSounds`). `src/sounds.rs` picks the sound of a press and plays it on its own
   thread (Windows' PlaySound); a home screen names its pack, others are silent. Nothing plays while voice
