@@ -169,6 +169,7 @@ fn read(session: &Session) -> windows::core::Result<MediaSnapshot> {
         can_play_pause: controls.IsPlayPauseToggleEnabled().unwrap_or(false),
         can_next: controls.IsNextEnabled().unwrap_or(false),
         can_previous: controls.IsPreviousEnabled().unwrap_or(false),
+        can_stop: controls.IsStopEnabled().unwrap_or(false),
         can_seek: controls.IsPlaybackPositionEnabled().unwrap_or(false),
         timeline: read_timeline(session),
     })
@@ -297,7 +298,11 @@ impl MediaSessions for WinMediaSessions {
             MediaRequest::Next => session.TrySkipNextAsync(),
             MediaRequest::Previous => session.TrySkipPreviousAsync(),
             MediaRequest::Stop => session.TryStopAsync(),
-            MediaRequest::Seek { .. } => return Err("seeking is not offered".into()),
+            MediaRequest::Seek { ms } => {
+                let start = session.GetTimelineProperties().and_then(|t| t.StartTime()).map_or(0, |t| t.Duration);
+                let ticks = i64::try_from(ms).unwrap_or(i64::MAX).saturating_mul(TICKS_PER_MS);
+                session.TryChangePlaybackPositionAsync(start.saturating_add(ticks))
+            }
         };
         match done.and_then(|op| op.join()) {
             Ok(true) => Ok(()),

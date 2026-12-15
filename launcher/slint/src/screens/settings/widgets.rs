@@ -77,6 +77,7 @@ impl Settings {
                     home_widgets: Some(widgets),
                     code_asks: None,
                     show_now_playing: None,
+                    ui_sounds: None,
                 });
             }
             Err(why) => self.widgets_status = why,
@@ -102,6 +103,7 @@ impl Settings {
                 home_widgets: None,
                 code_asks: None,
                 show_now_playing: Some(on),
+                ui_sounds: None,
             });
             // The switch turns at once; the daemon's `uiSettings` confirms it.
             state(ctx).set_show_now_playing(on);

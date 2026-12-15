@@ -17,6 +17,7 @@ import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
 import { BlueBarTokens } from "../blue-bar/tokens.slint";
+import { Poster } from "../blue-bar/screen.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
@@ -46,6 +47,16 @@ export struct PreviewLook {
     // The live wallpaper (Tokens.wallpaper) is the right picture: no second copy is loaded.
     live-wallpaper: bool,
     wallpaper: image,
+    // Blue Bar's backdrop in this look's colour (else the blue one).
+    own-backdrop: bool,
+    backdrop: image,
+}
+
+// The same tiles with their icons in Blue Bar's colour, when the person chose
+// that (src/screens/themes/mod.rs fills it).
+export global PreviewIcons {
+    in property <bool> toned;
+    in property <[RowData]> rows;
 }
 
 // An app's badge in miniature, in the shells' grammar (core/placeholder):
@@ -1010,7 +1021,7 @@ component MiniBlueBar inherits Rectangle {
     Image {
         width: parent.width;
         height: parent.height;
-        source: BlueBarTokens.backdrop;
+        source: look.own-backdrop ? look.backdrop : BlueBarTokens.backdrop;
         image-fit: cover;
         accessible-role: none;
     }
@@ -1034,6 +1045,11 @@ component MiniBlueBar inherits Rectangle {
             width: 107 * root.u;
             height: 160 * root.u;
             background: t.kind == 0 ? t.face : root.look.surface-strong;
+            if t.kind == 2: Poster {
+                width: parent.width;
+                height: parent.height;
+                data: t;
+            }
             Text {
                 text: t.letters;
                 horizontal-alignment: center;
@@ -1371,7 +1387,7 @@ export component MiniHome inherits Rectangle {
         look: root.look;
         r: root.r;
         user-scale: root.user-scale;
-        rows: root.rows;
+        rows: PreviewIcons.toned ? PreviewIcons.rows : root.rows;
     }
     if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "blue-bar": MiniFallback {
         width: parent.width;

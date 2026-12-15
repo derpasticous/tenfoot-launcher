@@ -776,6 +776,7 @@ fn an_older_install_is_told_about_the_screen_mode_once() {
         home_widgets: Default::default(),
         code_asks: Default::default(),
         show_now_playing: false,
+        ui_sounds: false,
         screen_mode: mode,
     };
     let notice = || app.borrow().ui().global::<tenfoot_ui::Nav>().get_notice().to_string();

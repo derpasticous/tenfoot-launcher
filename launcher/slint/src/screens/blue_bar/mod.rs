@@ -17,19 +17,29 @@
 //! and [`NETWORK`] (when the network status is placed in a slot).
 
 use launcher_core::admin::Guarded;
-use launcher_core::protocol::Action;
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use launcher_core::icons::picture;
+use launcher_core::icons::tint::{self, Tones};
+use launcher_core::protocol::{Action, MediaRequest, UiMessage};
+use slint::{Color, ComponentHandle, Image, Model, ModelRc, VecModel};
 
 use super::living_room::shown_rows;
-use super::{Ctx, Screen, icons, now_playing};
+use super::{Ctx, Screen, Shared, icons, now_playing};
 use crate::core::widgets::{Layout, ShellSlots, Size, Slot};
-use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model};
-use crate::{BlueBarButton, BlueBarCard, BlueBarState, BlueBarWord, Focus};
+use crate::data::{Row, Tile, TileAction, TileColors, TileIcon, rows_model_in, slint_image, tones_of};
+use crate::{BlueBarButton, BlueBarCard, BlueBarState, BlueBarWord, Focus, NowPlaying, Tokens};
 
 pub const ID: &str = "blue-bar";
 pub const SEARCH: &str = "blue-bar-search";
 pub const STAR: &str = "blue-bar-star";
 pub const POWER: &str = "blue-bar-power";
+/// The player beside Search, while something plays: left to right.
+pub const REWIND: &str = "now-playing-rewind";
+pub const STOP: &str = "now-playing-stop";
+pub const FORWARD: &str = "now-playing-forward";
+/// Brings the app that plays to the front (the original's Fullscreen).
+pub const PLAYER: &str = "now-playing-open";
+/// How far Rewind and Forward jump.
+const JUMP_MS: f32 = 10_000.0;
 pub const NETWORK: &str = "blue-bar-network";
 const MENU: &str = "blue-bar-menu-";
 const SUB: &str = "blue-bar-sub-";
@@ -40,6 +50,42 @@ const BACK_KEY: &str = "blue-bar";
 const DRAWN: i32 = 9;
 /// No word is lit (the focus is not on the bar).
 const UNLIT: i32 = -1_000_000;
+
+/// The theme's accent now.
+fn accent(ctx: &Ctx) -> Color {
+    ctx.ui.global::<Tokens>().get_skin_color_accent()
+}
+
+/// The tones for the icons, when the person chose icons in the theme's
+/// colour (Themes, "Icon colors").
+pub(crate) fn icon_tones(shared: &Shared, accent: Color) -> Option<Tones> {
+    (shared.shell_option(ID, "icon-colors") == "theme").then(|| tones_of(accent))
+}
+
+/// The backdrop in the accent's colour; `None`: the blue one as it is. Half
+/// its size (it is all soft shapes), and the last few are kept: the Themes
+/// screen draws one for each look.
+pub(crate) fn backdrop(accent: Color) -> Option<Image> {
+    const KEPT: usize = 3;
+    thread_local! {
+        static TURNED: std::cell::RefCell<Vec<(Tones, Image)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let tones = tones_of(accent);
+    if tones.is_blue() {
+        return None;
+    }
+    TURNED.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        if let Some((_, image)) = kept.iter().find(|(t, _)| *t == tones) {
+            return Some(image.clone());
+        }
+        let blue = picture::decode(include_bytes!("../../../ui/screens/blue-bar/backdrop.jpg")).ok()?;
+        let image = slint_image(&tint::turned(&picture::halved(&blue), &tones));
+        kept.truncate(KEPT - 1);
+        kept.insert(0, (tones, image.clone()));
+        Some(image)
+    })
+}
 
 /// The clock and the date at the top right; the weather can take the
 /// name's place at the top left, as in the original.
@@ -77,6 +123,8 @@ enum Target {
     Card(usize, usize),
     Sub(usize),
     Search,
+    /// A button of the player.
+    Player,
     Star,
     Power,
     Network,
@@ -91,6 +139,8 @@ fn target(item: &str) -> Target {
         STAR => Target::Star,
         POWER => Target::Power,
         NETWORK => Target::Network,
+        REWIND | STOP | FORWARD | PLAYER => Target::Player,
+        _ if now_playing::is_button(item) => Target::Player,
         _ => {
             if let Some(i) = number(MENU) {
                 return Target::Word(i);
@@ -175,6 +225,57 @@ impl BlueBar {
         if self.word < self.rows.len() { ROW_JOBS } else { SYSTEM_JOBS }
     }
 
+    /// The open tile of the app that plays, by its name.
+    fn player(&self, ctx: &Ctx) -> Option<&Tile> {
+        let source = ctx.ui.global::<NowPlaying>().get_source();
+        self.rows
+            .iter()
+            .flat_map(|r| &r.tiles)
+            .find(|t| t.running && !source.is_empty() && t.name.eq_ignore_ascii_case(source.as_str()))
+    }
+
+    /// Search and the player's buttons that can be chosen now, left to right.
+    fn tools(&self, ctx: &Ctx) -> Vec<&'static str> {
+        let p = ctx.ui.global::<NowPlaying>();
+        let shown = p.get_shown();
+        [
+            (SEARCH, true),
+            (now_playing::PREVIOUS, shown && p.get_can_previous()),
+            (REWIND, shown && p.get_can_seek()),
+            (now_playing::PLAY_PAUSE, shown && p.get_can_play_pause()),
+            (STOP, shown && p.get_can_stop()),
+            (FORWARD, shown && p.get_can_seek()),
+            (now_playing::NEXT, shown && p.get_can_next()),
+            (PLAYER, shown && self.player(ctx).is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(id, can)| can.then_some(id))
+        .collect()
+    }
+
+    fn control(&self, ctx: &mut Ctx, item: &str) {
+        match item {
+            REWIND | FORWARD => {
+                let p = ctx.ui.global::<NowPlaying>();
+                let length = p.get_duration_ms() as f32;
+                let by = if item == REWIND { -JUMP_MS } else { JUMP_MS };
+                let to = (p.get_progress() * length + by).clamp(0.0, length);
+                // Shown at once, so quick presses add up; the player's own word follows.
+                p.set_position_ms(to as i32);
+                p.set_since_ms(0);
+                ctx.send(UiMessage::Media(MediaRequest::Seek { ms: to as u64 }));
+            }
+            STOP => {
+                // The buttons go away with the song: back to the word, as in the original.
+                ctx.focus_item(&menu_id(self.word));
+                ctx.send(UiMessage::Media(MediaRequest::Stop));
+            }
+            _ => {
+                now_playing::select(ctx, item);
+            }
+        }
+    }
+
     /// The card to land on in the chosen row, if it has a shelf.
     fn card(&self) -> Option<String> {
         let len = self.rows.get(self.word)?.tiles.len();
@@ -193,11 +294,15 @@ impl BlueBar {
             state.set_weather_words(w.now.description.as_str().into());
         }
         state.set_long_date(chrono::Local::now().format("%A, %B %-d, %Y").to_string().into());
+        let backdrop = backdrop(accent(ctx));
+        state.set_own_backdrop(backdrop.is_some());
+        state.set_backdrop(backdrop.unwrap_or_default());
         let layout = Self::layout(ctx);
         state.set_slot_clock(layout.in_slot("clock").into());
         state.set_slot_line(layout.in_slot("line").into());
         state.set_slot_name(layout.in_slot("name").into());
         crate::data::catch_up_position(ctx.ui);
+        state.set_can_show_player(self.player(ctx).is_some());
         self.show_word(ctx);
     }
 
@@ -205,7 +310,7 @@ impl BlueBar {
     fn show_word(&self, ctx: &Ctx) {
         let state = ctx.ui.global::<BlueBarState>();
         let cards: Vec<BlueBarCard> = self.rows.get(self.word).map_or_else(Vec::new, |row| {
-            let model = rows_model(ctx.ui, std::slice::from_ref(row));
+            let model = rows_model_in(ctx.ui, std::slice::from_ref(row), icon_tones(ctx.shared, accent(ctx)));
             let data = model.row_data(0).map(|d| d.tiles).unwrap_or_default();
             let card = |(c, t): (usize, &Tile)| BlueBarCard {
                 fid: tile_id((self.word, c)).into(),
@@ -418,9 +523,13 @@ impl Screen for BlueBar {
             }
             (Target::Word(_), Action::Up) => SEARCH.to_string(),
             (Target::Word(_), Action::Down) => sub_id(0),
-            (Target::Search, Action::Up) => shelf.unwrap_or(floor),
-            (Target::Search, Action::Down) => word,
-            (Target::Search, _) => SEARCH.to_string(),
+            (Target::Search | Target::Player, Action::Up) => shelf.unwrap_or(floor),
+            (Target::Search | Target::Player, Action::Down) => word,
+            (Target::Search | Target::Player, _) if sideways => {
+                let tools = self.tools(ctx);
+                let i = tools.iter().position(|t| *t == from).unwrap_or(0);
+                tools[step(i, tools.len(), action)].to_string()
+            }
             (Target::Card(r, c), _) if sideways => {
                 tile_id((r, step(c, self.rows.get(r).map_or(1, |row| row.tiles.len()), action)))
             }
@@ -481,6 +590,11 @@ impl Screen for BlueBar {
                 let view = if ctx.needs_code(Guarded::Settings) { "code-then-settings/general" } else { "general" };
                 ctx.open("settings", view);
             }
+            Target::Player if item == PLAYER => {
+                let Some(tile) = self.player(ctx).cloned() else { return };
+                ctx.open_tile(&tile);
+            }
+            Target::Player => return self.control(ctx, item),
             Target::Network => ctx.open("network", ""),
             Target::Other => return,
         }
@@ -501,6 +615,8 @@ mod tests {
         assert_eq!(target(STAR), Target::Star);
         assert_eq!(target(POWER), Target::Power);
         assert_eq!(target(NETWORK), Target::Network);
+        assert_eq!(target(STOP), Target::Player);
+        assert_eq!(target(now_playing::NEXT), Target::Player);
         assert_eq!(target("blue-bar-menu-x"), Target::Other);
     }
 

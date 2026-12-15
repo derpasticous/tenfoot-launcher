@@ -1514,6 +1514,7 @@ fn a_setting_that_could_not_be_saved_is_not_shown_as_saved() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: None,
+        ui_sounds: None,
     });
     r.drain();
     let file = ConfigPaths::new(&r.root).config_file();
@@ -1525,6 +1526,7 @@ fn a_setting_that_could_not_be_saved_is_not_shown_as_saved() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: Some(true),
+        ui_sounds: None,
     });
     r.ui(UiMessage::Display { text_scale: Some(2.0), reduce_motion: None, lite: None });
     #[allow(clippy::permissions_set_readonly_false)]
@@ -1553,6 +1555,7 @@ fn a_setting_that_could_not_be_saved_is_not_shown_as_saved() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: None,
+        ui_sounds: None,
     });
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert_eq!(config.on_screen_keyboard, OnScreenKeyboard::Tenfoot);
@@ -1574,6 +1577,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: HomeWidgets::new(),
         code_asks: CodeAsks::default(),
         show_now_playing: false,
+        ui_sounds: false,
         screen_mode: None,
     };
     assert!(m.contains(&default), "ready carries the settings: {m:?}");
@@ -1583,6 +1587,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: None,
+        ui_sounds: None,
     });
     let place = |w: &str, s: &str, on| WidgetPlacement { widget: w.into(), slot: s.into(), on };
     let lr = vec![place("clock", "card", true), place("weather", "main", false)];
@@ -1592,6 +1597,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: Some(widgets.clone()),
         code_asks: None,
         show_now_playing: None,
+        ui_sounds: None,
     });
     let asks = CodeAsks { wifi_changes: false, on_startup: true, ..CodeAsks::default() };
     r.ui(UiMessage::UiSettings {
@@ -1599,6 +1605,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: None,
         code_asks: Some(asks),
         show_now_playing: None,
+        ui_sounds: None,
     });
     let m = r.drain();
     let want = DaemonMessage::UiSettings {
@@ -1606,6 +1613,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: widgets,
         code_asks: asks,
         show_now_playing: false,
+        ui_sounds: false,
         screen_mode: None,
     };
     assert!(m.contains(&want), "{m:?}");
@@ -1621,6 +1629,7 @@ fn ui_settings_and_the_system_keyboard() {
         home_widgets: Some(bc),
         code_asks: None,
         show_now_playing: None,
+        ui_sounds: None,
     });
     let config = ConfigPaths::new(&r.root).load_config().unwrap();
     assert_eq!(config.home_widgets.len(), 2);
@@ -1878,6 +1887,7 @@ fn now_playing_follows_the_setting_and_home() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: Some(true),
+        ui_sounds: None,
     });
     assert_eq!(got(&commands), vec![MediaCommand::Show(true)]);
     assert!(ConfigPaths::new(&r.root).load_config().unwrap().show_now_playing, "saved");
@@ -1912,6 +1922,7 @@ fn now_playing_follows_the_setting_and_home() {
         home_widgets: None,
         code_asks: None,
         show_now_playing: Some(false),
+        ui_sounds: None,
     });
     assert_eq!(got(&commands), vec![MediaCommand::Show(false)]);
     let none = DaemonMessage::NowPlaying { session: None };

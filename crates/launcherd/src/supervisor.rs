@@ -1211,8 +1211,8 @@ impl<D: Desktop> Daemon<D> {
                     ..JobDone::default()
                 });
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing } => {
-                self.ui_settings(on_screen_keyboard, home_widgets, code_asks, show_now_playing)
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing, ui_sounds } => {
+                self.ui_settings(on_screen_keyboard, home_widgets, code_asks, show_now_playing, ui_sounds)
             }
             UiMessage::ShellSettings { shell, options } => self.shell_settings(&shell, &options),
             UiMessage::Buttons(request) => {

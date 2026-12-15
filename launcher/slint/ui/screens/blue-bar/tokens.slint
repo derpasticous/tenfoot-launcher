@@ -21,7 +21,6 @@ export global BlueBarTokens {
     out property <length> body: max(Tokens.font-size-floor, 17 * root.u * root.ts);
     out property <length> title: max(Tokens.font-size-floor, 20 * root.u * root.ts);
     out property <length> clock: max(Tokens.font-size-label-floor, 28 * root.u * root.ts);
-    out property <length> brand: max(Tokens.font-size-label-floor, 23 * root.u * clamp(root.ts, 1, 1.3));
     // The big words are 60 px already: they grow a little, then stop.
     out property <length> word: max(Tokens.font-size-label-floor, 40 * root.u * clamp(root.ts, 1, 1.25));
 
@@ -40,6 +39,12 @@ export global BlueBarTokens {
         return accent.to-hsv().saturation > 0.5 ? hsv(accent.to-hsv().hue, 1, 1) : accent;
     }
     out property <color> blue: root.chosen(Tokens.color-accent);
+    // How strong the colour is: a pale accent (Silver) gives pale keys.
+    property <float> strength: Tokens.color-accent.to-hsv().saturation > 0.4 ? 1 : Tokens.color-accent.to-hsv().saturation;
+    // Small text in the colour: the softer accent where the backdrop is not blue.
+    out property <color> small-ink: root.key-ink == transparent ? root.blue : Tokens.color-accent;
+    // The player's lit buttons are drawn in blue; another colour goes over them.
+    out property <color> key-ink: root.strength == 1 && root.hue > 195 && root.hue < 222 ? transparent : Tokens.color-accent;
 
     // The bar: its soft shadow, its two light lines and its body.
     out property <color> bar-line: #6d6d6d;
@@ -69,15 +74,15 @@ export global BlueBarTokens {
     out property <brush> floor: @linear-gradient(180deg, #373737 0%, #1d1d1d 48%, #020202 94%, #000000 100%);
     out property <color> floor-top: #3e3e3e80;
     out property <brush> key: @linear-gradient(180deg, #202020 0%, #373737 9%, #282828 43%, #181818 49%, #0f0f0f 100%);
-    out property <brush> key-on: @linear-gradient(180deg, hsv(root.hue - 4, 0.98, 0.55) 0%, hsv(root.hue - 4, 0.98, 0.92) 8%, hsv(root.hue, 0.98, 0.86) 50%, hsv(root.hue + 4, 0.99, 0.79) 100%);
+    out property <brush> key-on: @linear-gradient(180deg, hsv(root.hue - 4, 0.98 * root.strength, 0.55) 0%, hsv(root.hue - 4, 0.98 * root.strength, 0.92) 8%, hsv(root.hue, 0.98 * root.strength, 0.86) 50%, hsv(root.hue + 4, 0.99 * root.strength, 0.79) 100%);
     out property <length> key-radius: 5 * root.u;
 
     // The cards.
     out property <image> panel: @image-url("panel.png");
     out property <color> frame: #dcdcdc26;
-    out property <color> frame-on: hsv(root.hue - 3, 1, 0.98);
+    out property <color> frame-on: hsv(root.hue - 3, root.strength, 0.98);
     out property <color> frame-haze: #ffffff03;
-    out property <color> frame-fill: #001a2e9c;
+    out property <color> frame-fill: hsv(root.hue - 3, root.strength, 0.18).with-alpha(0.61);
     out property <image> arrow-left: @image-url("arrow-left.svg");
     out property <image> arrow-right: @image-url("arrow-right.svg");
     out property <float> letters: 0.42;
@@ -87,6 +92,23 @@ export global BlueBarTokens {
     out property <image> star: @image-url("star.svg");
     out property <image> power: @image-url("power.svg");
     out property <image> search: @image-url("search.svg");
+    out property <image> fullscreen: @image-url("fullscreen.svg");
+    out property <image> key-previous: @image-url("key-previous.svg");
+    out property <image> key-previous-on: @image-url("key-previous-on.svg");
+    out property <image> key-rewind: @image-url("key-rewind.svg");
+    out property <image> key-rewind-on: @image-url("key-rewind-on.svg");
+    out property <image> key-pause: @image-url("key-pause.svg");
+    out property <image> key-pause-on: @image-url("key-pause-on.svg");
+    out property <image> key-play: @image-url("key-play.svg");
+    out property <image> key-play-on: @image-url("key-play-on.svg");
+    out property <image> key-stop: @image-url("key-stop.svg");
+    out property <image> key-stop-on: @image-url("key-stop-on.svg");
+    out property <image> key-forward: @image-url("key-forward.svg");
+    out property <image> key-forward-on: @image-url("key-forward-on.svg");
+    out property <image> key-next: @image-url("key-next.svg");
+    out property <image> key-next-on: @image-url("key-next-on.svg");
+    // A player button the app does not allow.
+    out property <float> key-off: 0.3;
 
     // The original's times.
     out property <duration> menu-ms: Tokens.reduce-motion ? Tokens.motion-none : 300ms;

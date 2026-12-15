@@ -17,7 +17,7 @@
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
 //            "code-new", "code-remove"
 //   general: "settings-back", "general-autolaunch", "general-signin", "general-exit",
-//            "general-text-<smaller|bigger>", "general-lite", "general-motion",
+//            "general-text-<smaller|bigger>", "general-lite", "general-motion", "general-sounds",
 //            "general-unit-<celsius|fahrenheit>", "general-weather-name",
 //            "general-weather-find", "general-weather-place-<i>",
 //            "general-fullscreen-<app id>-<mode>", "general-shell-keep",
@@ -130,6 +130,8 @@ export global SettingsState {
     in property <string> widgets-status;
     // "Show what's playing" (config.json `showNowPlaying`; off by default).
     in property <bool> show-now-playing;
+    // Interface sounds (config.json `uiSounds`; off by default).
+    in property <bool> sounds;
 
     out property <[ChoiceData]> units: [{ value: "celsius", label: "°C" }, { value: "fahrenheit", label: "°F" }];
     out property <[ChoiceData]> fullscreen-modes: [
@@ -413,6 +415,13 @@ export component SettingsScreen inherits Rectangle {
                 text: "No movement";
                 hint: "Nothing slides or grows. The highlight jumps straight to the next item.";
                 on: SettingsState.reduce-motion;
+            }
+
+            ToggleRow {
+                fid: "general-sounds";
+                text: "Sounds";
+                hint: "A short sound when you move, choose or go back. Only the Blue Bar home screen has sounds so far.";
+                on: SettingsState.sounds;
             }
         }
 

@@ -160,6 +160,7 @@ pub fn now_playing(s: &MediaSnapshot, art: Option<&Path>) -> Option<NowPlaying> 
         can_play_pause: s.can_play_pause,
         can_next: s.can_next,
         can_previous: s.can_previous,
+        can_stop: s.can_stop,
         can_seek: s.can_seek,
         position_ms: s.timeline.map(|t| t.position_ms.min(t.duration_ms)),
         duration_ms: s.timeline.map(|t| t.duration_ms),
@@ -453,6 +454,7 @@ mod tests {
             can_play_pause: true,
             can_next: true,
             can_previous: false,
+            can_stop: false,
             can_seek: false,
             timeline: None,
         }

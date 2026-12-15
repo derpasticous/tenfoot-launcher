@@ -130,6 +130,7 @@ pub fn sample_song(at_unix_ms: u64) -> MediaSnapshot {
         can_play_pause: true,
         can_next: true,
         can_previous: true,
+        can_stop: true,
         can_seek: true,
         timeline: Some(Timeline { position_ms: 61_500, duration_ms: 215_000, at_unix_ms: Some(at_unix_ms) }),
     }

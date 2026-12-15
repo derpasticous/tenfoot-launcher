@@ -247,6 +247,7 @@ impl<D: Desktop> Daemon<D> {
         widgets: Option<HomeWidgets>,
         code_asks: Option<admin::CodeAsks>,
         show_now_playing: Option<bool>,
+        ui_sounds: Option<bool>,
     ) {
         let before = self.config.clone();
         if let Some(keyboard) = keyboard {
@@ -255,6 +256,9 @@ impl<D: Desktop> Daemon<D> {
         if let Some(show) = show_now_playing {
             self.config.show_now_playing = show;
             self.services.media.send(MediaCommand::Show(show));
+        }
+        if let Some(on) = ui_sounds {
+            self.config.ui_sounds = on;
         }
         if let Some(asks) = code_asks {
             self.config.code_asks = asks;
@@ -282,6 +286,7 @@ impl<D: Desktop> Daemon<D> {
             home_widgets: self.config.home_widgets.clone(),
             code_asks: self.config.code_asks,
             show_now_playing: self.config.show_now_playing,
+            ui_sounds: self.config.ui_sounds,
             screen_mode: self.config.screen_mode,
         }
     }

@@ -127,6 +127,8 @@ struct Settings {
     /// The keyboard choice and "Show what's playing", likewise.
     keyboard: Option<OnScreenKeyboard>,
     now_playing: Option<bool>,
+    /// "Sounds" as chosen here, until the daemon confirms it.
+    sounds: Option<bool>,
     /// The screen to open once the code is right ("code-then-<screen>":
     /// the home screen's Themes, Add an app and setup tiles).
     then_open: Option<(&'static str, String)>,
@@ -231,7 +233,9 @@ impl Settings {
         self.asks = None;
         self.keyboard = None;
         self.now_playing = None;
+        self.sounds = None;
         self.unit = None;
+        self.show_display(ctx);
         self.show_code_asks(ctx);
         self.show_keyboard(ctx);
         self.show_widgets(ctx);
@@ -503,12 +507,15 @@ impl Screen for Settings {
             }
             // Confirmed: what the daemon says is shown from now on. A choice
             // made since (a second press) waits for its own answer.
-            DaemonMessage::UiSettings { code_asks, on_screen_keyboard, show_now_playing, .. } => {
+            DaemonMessage::UiSettings { code_asks, on_screen_keyboard, show_now_playing, ui_sounds, .. } => {
                 if self.asks == Some(*code_asks) {
                     self.asks = None;
                 }
                 if self.keyboard == Some(*on_screen_keyboard) {
                     self.keyboard = None;
+                }
+                if self.sounds == Some(*ui_sounds) {
+                    self.sounds = None;
                 }
                 if self.now_playing == Some(*show_now_playing) {
                     self.now_playing = None;

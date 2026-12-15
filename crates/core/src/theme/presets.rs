@@ -567,6 +567,86 @@ const PRESETS: &[Preset] = &[
         ],
     },
     Preset {
+        id: "emerald-bar",
+        name: "Emerald",
+        shells: BLUE_BAR,
+        colors: [
+            "#04140c",
+            "#0b1f15",
+            "#143024",
+            "#f1f1f1",
+            "#b4b4b4",
+            "#5fe0a0",
+            "#00150b",
+            "#5fe0a0",
+            "#04140c",
+            "#000000cc",
+            "#fecaca",
+            "#0b5a38",
+            "#f1f1f1",
+        ],
+    },
+    Preset {
+        id: "ruby-bar",
+        name: "Ruby",
+        shells: BLUE_BAR,
+        colors: [
+            "#1a0508",
+            "#240c10",
+            "#3a161c",
+            "#f1f1f1",
+            "#b8b4b4",
+            "#ff7a7a",
+            "#1a0000",
+            "#ff7a7a",
+            "#1a0508",
+            "#000000cc",
+            "#fecaca",
+            "#7a1420",
+            "#f1f1f1",
+        ],
+    },
+    Preset {
+        id: "violet-bar",
+        name: "Violet",
+        shells: BLUE_BAR,
+        colors: [
+            "#0f0620",
+            "#180f2c",
+            "#2a1d47",
+            "#f1f1f1",
+            "#b8b4c0",
+            "#b78aff",
+            "#10002a",
+            "#b78aff",
+            "#0f0620",
+            "#000000cc",
+            "#fecaca",
+            "#4a2a86",
+            "#f1f1f1",
+        ],
+    },
+    Preset {
+        id: "amber-bar",
+        name: "Amber",
+        shells: BLUE_BAR,
+        colors: [
+            "#170d02",
+            "#21150a",
+            "#362412",
+            "#f1f1f1",
+            "#bcb6ae",
+            "#ffc266",
+            "#1a0e00",
+            "#ffc266",
+            "#170d02",
+            "#000000cc",
+            "#fecaca",
+            "#6b4300",
+            "#f1f1f1",
+        ],
+    },
+    Preset {
         id: "high-contrast",
         name: "High contrast",
         shells: BLUE_BAR,
@@ -676,7 +756,7 @@ mod tests {
     }
 
     #[test]
-    fn each_built_in_home_screen_has_three_sets() {
+    fn each_built_in_home_screen_has_at_least_three_sets() {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
         assert!(
@@ -685,11 +765,11 @@ mod tests {
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();
-            assert_eq!(ids.len(), 3, "{shell}: {ids:?}");
+            assert!(ids.len() >= 3, "{shell}: {ids:?}");
             let mut unique = ids.clone();
             unique.sort_unstable();
             unique.dedup();
-            assert_eq!(unique.len(), 3, "{shell}: ids are unique");
+            assert_eq!(unique.len(), ids.len(), "{shell}: ids are unique");
         }
         assert!(presets("no-such-screen").is_empty());
         assert!(preset_skin("lavender", "midnight").is_none(), "a set belongs to its own screens");

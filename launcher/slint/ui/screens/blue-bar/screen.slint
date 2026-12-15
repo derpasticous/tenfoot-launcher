@@ -62,9 +62,14 @@ export global BlueBarState {
     in property <int> row;
     in property <string> shelf-title;
     in property <[BlueBarButton]> buttons;
+    // The app that plays is open on a tile, so it can come to the front.
+    in property <bool> can-show-player;
     in property <string> slot-name;
     in property <string> slot-clock: "clock";
     in property <string> slot-line: "date";
+    // The backdrop in the theme's colour (else the blue one).
+    in property <bool> own-backdrop;
+    in property <image> backdrop;
     // "Monday, October 10, 2016"
     in property <string> long-date;
     in property <string> weather-words;
@@ -115,7 +120,7 @@ component Shadowed inherits Rectangle {
 
 // An app as the poster on its card: its own picture, its symbol or its
 // letters on its colour.
-component Poster inherits Rectangle {
+export component Poster inherits Rectangle {
     in property <TileData> data;
     background: root.data.kind == 2 && root.data.fill.alpha > 0 ? root.data.fill : Tokens.color-surface-strong;
     if root.data.kind == 0: Rectangle {
@@ -146,12 +151,16 @@ component Poster inherits Rectangle {
         colorize: Tokens.color-text;
         accessible-role: none;
     }
+    // The plate of a glyph on nothing fills the whole poster.
+    if root.data.kind == 2 && root.data.bare: Rectangle {
+        background: root.data.plate;
+    }
     if root.data.kind == 2: AppPicture {
         y: (parent.height - self.height) / 2;
         width: parent.width;
         height: self.width;
         data: root.data;
-        plate: root.data.bare;
+        plate: false;
         inset: root.data.bare ? root.width / 8 : 0;
     }
 }
@@ -279,6 +288,7 @@ component Glass inherits Rectangle {
 component BarButton inherits Focusable {
     in property <string> title;
     in property <bool> up;
+    in property <image> icon: BlueBarTokens.search;
     property <length> u: BlueBarTokens.u;
     own-mark: true;
     radius: 2 * root.u;
@@ -328,8 +338,42 @@ component BarButton inherits Focusable {
             y: (parent.height - self.height) / 2;
             width: 24 * root.u;
             height: self.width;
-            source: BlueBarTokens.search;
+            source: root.icon;
             opacity: BlueBarTokens.search-icon-alpha;
+            accessible-role: none;
+        }
+    }
+}
+
+// A round button of the player. One the playing app does not allow is faint
+// and cannot be chosen.
+component PlayerKey inherits Rectangle {
+    in property <string> fid;
+    in property <string> label;
+    in property <bool> can;
+    in property <image> icon;
+    in property <image> icon-on;
+    width: 30 * BlueBarTokens.u;
+    height: 30 * BlueBarTokens.u;
+    if !root.can: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.icon;
+        opacity: BlueBarTokens.key-off;
+        accessible-role: none;
+    }
+    if root.can: key := Focusable {
+        width: parent.width;
+        height: parent.height;
+        fid: root.fid;
+        label: root.label;
+        own-mark: true;
+        radius: self.width / 2;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: key.has-focus ? root.icon-on : root.icon;
+            colorize: key.has-focus ? BlueBarTokens.key-ink : transparent;
             accessible-role: none;
         }
     }
@@ -485,7 +529,7 @@ export component BlueBarScreen inherits Rectangle {
     Image {
         width: parent.width;
         height: parent.height;
-        source: BlueBarTokens.backdrop;
+        source: BlueBarState.own-backdrop ? BlueBarState.backdrop : BlueBarTokens.backdrop;
         image-fit: cover;
         accessible-role: none;
     }
@@ -668,12 +712,14 @@ export component BlueBarScreen inherits Rectangle {
         }
     }
 
-    // ----- Search, on top of the bar -----
-    Rectangle {
+    // ----- Search, on top of the bar; the player slides in beside it -----
+    tools := Glide {
         property <length> plate-w: max(145 * root.u, search-probe.preferred-width + 52 * root.u);
-        x: root.width - self.width;
-        y: root.bar-y + 5 * root.u - self.height;
-        width: self.plate-w + 35 * root.u;
+        property <length> full-w: max(160 * root.u, full-probe.preferred-width + 52 * root.u);
+        to-x: root.width - 35 * root.u - self.plate-w - (NowPlaying.shown ? 205 * root.u + self.full-w : 0);
+        to-y: root.bar-y + 5 * root.u - self.height;
+        duration: BlueBarTokens.fade-ms;
+        width: self.plate-w + self.full-w + 240 * root.u;
         height: root.button-h;
         Image {
             x: 0;
@@ -692,6 +738,110 @@ export component BlueBarScreen inherits Rectangle {
             fid: "blue-bar-search";
             label: "Search all apps";
             title: "Search";
+            up: true;
+        }
+        if NowPlaying.shown: Rectangle {
+            x: 35 * root.u + parent.plate-w;
+            width: 205 * root.u;
+            height: parent.height;
+            Rectangle {
+                opacity: BlueBarTokens.search-alpha;
+                background: BlueBarTokens.plate;
+                Rectangle {
+                    y: 0;
+                    height: root.u;
+                    background: BlueBarTokens.plate-line;
+                }
+            }
+            PlayerKey {
+            x: 10 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-previous";
+            can: NowPlaying.can-previous;
+            icon: BlueBarTokens.key-previous;
+            icon-on: BlueBarTokens.key-previous-on;
+            label: "Previous";
+            }
+            PlayerKey {
+            x: 40 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-rewind";
+            can: NowPlaying.can-seek;
+            icon: BlueBarTokens.key-rewind;
+            icon-on: BlueBarTokens.key-rewind-on;
+            label: "Back 10 seconds";
+            }
+            PlayerKey {
+            x: 70 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-play-pause";
+            can: NowPlaying.can-play-pause;
+            icon: NowPlaying.playing ? BlueBarTokens.key-pause : BlueBarTokens.key-play;
+            icon-on: NowPlaying.playing ? BlueBarTokens.key-pause-on : BlueBarTokens.key-play-on;
+            label: NowPlaying.playing ? "Pause" : "Play";
+            }
+            PlayerKey {
+            x: 100 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-stop";
+            can: NowPlaying.can-stop;
+            icon: BlueBarTokens.key-stop;
+            icon-on: BlueBarTokens.key-stop-on;
+            label: "Stop";
+            }
+            PlayerKey {
+            x: 130 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-forward";
+            can: NowPlaying.can-seek;
+            icon: BlueBarTokens.key-forward;
+            icon-on: BlueBarTokens.key-forward-on;
+            label: "Forward 10 seconds";
+            }
+            PlayerKey {
+            x: 160 * root.u;
+            y: (parent.height - self.height) / 2;
+            fid: "now-playing-next";
+            can: NowPlaying.can-next;
+            icon: BlueBarTokens.key-next;
+            icon-on: BlueBarTokens.key-next-on;
+            label: "Next";
+            }
+        }
+        if NowPlaying.shown && !BlueBarState.can-show-player: Rectangle {
+            x: 240 * root.u + parent.plate-w;
+            width: parent.full-w;
+            height: parent.height;
+            Rectangle {
+                opacity: BlueBarTokens.search-alpha;
+                background: BlueBarTokens.plate;
+                Rectangle {
+                    y: 0;
+                    height: root.u;
+                    background: BlueBarTokens.plate-line;
+                }
+            }
+            Text {
+                x: 10 * root.u;
+                height: parent.height;
+                text: "Fullscreen";
+                vertical-alignment: center;
+                font-family: BlueBarTokens.font;
+                font-size: BlueBarTokens.body;
+                color: BlueBarTokens.grey;
+                opacity: BlueBarTokens.key-off;
+                accessible-role: none;
+            }
+        }
+        if NowPlaying.shown && BlueBarState.can-show-player: BarButton {
+            x: 240 * root.u + parent.plate-w;
+            y: 0;
+            width: parent.full-w;
+            height: parent.height;
+            fid: "now-playing-open";
+            label: "Show " + NowPlaying.source;
+            title: "Fullscreen";
+            icon: BlueBarTokens.fullscreen;
             up: true;
         }
     }
@@ -764,7 +914,7 @@ export component BlueBarScreen inherits Rectangle {
         property <length> line-h: root.name-h + 5 * root.u;
         x: 0;
         y: root.bar-y - 140 * root.u;
-        width: parent.width - 190 * root.u;
+        width: root.width - tools.width - 15 * root.u;
         height: 140 * root.u;
         if NowPlaying.has-art: Rectangle {
             x: 20 * root.u;
@@ -811,7 +961,7 @@ export component BlueBarScreen inherits Rectangle {
                 vertical-alignment: center;
                 font-family: BlueBarTokens.font;
                 font-size: BlueBarTokens.body;
-                color: BlueBarTokens.blue;
+                color: BlueBarTokens.small-ink;
                 accessible-role: none;
             }
         }
@@ -864,23 +1014,15 @@ export component BlueBarScreen inherits Rectangle {
     if root.name-widget == "": Rectangle {
         x: 16 * root.u;
         y: 13 * root.u;
-        width: 160 * root.u;
+        width: 32 * root.u;
         height: 32 * root.u;
         Image {
-            x: 0;
-            width: 32 * root.u;
-            height: self.width;
-            source: BlueBarTokens.logo;
-            accessible-role: none;
-        }
-        Text {
-            x: 40 * root.u;
+            width: parent.width;
             height: parent.height;
-            text: "Tenfoot";
-            vertical-alignment: center;
-            font-family: BlueBarTokens.font;
-            font-size: BlueBarTokens.brand;
-            color: Tokens.color-text;
+            source: BlueBarTokens.logo;
+            colorize: Tokens.color-text;
+            accessible-role: image;
+            accessible-label: "Tenfoot";
         }
     }
     if root.name-widget != "": TopLine {
@@ -911,6 +1053,13 @@ export component BlueBarScreen inherits Rectangle {
     body-probe := Text {
         visible: false;
         text: "Mg";
+        font-family: BlueBarTokens.font;
+        font-size: BlueBarTokens.body;
+        accessible-role: none;
+    }
+    full-probe := Text {
+        visible: false;
+        text: "Fullscreen";
         font-family: BlueBarTokens.font;
         font-size: BlueBarTokens.body;
         accessible-role: none;

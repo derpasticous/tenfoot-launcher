@@ -21,6 +21,7 @@ pub mod packs;
 pub mod platform;
 pub mod screens;
 pub mod skin;
+pub mod sounds;
 pub mod style;
 
 use std::cell::RefCell;

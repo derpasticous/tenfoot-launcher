@@ -131,6 +131,8 @@ pub struct App {
     /// The screens open, home at the bottom.
     stack: Vec<&'static str>,
     shared: Shared,
+    /// Interface sounds (`crate::sounds`); silent until opened.
+    pub sounds: crate::sounds::Player,
     link: Box<dyn DaemonLink>,
     /// Offline mode: the sample rows.json as the daemon would keep it.
     sample_rows: data::SampleRowsState,
@@ -262,6 +264,7 @@ impl App {
             core: FocusCore::default(),
             keys: KeyMap::default(),
             shared,
+            sounds: crate::sounds::Player::default(),
             link,
             sample_rows: data::SampleRowsState::default(),
             inbox,
@@ -633,6 +636,12 @@ impl App {
                 _ => {}
             }
         }
+        // Not into the open microphone.
+        if !self.listening
+            && let Some(sound) = crate::sounds::Sound::of(action)
+        {
+            self.sound(sound);
+        }
         if self.keyboard.is_open() {
             if action != Action::Home {
                 self.keyboard_action(action);
@@ -773,6 +782,7 @@ impl App {
             return;
         }
         if self.core.focus(id) {
+            self.sound(crate::sounds::Sound::Ok);
             self.focus_moved();
             let top = self.top();
             let id = id.to_string();
@@ -1067,6 +1077,7 @@ impl App {
     pub fn go_home(&mut self, tell: bool) {
         self.close_keyboard(None);
         self.end_typing(false);
+        let from_above = self.stack.len() > 1;
         while self.stack.len() > 1 {
             self.pop_screen();
         }
@@ -1078,6 +1089,12 @@ impl App {
         if self.stack.first() != Some(&home) {
             self.stack = vec![home];
             self.run_screen(home, |s, ctx| s.enter(ctx, ""));
+        } else if from_above {
+            // Only the screen on top was told of Home: the home screen under
+            // it starts again too.
+            self.run_screen(home, |s, ctx| {
+                s.home(ctx);
+            });
         }
         self.reset_scroll();
         self.ui.global::<Nav>().set_home(home.into());
@@ -1217,7 +1234,20 @@ impl App {
         self.focus_or_first(target);
     }
 
+    /// Plays an interface sound, if they are on and this home has them.
+    fn sound(&mut self, sound: crate::sounds::Sound) {
+        if self.shared.ui_sounds
+            && self.visible
+            && let Some(pack) = crate::sounds::pack_of(&self.shared.home)
+        {
+            self.sounds.play(pack, sound);
+        }
+    }
+
     fn show_notice(&mut self, text: &str) {
+        if !text.is_empty() && !self.listening {
+            self.sound(crate::sounds::Sound::Notice);
+        }
         self.ui.global::<Nav>().set_notice(text.into());
         if self.options.manage_window {
             let weak = CURRENT.with(|c| c.borrow().clone());

@@ -42,6 +42,7 @@ fn only_real_changes_rebuild_the_screens() {
         home_widgets: Default::default(),
         code_asks: Default::default(),
         show_now_playing: true,
+        ui_sounds: false,
         screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
 

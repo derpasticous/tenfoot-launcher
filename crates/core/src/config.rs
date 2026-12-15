@@ -84,6 +84,8 @@ pub struct Config {
     /// screens' now-playing card. Off by default; while off the daemon does
     /// not watch the media sessions at all.
     pub show_now_playing: bool,
+    /// Interface sounds (owner, 14 December 2026). Off by default.
+    pub ui_sounds: bool,
     /// Shared PC or TV box (Saturday list item 1, owner 9 December 2026).
     /// `None`: not chosen yet (a config from before 0.1.5); Tenfoot then
     /// behaves as Shared PC ([`Config::screen_mode`]).
@@ -334,6 +336,7 @@ impl Default for Config {
             voice: crate::voice::VoiceSettings::default(),
             updates: UpdateSettings::default(),
             show_now_playing: false,
+            ui_sounds: false,
             screen_mode: None,
         }
     }
@@ -651,6 +654,7 @@ mod tests {
         assert_eq!(some.code_asks, CodeAsks { on_startup: true, look: false, ..CodeAsks::default() });
         let on: Config = serde_json::from_str(r#"{"showNowPlaying":true}"#).unwrap();
         assert!(on.show_now_playing);
+        assert!(!on.ui_sounds, "sounds are off until someone turns them on");
     }
 
     /// Shared PC or TV box (Saturday list item 1): not chosen on an older

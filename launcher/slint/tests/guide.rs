@@ -90,6 +90,7 @@ fn spotify_plays(app: &AppRc, text: f64, lite: bool) {
         home_widgets: Default::default(),
         code_asks: Default::default(),
         show_now_playing: true,
+        ui_sounds: false,
         screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
     app.borrow_mut().receive(DaemonMessage::NowPlaying {

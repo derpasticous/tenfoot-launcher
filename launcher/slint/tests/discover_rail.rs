@@ -300,6 +300,7 @@ fn the_playing_app_shows_how_far_it_has_played() {
         home_widgets: Default::default(),
         code_asks: Default::default(),
         show_now_playing: true,
+        ui_sounds: false,
         screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
     app.borrow_mut().receive(DaemonMessage::NowPlaying {
@@ -349,6 +350,7 @@ fn owners_page(app: &AppRc) {
         home_widgets: Default::default(),
         code_asks: Default::default(),
         show_now_playing: true,
+        ui_sounds: false,
         screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
     app.borrow_mut().receive(DaemonMessage::NowPlaying {

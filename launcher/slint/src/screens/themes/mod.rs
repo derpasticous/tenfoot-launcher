@@ -39,11 +39,13 @@ use launcher_core::theme::share::{CONTRAST_NOTE, PICTURE_NOTE, my_colours_name};
 use launcher_core::theme::{default_skin, find_shell, safe_skin, shells};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
-use super::{Ctx, Screen, Shared, TextMode, TextRequest};
+use super::{Ctx, Screen, Shared, TextMode, TextRequest, blue_bar};
 use crate::core::browser::{Answer, Chosen, FileBrowser, First};
 use crate::data::{self, Row, TileAction};
 use crate::skin::color;
-use crate::{AppWindow, ChoiceData, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens};
+use crate::{
+    AppWindow, ChoiceData, PreviewIcons, PreviewLook, RoleItem, RoleRow, ShellCard, ShellOptionRow, ThemesState, Tokens,
+};
 
 pub const VIEWS: &[&str] = &["", "colours", "share", "options", "files"];
 
@@ -685,6 +687,15 @@ pub(crate) fn preview_tiles(ui: &AppWindow, shared: &Shared) {
         .collect();
     let state = ui.global::<ThemesState>();
     state.set_pv_rows(data::rows_model(ui, &rows));
+    // Blue Bar can draw the icons in its own colour.
+    let accent = match &shared.look {
+        Some(look) if look.skin.shell == blue_bar::ID => Some(color(&look.skin.colors.accent)),
+        _ => launcher_core::theme::default_skin(blue_bar::ID).map(|s| color(&s.colors.accent)),
+    };
+    let tones = accent.and_then(|a| blue_bar::icon_tones(shared, a));
+    let icons = ui.global::<PreviewIcons>();
+    icons.set_toned(tones.is_some());
+    icons.set_rows(if tones.is_some() { data::rows_model_in(ui, &rows, tones) } else { Default::default() });
 }
 
 /// A look as the miniatures draw it (the Themes cards and preview, and the
@@ -708,7 +719,10 @@ pub(crate) fn preview_look(
             None => (false, false, Image::default()),
         }
     };
+    let backdrop = if skin.shell == blue_bar::ID { blue_bar::backdrop(color(&c.accent)) } else { None };
     PreviewLook {
+        own_backdrop: backdrop.is_some(),
+        backdrop: backdrop.unwrap_or_default(),
         shell: skin.shell.as_str().into(),
         name: skin.name.as_str().into(),
         background: color(&c.background),

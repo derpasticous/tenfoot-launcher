@@ -1,0 +1,132 @@
+//! Interface sounds (owner, 14 and 15 December 2026): a short sound when the
+//! focus moves, for OK, for Back and with a notice. Off until someone turns
+//! them on in Settings, General (config.json `uiSounds`). A home screen names
+//! its pack; a screen without one is silent.
+
+use std::sync::mpsc::{Sender, channel};
+
+use launcher_core::protocol::Action;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    Move,
+    Ok,
+    Back,
+    Notice,
+}
+
+impl Sound {
+    /// The sound of a press, if it has one (Home has none).
+    pub fn of(action: Action) -> Option<Self> {
+        match action {
+            Action::Up | Action::Down | Action::Left | Action::Right => Some(Self::Move),
+            Action::Ok => Some(Self::Ok),
+            Action::Back => Some(Self::Back),
+            _ => None,
+        }
+    }
+}
+
+/// The sounds of one pack, as whole WAV files.
+#[derive(Debug)]
+pub struct Pack {
+    move_: &'static [u8],
+    ok: &'static [u8],
+    back: &'static [u8],
+    notice: &'static [u8],
+}
+
+impl Pack {
+    pub fn wav(&self, sound: Sound) -> &'static [u8] {
+        match sound {
+            Sound::Move => self.move_,
+            Sound::Ok => self.ok,
+            Sound::Back => self.back,
+            Sound::Notice => self.notice,
+        }
+    }
+}
+
+/// By Team Kodi, GPL-2.0-or-later (themes/default/LICENSES.md).
+static CLASSIC: Pack = Pack {
+    move_: include_bytes!("../sounds/classic/move.wav"),
+    ok: include_bytes!("../sounds/classic/ok.wav"),
+    back: include_bytes!("../sounds/classic/back.wav"),
+    notice: include_bytes!("../sounds/classic/notice.wav"),
+};
+
+/// The pack of a home screen; the screens opened from it use it too.
+pub fn pack_of(home: &str) -> Option<&'static Pack> {
+    (home == "blue-bar").then_some(&CLASSIC)
+}
+
+/// Plays on a thread of its own: opening the sound device can take a moment,
+/// and a press must never wait for it. Silent until `open` (tests stay silent).
+#[derive(Default)]
+pub struct Player {
+    speaker: Option<Sender<&'static [u8]>>,
+    played: Vec<Sound>,
+}
+
+/// How many sounds `played` remembers.
+const REMEMBERED: usize = 32;
+
+impl Player {
+    /// From now on sounds are heard.
+    pub fn open(&mut self) {
+        let (send, sounds) = channel::<&'static [u8]>();
+        let thread = std::thread::Builder::new().name("sounds".into()).spawn(move || {
+            let mut told = false;
+            while let Ok(mut wav) = sounds.recv() {
+                // Behind (a slow device): only the newest press is heard.
+                while let Ok(newer) = sounds.try_recv() {
+                    wav = newer;
+                }
+                if !crate::platform::play_wav(wav) && !told {
+                    told = true;
+                    eprintln!(
+                        "MISSING: a sound output for the interface sounds  How to fix: connect or turn on speakers, or turn off Sounds in Settings, General"
+                    );
+                }
+            }
+        });
+        self.speaker = thread.is_ok().then_some(send);
+    }
+
+    pub fn play(&mut self, pack: &'static Pack, sound: Sound) {
+        if self.played.len() == REMEMBERED {
+            self.played.remove(0);
+        }
+        self.played.push(sound);
+        if let Some(speaker) = &self.speaker {
+            let _ = speaker.send(pack.wav(sound));
+        }
+    }
+
+    /// The latest sounds, oldest first (for the tests).
+    pub fn played(&self) -> &[Sound] {
+        &self.played
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_sound_is_a_short_wav() {
+        for sound in [Sound::Move, Sound::Ok, Sound::Back, Sound::Notice] {
+            let wav = CLASSIC.wav(sound);
+            assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]), "{sound:?}");
+            assert!(wav.len() < 64 * 1024, "{sound:?} is small");
+        }
+    }
+
+    #[test]
+    fn presses_with_a_sound() {
+        assert_eq!(Sound::of(Action::Left), Some(Sound::Move));
+        assert_eq!(Sound::of(Action::Ok), Some(Sound::Ok));
+        assert_eq!(Sound::of(Action::Back), Some(Sound::Back));
+        assert_eq!(Sound::of(Action::Home), None);
+    }
+}

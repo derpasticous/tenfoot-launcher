@@ -93,9 +93,15 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 |---|---|---|
 | `screens/blue-bar/backdrop.jpg` | The background: round lights on deep blue | Drawn for this project by a script |
 | `screens/blue-bar/panel.png` | The card's dark panel | Drawn for this project by a script from measured shades; no original file copied |
-| `screens/blue-bar/end-*.svg`, `glass.svg`, `star.svg`, `power.svg`, `search.svg`, `arrow-*.svg` | The slanted ends, the light on a chosen button, the icons and arrows | Drawn for this project after the look of a classic media-centre skin; no original file copied |
-| `screens/blue-bar/logo.svg` | Tenfoot's icon | Tenfoot's own (`assets/logo`) |
+| `screens/blue-bar/end-*.svg`, `glass.svg`, `star.svg`, `power.svg`, `search.svg`, `arrow-*.svg`, `key-*.svg`, `fullscreen.svg` | The slanted ends, the light on a chosen button, the icons and arrows | Drawn for this project after the look of a classic media-centre skin; no original file copied |
+| `screens/blue-bar/logo.svg` | Tenfoot's icon in white | Tenfoot's own (`assets/logo`) |
 | `fonts/roboto-400.ttf`, `fonts/roboto-700.ttf` | Roboto Regular and Bold | Copyright 2011 Google Inc. Apache License 2.0, text in `fonts/APACHE-roboto.txt`. Modified: cut to Latin, Greek and Cyrillic characters with fontTools |
+
+## Interface sounds (`launcher/slint/sounds/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `classic/move.wav`, `classic/ok.wav`, `classic/back.wav`, `classic/notice.wav` | Blue Bar's sounds: move, OK, Back and a notice | By Team Kodi (https://kodi.tv), from `addons/resource.uisounds.kodi` of https://github.com/xbmc/xbmc, where they are `cursor`, `click`, `back` and `notify`. GPL-2.0-or-later, passed on here under GPL-3.0-or-later (`LICENSE`). Only renamed. Tenfoot is not made or endorsed by Team Kodi |
 
 ## The Discover Rail home screen (`launcher/slint/ui/screens/discover-rail/`, `launcher/slint/ui/fonts/`)
 

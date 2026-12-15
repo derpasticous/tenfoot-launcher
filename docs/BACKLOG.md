@@ -19,17 +19,17 @@ read it before saying what is left.
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
 2. **The Kodi-style home screens** (owner, 14 December: "for sure", "1:1 with Kodi"): two, after Kodi's
-   classic skins. **Confluence: 1:1 (built 15 December as Blue Bar; needs device test; left: the player's
-   buttons beside Search while a song plays, a real shut-down menu behind the power button)**
+   classic skins. **Confluence: 1:1 (built 15 December as Blue Bar; needs device test; left: a
+   real shut-down menu behind the power button; icons in the theme's colour on the other home screens)**
    (owner, 15 December): every position, size, font size, colour, fade and key taken from the skin's
    own XML; its bars, panels and buttons redrawn to match, because the licence for its pictures is
    unclear. Only the background and the logo are our own. A first trace from a screenshot is in
    `tenfoot-design/kodi-confluence/`; the XML wins over it. **Estuary:** the dark side menu with
    rows beside it; its art may ship under CC BY-SA 4.0 with credit. Both show your apps, not a film
-   library. No Kodi name, logo or sounds from Kodi.
+   library. No Kodi name or logo; its sounds may ship with credit (GPL, the owner, 15 December).
 3. **UI sounds for every theme** (owner, 14 December): off by default, a choice of sound packs and a
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
-   A skin already carries `sounds.enabled`; nothing plays yet.
+   **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume, packs for the other homes.
 
 ## Not built
 

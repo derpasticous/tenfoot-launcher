@@ -115,6 +115,7 @@ impl App {
                 home_widgets,
                 code_asks,
                 show_now_playing,
+                ui_sounds,
                 screen_mode,
             } => {
                 self.shared.keyboard = *on_screen_keyboard;
@@ -130,6 +131,7 @@ impl App {
                 self.shared.home_widgets = home_widgets.clone();
                 self.shared.code_asks = *code_asks;
                 self.shared.show_now_playing = *show_now_playing;
+                self.shared.ui_sounds = *ui_sounds;
                 self.show_now_playing();
                 rebuild = true;
                 // config.json could not be read at the start: the daemon's word decides.

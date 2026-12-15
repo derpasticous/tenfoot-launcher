@@ -80,6 +80,7 @@ impl Step for Look {
                 home_widgets: None,
                 code_asks: None,
                 show_now_playing: None,
+                ui_sounds: None,
             });
             self.keyboard = Some(choice);
         }

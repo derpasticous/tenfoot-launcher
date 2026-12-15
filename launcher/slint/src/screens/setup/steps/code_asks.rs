@@ -67,6 +67,7 @@ impl CodeAsksStep {
             home_widgets: None,
             code_asks: Some(a),
             show_now_playing: None,
+            ui_sounds: None,
         });
     }
 }

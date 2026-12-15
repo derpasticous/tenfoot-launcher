@@ -153,6 +153,8 @@ pub struct Shared {
     pub update: Option<launcher_core::protocol::UpdateStatus>,
     /// config.json's `showNowPlaying` (the daemon's `uiSettings`).
     pub show_now_playing: bool,
+    /// config.json's `uiSounds` (`crate::sounds`).
+    pub ui_sounds: bool,
     /// config.json's `screenMode` (Shared PC or TV box; `None` until chosen).
     pub screen_mode: Option<launcher_core::config::ScreenMode>,
     /// The daemon's last `nowPlaying` (`None`: nothing plays).

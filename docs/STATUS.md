@@ -4,6 +4,18 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Interface sounds, Blue Bar first (the owner, 15 December).** Off until turned on in Settings, General
+  ("Sounds", config.json `uiSounds`). `src/sounds.rs` picks the sound of a press and plays it on its own
+  thread (Windows' PlaySound); a home screen names its pack, others are silent. Nothing plays while voice
+  listens. Pack "classic": Kodi's own sounds (Team Kodi, GPL-2.0-or-later, credited in LICENSES.md and beside
+  the files). OK and Back are very faint in the originals too (peak about 5 %); there is no volume yet.
+  Tests: `blue_bar` (each press, the switch, silent homes). `blue_bar_film` draws a film of the navigation.
+  Needs device test: whether HDMI swallows the first short sound, and the delay after a press.
+- **Blue Bar in colours (the owner, 15 December).** "Icon colors" (Real, the default, or Theme color) in Look and
+  colors draws every app icon in tones of the skin's accent (`crates/core/src/icons/tint.rs`), and the backdrop turns
+  to the accent too, each part no lighter than it was in blue. New sets: Emerald, Ruby, Violet, Amber (with Soft blue,
+  Silver, High contrast); a colour mixed by hand works the same way. The name at the top left is the white cat alone.
+  Needs device test: how long the first drawing in a new colour takes on a slow PC.
 - **Blue Bar home screen (Confluence 1:1, the owner, 15 December; built 15 December).** A shell,
   `blue-bar` (`ui/screens/blue-bar`, `src/screens/blue_bar`), from the 2016 skin's own layout numbers
   (1 unit = 1.5 px at 1080p): positions, sizes, text sizes, colours, key order and times. Every picture is
@@ -14,8 +26,11 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Tiles); Search opens the app library; the star opens Tiles; the power button opens the part of Settings
   with Exit to desktop (Tenfoot has no shut-down yet). OK on a word goes to its shelf.
   Not as the original: the bar fades nothing in and does not grow on opening (the software renderer can't
-  scale), the player's buttons beside Search are not there while a song plays, and the old buttons don't
-  slide away before the new ones slide out. **Against our own rules, for 1:1:** no focus ring in the default
+  scale), and the old buttons don't slide away before the new ones slide out. The player (15 December): while
+  something plays, its six buttons and Fullscreen slide in beside Search at the original's places. Rewind and
+  Forward jump 10 seconds (the original winds); what the playing app does not allow is faint and skipped;
+  Fullscreen brings the app to the front when it is open on a tile of the same name. The daemon now carries
+  out `seek` and says `canStop`. Needs device test: every button with Spotify and a browser. **Against our own rules, for 1:1:** no focus ring in the default
   focus style (`Focusable.own-mark`; Bold, Soft and Lift draw it), and the words not chosen are dark grey on
   black (about 2:1); the High contrast colour set makes them light.
   `contract_focus_lift` skips this screen in the default style for that reason (`NO_RING`); Bold, Soft and

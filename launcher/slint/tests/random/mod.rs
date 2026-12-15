@@ -403,6 +403,22 @@ impl Rig {
         Rig::with(|root| write_named_rows(root, rows), options)
     }
 
+    /// On a copy of a config folder that is there already.
+    pub fn copied(from: &Path, options: Options) -> Rig {
+        fn copy(from: &Path, to: &Path) {
+            std::fs::create_dir_all(to).expect("a folder");
+            for entry in std::fs::read_dir(from).expect("the folder to copy").flatten() {
+                let target = to.join(entry.file_name());
+                if entry.path().is_dir() {
+                    copy(&entry.path(), &target);
+                } else {
+                    std::fs::copy(entry.path(), target).expect("a copied file");
+                }
+            }
+        }
+        Rig::with(|root| copy(from, root), options)
+    }
+
     fn with(write: impl FnOnce(&Path), options: Options) -> Rig {
         let n = RIGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!("tenfoot-random-{}-{n}", std::process::id()));

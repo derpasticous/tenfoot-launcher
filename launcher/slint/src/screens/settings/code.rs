@@ -176,6 +176,7 @@ impl Settings {
             home_widgets: None,
             code_asks: Some(a),
             show_now_playing: None,
+            ui_sounds: None,
         });
         self.show_code_asks(ctx);
     }

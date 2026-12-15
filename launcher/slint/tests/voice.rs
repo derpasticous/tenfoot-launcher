@@ -171,6 +171,7 @@ fn code_asks(app: &AppRc, asks: CodeAsks) {
         home_widgets: Default::default(),
         code_asks: asks,
         show_now_playing: false,
+        ui_sounds: false,
         screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
     });
     common::settle();

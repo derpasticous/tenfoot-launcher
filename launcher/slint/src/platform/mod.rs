@@ -92,6 +92,18 @@ pub fn release_heap() -> bool {
     false
 }
 
+/// Starts playing a WAV file held in memory and returns at once; it replaces
+/// the one still playing. False when there is nothing to play it on.
+pub fn play_wav(wav: &'static [u8]) -> bool {
+    #[cfg(windows)]
+    return windows::play_wav(wav);
+    #[cfg(not(windows))]
+    {
+        let _ = wav;
+        false
+    }
+}
+
 /// This process's memory in bytes: (working set, committed private bytes).
 /// The soak test logs both.
 pub fn memory() -> Option<(usize, usize)> {

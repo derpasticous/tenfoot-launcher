@@ -11,6 +11,7 @@ use chrono::Local;
 use launcher_core::apps::{AppEntry, IconRef, RowOrder, TileBackground};
 use launcher_core::config::ConfigPaths;
 use launcher_core::icons::picture::{self, VisibleBox};
+use launcher_core::icons::tint::{self, Tones};
 use launcher_core::protocol::{ConnectionKind, NetworkStatus, NowPlaying, signal_bars};
 use launcher_core::weather::{UiWeather, WeatherKind};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedString, VecModel};
@@ -431,6 +432,51 @@ fn sample_color(ui: &AppWindow, c: SampleColor) -> Color {
     }
 }
 
+/// The same tile in a theme's colour: its picture in the tones, a tile with
+/// letters or a symbol on their plate.
+fn toned(t: &Tile, data: TileData, tones: &Tones) -> TileData {
+    let [r, g, b] = tones.plate();
+    let plate = Color::from_rgb_u8(r, g, b);
+    let picture = if let TileIcon::Picture(path) = &t.icon { toned_picture(path, tones) } else { None };
+    match picture {
+        Some(icon) => TileData { icon, clip_side: 0, bare: false, plate: Color::default(), fill: plate, ..data },
+        None => TileData { face: plate, ..data },
+    }
+}
+
+/// Each picture in the tones used last, with the file's change time.
+type TonedCache =
+    (Option<Tones>, std::collections::HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Image)>);
+
+fn toned_picture(path: &Path, tones: &Tones) -> Option<Image> {
+    thread_local! {
+        static TONED: std::cell::RefCell<TonedCache> = std::cell::RefCell::default();
+    }
+    let changed = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    TONED.with(|cache| {
+        let (of, pictures) = &mut *cache.borrow_mut();
+        if *of != Some(*tones) {
+            (*of, *pictures) = (Some(*tones), Default::default());
+        }
+        if let Some((_, image)) = pictures.get(path).filter(|(at, _)| *at == changed) {
+            return Some(image.clone());
+        }
+        let image = slint_image(&tint::icon(&picture::decode(&std::fs::read(path).ok()?).ok()?, tones));
+        pictures.insert(path.to_path_buf(), (changed, image.clone()));
+        Some(image)
+    })
+}
+
+pub(crate) fn slint_image(picture: &launcher_core::icons::RgbaImage) -> Image {
+    let (w, h) = picture.dimensions();
+    Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(picture.as_raw(), w, h))
+}
+
+/// A colour's tones.
+pub(crate) fn tones_of(accent: Color) -> Tones {
+    Tones::of([accent.red(), accent.green(), accent.blue()])
+}
+
 fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
     let tokens = ui.global::<Tokens>();
     let (face, fg) = match t.colors {
@@ -539,10 +585,19 @@ pub fn show_rows(ui: &AppWindow, rows: &[Row]) {
 
 /// A Slint model of these rows (a shell filters them first).
 pub fn rows_model(ui: &AppWindow, rows: &[Row]) -> ModelRc<RowData> {
+    rows_model_in(ui, rows, None)
+}
+
+/// The same with every icon in a theme's colour, when there are `tones`.
+pub fn rows_model_in(ui: &AppWindow, rows: &[Row], tones: Option<Tones>) -> ModelRc<RowData> {
+    let draw = |t: &Tile| {
+        let data = tile_data(ui, t);
+        tones.map_or(data.clone(), |tones| toned(t, data, &tones))
+    };
     let model: Vec<RowData> = rows
         .iter()
         .map(|r| {
-            let tiles: Vec<TileData> = r.tiles.iter().map(|t| tile_data(ui, t)).collect();
+            let tiles: Vec<TileData> = r.tiles.iter().map(draw).collect();
             RowData {
                 id: r.id.as_str().into(),
                 title: r.title.as_str().into(),
@@ -781,6 +836,8 @@ pub fn show_now_playing(ui: &AppWindow, session: Option<&NowPlaying>, art_dir: O
     g.set_can_play_pause(s.can_play_pause);
     g.set_can_next(s.can_next);
     g.set_can_previous(s.can_previous);
+    g.set_can_stop(s.can_stop);
+    g.set_can_seek(s.can_seek && s.duration_ms.is_some_and(|d| d > 0) && s.position_ms.is_some());
     g.set_shown(true);
 }
 

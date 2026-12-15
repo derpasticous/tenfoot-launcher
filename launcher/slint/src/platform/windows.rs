@@ -25,6 +25,15 @@ pub fn trim_working_set() {
     }
 }
 
+/// Plays a WAV file from memory through the standard sound output.
+pub fn play_wav(wav: &'static [u8]) -> bool {
+    use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+    // SAFETY: with SND_MEMORY the pointer is a whole WAV file in memory, not a
+    // name; `wav` is 'static, so it outlives the playing SND_ASYNC starts. No
+    // module handle is needed.
+    unsafe { PlaySoundW(wav.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) != 0 }
+}
+
 /// This process's working set and committed memory (private bytes).
 pub fn memory() -> Option<(usize, usize)> {
     use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};

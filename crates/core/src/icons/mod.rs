@@ -26,12 +26,14 @@ pub mod picture;
 pub mod requests;
 pub mod resolve;
 pub mod store;
+pub mod tint;
 #[cfg(windows)]
 pub mod windows;
 
 pub use bundled::BundledSet;
 pub use color::{TileColors, dominant_color, monogram_color, monogram_letters, tile_colors};
 pub use fetch::{Fetched, Fetcher, HttpFetcher};
+pub use image::RgbaImage;
 pub use picture::{Crop, FitMode};
 pub use resolve::{ExeIcons, IconSources, Resolution, TileLook, TileLookIcon};
 pub use store::IconStore;

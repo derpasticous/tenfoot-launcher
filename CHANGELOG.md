@@ -8,6 +8,10 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 ## Unreleased
 
 - A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
+- Blue Bar comes in more colors: Silver, Emerald, Ruby, Violet and Amber, next to its blue. App icons can keep their own colors or all take the theme's. Both are in Settings, Look and colors.
+- Blue Bar shows what's playing with buttons next to Search: previous, rewind, pause, stop, forward and next.
+- Home pressed in Settings or another screen now starts Blue Bar at its first row again; it stayed on System.
+- Sounds on the Blue Bar home screen when you move, choose or go back. Turn them on in Settings, General.
 - A new home screen, Discover Rail: your rows in a rail on the left, the chosen row as big cards of drawn shapes and the next one under it, on deep teal. Choose it in Settings, Look and colors.
 - Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn arches, rings, steps, dunes and orbits with a warm glow on one, and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
 - Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.

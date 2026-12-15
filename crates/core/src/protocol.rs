@@ -218,6 +218,9 @@ pub enum UiMessage {
         /// "Show what's playing" (config.json `showNowPlaying`; added 9 December 2026).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         show_now_playing: Option<bool>,
+        /// Interface sounds (config.json `uiSounds`; added 15 December 2026).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ui_sounds: Option<bool>,
     },
     /// The Buttons screen (`input.json`, `launcher_core::buttons`). Answered
     /// by `buttons` (and `inputMap` after a change).
@@ -526,6 +529,9 @@ pub enum DaemonMessage {
         /// "Show what's playing" (added 9 December 2026; absent = off).
         #[serde(default)]
         show_now_playing: bool,
+        /// Interface sounds (added 15 December 2026; absent = off).
+        #[serde(default)]
+        ui_sounds: bool,
         /// Shared PC or TV box; `None` until someone chooses (added for 0.1.5).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         screen_mode: Option<ScreenMode>,
@@ -1214,6 +1220,9 @@ pub struct NowPlaying {
     pub can_next: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub can_previous: bool,
+    /// Added 15 December 2026 (Blue Bar's player).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub can_stop: bool,
     pub can_seek: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position_ms: Option<u64>,
@@ -2098,6 +2107,7 @@ mod tests {
                     home_widgets: None,
                     code_asks: None,
                     show_now_playing: None,
+                    ui_sounds: None,
                 },
                 r#"{"type":"uiSettings","onScreenKeyboard":"off"}"#,
             ),
@@ -2107,6 +2117,7 @@ mod tests {
                     home_widgets: Some(widgets.clone()),
                     code_asks: None,
                     show_now_playing: None,
+                    ui_sounds: None,
                 },
                 r#"{"type":"uiSettings","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]}}"#,
             ),
@@ -2116,6 +2127,7 @@ mod tests {
                     home_widgets: None,
                     code_asks: Some(CodeAsks { look: false, on_startup: true, ..CodeAsks::default() }),
                     show_now_playing: None,
+                    ui_sounds: None,
                 },
                 r#"{"type":"uiSettings","codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":false,"onStartup":true}}"#,
             ),
@@ -2131,9 +2143,10 @@ mod tests {
                 home_widgets: widgets,
                 code_asks: CodeAsks::default(),
                 show_now_playing: false,
+                ui_sounds: false,
                 screen_mode: None,
             },
-            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false},"showNowPlaying":false}"#,
+            r#"{"type":"uiSettings","onScreenKeyboard":"system","homeWidgets":{"living-room":[{"widget":"clock","slot":"main","on":false}]},"codeAsks":{"settings":true,"addingApps":true,"wifiChanges":true,"look":true,"onStartup":false},"showNowPlaying":false,"uiSounds":false}"#,
         )]);
         // A daemon from before the switches: the defaults (and now playing off).
         let old: DaemonMessage =
@@ -2147,6 +2160,7 @@ mod tests {
                 home_widgets: None,
                 code_asks: None,
                 show_now_playing: Some(true),
+                ui_sounds: None,
             },
             r#"{"type":"uiSettings","showNowPlaying":true}"#,
         )]);

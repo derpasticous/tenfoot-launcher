@@ -80,6 +80,7 @@ pub struct OfflineLink {
     code_asks: launcher_core::admin::CodeAsks,
     /// config.json's `showNowPlaying` (offline, the sample card plays nothing).
     show_now_playing: bool,
+    ui_sounds: bool,
     screen_mode: Option<launcher_core::config::ScreenMode>,
     /// `input.json` in memory (the Buttons screen).
     buttons: InputFile,
@@ -214,6 +215,7 @@ impl OfflineLink {
             widgets: HomeWidgets::new(),
             code_asks: launcher_core::admin::CodeAsks::default(),
             show_now_playing: false,
+            ui_sounds: false,
             // Chosen already, like an install after Saturday item 1.
             screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
             buttons: InputFile::default(),
@@ -362,6 +364,7 @@ impl OfflineLink {
             home_widgets: self.widgets.clone(),
             code_asks: self.code_asks,
             show_now_playing: self.show_now_playing,
+            ui_sounds: self.ui_sounds,
             screen_mode: self.screen_mode,
         }
     }
@@ -675,12 +678,15 @@ impl DaemonLink for OfflineLink {
                 self.config_changed(ConfigFile::Config);
                 self.answer(self.shell_settings());
             }
-            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing } => {
+            UiMessage::UiSettings { on_screen_keyboard, home_widgets, code_asks, show_now_playing, ui_sounds } => {
                 if let Some(keyboard) = on_screen_keyboard {
                     self.keyboard = *keyboard;
                 }
                 if let Some(show) = show_now_playing {
                     self.show_now_playing = *show;
+                }
+                if let Some(on) = ui_sounds {
+                    self.ui_sounds = *on;
                 }
                 if let Some(asks) = code_asks {
                     self.code_asks = *asks;

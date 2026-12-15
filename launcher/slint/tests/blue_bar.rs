@@ -20,9 +20,10 @@ mod random;
 use std::path::{Path, PathBuf};
 
 use i_slint_backend_testing::ElementHandle;
-use launcher_core::protocol::{self, Action, DaemonMessage};
+use launcher_core::protocol::{self, Action, DaemonMessage, MediaRequest, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
+use tenfoot_ui::sounds::Sound;
 use tenfoot_ui::{BlueBarState, HomeData, NowPlaying};
 
 const SHELL: &str = "blue-bar";
@@ -225,6 +226,161 @@ fn the_focus_is_blue_without_a_ring_unless_a_ring_is_chosen() {
     common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
 }
 
+/// The item at `id` is where the original has it.
+fn at_place(app: &AppRc, id: &str, want: [f32; 4]) {
+    let got = place(app, id);
+    assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1.0), "{id} at {got:?}, the original at {want:?}");
+}
+
+// ----- The player -----
+
+fn song() -> protocol::NowPlaying {
+    protocol::NowPlaying {
+        source: Some("Spotify.exe".into()),
+        title: Some("The road turns north".into()),
+        artist: Some("The Quiet Miles".into()),
+        playing: true,
+        can_play_pause: true,
+        can_next: true,
+        can_previous: true,
+        can_stop: true,
+        can_seek: true,
+        position_ms: Some(83_000),
+        duration_ms: Some(254_000),
+        ..protocol::NowPlaying::default()
+    }
+}
+
+/// `ui_settings` as the daemon says it, with what plays shown.
+fn settings(app: &AppRc, sounds: bool) {
+    app.borrow_mut().receive(DaemonMessage::UiSettings {
+        on_screen_keyboard: Default::default(),
+        home_widgets: Default::default(),
+        code_asks: Default::default(),
+        show_now_playing: true,
+        ui_sounds: sounds,
+        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
+    });
+    common::settle();
+}
+
+fn plays(app: &AppRc, session: Option<protocol::NowPlaying>) {
+    app.borrow_mut().receive(DaemonMessage::NowPlaying { session });
+    common::settle();
+}
+
+#[test]
+fn the_player_slides_in_beside_search() {
+    common::init();
+    let rig = random::Rig::named(ROWS, Options::default());
+    let app = &rig.app;
+    on_blue_bar(app, 1.0, false);
+    settings(app, false);
+    at_place(app, SEARCH, [1135.0, 370.0, 145.0, 35.0]);
+    plays(app, Some(song()));
+
+    // The original's places: Search at 770, six buttons of 30 from 925 on.
+    at_place(app, SEARCH, [770.0, 370.0, 145.0, 35.0]);
+    let keys = ["previous", "rewind", "play-pause", "stop", "forward", "next"].map(|k| format!("now-playing-{k}"));
+    for (i, key) in keys.iter().enumerate() {
+        at_place(app, key, [925.0 + 30.0 * i as f32, 372.5, 30.0, 30.0]);
+    }
+
+    // Up to Search, then round: the player that is not open has no Fullscreen.
+    let media = || {
+        let model = rig.model.borrow();
+        model.sent.iter().filter_map(|m| if let UiMessage::Media(r) = m { Some(*r) } else { None }).collect::<Vec<_>>()
+    };
+    act(app, Action::Up);
+    assert_eq!(focused(app), SEARCH);
+    for key in &keys {
+        act(app, Action::Right);
+        assert_eq!(&focused(app), key);
+    }
+    act(app, Action::Right);
+    assert_eq!(focused(app), SEARCH);
+    act(app, Action::Left);
+    act(app, Action::Ok);
+    assert_eq!(media(), [MediaRequest::Next]);
+    act(app, Action::Left);
+    act(app, Action::Ok);
+    act(app, Action::Ok);
+    let jumps: Vec<u64> =
+        media().into_iter().filter_map(|m| if let MediaRequest::Seek { ms } = m { Some(ms) } else { None }).collect();
+    assert_eq!(jumps.len(), 2);
+    assert!(jumps[0] > 93_000 && jumps[1] >= jumps[0] + 9_900, "quick presses add up: {jumps:?}");
+    act(app, Action::Left);
+    act(app, Action::Ok);
+    assert_eq!(media().last(), Some(&MediaRequest::Stop));
+    assert_eq!(focused(app), word(0), "Stop goes back to the word");
+
+    // Open on a tile: Fullscreen brings it to the front.
+    app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec!["app-2-0".into()], background: vec![] });
+    common::settle();
+    act(app, Action::Up);
+    act(app, Action::Left);
+    assert_eq!(focused(app), "now-playing-open");
+    at_place(app, "now-playing-open", [1120.0, 370.0, 160.0, 35.0]);
+
+    // What the app does not allow cannot be chosen; nothing plays: all gone.
+    plays(app, Some(protocol::NowPlaying { can_seek: false, can_previous: false, ..song() }));
+    assert!(common::focus(app, SEARCH));
+    act(app, Action::Right);
+    assert_eq!(focused(app), "now-playing-play-pause");
+    plays(app, None);
+    assert!(!focused(app).is_empty(), "the focus is somewhere");
+    at_place(app, SEARCH, [1135.0, 370.0, 145.0, 35.0]);
+}
+
+// ----- Sounds -----
+
+/// Interface sounds on or off, as the daemon says it.
+fn sounds(app: &AppRc, on: bool) {
+    app.borrow_mut().receive(DaemonMessage::UiSettings {
+        on_screen_keyboard: Default::default(),
+        home_widgets: Default::default(),
+        code_asks: Default::default(),
+        show_now_playing: false,
+        ui_sounds: on,
+        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
+    });
+    common::settle();
+}
+
+#[test]
+fn each_press_has_its_sound_once_sounds_are_on() {
+    common::init();
+    // The offline link: it keeps and answers `uiSettings` as the daemon does.
+    let app = &common::app();
+    let played = || app.borrow().sounds.played().to_vec();
+    on_blue_bar(app, 1.0, false);
+    act(app, Action::Right);
+    assert!(played().is_empty(), "silent until someone turns them on");
+
+    // The switch in Settings, General.
+    app.borrow_mut().show_view("settings", "general");
+    common::settle();
+    assert!(common::focus(app, "general-sounds"));
+    act(app, Action::Ok);
+    assert!(played().is_empty(), "the press that turns them on is still silent");
+    on_blue_bar(app, 1.0, false);
+    for key in [Action::Right, Action::Ok, Action::Back, Action::Home] {
+        act(app, key);
+    }
+    assert_eq!(played(), [Sound::Move, Sound::Ok, Sound::Back], "Home has none");
+
+    // A home screen without a pack is silent.
+    app.borrow_mut().set_home("living-room");
+    common::settle();
+    act(app, Action::Right);
+    assert_eq!(played().len(), 3);
+
+    on_blue_bar(app, 1.0, false);
+    sounds(app, false);
+    act(app, Action::Right);
+    assert_eq!(played().len(), 3, "off again");
+}
+
 // ----- Pictures -----
 
 fn out_dir() -> PathBuf {
@@ -295,35 +451,280 @@ fn blue_bar_pictures() {
 
     // A song plays.
     on_blue_bar(app, 1.0, false);
-    app.borrow_mut().receive(DaemonMessage::UiSettings {
-        on_screen_keyboard: Default::default(),
-        home_widgets: Default::default(),
-        code_asks: Default::default(),
-        show_now_playing: true,
-        screen_mode: Some(launcher_core::config::ScreenMode::SharedPc),
-    });
-    app.borrow_mut().receive(DaemonMessage::NowPlaying {
-        session: Some(protocol::NowPlaying {
-            source: Some("Spotify".into()),
-            title: Some("The road turns north".into()),
-            artist: Some("The Quiet Miles".into()),
-            playing: false,
-            ..protocol::NowPlaying::default()
-        }),
-    });
-    common::settle();
-    {
-        let a = app.borrow();
-        let p = a.ui().global::<NowPlaying>();
-        p.set_position_ms(83_000);
-        p.set_duration_ms(254_000);
-        p.set_since_ms(0);
-    }
+    settings(app, false);
+    plays(app, Some(song()));
     demo(app);
     save(app, &out, "blue-bar-DEMO-playing-1x");
+    assert!(common::focus(app, "now-playing-play-pause"));
+    demo(app);
+    save(app, &out, "blue-bar-DEMO-playing-focus");
+    on_blue_bar(app, 2.0, false);
+    demo(app);
+    save(app, &out, "blue-bar-DEMO-playing-2x");
 
     // The miniature in Themes.
     app.borrow_mut().show_view("themes", "");
     common::settle();
     save(app, &out, "blue-bar-DEMO-themes");
+}
+
+/// The home screen in a ready-made colour set (None: its own), as the daemon says it.
+fn in_colours(app: &AppRc, set: Option<&str>) {
+    let skin = set.map(|id| Box::new(launcher_core::theme::presets::preset_skin(SHELL, id).expect("the set")));
+    app.borrow_mut().receive(DaemonMessage::Skin { shell: SHELL.into(), skin, safe: false });
+    common::settle();
+}
+
+#[test]
+fn home_from_settings_goes_to_the_first_word() {
+    common::init();
+    let rig = random::Rig::named(ROWS, Options::default());
+    let app = &rig.app;
+    on_blue_bar(app, 1.0, false);
+    act(app, Action::Left);
+    assert_eq!(focused(app), word(4), "SYSTEM");
+    act(app, Action::Ok);
+    for step in [Action::Down, Action::Down, Action::Right, Action::Down] {
+        act(app, step);
+    }
+    act(app, Action::Home);
+    assert_eq!(focused(app), word(0), "Home goes to the first word from any screen");
+    assert_eq!(state(app, |s| s.get_row()), 0);
+}
+
+/// Icons in their own colours or the theme's.
+fn icon_colours(app: &AppRc, value: &str) {
+    let options = [(SHELL.to_string(), [("icon-colors".to_string(), value.to_string())].into())].into();
+    app.borrow_mut().receive(DaemonMessage::ShellSettings { options, skins: Default::default() });
+    common::settle();
+}
+
+#[test]
+fn icons_and_the_backdrop_follow_the_theme_colour() {
+    common::init();
+    let rig = random::Rig::named(ROWS, Options::default());
+    let app = &rig.app;
+    on_blue_bar(app, 1.0, false);
+    let face = || state(app, |s| s.get_cards().row_data(0).expect("a card").data.face);
+    assert!(!state(app, |s| s.get_own_backdrop()), "blue keeps the drawn backdrop");
+    let own = face();
+    icon_colours(app, "theme");
+    let blue = face();
+    assert_ne!(own, blue, "the card takes the theme's colour");
+    assert!(blue.blue() > blue.red() && blue.blue() > blue.green(), "{blue:?}");
+    in_colours(app, Some("ruby-bar"));
+    let red = face();
+    assert!(red.red() > red.blue() && red.red() > red.green(), "another set, another colour: {red:?}");
+    assert!(state(app, |s| s.get_own_backdrop()), "the backdrop turns red too");
+    in_colours(app, None);
+    icon_colours(app, "real");
+    assert_eq!(face(), own, "and their own colours again");
+    assert!(!state(app, |s| s.get_own_backdrop()));
+}
+
+/// One picture with the README's apps and their own icons.
+#[test]
+#[ignore = "writes a picture; needs TENFOOT_README_CONFIG"]
+fn blue_bar_with_icons() {
+    let Some(apps) = std::env::var_os("TENFOOT_README_CONFIG") else { return };
+    common::init();
+    let rig = random::Rig::copied(Path::new(&apps), Options::default());
+    let app = &rig.app;
+    let art = launcher_core::config::ConfigPaths::new(&rig.root).now_playing_dir().join("art-1.jpg");
+    on_blue_bar(app, 1.0, false);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    settings(app, false);
+    plays(app, Some(protocol::NowPlaying { art: Some(art.display().to_string()), ..song() }));
+    demo(app);
+    save(app, &out_dir(), "blue-bar-icons");
+    for (set, name) in [
+        (None, "blue"),
+        (Some("silver-bar"), "silver"),
+        (Some("emerald-bar"), "emerald"),
+        (Some("ruby-bar"), "ruby"),
+        (Some("violet-bar"), "violet"),
+        (Some("amber-bar"), "amber"),
+        (Some("high-contrast"), "high-contrast"),
+    ] {
+        in_colours(app, set);
+        icon_colours(app, "real");
+        demo(app);
+        save(app, &out_dir(), &format!("blue-bar-{name}-real"));
+        icon_colours(app, "theme");
+        demo(app);
+        save(app, &out_dir(), &format!("blue-bar-{name}-themed"));
+    }
+    app.borrow_mut().show_view("themes", "");
+    common::settle();
+    save(app, &out_dir(), "blue-bar-icons-themes");
+    assert!(common::focus(app, "themes-preset-amber-bar"));
+    save(app, &out_dir(), "blue-bar-color-sets");
+    app.borrow_mut().show_view("themes", "options");
+    common::settle();
+    save(app, &out_dir(), "blue-bar-options");
+}
+
+/// A film of the remote at work: the README's apps with their own icons
+/// (`readme_shots`, step 1), a DEMO song. Every frame is drawn by the
+/// launcher on a stepped clock and goes to ffmpeg. `TENFOOT_FFMPEG` is the
+/// encoder, `TENFOOT_FILM` the file, `TENFOOT_README_CONFIG` the apps; a list
+/// of the sounds goes beside the film.
+#[test]
+#[ignore = "writes a film; needs TENFOOT_FFMPEG, TENFOOT_FILM and TENFOOT_README_CONFIG"]
+fn blue_bar_film() {
+    let var = std::env::var_os;
+    let (Some(ffmpeg), Some(film), Some(apps)) =
+        (var("TENFOOT_FFMPEG"), var("TENFOOT_FILM"), var("TENFOOT_README_CONFIG"))
+    else {
+        return;
+    };
+    common::init();
+    let rig = random::Rig::copied(Path::new(&apps), Options::default());
+    let app = &rig.app;
+    let art = launcher_core::config::ConfigPaths::new(&rig.root).now_playing_dir();
+    let cover = |n: u32| Some(art.join(format!("art-{n}.jpg")).display().to_string());
+    let now = protocol::NowPlaying {
+        title: Some("Dreamer".into()),
+        artist: Some("Alan Walker".into()),
+        duration_ms: Some(155_000),
+        art: cover(1),
+        ..song()
+    };
+    on_blue_bar(app, 1.0, false);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    settings(app, true);
+    app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec!["spotify".into()], background: vec![] });
+    plays(app, Some(now));
+    icon_colours(app, "theme");
+    demo(app);
+    let size = app.borrow().ui().window().size();
+    let mut encoder = std::process::Command::new(ffmpeg)
+        .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "60", "-s"])
+        .arg(format!("{}x{}", size.width, size.height))
+        .args(["-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"])
+        .arg(&film)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .expect("ffmpeg starts");
+    let mut pipe = encoder.stdin.take().expect("its input");
+    use Action::{Back, Down, Left, Ok, Right};
+    // (what happens, frames shown after it)
+    enum Step {
+        Press(Action),
+        /// The app's own window goes here (put in afterwards), then Home.
+        InApp,
+        Colours(Option<&'static str>),
+        Home,
+        Wait,
+    }
+    use Step::{Colours, Home, InApp, Press, Wait};
+    // In beats of the song (122 a minute), which drops at beat 64.
+    let steps = [
+        (Wait, 2.0),
+        (Press(Right), 1.0),
+        (Press(Right), 1.0),
+        (Press(Right), 1.0),
+        (Press(Right), 1.0),
+        (Press(Ok), 1.0),
+        (Press(Right), 0.5),
+        (Press(Right), 0.5),
+        (Press(Right), 0.5),
+        (Press(Right), 0.5),
+        (Press(Right), 1.0),
+        (Press(Back), 1.0),
+        (Press(Left), 1.0),
+        (Press(Ok), 2.0), // Settings
+        (Press(Down), 1.0),
+        (Press(Down), 1.0),
+        (Press(Down), 1.0),
+        (Press(Right), 1.0),
+        (Press(Down), 0.5),
+        (Press(Down), 0.5),
+        (Press(Down), 0.5),
+        (Press(Down), 0.5),
+        (Press(Down), 1.0),
+        (Home, 2.0),
+        (Press(Ok), 1.0),
+        (Press(Right), 1.0),
+        (Press(Right), 1.0),
+        (Press(Ok), 6.0), // "Opening ..."
+        (InApp, 1.0),
+        (Press(Back), 1.0),
+        (Colours(Some("ruby-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("amber-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("emerald-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("violet-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("silver-bar")), 1.0),
+        (Press(Ok), 1.0),
+        (Colours(None), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("ruby-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("emerald-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("amber-bar")), 1.0),
+        (Press(Right), 1.0),
+        (Colours(Some("violet-bar")), 1.0),
+        (Press(Back), 1.0),
+        (Colours(None), 8.0),
+    ];
+    const BEAT: f64 = 60.0 * 60.0 / 122.0;
+    // The app's window covers 30 beats, put in afterwards.
+    const AWAY: f64 = 30.0;
+    let (mut frame, mut heard) = (0u64, String::new());
+    let (mut beat, mut away) = (0.0_f64, 0u64);
+    let mut at_ms = 16_000.0_f64;
+    for (what, beats) in steps {
+        match what {
+            Press(action) => {
+                let on = focused(app);
+                app.borrow_mut().action(action);
+                let sound = *app.borrow().sounds.played().last().expect("a sound");
+                heard += &format!("{frame} {sound:?} {action:?} {on}\n");
+            }
+            Home => {
+                app.borrow_mut().action(Action::Home);
+                heard += &format!("{frame} Back Home -\n");
+            }
+            InApp => {
+                rig.model.borrow_mut().app_appears();
+                rig.model.borrow_mut().home_pressed();
+                away = ((beat + AWAY) * BEAT).round() as u64 - frame;
+                beat += AWAY;
+                heard += &format!("{frame} InApp {away}\n");
+                at_ms += away as f64 * 1000.0 / 60.0;
+            }
+            Colours(set) => in_colours(app, set),
+            Wait => {}
+        }
+        beat += beats;
+        // Never off the beat: each step ends on the frame nearest to it.
+        let frames = (beat * BEAT).round() as u64 - away - frame;
+        for _ in 0..frames {
+            // 60 frames a second: 17, 17 and 16 ms.
+            let step = if frame % 3 == 2 { 16 } else { 17 };
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(step));
+            slint::platform::update_timers_and_animations();
+            app.borrow_mut().pump();
+            app.borrow_mut().refresh_focus(false);
+            demo(app);
+            at_ms += step as f64;
+            {
+                let a = app.borrow();
+                let p = a.ui().global::<NowPlaying>();
+                p.set_position_ms(at_ms as i32);
+                p.set_since_ms(0);
+            }
+            let buf = app.borrow().ui().window().take_snapshot().expect("a frame");
+            std::io::Write::write_all(&mut pipe, buf.as_bytes()).expect("ffmpeg takes the frame");
+            frame += 1;
+        }
+    }
+    drop(pipe);
+    assert!(encoder.wait().expect("ffmpeg ends").success());
+    std::fs::write(Path::new(&film).with_extension("txt"), heard).expect("the list of sounds");
 }

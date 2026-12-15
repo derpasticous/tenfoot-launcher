@@ -266,6 +266,7 @@ fn run(
     };
     let app = App::new(ui.clone_strong(), options, link, inbox);
     ui.show()?;
+    app.borrow_mut().sounds.open();
     app.borrow_mut().start();
     start_notice(&app);
     if let Some((screen, view)) = open {

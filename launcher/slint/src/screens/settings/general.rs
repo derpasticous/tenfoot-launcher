@@ -56,6 +56,7 @@ impl Settings {
                 home_widgets: None,
                 code_asks: None,
                 show_now_playing: None,
+                ui_sounds: None,
             });
         }
     }
@@ -66,6 +67,7 @@ impl Settings {
         s.set_text_scale(text_size_words(d.text_scale).into());
         s.set_lite(d.lite);
         s.set_reduce_motion(d.reduce_motion);
+        s.set_sounds(self.sounds.unwrap_or(ctx.shared.ui_sounds));
     }
 
     pub(super) fn show_weather(&self, ctx: &Ctx) {
@@ -237,6 +239,19 @@ impl Settings {
             "general-screen-tvBox" => ctx.send(UiMessage::ScreenMode { mode: ScreenMode::TvBox }),
             "general-lite" => ctx.send(display(None, None, Some(!d.lite))),
             "general-motion" => ctx.send(display(None, Some(!d.reduce_motion), None)),
+            "general-sounds" => {
+                // From the switch as shown, so a second quick press turns it back.
+                let on = !self.sounds.unwrap_or(ctx.shared.ui_sounds);
+                self.sounds = Some(on);
+                ctx.send(UiMessage::UiSettings {
+                    on_screen_keyboard: None,
+                    home_widgets: None,
+                    code_asks: None,
+                    show_now_playing: None,
+                    ui_sounds: Some(on),
+                });
+                state(ctx).set_sounds(on);
+            }
             "general-weather-find" => self.search(ctx),
             "general-shell-keep" => ctx.send(UiMessage::ShellMode(ShellModeRequest::Confirm)),
             "general-shell-revert" | "general-shell-off" => ctx.send(UiMessage::ShellMode(ShellModeRequest::Disable)),

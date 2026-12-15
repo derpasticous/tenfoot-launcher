@@ -252,6 +252,7 @@ pub struct MediaSnapshot {
     pub can_play_pause: bool,
     pub can_next: bool,
     pub can_previous: bool,
+    pub can_stop: bool,
     pub can_seek: bool,
     /// Where the track is, when the player says (added 11 December 2026).
     pub timeline: Option<Timeline>,

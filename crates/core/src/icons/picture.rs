@@ -196,6 +196,12 @@ pub fn to_icon(picture: &RgbaImage) -> RgbaImage {
     crop_and_fit(picture, &Crop::default(), side)
 }
 
+/// The picture at half its size.
+pub fn halved(picture: &RgbaImage) -> RgbaImage {
+    let half = |n: u32| (n / 2).max(1);
+    imageops::resize(picture, half(picture.width()), half(picture.height()), imageops::FilterType::Triangle)
+}
+
 /// Encodes a PNG.
 pub fn encode_png(picture: &RgbaImage) -> Vec<u8> {
     let mut out = Vec::new();

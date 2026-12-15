@@ -1689,3 +1689,18 @@ does not stop (tested 13 December) and whose switch is in protected settings, so
 Helium says "Off, but Helium blocks them anyway". Not tested here: this PC's network already blocks
 advert addresses for every program.
 
+## A music and a video player of our own, themed per home screen (owner, 15 December 2026; researched, not decided)
+
+The owner asked which players Tenfoot could embed and give each theme's look. Research of 15 December (nothing built or run):
+
+- **Recommended engine for both: mpv**, as a separate, optional `mpv.exe` that `launcherd` starts and controls over its
+  JSON pipe (rule 1). Runner-up for music: rodio with Symphonia (no HE-AAC, no HLS). Runner-up for video: libmpv in a
+  window handle (a crash takes its host down). libVLC works too, but its Rust crates date from 2018-2019.
+- **Theming:** each home screen draws its own controls in Slint with the same tokens, focus ring and keys.
+- **Sources:** own files, Radio Browser, Jellyfin and Navidrome/Subsonic. Spotify's Web API is remote control only, needs
+  Premium and has a user limit; YouTube forbids separating the audio and playing in the background, so it stays in its
+  own app. No yt-dlp (`--ytdl=no`).
+- **The risk:** transparent Slint controls from the software renderer over mpv's window. No example was found. Spike on
+  the Wyse: 1080p H.264 with a small transparent bar over it; passes when it is see-through, `hwdec-current` is
+  `d3d11va`, frames are not dropped and the remote still reaches Tenfoot. Fallback: solid bars.
+- **Suggested order:** music (radio, own files), Jellyfin, then video after the spike.
