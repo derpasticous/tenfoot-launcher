@@ -5,7 +5,8 @@
 //! `theme save` as the colour editor, so the daemon stays the only writer.
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
-//! Split, Pop Sticker and Rainy Window keep their own colours as the
+//! Split, Pop Sticker, Rainy Window and Split Horizon (both versions, one
+//! palette, so they share their sets) keep their own colours as the
 //! default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
@@ -31,6 +32,7 @@ const GUIDE: &[&str] = &["guide"];
 const SPLIT: &[&str] = &["split"];
 const POP_STICKER: &[&str] = &["pop-sticker"];
 const RAINY_WINDOW: &[&str] = &["rainy-window"];
+const SPLIT_HORIZON: &[&str] = &["split-horizon", "horizon-minimal"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -399,6 +401,67 @@ const PRESETS: &[Preset] = &[
             "#000000",
         ],
     },
+    // ----- Split Horizon, Standard and Minimal (pale shapes on dark navy) -----
+    Preset {
+        id: "evergreen",
+        name: "Evergreen",
+        shells: SPLIT_HORIZON,
+        colors: [
+            "#0f1a17",
+            "#1c2b26",
+            "#26382f",
+            "#eef3ec",
+            "#b9c7b5",
+            "#d6a24a",
+            "#0f1a17",
+            "#ffffff",
+            "#0f1a17",
+            "#08100dcc",
+            "#fecaca",
+            "#d6a24a",
+            "#0f1a17",
+        ],
+    },
+    Preset {
+        id: "charcoal",
+        name: "Charcoal",
+        shells: SPLIT_HORIZON,
+        colors: [
+            "#18181b",
+            "#27272a",
+            "#323236",
+            "#f4f4f1",
+            "#c4c4bf",
+            "#e2b25c",
+            "#18181b",
+            "#ffffff",
+            "#18181b",
+            "#0c0c0ecc",
+            "#fecaca",
+            "#e2b25c",
+            "#18181b",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: SPLIT_HORIZON,
+        colors: [
+            "#000000",
+            "#121212",
+            "#1a1a1a",
+            "#ffffff",
+            "#e5e5e5",
+            "#ffd166",
+            "#000000",
+            "#ffffff",
+            "#000000",
+            "#000000cc",
+            "#ffb4b4",
+            "#ffd166",
+            "#000000",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -492,7 +555,10 @@ mod tests {
     fn each_built_in_home_screen_has_three_sets() {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
-        assert!(all.len() >= 7, "living room, one row, lavender, guide, split, pop sticker, rainy window");
+        assert!(
+            all.len() >= 9,
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two)"
+        );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();
             assert_eq!(ids.len(), 3, "{shell}: {ids:?}");

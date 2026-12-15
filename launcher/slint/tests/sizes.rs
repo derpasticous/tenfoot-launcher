@@ -33,7 +33,7 @@ const SIZES: [(u32, u32, &str); 10] = [
     (3840, 2160, "4K"),
 ];
 
-const VIEWS: [(&str, &str); 8] = [
+const VIEWS: [(&str, &str); 10] = [
     ("living-room", ""),
     ("one-row", ""),
     ("lavender", ""),
@@ -41,6 +41,8 @@ const VIEWS: [(&str, &str); 8] = [
     ("split", ""),
     ("pop-sticker", ""),
     ("rainy-window", ""),
+    ("split-horizon", ""),
+    ("horizon-minimal", ""),
     ("settings", ""),
 ];
 

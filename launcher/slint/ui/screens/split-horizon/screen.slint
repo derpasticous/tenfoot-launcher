@@ -1,0 +1,360 @@
+// Split Horizon: the owner's Split Horizon design (Stitch,
+// stitch_couch_pc_tv_launcher_ui/4._split_horizon), in its two versions
+// (the owner, 13 December 2026):
+//
+// - Standard ("split-horizon"): on dark navy, a very large thin clock at the
+//   top left with the weather line under it, the gear at the top right, and
+//   the person's apps as one row of tall tiles along the bottom, each a flat
+//   drawn picture (sage, mustard, slate and cream shapes, drawn for this
+//   project) with the app in a round badge in its middle and its name under
+//   it. The focused tile grows a little inside the ring and its name turns
+//   bold and bright.
+// - Minimal ("horizon-minimal"): the same layout with only the clock,
+//   the row and a quiet background: no weather line, and plain tiles with
+//   the badge and no drawn picture.
+//
+// Widgets in slots (src/core/widgets.rs): "clock" (big; the time) and, on
+// Standard only, "line" (small, under it; the weather).
+//
+// Focus ids: "tile-0-<n>" (every app once, in the order of the rows),
+// "split-horizon-settings" and "split-horizon-network" (when the network
+// status is placed in a slot).
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { SplitHorizonTokens } from "tokens.slint";
+
+export { SplitHorizonTokens }
+
+export global SplitHorizonState {
+    // Every app once, in the order of the rows (src/screens/split_horizon).
+    in property <[TileData]> tiles;
+    // The focused app; -1 while the focus is off the row.
+    in property <int> active: 0;
+    // Minimal: plain tiles, no drawn pictures.
+    in property <bool> minimal;
+    // The widget in each slot ("" = empty).
+    in property <string> slot-clock: "clock";
+    in property <string> slot-line: "weather";
+    // The weather in words ("Clear sky") and for screen readers.
+    in property <string> weather-words;
+    in property <string> weather-label: "Weather";
+}
+
+// The round badge in a tile's middle: the app's monogram as the badge, or
+// the dark badge with the app's symbol in white, the plus of "Add an app",
+// or the app's own picture (on its plate when it needs one).
+component Badge inherits Rectangle {
+    in property <TileData> data;
+    in property <length> size;
+    width: root.size;
+    height: root.size;
+
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: root.size / 2;
+        letters-size: root.size * SplitHorizonTokens.monogram-scale;
+    }
+    if root.data.kind != 0: Rectangle {
+        border-radius: root.size / 2;
+        background: Tokens.color-surface.with-alpha(SplitHorizonTokens.badge-alpha);
+        if Placeholder.is-add(root.data): PlusGlyph {
+            size: root.size * SplitHorizonTokens.symbol-share;
+            ink: Tokens.color-text;
+        }
+        if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+            width: root.size * SplitHorizonTokens.symbol-share;
+            height: self.width;
+            source: root.data.icon;
+            colorize: Tokens.color-text;
+            accessible-role: none;
+        }
+        if root.data.kind == 2: AppPicture {
+            property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+            width: root.size * SplitHorizonTokens.picture-share;
+            height: self.width;
+            data: root.data;
+            plate: self.needs-plate;
+            inset: self.needs-plate ? SplitHorizonTokens.plate-pad : 0;
+            radius: SplitHorizonTokens.icon-radius;
+        }
+    }
+}
+
+// One app: its drawn picture (Standard) or a plain face (Minimal), the
+// badge in the middle. The picture is drawn once at the grown size and the
+// tile shows the middle of it, so growing never redraws it.
+component HorizonTile inherits Focusable {
+    in property <TileData> data;
+    in property <int> index;
+    in property <bool> plain;
+    in property <length> art-w;
+    in property <length> art-h;
+    radius: SplitHorizonTokens.tile-radius;
+    label: root.data.running ? root.data.name + ", still open" : root.data.name;
+
+    Rectangle {
+        border-radius: SplitHorizonTokens.tile-radius;
+        background: Tokens.color-surface-strong;
+        clip: true;
+        if !root.plain: Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: root.art-w;
+            height: root.art-h;
+            source: SplitHorizonTokens.art[mod(root.index, SplitHorizonTokens.art.length)];
+            image-fit: cover;
+            accessible-role: none;
+        }
+        Badge {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            data: root.data;
+            size: SplitHorizonTokens.badge-size;
+        }
+    }
+}
+
+// The network status in a slot: its words, a button to the network screen.
+component NetworkWords inherits Focusable {
+    in property <length> font-size;
+    fid: "split-horizon-network";
+    label: HomeData.network-label;
+    radius: SplitHorizonTokens.icon-radius;
+    HorizontalLayout {
+        padding: SplitHorizonTokens.gear-pad;
+        Label {
+            text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+            wrap: no-wrap;
+            font-family: SplitHorizonTokens.font;
+            font-size: root.font-size;
+            font-weight: SplitHorizonTokens.weight-regular;
+            color: HomeData.network-warning ? Tokens.color-warning : Tokens.color-text-muted;
+        }
+    }
+}
+
+// The big slot: the clock (or the date, the temperature, the network).
+component ClockSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        if root.widget == "clock" || root.widget == "date" || root.widget == "weather": Text {
+            text: root.widget == "clock" ? HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "") : root.widget == "date" ? HomeData.date-short : HomeData.temperature;
+            font-family: SplitHorizonTokens.font;
+            font-size: SplitHorizonTokens.clock-size;
+            font-weight: SplitHorizonTokens.weight-light;
+            letter-spacing: SplitHorizonTokens.clock-tracking * self.font-size;
+            color: Tokens.color-text;
+            accessible-label: root.widget == "weather" ? SplitHorizonState.weather-label + ": " + HomeData.temperature + ", " + SplitHorizonState.weather-words : self.text;
+        }
+        if root.widget == "network": NetworkWords {
+            font-size: SplitHorizonTokens.line-size;
+        }
+    }
+}
+
+// The small slot: the weather line ("64°F", a sun, "Clear sky"), or another
+// widget as small.
+component LineSlot inherits Rectangle {
+    in property <string> widget;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HorizontalLayout {
+        if root.widget == "weather": HorizontalLayout {
+            Text {
+                text: HomeData.temperature;
+                vertical-alignment: center;
+                font-family: SplitHorizonTokens.font;
+                font-size: SplitHorizonTokens.line-size;
+                font-weight: SplitHorizonTokens.weight-regular;
+                color: Tokens.color-text-muted;
+                accessible-label: SplitHorizonState.weather-label + ": " + HomeData.temperature + ", " + SplitHorizonState.weather-words;
+            }
+            // The weather's picture, once there is one.
+            Rectangle {
+                width: HomeData.now-icon.width > 0 ? SplitHorizonTokens.line-icon-before : 0;
+            }
+            if HomeData.now-icon.width > 0: Image {
+                y: (parent.height - self.height) / 2;
+                width: SplitHorizonTokens.line-icon;
+                height: SplitHorizonTokens.line-icon;
+                source: HomeData.now-icon;
+                colorize: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+            Rectangle {
+                width: SplitHorizonState.weather-words == "" ? 0 : HomeData.now-icon.width > 0 ? SplitHorizonTokens.line-icon-after : SplitHorizonTokens.line-icon-before;
+            }
+            Text {
+                text: SplitHorizonState.weather-words;
+                vertical-alignment: center;
+                font-family: SplitHorizonTokens.font;
+                font-size: SplitHorizonTokens.line-size;
+                font-weight: SplitHorizonTokens.weight-regular;
+                color: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+        }
+        if root.widget == "clock" || root.widget == "date": Text {
+            text: root.widget == "clock" ? HomeData.time + " " + HomeData.period : HomeData.date;
+            font-family: SplitHorizonTokens.font;
+            font-size: SplitHorizonTokens.line-size;
+            font-weight: SplitHorizonTokens.weight-regular;
+            color: Tokens.color-text-muted;
+        }
+        if root.widget == "network": NetworkWords {
+            font-size: SplitHorizonTokens.line-size;
+        }
+    }
+}
+
+export component SplitHorizonScreen inherits Rectangle {
+    property <length> safe-x: SplitHorizonTokens.safe-x;
+    // Clock and weather only once there is something to show.
+    property <string> clock-widget: SplitHorizonState.slot-clock == "weather" && !HomeData.has-weather ? "" : SplitHorizonState.slot-clock;
+    property <string> line-widget: SplitHorizonState.slot-line == "weather" && !HomeData.has-weather ? "" : SplitHorizonState.slot-line;
+    property <length> head-bottom: max(line.y + line.height, clock.y + clock.height, settings.y + settings.height);
+
+    // The names under the tiles: one line at the normal text size, two at
+    // larger ones.
+    property <length> name-h: name-probe.preferred-height * SplitHorizonTokens.name-lines;
+    // No larger than a line of a five-across tile holds a whole long word
+    // at (the largest text sizes), so only a word too long for any tile breaks.
+    property <length> five-w: (root.view-w - (SplitHorizonTokens.across - 1) * root.gap) / SplitHorizonTokens.across;
+    property <length> name-size: max(Tokens.font-size-label-floor, min(SplitHorizonTokens.name-size, root.five-w / Tokens.word-break-min-ems));
+
+    // The row: five tiles across the page (shorter when the screen is short);
+    // more apps slide.
+    property <int> n: SplitHorizonState.tiles.length;
+    property <int> a: SplitHorizonState.active < 0 ? -1 : clamp(SplitHorizonState.active, 0, max(0, root.n - 1));
+    property <length> view-w: root.width - 2 * root.safe-x;
+    property <length> gap: SplitHorizonTokens.tile-gap;
+    property <length> row-bottom: root.height - SplitHorizonTokens.safe-bottom - root.name-h - SplitHorizonTokens.name-gap;
+    property <length> room-h: (root.row-bottom - root.head-bottom - SplitHorizonTokens.head-gap) / SplitHorizonTokens.focus-grow;
+    property <length> tile-w: min(root.five-w, root.room-h / SplitHorizonTokens.tile-aspect);
+    property <length> tile-h: root.tile-w * SplitHorizonTokens.tile-aspect;
+    property <length> row-y: root.row-bottom - root.tile-h;
+    property <length> pitch: root.tile-w + root.gap;
+    property <length> total: root.n == 0 ? 0 : root.n * root.tile-w + (root.n - 1) * root.gap;
+    property <length> slide: 0;
+    // How far the focused tile reaches past its place on each side.
+    property <length> grow-x: root.tile-w * (SplitHorizonTokens.focus-grow - 1) / 2;
+    property <length> grow-y: root.tile-h * (SplitHorizonTokens.focus-grow - 1) / 2;
+    background: Tokens.color-background;
+    clip: true;
+
+    // A row wider than the screen slides only as far as the focused tile needs.
+    function fit() {
+        let most = max(0, root.total - root.view-w);
+        if root.a >= 0 {
+            let left = root.a * root.pitch;
+            let right = left + root.tile-w;
+            if right - root.slide > root.view-w {
+                root.slide = right - root.view-w;
+            } else if left < root.slide {
+                root.slide = left;
+            }
+        }
+        root.slide = clamp(root.slide, 0, most);
+    }
+    changed a => {
+        fit();
+    }
+    changed total => {
+        fit();
+    }
+    changed view-w => {
+        fit();
+    }
+
+    // The apps come first in the tree, so Home lands on the first one.
+    for t[i] in SplitHorizonState.tiles: Glide {
+        to-x: root.safe-x - root.slide + i * root.pitch;
+        to-y: root.row-y;
+        width: root.tile-w;
+        height: root.tile-h;
+
+        // The focused tile grows by moving its corners out (only x and y
+        // move; the size follows them).
+        tile := HorizonTile {
+            fid: "tile-0-" + i;
+            data: t;
+            index: i;
+            plain: SplitHorizonState.minimal;
+            art-w: root.tile-w * SplitHorizonTokens.focus-grow;
+            art-h: root.tile-h * SplitHorizonTokens.focus-grow;
+            x: self.has-focus ? -root.grow-x : 0;
+            y: self.has-focus ? -root.grow-y : 0;
+            width: parent.width - 2 * self.x;
+            height: parent.height - 2 * self.y;
+            animate x, y {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        // The name under it; the tile says the whole name (its label).
+        Label {
+            x: tile.x;
+            y: tile.y + tile.height + SplitHorizonTokens.name-gap;
+            width: tile.width;
+            text: t.name;
+            horizontal-alignment: center;
+            max-lines: SplitHorizonTokens.name-lines;
+            full-text-elsewhere: true;
+            font-family: SplitHorizonTokens.font;
+            font-size: root.name-size;
+            font-weight: tile.has-focus ? SplitHorizonTokens.weight-bold : SplitHorizonTokens.weight-regular;
+            color: tile.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+        }
+    }
+
+    // Top left: the clock, the weather line under it.
+    clock := ClockSlot {
+        x: root.safe-x;
+        y: SplitHorizonTokens.safe-top;
+        widget: root.clock-widget;
+    }
+
+    line := LineSlot {
+        x: root.safe-x;
+        y: root.clock-widget != "" ? clock.y + clock.height + SplitHorizonTokens.line-gap : SplitHorizonTokens.safe-top;
+        widget: root.line-widget;
+    }
+
+    // Top right: the gear.
+    settings := Focusable {
+        fid: "split-horizon-settings";
+        label: "Settings";
+        radius: self.width / 2;
+        x: root.width - root.safe-x - self.width + SplitHorizonTokens.gear-pad;
+        y: max(0, SplitHorizonTokens.gear-mid - self.height / 2);
+        width: SplitHorizonTokens.gear-size + 2 * SplitHorizonTokens.gear-pad;
+        height: self.width;
+        Rectangle {
+            Image {
+                x: SplitHorizonTokens.gear-pad;
+                y: SplitHorizonTokens.gear-pad;
+                width: SplitHorizonTokens.gear-size;
+                height: SplitHorizonTokens.gear-size;
+                source: HomeData.gear-icon;
+                colorize: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+        }
+    }
+
+    name-probe := Text {
+        visible: false;
+        text: "Mg";
+        font-family: SplitHorizonTokens.font;
+        font-size: root.name-size;
+        accessible-role: none;
+    }
+}

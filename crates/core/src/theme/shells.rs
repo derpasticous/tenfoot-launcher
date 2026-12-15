@@ -60,6 +60,14 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/slint/ui/screens/rainy-window/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/rainy-window/skin.json"),
     },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/split-horizon/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/split-horizon/skin.json"),
+    },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/split-horizon/minimal/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/split-horizon/minimal/skin.json"),
+    },
 ];
 
 #[derive(Deserialize)]
@@ -303,7 +311,20 @@ mod tests {
     #[test]
     fn the_shells_are_the_three_that_stay() {
         let ids: Vec<String> = shells().into_iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["living-room", "one-row", "lavender", "guide", "split", "pop-sticker", "rainy-window"]);
+        assert_eq!(
+            ids,
+            [
+                "living-room",
+                "one-row",
+                "lavender",
+                "guide",
+                "split",
+                "pop-sticker",
+                "rainy-window",
+                "split-horizon",
+                "horizon-minimal"
+            ]
+        );
         for gone in REMOVED_SHELLS {
             assert!(!is_shell(gone) && is_removed_shell(gone), "{gone}");
             assert_eq!(safe_skin(gone), safe_skin(DEFAULT_SHELL), "{gone}");

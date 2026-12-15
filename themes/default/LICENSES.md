@@ -78,6 +78,13 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `screens/rainy-window/window-glow.png`, `screens/rainy-window/focus-glow.png` | A window's warm light and the focused tile's glow, drawn once so nothing blurs at run time | Drawn for this project by a script |
 | `fonts/plus-jakarta-sans-400.ttf` | Plus Jakarta Sans at weight 400, Rainy Window's clock and weather line | As the 600 and 700 weights above: the google/fonts variable font, instanced and cut the same way. SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt` |
 
+## The Split Horizon home screens (`launcher/slint/ui/screens/split-horizon/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/split-horizon/art-*.svg` | The six flat drawn pictures on the tiles (hills, rings, blocks, peaks, moon, steps) | Drawn for this project (circles, arcs and polygons in sage, mustard, slate and cream), after the style of the owner's design, not copied from it |
+| `fonts/plus-jakarta-sans-300.ttf` | Plus Jakarta Sans at weight 300, Split Horizon's clock | As the 600 and 700 weights above: the google/fonts variable font, instanced and cut the same way. SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt` |
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

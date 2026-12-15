@@ -4,6 +4,36 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Split Horizon home screens, Standard and Minimal (owner's design `stitch_couch_pc_tv_launcher_ui/
+  4._split_horizon`; the family and its two versions agreed 13 December; built 14 December).** Two
+  shells, `split-horizon` and `horizon-minimal`, one screen (`ui/screens/split-horizon`).
+  Standard: on dark navy (#111827), the clock in Plus Jakarta Sans Light at 160 px at the top left,
+  the weather line (temperature, the weather's picture, the sky in words, 44 px) under it, the gear
+  (64 px) at the top right, and every app once in one row of tall tiles along the bottom (five
+  across between 100 px margins, 64 px apart, 1.52 times as tall as wide, radius 14; more apps
+  slide), each a flat drawn picture with the app in a round dark badge (112 px) in its middle and
+  its name (40 px) under it, the focused name bold and bright, the others regular and muted; the
+  focused tile grows 5 % inside the white ring. Minimal: the same layout with only the clock, the
+  row on plain tiles and the plain background (no weather line, no drawn pictures); the gear stays
+  so Settings can be reached. Slots: "clock" and "line" (Standard), "clock" (Minimal). Three
+  ready-made colour sets shared by both (Evergreen, Charcoal, High contrast) and a Themes
+  miniature. Plus Jakarta Sans 300 bundled (OFL). Six drawn pictures made for this project
+  (`art-*.svg`: hills, rings, blocks, peaks, moon, steps; sage, mustard, slate and cream), one per
+  tile in turn; none copied from the design. **Differences from the design:** the pictures are our
+  own, not the design's (a tile carries any app, not Movies, Music…); the badge holds the app's own
+  picture, its symbol, or is its monogram (the design: a white line symbol per category); the
+  focused tile grows 5 % (the design's about 5.7 %, kept under the 6 % rule); the clock face is Plus
+  Jakarta Sans Light (the design is drawn in a Roboto-like light face; Plus Jakarta Sans is the
+  Stitch project's display face); "PM" shares the clock's size as in the design; at larger text
+  sizes the names take two lines and the tiles get shorter so everything fits, and a name is never
+  larger than a line of a tile holds a whole word at; Minimal's plain tiles and its kept gear are
+  our reading of "only the clock, one row of apps and a quiet background" (the owner may want the
+  drawn pictures kept on Minimal: one line to change). Tests: `split_horizon` (the remote on both,
+  the row's sizes, Minimal's top line; `--ignored` draws the pictures), the shell contract, sizes,
+  Themes sets. **Needs device test:** the remote and the controller on the Wyse, and the time to
+  draw the six SVG pictures at the tile size on the software renderer (drawn once per size; the
+  focused tile's growth only shows more of a picture drawn at the grown size).
+
 - **Rainy Window home screen (owner's design, final Stitch HTML re-sent 13 December; built 14
   December).** A seventh shell, `rainy-window`, on the owner's dusk city picture (version 3,
   `backdrop.jpg`, 1920 x 1080) under the design's shade (25 % at the top, 55 % at the bottom): the

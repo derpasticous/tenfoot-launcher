@@ -92,6 +92,10 @@ pub(crate) fn description(shell: &str) -> &'static str {
         "one-row" => "The Living Room with just your apps: each row's name above it, no panel around them.",
         "split" => "A misty road on the left with what's playing, your apps in two columns on deep teal on the right.",
         "pop-sticker" => "Your apps as bright stickers in one row on yellow dotted paper, the one you are on larger.",
+        "split-horizon" => {
+            "A large clock over a row of tall tiles of drawn shapes in sage, mustard and slate, on dark navy."
+        }
+        "horizon-minimal" => "Split Horizon with only the clock and your apps on plain tiles: nothing else.",
         "rainy-window" => {
             "A painted town at dusk behind your apps, in a dock of five along the bottom, with rain if you like."
         }

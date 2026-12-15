@@ -52,6 +52,8 @@ pub fn shell_slots(shell: &str) -> Option<&'static ShellSlots> {
         "one-row" => Some(&crate::screens::living_room::SLOTS),
         "split" => Some(&crate::screens::split::SLOTS),
         "pop-sticker" => Some(&crate::screens::pop_sticker::SLOTS),
+        "split-horizon" => Some(&crate::screens::split_horizon::SLOTS),
+        "horizon-minimal" => Some(&crate::screens::split_horizon::MINIMAL_SLOTS),
         "rainy-window" => Some(&crate::screens::rainy_window::SLOTS),
         _ => None,
     }

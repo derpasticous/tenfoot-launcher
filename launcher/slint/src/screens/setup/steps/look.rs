@@ -19,7 +19,17 @@ use crate::screens::setup::progress::LookChoice;
 use crate::screens::setup::wiz::{Wiz, model, strings};
 
 /// The shells, in the order of the shell list (launcher_core::theme::shells).
-const SHELLS: [&str; 7] = ["living-room", "one-row", "lavender", "guide", "split", "pop-sticker", "rainy-window"];
+const SHELLS: [&str; 9] = [
+    "living-room",
+    "one-row",
+    "lavender",
+    "guide",
+    "split",
+    "pop-sticker",
+    "rainy-window",
+    "split-horizon",
+    "horizon-minimal",
+];
 
 fn shell_name(id: &str) -> String {
     launcher_core::theme::find_shell(id).map_or_else(|| id.to_string(), |s| s.name)

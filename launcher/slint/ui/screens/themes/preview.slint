@@ -14,11 +14,13 @@ import { GuideTokens } from "../guide/tokens.slint";
 import { SplitTokens } from "../split/tokens.slint";
 import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 import { RainyWindowTokens } from "../rainy-window/tokens.slint";
+import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
-    // "pop-sticker" or "rainy-window"
+    // "pop-sticker", "rainy-window", "split-horizon" or
+    // "horizon-minimal"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -927,6 +929,68 @@ component MiniRainyWindow inherits Rectangle {
     }
 }
 
+// Split Horizon (ui/screens/split-horizon, the owner's design): the thin
+// clock at the top left and the first apps as tall tiles along the bottom,
+// the drawn pictures on Standard, plain tiles on Minimal, the first one
+// ringed.
+component MiniSplitHorizon inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <bool> minimal;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: user-scale;
+    property <length> gap: 1.6 * r;
+    property <length> tile-w: (root.width - 10 * r - 4 * root.gap) / 5;
+    property <length> tile-h: min(root.tile-w * SplitHorizonTokens.tile-aspect, root.height * 0.5);
+    background: look.background;
+    clip: true;
+
+    Text {
+        x: 5 * r;
+        y: 2.4 * r;
+        text: HomeData.time;
+        font-family: SplitHorizonTokens.font;
+        font-size: 5 * r * root.ts;
+        font-weight: SplitHorizonTokens.weight-light;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    for t[j] in root.rows[0].tiles: Rectangle {
+        property <bool> on: j == 0;
+        visible: j < 5;
+        x: 5 * r + j * (root.tile-w + root.gap);
+        y: root.height - 4.4 * r - root.tile-h;
+        width: root.tile-w;
+        height: root.tile-h;
+        border-radius: 0.5 * r;
+        background: root.look.surface-strong;
+        border-width: self.on ? max(Tokens.hairline, 0.2 * r) : 0;
+        border-color: root.look.text;
+        clip: true;
+        if !root.minimal: Image {
+            width: parent.width;
+            height: parent.height;
+            source: SplitHorizonTokens.art[mod(j, SplitHorizonTokens.art.length)];
+            image-fit: cover;
+            accessible-role: none;
+        }
+        Text {
+            y: parent.height + 0.6 * r;
+            width: parent.width;
+            text: t.name;
+            horizontal-alignment: center;
+            overflow: elide;
+            font-family: SplitHorizonTokens.font;
+            font-size: 1.1 * r * root.ts;
+            font-weight: parent.on ? SplitHorizonTokens.weight-bold : SplitHorizonTokens.weight-regular;
+            color: parent.on ? root.look.text : root.look.text-muted;
+            accessible-role: none;
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -1031,7 +1095,16 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window": MiniFallback {
+    if look.shell == "split-horizon" || look.shell == "horizon-minimal": MiniSplitHorizon {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        minimal: look.shell == "horizon-minimal";
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

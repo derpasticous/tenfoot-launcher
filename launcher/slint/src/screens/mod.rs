@@ -24,6 +24,7 @@ pub mod rainy_window;
 pub mod settings;
 pub mod setup;
 pub mod split;
+pub mod split_horizon;
 pub mod themes;
 
 pub use launcher_core::admin::Guarded;
@@ -57,6 +58,8 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "split", home: true, views: HOME_WITH_CARD, make: split::make },
     ScreenDef { id: "pop-sticker", home: true, views: &[""], make: pop_sticker::make },
     ScreenDef { id: "rainy-window", home: true, views: &[""], make: rainy_window::make },
+    ScreenDef { id: "split-horizon", home: true, views: &[""], make: split_horizon::make },
+    ScreenDef { id: "horizon-minimal", home: true, views: &[""], make: split_horizon::make_minimal },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

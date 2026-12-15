@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Split Horizon",
+  "shell": "split-horizon",
+  "colors": {
+    "background": "#111827",
+    "surface": "#1f2735",
+    "surfaceStrong": "#242d3c",
+    "text": "#f8fafc",
+    "textMuted": "#b4bcc8",
+    "accent": "#ffffff",
+    "onAccent": "#111827",
+    "focus": "#ffffff",
+    "focusInner": "#111827",
+    "scrim": "#0a0f19cc",
+    "warning": "#fecaca",
+    "selected": "#d6a24a",
+    "onSelected": "#111827"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.7, "card": 0.8, "dock": 0.8 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": false },
+  "shellTokens": {}
+}
