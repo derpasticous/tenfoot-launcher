@@ -1431,6 +1431,13 @@ build does not carry over by itself:
     (`pm disable-user --user 0 <stock launcher package>`) makes Tenfoot the real Home with no
     accessibility service. Offer both, with plain steps.
   Read each repository's LICENSE before taking code.
+- **RustTV (found by the owner, 15 December 2026):** <https://github.com/damienmiheev/rusttv>, Apache-2.0 or
+  MIT, Rust and Slint like Tenfoot, first release October 2026. Its documents say, not checked by us:
+  - The remote's arrows, OK and Back reach Slint on Android. Tested on one real TV (Philips, Google TV, Android 14).
+  - It takes Home by the ADB route above, with a check, a way back, and the stock launcher only switched off.
+  - Its app is 15 to 24 MB, about 10 MB of it the Skia renderer Slint uses on Android. Going Home leaked about
+    1.6 MB each time until they patched Slint.
+  - Plan: keep our own screens and borrow its Android layer with credit, not a fork.
 
 ## A splash screen at startup (brother, 9 December 2026)
 
@@ -1704,3 +1711,36 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   the Wyse: 1080p H.264 with a small transparent bar over it; passes when it is see-through, `hwdec-current` is
   `d3d11va`, frames are not dropped and the remote still reaches Tenfoot. Fallback: solid bars.
 - **Suggested order:** music (radio, own files), Jellyfin, then video after the spike.
+- **Second research report (owner's, 15 December 2026)** agrees on mpv and adds a safer way to draw controls over
+  video: the menus keep the software renderer, and the video player is a separate program that draws with the
+  graphics chip, mpv's picture under Slint's see-through controls in one window. vivi (MIT, Slint and libmpv)
+  works this way and can be borrowed from with credit. This replaces the two-window idea as the first choice for
+  video. Music stays a hidden `mpv.exe`, which reports to Windows' media controls by itself (libmpv does not).
+- **A third way, probably the simplest (Couchfin's code, read 15 December 2026, not run):** its interface is Slint, but
+  it plays video in a separate `mpv` it controls over a socket, and the control bar is a Lua script that mpv draws over
+  its own picture (`assets/couchfin.lua`, about 1,000 lines, MIT or Apache-2.0). No see-through window is needed, and it
+  works with the plain `mpv.exe`. Each home screen would pass its colours and style to the script. Cost: the
+  player's controls are drawn in Lua, not with our Slint parts, so focus, text size and contrast need their own tests.
+  Couchfin itself runs on Linux only (Unix sockets); on Windows the same works over mpv's named pipe. Try this first.
+- **Stress test first:** `spikes/0.11-local-playback/README.md`, on both of the owner's old thin clients.
+
+## Where Tenfoot goes next (owner, 15 December 2026; intentions, no dates promised)
+
+- **Linux:** the owner hopes to start on the weekend of 19 December, then the Debian-based Tenfoot OS a weekend
+  later, all in this repository. The order of work is in `docs/linux-plan.md`. Whatever is built from now on
+  must have a way to work on Linux.
+- **Android:** later; everything is under "Tenfoot on Android TV / Google TV" in this file.
+- **RustTV also runs on Linux** (experimental, one ARM projector on Debian, labwc): starting `.desktop` apps,
+  remote and gamepad input, `wpctl` for sound, `nmcli` for the network, a panel over apps. Read
+  `crates/rusttv-launcher/src/linux.rs` there before writing our Linux platform module, and weigh labwc
+  again against the Xorg and Openbox choice in `docs/linux-plan.md`.
+- **Projects to read before building (GitHub search, 15 December 2026; READMEs only, nothing run):**
+  - Player: **couchfin** (chengkangzai, Apache-2.0): Jellyfin for the TV in Rust and Slint, mpv for video, remote
+    first, a `.deb`; claims 1080p H.264 at about 8 % CPU on a Raspberry Pi 4. Closest to what we plan; read first.
+    **Oxyfin** (0xsharkboy, GPL-3.0): Slint and libmpv on Windows, Linux and macOS.
+  - Music: **infrasonic** (FionaPreroll, GPL-3.0): Navidrome and own folders, radio, gapless, engine in Rust.
+  - Android TV: **Lounge** (Gingerbreadfork, MIT, 119 stars): Rust and Kotlin, rows shown, hidden and moved from the
+    remote. **Hey Stream** (Shweepsi, GPL-3.0, sent by the owner): a live TV player, one Rust core with Kotlin
+    screens through UniFFI.
+  - Linux: **Arinn** (LimeBeck, GPL-3.0, pre-alpha): a TV shell for KDE on Wayland and XFCE on X11, with notes on both.
+- **A map for any AI tool:** `docs/MAP.md` and `AGENTS.md`.

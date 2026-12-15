@@ -1,0 +1,53 @@
+# Features: what already exists
+
+**Look here before building anything.** One line per feature: what it is, where its code is, and a test that
+covers it. If it is listed, change it; don't build a second one. A new feature adds its line in the same commit.
+`scripts/check_map.py` fails when a file named here is gone.
+
+Built here means built and tested on a PC, not on every device: `docs/STATUS.md` says what still needs a device
+test. What is not built is in `docs/BACKLOG.md`.
+
+## Home screens and looks
+
+| Feature | Code | Test |
+|---|---|---|
+| Home screens (themes, skins): Living Room, One row, Lavender, Guide, Split, Split Horizon, Split Horizon Minimal, Discover Rail, Rainy Window, Pop Sticker, Blue Bar (Kodi style) | `launcher/slint/src/screens/mod.rs`, `launcher/slint/ui/screens` | `launcher/slint/tests/behaviour.rs` |
+| Color editor, ready-made color sets, theme codes, theme packs | `launcher/slint/src/screens/themes`, `crates/core/src/theme` | `launcher/slint/tests/themes_presets.rs` |
+| Own picture as the background | `launcher/slint/src/screens/themes` | `launcher/slint/tests/themes_picture.rs` |
+| Icons in the theme's color (Blue Bar) | `crates/core/src/icons/tint.rs` | `launcher/slint/tests/blue_bar.rs` |
+| Sounds (Blue Bar) | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
+| Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
+| Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
+
+## Rows and apps
+
+| Feature | Code | Test |
+|---|---|---|
+| Add, rename, move and remove a row; move a tile along its row or to another row | `launcher/slint/src/screens/icons/rows.rs`, `launcher/slint/src/screens/icons/tile_menu.rs`, `crates/launcherd/src/registry.rs` | `launcher/slint/tests/tile_menu.rs` |
+| Recently used row; a row ordered by most used | `launcher/slint/src/data.rs`, `launcher/slint/src/screens/icons/rows.rs` | `launcher/slint/tests/tile_menu.rs` |
+| Add an app: library, websites, programs, Store apps, install from the list | `launcher/slint/src/screens/add_app`, `crates/launcherd/src/library.rs`, `crates/launcherd/src/packages.rs` | `launcher/slint/tests/add_app.rs` |
+| Rename, remove or repicture a tile (Menu button) | `launcher/slint/src/screens/icons` | `launcher/slint/tests/tile_menu.rs` |
+| Choose a website's browser; ad blocking per website | `crates/core/src/browsers.rs`, `launcher/slint/src/screens/icons` | `launcher/slint/tests/tile_menu.rs` |
+| Starting an app full screen, closing it, bringing home back | `crates/launcherd/src/supervisor.rs`, `crates/launcherd/src/watchdog.rs` | `crates/launcherd/tests/run_loop.rs` |
+
+## Control
+
+| Feature | Code | Test |
+|---|---|---|
+| Remote, gamepad, keyboard, mouse and touch on every screen | `launcher/slint/src/core/input.rs`, `crates/launcherd/src/input` | `launcher/slint/tests/contract_keys.rs` |
+| Change what each button does | `launcher/slint/src/screens/buttons`, `crates/core/src/buttons.rs` | `launcher/slint/tests/buttons.rs` |
+| On-screen keyboard | `launcher/slint/src/core/keyboard.rs` | `launcher/slint/tests/keyboard.rs` |
+| Voice typing and commands (optional build) | `crates/launcherd/src/voice`, `crates/core/src/voice.rs` | `launcher/slint/tests/voice.rs` |
+
+## Settings and system
+
+| Feature | Code | Test |
+|---|---|---|
+| Setup wizard | `launcher/slint/src/screens/setup`, `crates/launcherd/src/setup.rs` | `launcher/slint/tests/random` |
+| Settings code (parental lock, kids) | `crates/core/src/admin.rs`, `launcher/slint/src/screens/settings/code.rs` | `launcher/slint/tests/settings_code.rs` |
+| Wi-Fi and network | `launcher/slint/src/screens/network`, `crates/launcherd/src/network.rs` | `launcher/slint/tests/network.rs` |
+| Weather | `crates/core/src/weather.rs` | `launcher/slint/tests/behaviour.rs` |
+| This computer: what Tenfoot found on the PC | `launcher/slint/src/screens/settings` | `launcher/slint/tests/this_computer.rs` |
+| Start at sign-in; TV-only mode; go to the desktop | `crates/launcherd/src/session.rs`, `crates/launcherd/src/supervisor/desktop.rs` | `crates/launcherd/tests/run_loop.rs` |
+| Updates and What's new | `crates/launcherd/src/update`, `crates/core/src/changelog.rs` | `crates/launcherd/tests/update.rs` |
+| Text size, Lite mode, focus ring, contrast, screen reader names | `docs/testing.md` | `launcher/slint/tests/contract_text.rs` |

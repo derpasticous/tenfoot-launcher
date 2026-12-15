@@ -5,7 +5,11 @@ for anyone. The test target is a low-spec Dell Wyse 5020 (AMD GX-415GA, Radeon H
 drive): every feature must run well there, but nothing may assume it is the only device (no
 Wyse-only paths, sizes or names in the product). The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
 where the kickoff prompt and the owner's answers changed it, and `docs/plan-amendments.md` records
-requests for later phases. Read both before changing anything.
+requests for later phases. Read both before changing anything. `docs/MAP.md` shows what is wired to what.
+
+**Before researching, proposing or calling anything new, run `python scripts/recall.py <words>`** and read what it
+finds: the documents, commits and past chats of this project. Add to the existing section; don't start another.
+`docs/FEATURES.md` lists what already exists: never build a second one, and give every new feature its line.
 
 ## Current phase: Phase 1, alongside the Phase 0 trials
 
@@ -70,7 +74,7 @@ The laptop is the owner's work PC. Nothing an agent runs may freeze it, crash it
 
 - `npm run check` runs everything below and must pass before any commit:
   `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace`,
-  `oxlint --deny-warnings`, the TypeScript type check, `scripts/check_tokens.py`, and a syntax check of
+  `oxlint --deny-warnings`, the TypeScript type check, `scripts/check_tokens.py`, `scripts/check_map.py`, and a syntax check of
   every PowerShell script with Windows PowerShell 5.1.
 - **After every UI change run `npm run shots`** (Playwright picture check) and look at the screenshots in
   `shots/`. It fails on page errors and on any break of the shell contract test
