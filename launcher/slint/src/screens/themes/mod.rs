@@ -96,6 +96,9 @@ pub(crate) fn description(shell: &str) -> &'static str {
             "A large clock over a row of tall tiles of drawn shapes in sage, mustard and slate, on dark navy."
         }
         "horizon-minimal" => "Split Horizon with only the clock and your apps on plain tiles: nothing else.",
+        "blue-bar" => {
+            "The classic media-centre look: your rows as big words on a black bar, the chosen row's apps as cards over it, on blue lights."
+        }
         "discover-rail" => {
             "Your rows in a rail on the left, the chosen row as big cards of drawn shapes, the next one under it, on deep teal."
         }

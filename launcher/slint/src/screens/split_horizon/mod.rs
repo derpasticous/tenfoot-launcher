@@ -17,7 +17,7 @@
 //! goes to the first app, as on every shell.
 
 use launcher_core::protocol::Action;
-use slint::{ComponentHandle, Model};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use super::living_room::fallback_rows;
 use super::{Ctx, Screen};
@@ -82,6 +82,22 @@ fn placed(rows: &[Row]) -> Vec<(Tile, String)> {
     apps
 }
 
+/// The design's symbol for an app without a picture, from the words of its
+/// name (SplitHorizonTokens.symbols): 0 film, 1 music, 2 games, 3 photos,
+/// 4 web; -1 for any other name (the tile shows its letters).
+fn symbol(name: &str) -> i32 {
+    const WORDS: [&[&str]; 5] = [
+        &["movie", "movies", "film", "films", "video", "videos", "cinema"],
+        &["music", "songs", "radio", "podcast", "podcasts"],
+        &["arcade", "game", "games", "gaming"],
+        &["gallery", "photo", "photos", "picture", "pictures"],
+        &["web", "browser", "internet"],
+    ];
+    let name = name.to_lowercase();
+    let has = |list: &[&str]| name.split(|c: char| !c.is_alphanumeric()).any(|w| list.contains(&w));
+    WORDS.iter().position(|list| has(list)).map_or(-1, |i| i as i32)
+}
+
 /// "tile-0-4" -> 4.
 fn tile_index(item: &str) -> Option<usize> {
     item.strip_prefix("tile-0-")?.parse().ok()
@@ -115,6 +131,8 @@ impl SplitHorizon {
         let state = ctx.ui.global::<SplitHorizonState>();
         let tiles = rows_model(ctx.ui, std::slice::from_ref(&row));
         state.set_tiles(tiles.row_data(0).map(|r| r.tiles).unwrap_or_default());
+        let symbols: Vec<i32> = self.apps.iter().map(|(t, _)| symbol(&t.name)).collect();
+        state.set_symbols(ModelRc::new(VecModel::from(symbols)));
         state.set_minimal(self.minimal());
         if let Some(w) = &ctx.shared.weather {
             state.set_weather_label(format!("Weather in {}", w.place).into());
@@ -242,6 +260,14 @@ mod tests {
         let apps = placed(&build_rows(&[], &[], std::path::Path::new(".")));
         assert_eq!(apps.len(), 1);
         assert!(super::super::living_room::is_add_app_tile(&apps[0].0));
+    }
+
+    #[test]
+    fn an_app_without_a_picture_gets_a_symbol_from_its_name() {
+        assert_eq!(["Movies", "Music", "Arcade", "Gallery", "Web"].map(symbol), [0, 1, 2, 3, 4], "the design's five");
+        assert_eq!(symbol("Aleksandra's Films"), 0, "a word inside the name");
+        assert_eq!(symbol("Webex"), -1, "whole words only");
+        assert_eq!(symbol("Jellyfin"), -1);
     }
 
     #[test]

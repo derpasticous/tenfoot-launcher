@@ -1,0 +1,925 @@
+// Blue Bar: the classic media-centre home of 2016, rebuilt 1:1 from its
+// layout numbers (positions, sizes, text sizes, colours, fades, keys) with
+// every picture drawn again for this project. Only the background and the
+// name at the top left are Tenfoot's own.
+//
+// - The bar across the screen: the rows' names and SYSTEM in big words, the
+//   chosen one in the middle in blue. The list goes round.
+// - The shelf above it: the chosen row's apps as five cards.
+// - The buttons under the bar: what the chosen word offers.
+// - Search on the bar's right, the star and the power button on the floor.
+//
+// The original draws no ring: the chosen item turns blue (its words, its
+// frame or its button). `own-mark` (core/focus.slint) keeps it so in the
+// default focus style; the Bold, Soft and Lift styles draw their ring.
+//
+// Widgets in slots (src/core/widgets.rs): "clock" and "line" (top right) and
+// "name" (the top left, in place of the name, where the original can show
+// the weather).
+//
+// Focus ids: "blue-bar-menu-<n>", "tile-<row>-<n>" (the cards),
+// "blue-bar-sub-<n>", "blue-bar-search", "blue-bar-star", "blue-bar-power"
+// and "blue-bar-network" (when the network status is placed in a slot).
+
+import { Tokens } from "../../tokens.slint";
+import { Fade, Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
+import { Placeholder, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
+import { BlueBarTokens } from "tokens.slint";
+export { BlueBarTokens }
+
+// A word on the bar. The list goes round, so a short list shows its words
+// more than once: only the copy nearest the middle has a focus id.
+export struct BlueBarWord {
+    fid: string,
+    title: string,
+    // What a screen reader says.
+    label: string,
+    // Its place on the endless bar (BlueBarState.turn is in the middle).
+    at: int,
+}
+
+export struct BlueBarCard {
+    fid: string,
+    data: TileData,
+    label: string,
+}
+
+export struct BlueBarButton {
+    fid: string,
+    title: string,
+}
+
+export global BlueBarState {
+    in property <[BlueBarWord]> words;
+    in property <int> turn;
+    // The chosen word's place while the focus is on the bar; far away otherwise.
+    in property <int> lit: -1000000;
+    in property <[BlueBarCard]> cards;
+    // The focused card, -1 while the focus is elsewhere; which row it is.
+    in property <int> card: -1;
+    in property <int> row;
+    in property <string> shelf-title;
+    in property <[BlueBarButton]> buttons;
+    in property <string> slot-name;
+    in property <string> slot-clock: "clock";
+    in property <string> slot-line: "date";
+    // "Monday, October 10, 2016"
+    in property <string> long-date;
+    in property <string> weather-words;
+    in property <string> weather-place;
+}
+
+// Text with the original's black shadow, down and to the right.
+component Shadowed inherits Rectangle {
+    in property <string> text;
+    in property <length> size: BlueBarTokens.body;
+    in property <int> weight: BlueBarTokens.regular;
+    in property <color> ink: Tokens.color-text;
+    in property <TextHorizontalAlignment> align: left;
+    in property <string> say: self.text;
+    preferred-width: front.preferred-width;
+    preferred-height: front.preferred-height;
+    Text {
+        x: BlueBarTokens.shadow;
+        y: BlueBarTokens.shadow;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        overflow: elide;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        font-family: BlueBarTokens.font;
+        font-size: root.size;
+        font-weight: root.weight;
+        color: BlueBarTokens.shade;
+        accessible-role: none;
+    }
+    front := Text {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        overflow: elide;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        font-family: BlueBarTokens.font;
+        font-size: root.size;
+        font-weight: root.weight;
+        color: root.ink;
+        accessible-label: root.say;
+    }
+}
+
+// An app as the poster on its card: its own picture, its symbol or its
+// letters on its colour.
+component Poster inherits Rectangle {
+    in property <TileData> data;
+    background: root.data.kind == 2 && root.data.fill.alpha > 0 ? root.data.fill : Tokens.color-surface-strong;
+    if root.data.kind == 0: Rectangle {
+        background: Placeholder.monogram-face(root.data);
+        Text {
+            text: root.data.letters;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: root.width * BlueBarTokens.letters;
+            font-weight: BlueBarTokens.bold;
+            color: Tokens.color-text;
+            accessible-role: none;
+        }
+    }
+    if root.data.kind == 1 && Placeholder.is-add(root.data): PlusGlyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: root.width * BlueBarTokens.letters;
+        ink: Tokens.color-text;
+    }
+    if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.width * BlueBarTokens.letters;
+        height: self.width;
+        source: root.data.icon;
+        colorize: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: AppPicture {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: self.width;
+        data: root.data;
+        plate: root.data.bare;
+        inset: root.data.bare ? root.width / 8 : 0;
+    }
+}
+
+// A card: the panel, the poster in its thin frame, the name. The item is the
+// panel as seen (170 x 210); its soft shadow takes 5 more on each side.
+component Card inherits Focusable {
+    in property <BlueBarCard> card;
+    in property <length> name-h;
+    property <length> u: BlueBarTokens.u;
+    own-mark: true;
+    radius: 6 * root.u;
+    Rectangle {
+        Rectangle {
+        x: -5 * root.u;
+        y: -5 * root.u;
+        width: parent.width + 10 * root.u;
+        height: parent.height + 10 * root.u;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: BlueBarTokens.panel;
+            image-fit: fill;
+            accessible-role: none;
+        }
+        // The poster, 160 tall and 2:3, and its frame 5 around it.
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 10 * root.u;
+            width: 116.7 * root.u;
+            height: 170 * root.u;
+            background: root.has-focus ? BlueBarTokens.frame-fill : BlueBarTokens.frame-haze;
+            border-width: (root.has-focus ? 2 : 1) * root.u;
+            border-color: root.has-focus ? BlueBarTokens.frame-on : BlueBarTokens.frame;
+            Poster {
+                x: 5 * root.u;
+                y: 5 * root.u;
+                width: parent.width - 10 * root.u;
+                height: parent.height - 10 * root.u;
+                data: root.card.data;
+            }
+        }
+        // The shadow only while the name is white, as in the original.
+        if !root.has-focus: Text {
+            x: 15 * root.u + BlueBarTokens.shadow;
+            y: 185 * root.u + BlueBarTokens.shadow;
+            width: 150 * root.u;
+            height: root.name-h;
+            text: root.card.data.name;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: BlueBarTokens.body;
+            color: BlueBarTokens.shade;
+            accessible-role: none;
+        }
+        Label {
+            x: 15 * root.u;
+            y: 185 * root.u;
+            width: 150 * root.u;
+            height: root.name-h;
+            text: root.card.data.name;
+            max-lines: 1;
+            wrap: no-wrap;
+            full-text-elsewhere: true;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: BlueBarTokens.body;
+            font-weight: BlueBarTokens.regular;
+            color: root.has-focus ? BlueBarTokens.blue : Tokens.color-text;
+        }
+        }
+    }
+}
+
+// The glass behind a chosen button: light lines above and below, lighter in
+// its upper part.
+component Glass inherits Rectangle {
+    property <length> u: BlueBarTokens.u;
+    background: Tokens.color-selected;
+    Rectangle {
+        y: 0;
+        height: 0.6 * root.u;
+        background: BlueBarTokens.glass-line;
+    }
+    Rectangle {
+        y: 0.6 * root.u;
+        height: 0.7 * root.u;
+        background: BlueBarTokens.shade;
+    }
+    Rectangle {
+        x: 0;
+        width: 2 * root.u;
+        background: BlueBarTokens.shade;
+    }
+    Rectangle {
+        x: parent.width - self.width;
+        width: 2 * root.u;
+        background: BlueBarTokens.shade;
+    }
+    Image {
+        x: 4 * root.u;
+        y: 4 * root.u;
+        width: parent.width - 8 * root.u;
+        height: parent.height * BlueBarTokens.glass-share;
+        source: BlueBarTokens.glass;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    Rectangle {
+        y: parent.height - 2 * root.u;
+        height: root.u;
+        background: BlueBarTokens.glass-line;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: root.u;
+        background: BlueBarTokens.plate-line;
+    }
+}
+
+// A button under the bar (or, `up`, the search button on top of it).
+component BarButton inherits Focusable {
+    in property <string> title;
+    in property <bool> up;
+    property <length> u: BlueBarTokens.u;
+    own-mark: true;
+    radius: 2 * root.u;
+    Rectangle {
+        Rectangle {
+            opacity: root.up ? BlueBarTokens.search-alpha : 1;
+            background: root.has-focus ? transparent : BlueBarTokens.plate;
+            if root.has-focus: Glass { }
+        }
+        if !root.has-focus: Rectangle {
+            x: 0;
+            y: 2 * root.u;
+            width: root.u;
+            height: parent.height - 4 * root.u;
+            background: BlueBarTokens.plate-side;
+        }
+        if !root.has-focus: Rectangle {
+            x: parent.width - self.width;
+            y: 2 * root.u;
+            width: root.u;
+            height: parent.height - 4 * root.u;
+            background: BlueBarTokens.plate-side;
+        }
+        if !root.has-focus: Rectangle {
+            y: root.up ? 0 : parent.height - self.height;
+            opacity: root.up ? BlueBarTokens.search-alpha : 1;
+            height: root.u;
+            background: BlueBarTokens.plate-line;
+        }
+        Label {
+            x: (root.up ? 10 : 5) * root.u;
+            width: parent.width - (root.up ? 40 : 10) * root.u;
+            height: parent.height;
+            text: root.title;
+            max-lines: 1;
+            wrap: no-wrap;
+            full-text-elsewhere: true;
+            horizontal-alignment: root.up ? TextHorizontalAlignment.left : TextHorizontalAlignment.center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: BlueBarTokens.body;
+            font-weight: BlueBarTokens.regular;
+            color: root.has-focus ? Tokens.color-text : BlueBarTokens.grey;
+        }
+        if root.up: Image {
+            x: parent.width - 32 * root.u;
+            y: (parent.height - self.height) / 2;
+            width: 24 * root.u;
+            height: self.width;
+            source: BlueBarTokens.search;
+            opacity: BlueBarTokens.search-icon-alpha;
+            accessible-role: none;
+        }
+    }
+}
+
+// The star and the power button.
+component FloorButton inherits Focusable {
+    in property <image> icon;
+    property <length> u: BlueBarTokens.u;
+    own-mark: true;
+    radius: BlueBarTokens.key-radius;
+    width: 45 * root.u;
+    height: 45 * root.u;
+    Rectangle {
+        border-radius: BlueBarTokens.key-radius;
+        border-width: 0.7 * root.u;
+        border-color: BlueBarTokens.shade;
+        background: root.has-focus ? BlueBarTokens.key-on : BlueBarTokens.key;
+        Image {
+            x: 5 * root.u;
+            y: 5 * root.u;
+            width: 35 * root.u;
+            height: 35 * root.u;
+            source: root.icon;
+            accessible-role: none;
+        }
+    }
+}
+
+component NetworkWords inherits Focusable {
+    fid: "blue-bar-network";
+    label: HomeData.network-label;
+    own-mark: true;
+    radius: BlueBarTokens.key-radius;
+    Label {
+        text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+        wrap: no-wrap;
+        font-family: BlueBarTokens.font;
+        font-size: BlueBarTokens.small;
+        font-weight: BlueBarTokens.regular;
+        color: HomeData.network-warning ? Tokens.color-warning : root.has-focus ? BlueBarTokens.blue : Tokens.color-text;
+    }
+}
+
+// A widget at the top: big (bold) or small.
+component TopLine inherits Rectangle {
+    in property <string> widget;
+    in property <bool> big;
+    in property <length> room;
+    in property <TextHorizontalAlignment> align: right;
+    property <string> words: root.widget == "clock" ? HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "") : root.widget == "date" ? (full.preferred-width > root.room ? HomeData.date-short : BlueBarState.long-date) : root.widget == "weather" ? (root.big || BlueBarState.weather-words == "" ? HomeData.temperature : HomeData.temperature + "  " + BlueBarState.weather-words) : "";
+    property <length> size: root.big ? BlueBarTokens.clock : BlueBarTokens.small;
+    width: root.widget == "network" ? net.preferred-width : words-probe.preferred-width;
+    height: root.widget == "" ? 0 : root.widget == "network" ? net.preferred-height : words-probe.preferred-height;
+    full := Text {
+        visible: false;
+        text: BlueBarState.long-date;
+        font-family: BlueBarTokens.font;
+        font-size: root.size;
+        font-weight: root.big ? BlueBarTokens.bold : BlueBarTokens.regular;
+        accessible-role: none;
+    }
+    words-probe := Text {
+        visible: false;
+        text: root.words;
+        font-family: BlueBarTokens.font;
+        font-size: root.size;
+        font-weight: root.big ? BlueBarTokens.bold : BlueBarTokens.regular;
+        accessible-role: none;
+    }
+    if root.widget != "network" && root.widget != "": Shadowed {
+        width: parent.width;
+        height: parent.height;
+        text: root.words;
+        say: root.widget == "weather" ? "Weather in " + BlueBarState.weather-place + ": " + HomeData.temperature + ", " + BlueBarState.weather-words : root.words;
+        size: root.size;
+        weight: root.big ? BlueBarTokens.bold : BlueBarTokens.regular;
+        align: root.align;
+    }
+    net := HorizontalLayout {
+        if root.widget == "network": NetworkWords { }
+    }
+}
+
+export component BlueBarScreen inherits Rectangle {
+    property <length> u: BlueBarTokens.u;
+    pure function has(widget: string) -> string {
+        widget == "weather" && !HomeData.has-weather ? "" : widget
+    }
+    property <string> name-widget: root.has(BlueBarState.slot-name);
+
+    // The bar sits 320 above the bottom (400 down on a 16:9 page); larger
+    // text makes the buttons and the cards' names taller.
+    property <length> body-h: body-probe.preferred-height;
+    property <length> button-h: max(35 * root.u, root.body-h + 6 * root.u);
+    // Larger text makes the buttons wider while they still fit.
+    property <length> button-w: max(180 * root.u, min(180 * root.u * Tokens.text-scale, (root.width - 80 * root.u) / max(1, BlueBarState.buttons.length)));
+    property <length> name-h: max(20 * root.u, root.body-h);
+    property <length> card-h: 200 * root.u + root.name-h;
+    property <length> bar-y: root.height - 320 * root.u;
+    property <length> shelf-y: root.bar-y - 350 * root.u;
+
+    // The shelf: five cards, in the middle when there are fewer.
+    property <int> cards: BlueBarState.cards.length;
+    property <int> across: min(5, root.cards);
+    property <length> shelf-x: root.width / 2 - root.across * 90 * root.u;
+    property <int> first: 0;
+    property <int> card: BlueBarState.card;
+    property <int> shelf-row: BlueBarState.row;
+    function fit() {
+        if root.card < 0 {
+            root.first = min(root.first, max(0, root.cards - root.across));
+        } else if root.card < root.first {
+            root.first = root.card;
+        } else if root.card >= root.first + root.across {
+            root.first = min(root.card - root.across + 1, max(0, root.cards - root.across));
+        }
+    }
+    changed card => {
+        fit();
+    }
+    changed cards => {
+        fit();
+    }
+
+    // The shelf fades in a moment after the screen opens.
+    property <bool> open: false;
+    // The buttons slide out from under the bar when the word changes.
+    property <bool> out: true;
+    changed shelf-row => {
+        root.first = 0;
+        fit();
+        if !Tokens.reduce-motion {
+            root.out = false;
+            wait.running = true;
+        }
+    }
+    init => {
+        root.open = true;
+    }
+    wait := Timer {
+        interval: BlueBarTokens.sub-wait;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.out = true;
+        }
+    }
+
+    background: Tokens.color-background;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: BlueBarTokens.backdrop;
+        image-fit: cover;
+        accessible-role: none;
+    }
+
+    // ----- The bar -----
+    Rectangle {
+        x: 0;
+        y: root.bar-y;
+        width: parent.width;
+        height: 75 * root.u;
+        Rectangle {
+            y: root.u;
+            height: 4 * root.u;
+            background: BlueBarTokens.shade-up;
+        }
+        Rectangle {
+            y: 5 * root.u;
+            height: 65 * root.u;
+            background: BlueBarTokens.bar-body;
+        }
+        // The light along its upper edge.
+        Rectangle {
+            y: 5 * root.u;
+            height: 6 * root.u;
+            background: BlueBarTokens.sheen;
+        }
+        Rectangle {
+            y: 5 * root.u;
+            height: root.u;
+            background: BlueBarTokens.bar-line;
+        }
+        Rectangle {
+            y: 69 * root.u;
+            height: root.u;
+            background: BlueBarTokens.bar-line;
+        }
+    }
+
+    // The words. The middle place is the original's third: 490 to 790.
+    for w in BlueBarState.words: place := Glide {
+        property <bool> on: w.at == BlueBarState.lit;
+        to-x: root.width / 2 + ((w.at - BlueBarState.turn) * 300 - 150) * root.u;
+        to-y: root.bar-y + 5 * root.u;
+        duration: BlueBarTokens.menu-ms;
+        width: 300 * root.u;
+        height: 60 * root.u;
+        Rectangle {
+            x: 0;
+            y: 4 * root.u;
+            width: root.u;
+            height: 52 * root.u;
+            background: BlueBarTokens.separator;
+        }
+        Rectangle {
+            x: 299 * root.u;
+            y: 4 * root.u;
+            width: root.u;
+            height: 52 * root.u;
+            background: BlueBarTokens.separator;
+        }
+        if w.fid == "": Text {
+            x: 5 * root.u;
+            y: 0;
+            width: 290 * root.u;
+            height: parent.height;
+            text: w.title;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: BlueBarTokens.word;
+            font-weight: BlueBarTokens.bold;
+            color: BlueBarTokens.dim;
+            accessible-role: none;
+        }
+        if w.fid != "": Focusable {
+            x: 8 * root.u;
+            y: 2 * root.u;
+            width: 284 * root.u;
+            height: 56 * root.u;
+            fid: w.fid;
+            label: w.label;
+            own-mark: true;
+            radius: 2 * root.u;
+            Rectangle {
+                Label {
+                    text: w.title;
+                    max-lines: 1;
+                    wrap: no-wrap;
+                    full-text-elsewhere: true;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-family: BlueBarTokens.font;
+                    font-size: BlueBarTokens.word;
+                    font-weight: BlueBarTokens.bold;
+                    color: BlueBarTokens.dim;
+                }
+                // The blue word fades in over the grey one.
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: w.title;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-family: BlueBarTokens.font;
+                    font-size: BlueBarTokens.word;
+                    font-weight: BlueBarTokens.bold;
+                    color: BlueBarTokens.blue;
+                    accessible-role: none;
+                    opacity: place.on ? 1 : 0;
+                    animate opacity {
+                        duration: BlueBarTokens.fade-ms;
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: -10 * root.u;
+        y: root.bar-y + 6 * root.u;
+        width: 138 * root.u;
+        height: 63 * root.u;
+        background: BlueBarTokens.fade-left;
+    }
+
+    Rectangle {
+        x: root.width - 128 * root.u;
+        y: root.bar-y + 6 * root.u;
+        width: 138 * root.u;
+        height: 63 * root.u;
+        background: BlueBarTokens.fade-right;
+    }
+
+    // ----- The buttons under the bar, cut at its lower edge -----
+    Rectangle {
+        x: 0;
+        y: root.bar-y + 70 * root.u;
+        width: parent.width;
+        height: root.button-h + 8 * root.u;
+        clip: true;
+        if BlueBarState.buttons.length > 0: Glide {
+            to-x: (root.width - self.width) / 2;
+            to-y: root.out ? 0 : -1 * root.button-h;
+            duration: BlueBarTokens.sub-ms;
+            width: BlueBarState.buttons.length * root.button-w + 70 * root.u;
+            height: root.button-h;
+            Image {
+                x: 0;
+                width: 35 * root.u;
+                height: parent.height;
+                source: BlueBarTokens.end-left;
+                image-fit: fill;
+                accessible-role: none;
+            }
+            for b[i] in BlueBarState.buttons: BarButton {
+                x: 35 * root.u + i * root.button-w;
+                y: 0;
+                width: root.button-w;
+                height: parent.height;
+                fid: b.fid;
+                label: b.title;
+                title: b.title;
+            }
+            Image {
+                x: parent.width - self.width;
+                width: 35 * root.u;
+                height: parent.height;
+                source: BlueBarTokens.end-right;
+                image-fit: fill;
+                accessible-role: none;
+            }
+        }
+        // The bar's soft shadow falls on them.
+        Rectangle {
+            y: 0;
+            height: 4 * root.u;
+            background: BlueBarTokens.shade-down;
+        }
+    }
+
+    // ----- Search, on top of the bar -----
+    Rectangle {
+        property <length> plate-w: max(145 * root.u, search-probe.preferred-width + 52 * root.u);
+        x: root.width - self.width;
+        y: root.bar-y + 5 * root.u - self.height;
+        width: self.plate-w + 35 * root.u;
+        height: root.button-h;
+        Image {
+            x: 0;
+            opacity: BlueBarTokens.search-alpha;
+            width: 35 * root.u;
+            height: parent.height;
+            source: BlueBarTokens.end-up;
+            image-fit: fill;
+            accessible-role: none;
+        }
+        BarButton {
+            x: 35 * root.u;
+            y: 0;
+            width: parent.plate-w;
+            height: parent.height;
+            fid: "blue-bar-search";
+            label: "Search all apps";
+            title: "Search";
+            up: true;
+        }
+    }
+
+    // ----- The shelf -----
+    Fade {
+        x: 0;
+        y: root.shelf-y;
+        width: parent.width;
+        height: root.card-h;
+        to-opacity: root.open ? 1 : 0;
+        duration: BlueBarTokens.fade-ms;
+        delay: BlueBarTokens.shelf-wait;
+        // Cut a little outside the cards, so a chosen ring is whole.
+        Rectangle {
+            x: root.shelf-x - 3 * root.u;
+            y: -3 * root.u;
+            width: (root.across * 180 + 6) * root.u;
+            height: parent.height + 6 * root.u;
+            clip: true;
+            for c[i] in BlueBarState.cards: Glide {
+                to-x: ((i - root.first) * 180 + 3) * root.u;
+                to-y: 3 * root.u;
+                duration: BlueBarTokens.shelf-ms;
+                width: 180 * root.u;
+                height: root.card-h;
+                Card {
+                    x: 5 * root.u;
+                    y: 5 * root.u;
+                    width: parent.width - 10 * root.u;
+                    height: parent.height - 10 * root.u;
+                    fid: c.fid;
+                    label: c.label;
+                    card: c;
+                    name-h: root.name-h;
+                }
+            }
+        }
+        if root.first > 0: Image {
+            x: root.shelf-x - 40 * root.u;
+            y: 90 * root.u;
+            width: 30 * root.u;
+            height: 40 * root.u;
+            source: BlueBarTokens.arrow-left;
+            accessible-role: none;
+        }
+        if root.first + root.across < root.cards: Image {
+            x: root.shelf-x + (root.across * 180 + 10) * root.u;
+            y: 90 * root.u;
+            width: 30 * root.u;
+            height: 40 * root.u;
+            source: BlueBarTokens.arrow-right;
+            accessible-role: none;
+        }
+    }
+
+    if root.cards > 0: Shadowed {
+        x: (root.width - self.width) / 2;
+        y: root.shelf-y + root.card-h;
+        width: 540 * root.u;
+        height: root.name-h;
+        text: BlueBarState.shelf-title;
+        weight: BlueBarTokens.bold;
+        align: center;
+    }
+
+    // ----- What plays, at the left above the bar -----
+    if NowPlaying.shown: Rectangle {
+        property <length> words-x: (NowPlaying.has-art ? 170 : 20) * root.u;
+        property <length> line-h: root.name-h + 5 * root.u;
+        x: 0;
+        y: root.bar-y - 140 * root.u;
+        width: parent.width - 190 * root.u;
+        height: 140 * root.u;
+        if NowPlaying.has-art: Rectangle {
+            x: 20 * root.u;
+            y: parent.height - self.height;
+            width: 130 * root.u;
+            height: 130 * root.u;
+            background: BlueBarTokens.frame;
+            Image {
+                x: 5 * root.u;
+                y: 5 * root.u;
+                width: parent.width - 10 * root.u;
+                height: parent.height - 10 * root.u;
+                source: NowPlaying.art;
+                image-fit: cover;
+                accessible-role: none;
+            }
+        }
+        Shadowed {
+            x: parent.words-x;
+            y: parent.height - 3 * parent.line-h;
+            width: parent.width - self.x;
+            height: parent.line-h;
+            text: NowPlaying.artist != "" ? NowPlaying.artist : NowPlaying.source;
+        }
+        Shadowed {
+            x: parent.words-x;
+            y: parent.height - 2 * parent.line-h;
+            width: parent.width - self.x;
+            height: parent.line-h;
+            text: NowPlaying.title;
+            size: BlueBarTokens.title;
+            weight: BlueBarTokens.bold;
+        }
+        if NowPlaying.progress >= 0: Shadowed {
+            x: parent.words-x;
+            y: parent.height - parent.line-h;
+            width: self.preferred-width;
+            height: parent.line-h;
+            text: root.minutes(NowPlaying.progress * NowPlaying.duration-ms / BlueBarTokens.second-ms);
+            Text {
+                x: parent.width;
+                height: parent.height;
+                text: " / " + root.minutes(NowPlaying.duration-ms / BlueBarTokens.second-ms);
+                vertical-alignment: center;
+                font-family: BlueBarTokens.font;
+                font-size: BlueBarTokens.body;
+                color: BlueBarTokens.blue;
+                accessible-role: none;
+            }
+        }
+        Timer {
+            interval: BlueBarTokens.second;
+            running: NowPlaying.playing && NowPlaying.progress >= 0 && NowPlaying.progress < 1;
+            triggered => {
+                NowPlaying.since-ms += BlueBarTokens.second-ms;
+            }
+        }
+    }
+    pure function minutes(seconds: float) -> string {
+        floor(seconds / 60) + (floor(mod(seconds, 60)) < 10 ? ":0" : ":") + floor(mod(seconds, 60))
+    }
+
+    // ----- The floor -----
+    Rectangle {
+        x: 0;
+        y: root.height - self.height;
+        width: parent.width;
+        height: 90 * root.u;
+        background: BlueBarTokens.floor;
+        Rectangle {
+            y: 0;
+            height: 0.7 * root.u;
+            background: BlueBarTokens.floor-top;
+        }
+        Rectangle {
+            y: 0.7 * root.u;
+            height: 0.7 * root.u;
+            background: BlueBarTokens.shade;
+        }
+        FloorButton {
+            x: 20 * root.u;
+            y: 35 * root.u;
+            fid: "blue-bar-star";
+            label: "Your tiles";
+            icon: BlueBarTokens.star;
+        }
+        FloorButton {
+            x: 75 * root.u;
+            y: 35 * root.u;
+            fid: "blue-bar-power";
+            label: "Leave Tenfoot";
+            icon: BlueBarTokens.power;
+        }
+    }
+
+    // ----- The top: the name (or the weather) and the clock -----
+    if root.name-widget == "": Rectangle {
+        x: 16 * root.u;
+        y: 13 * root.u;
+        width: 160 * root.u;
+        height: 32 * root.u;
+        Image {
+            x: 0;
+            width: 32 * root.u;
+            height: self.width;
+            source: BlueBarTokens.logo;
+            accessible-role: none;
+        }
+        Text {
+            x: 40 * root.u;
+            height: parent.height;
+            text: "Tenfoot";
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: BlueBarTokens.brand;
+            color: Tokens.color-text;
+        }
+    }
+    if root.name-widget != "": TopLine {
+        x: 20 * root.u;
+        y: 8 * root.u;
+        widget: root.name-widget;
+        big: root.name-widget != "date";
+        align: left;
+        room: 300 * root.u;
+    }
+
+    big := TopLine {
+        x: root.width - 20 * root.u - self.width;
+        y: max(0, 5 * root.u + (30 * root.u - self.height) / 2);
+        widget: root.has(BlueBarState.slot-clock);
+        big: true;
+        room: 172 * root.u;
+    }
+
+    TopLine {
+        x: root.width - 20 * root.u - self.width;
+        y: max(35 * root.u + (15 * root.u - self.height) / 2, big.y + big.height - 2 * root.u);
+        widget: root.has(BlueBarState.slot-line);
+        big: false;
+        room: 172 * root.u;
+    }
+
+    body-probe := Text {
+        visible: false;
+        text: "Mg";
+        font-family: BlueBarTokens.font;
+        font-size: BlueBarTokens.body;
+        accessible-role: none;
+    }
+    search-probe := Text {
+        visible: false;
+        text: "Search";
+        font-family: BlueBarTokens.font;
+        font-size: BlueBarTokens.body;
+        accessible-role: none;
+    }
+}

@@ -74,6 +74,21 @@ fn in_use() -> usize {
     tenfoot_ui::platform::heap().expect("the process heap").0
 }
 
+/// A leak raises the readings loop after loop: the lowest of the last loops
+/// stands above the lowest of the first by several loops' worth, and most
+/// loops end higher than the one before. A cache still filling (a table
+/// doubling, one more glyph run) steps up once or twice: the screens loop
+/// draws every view and does that now and then.
+fn grows(at: &[usize]) -> Option<String> {
+    let half = at.len() / 2;
+    let early = at[..half].iter().copied().min().unwrap_or_default();
+    let late = at[at.len() - half..].iter().copied().min().unwrap_or_default();
+    let growth = late.saturating_sub(early);
+    let rises = at.windows(2).filter(|w| w[1] > w[0] + PER_LOOP / 2).count();
+    (growth > PER_LOOP * (at.len() - half) && rises * 2 >= at.len() - 1)
+        .then(|| format!("the lows grew {growth} bytes, {rises} loops rose"))
+}
+
 #[test]
 fn memory_comes_back_after_every_kind_of_step() {
     if tenfoot_ui::platform::heap().is_none() {
@@ -85,7 +100,9 @@ fn memory_comes_back_after_every_kind_of_step() {
     let mut leaks = Vec::new();
     for (kind, ops) in loops() {
         let mut at = Vec::new();
-        for n in 0..WARM + MEASURED + 1 {
+        let mut rounds = WARM + MEASURED + 1;
+        let mut n = 0;
+        while n < rounds {
             for op in &ops {
                 let did = random::run(&rig, op);
                 random::check(&rig, &did).unwrap_or_else(|e| panic!("{kind}: {e} {}", random::context(&rig)));
@@ -101,20 +118,20 @@ fn memory_comes_back_after_every_kind_of_step() {
             if n >= WARM {
                 at.push(in_use());
             }
+            n += 1;
+            // Steps of a filling cache can bunch up in the few loops measured
+            // (seen on 15 December 2026; 40 loops then stood still for most of
+            // them). Before it is called a leak, twice as many loops are
+            // measured afresh: a leak goes on, a cache stands still.
+            if n == rounds && rounds == WARM + MEASURED + 1 && grows(&at).is_some() {
+                println!("{kind}: rose ({at:?}); measuring longer");
+                rounds += 2 * MEASURED + 1;
+                at.clear();
+            }
         }
-        // A leak raises the readings loop after loop: the lowest of the last
-        // loops stands above the lowest of the first by several loops' worth,
-        // and most loops end higher than the one before. A cache still filling
-        // (a table doubling, one more glyph run) steps up once or twice: the
-        // screens loop draws every view and does that now and then.
-        let half = at.len() / 2;
-        let early = at[..half].iter().copied().min().unwrap_or_default();
-        let late = at[at.len() - half..].iter().copied().min().unwrap_or_default();
-        let growth = late.saturating_sub(early);
-        let rises = at.windows(2).filter(|w| w[1] > w[0] + PER_LOOP / 2).count();
-        println!("{kind}: heap in use after each loop {at:?} (lows grew {growth} bytes; {rises} loops rose)");
-        if growth > PER_LOOP * (at.len() - half) && rises * 2 >= at.len() - 1 {
-            leaks.push(format!("{kind}: the lows grew {growth} bytes, {rises} loops rose ({at:?})"));
+        println!("{kind}: heap in use after each loop {at:?}");
+        if let Some(how) = grows(&at) {
+            leaks.push(format!("{kind}: {how} ({at:?})"));
         }
     }
     assert!(leaks.is_empty(), "memory kept after loops that end where they began:\n{}", leaks.join("\n"));

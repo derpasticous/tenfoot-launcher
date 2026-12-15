@@ -21,8 +21,10 @@ mod random;
 use std::path::{Path, PathBuf};
 
 use launcher_core::protocol::{Action, UiMessage};
+use launcher_core::weather::WeatherKind;
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
+use tenfoot_ui::icons::{self, WeatherInk};
 use tenfoot_ui::{HomeData, SplitHorizonState};
 
 const STANDARD: &str = "split-horizon";
@@ -218,6 +220,8 @@ fn owners_top_line(app: &AppRc) {
     home.set_temperature("64°F".into());
     home.set_time("8:10".into());
     home.set_period("PM".into());
+    let ink = WeatherInk { text: "#ffffff", sun: "#ffffff", rain: "#ffffff" };
+    home.set_now_icon(icons::image(&icons::weather(WeatherKind::Clear, &ink)));
     a.ui().global::<SplitHorizonState>().set_weather_words("Clear sky".into());
 }
 

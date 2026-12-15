@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Blue Bar",
+  "shell": "blue-bar",
+  "colors": {
+    "background": "#020b20",
+    "surface": "#0b1426",
+    "surfaceStrong": "#16233d",
+    "text": "#f1f1f1",
+    "textMuted": "#b4b4b4",
+    "accent": "#72bcff",
+    "onAccent": "#000000",
+    "focus": "#72bcff",
+    "focusInner": "#020b20",
+    "scrim": "#000000cc",
+    "warning": "#fecaca",
+    "selected": "#004c7b",
+    "onSelected": "#f1f1f1"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.3, "card": 0.3, "dock": 0.3 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}

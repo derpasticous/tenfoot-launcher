@@ -1,0 +1,100 @@
+// Blue Bar tokens: the classic media-centre home of 2016, measured in its
+// own units. The original was laid out on a 1280 x 720 page: one unit `u` is
+// 1.5 px at 1920 px (0.075 rem), so every number below is the original's.
+// The colours are the skin's (skin.json): text (#f1f1f1), accent (a light
+// blue that can be read on every screen; `blue` is the original's, the same
+// hue at full strength), selected (the glass of the chosen button); the greys
+// are mixed from the text, so the colour sets change them too.
+
+import { Tokens } from "../../tokens.slint";
+
+export global BlueBarTokens {
+    out property <length> u: 0.075 * Tokens.rem;
+    // Roboto (Apache 2.0), bundled.
+    out property <string> font: "Roboto";
+    out property <int> regular: 400;
+    out property <int> bold: 700;
+
+    // Text grows with the text size.
+    property <float> ts: Tokens.text-scale;
+    out property <length> small: max(Tokens.font-size-floor, 14 * root.u * root.ts);
+    out property <length> body: max(Tokens.font-size-floor, 17 * root.u * root.ts);
+    out property <length> title: max(Tokens.font-size-floor, 20 * root.u * root.ts);
+    out property <length> clock: max(Tokens.font-size-label-floor, 28 * root.u * root.ts);
+    out property <length> brand: max(Tokens.font-size-label-floor, 23 * root.u * clamp(root.ts, 1, 1.3));
+    // The big words are 60 px already: they grow a little, then stop.
+    out property <length> word: max(Tokens.font-size-label-floor, 40 * root.u * clamp(root.ts, 1, 1.25));
+
+    out property <color> shade: #000000;
+    // grey #999999 and grey #505050 of the original, from the text colour.
+    // In a colour set whose quiet text is nearly its text (High contrast)
+    // they stay light enough to read.
+    property <bool> strong: Tokens.color-text-muted.to-hsv().value > 0.85 * Tokens.color-text.to-hsv().value;
+    out property <color> grey: Tokens.color-text.mix(root.shade, root.strong ? 0.9 : 0.635);
+    out property <color> dim: Tokens.color-text.mix(root.shade, root.strong ? 0.75 : 0.332);
+    out property <length> shadow: 0.1 * Tokens.rem;
+
+    // #0084ff, the chosen word. A colour set with a softer accent keeps its own.
+    property <float> hue: Tokens.color-accent.to-hsv().hue;
+    public pure function chosen(accent: color) -> color {
+        return accent.to-hsv().saturation > 0.5 ? hsv(accent.to-hsv().hue, 1, 1) : accent;
+    }
+    out property <color> blue: root.chosen(Tokens.color-accent);
+
+    // The bar: its soft shadow, its two light lines and its body.
+    out property <color> bar-line: #6d6d6d;
+    out property <brush> bar-body: @linear-gradient(180deg, #262626 0%, #242424 4%, #121212 50%, #020202 98%, #040404 100%);
+    out property <brush> shade-up: @linear-gradient(180deg, #00000000 0%, #0000000a 20%, #0000001e 40%, #0000003c 65%, #00000065 100%);
+    out property <brush> shade-down: @linear-gradient(0deg, #00000000 0%, #0000000a 20%, #0000001e 40%, #0000003c 65%, #00000065 100%);
+    out property <brush> sheen: @linear-gradient(90deg, #ffffff00 0%, #ffffff00 17%, #ffffff07 21%, #ffffff14 31%, #ffffff21 41%, #ffffff25 51%, #ffffff1e 61%, #ffffff10 71%, #ffffff04 81%, #ffffff00 91%);
+    out property <color> separator: #29292866;
+    out property <brush> fade-left: @linear-gradient(90deg, #000000e6 0%, #000000c9 17%, #0000009a 36%, #00000064 55%, #00000031 73%, #0000000a 92%, #00000000 100%);
+    out property <brush> fade-right: @linear-gradient(270deg, #000000e6 0%, #000000c9 17%, #0000009a 36%, #00000064 55%, #00000031 73%, #0000000a 92%, #00000000 100%);
+
+    // The buttons under the bar.
+    out property <color> plate: #000000f2;
+    out property <color> plate-line: #333333;
+    out property <color> plate-side: #1a1a1a;
+    out property <brush> glass-line: @linear-gradient(90deg, #e1e1e100 0%, #e1e1e160 25%, #e1e1e1 50%, #e1e1e160 75%, #e1e1e100 100%);
+    out property <image> glass: @image-url("glass.svg");
+    out property <image> end-left: @image-url("end-left.svg");
+    out property <image> end-right: @image-url("end-right.svg");
+    out property <image> end-up: @image-url("end-up.svg");
+    out property <float> glass-share: 0.36;
+    out property <float> search-alpha: 0.8;
+    out property <float> search-icon-alpha: 0.7;
+
+    // The floor and its two buttons; the chosen one is the accent, lit
+    // from above.
+    out property <brush> floor: @linear-gradient(180deg, #373737 0%, #1d1d1d 48%, #020202 94%, #000000 100%);
+    out property <color> floor-top: #3e3e3e80;
+    out property <brush> key: @linear-gradient(180deg, #202020 0%, #373737 9%, #282828 43%, #181818 49%, #0f0f0f 100%);
+    out property <brush> key-on: @linear-gradient(180deg, hsv(root.hue - 4, 0.98, 0.55) 0%, hsv(root.hue - 4, 0.98, 0.92) 8%, hsv(root.hue, 0.98, 0.86) 50%, hsv(root.hue + 4, 0.99, 0.79) 100%);
+    out property <length> key-radius: 5 * root.u;
+
+    // The cards.
+    out property <image> panel: @image-url("panel.png");
+    out property <color> frame: #dcdcdc26;
+    out property <color> frame-on: hsv(root.hue - 3, 1, 0.98);
+    out property <color> frame-haze: #ffffff03;
+    out property <color> frame-fill: #001a2e9c;
+    out property <image> arrow-left: @image-url("arrow-left.svg");
+    out property <image> arrow-right: @image-url("arrow-right.svg");
+    out property <float> letters: 0.42;
+
+    out property <image> backdrop: @image-url("backdrop.jpg");
+    out property <image> logo: @image-url("logo.svg");
+    out property <image> star: @image-url("star.svg");
+    out property <image> power: @image-url("power.svg");
+    out property <image> search: @image-url("search.svg");
+
+    // The original's times.
+    out property <duration> menu-ms: Tokens.reduce-motion ? Tokens.motion-none : 300ms;
+    out property <duration> shelf-ms: Tokens.reduce-motion ? Tokens.motion-none : 200ms;
+    out property <duration> fade-ms: Tokens.reduce-motion ? Tokens.motion-none : 225ms;
+    out property <duration> shelf-wait: Tokens.reduce-motion ? Tokens.motion-none : 750ms;
+    out property <duration> sub-ms: Tokens.reduce-motion ? Tokens.motion-none : 150ms;
+    out property <duration> sub-wait: 150ms;
+    out property <duration> second: 1s;
+    out property <int> second-ms: 1000;
+}

@@ -82,8 +82,20 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 
 | File | What | Origin and licence |
 |---|---|---|
-| `screens/split-horizon/art-*.svg` | The six flat drawn pictures on the tiles (hills, rings, blocks, peaks, moon, steps) | Drawn for this project (circles, arcs and polygons in sage, mustard, slate and cream), after the style of the owner's design, not copied from it |
-| `fonts/plus-jakarta-sans-300.ttf` | Plus Jakarta Sans at weight 300, Split Horizon's clock | As the 600 and 700 weights above: the google/fonts variable font, instanced and cut the same way. SIL Open Font License 1.1, text in `fonts/OFL-plus-jakarta-sans.txt` |
+| `screens/split-horizon/art-*.svg` | The five flat pictures on the tiles (arches, rings, steps, dunes, orbits) | The owner's design, redrawn by hand as shapes for this project |
+| `screens/split-horizon/symbol-*.svg` | The badge symbols (film, music, games, photos, web) | Drawn for this project after the owner's design |
+| `screens/split-horizon/tile-glow.png` | The focused tile's glow, drawn once so nothing blurs at run time | Drawn for this project by a script |
+| `fonts/inter-300.ttf`, `fonts/inter-400.ttf`, `fonts/inter-700.ttf` | Inter at weights 300, 400 and 700, Split Horizon's clock and words | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter). SIL Open Font License 1.1, text in `fonts/OFL-inter.txt`. Static instances of the google/fonts variable font (`ofl/inter`, optical size 14), cut to the same Latin characters as the bundled Plus Jakarta Sans files with fontTools (`instancer`, `subset`, no hinting), the three weights given one family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
+
+## The Blue Bar home screen (`launcher/slint/ui/screens/blue-bar/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/blue-bar/backdrop.jpg` | The background: round lights on deep blue | Drawn for this project by a script |
+| `screens/blue-bar/panel.png` | The card's dark panel | Drawn for this project by a script from measured shades; no original file copied |
+| `screens/blue-bar/end-*.svg`, `glass.svg`, `star.svg`, `power.svg`, `search.svg`, `arrow-*.svg` | The slanted ends, the light on a chosen button, the icons and arrows | Drawn for this project after the look of a classic media-centre skin; no original file copied |
+| `screens/blue-bar/logo.svg` | Tenfoot's icon | Tenfoot's own (`assets/logo`) |
+| `fonts/roboto-400.ttf`, `fonts/roboto-700.ttf` | Roboto Regular and Bold | Copyright 2011 Google Inc. Apache License 2.0, text in `fonts/APACHE-roboto.txt`. Modified: cut to Latin, Greek and Cyrillic characters with fontTools |
 
 ## The Discover Rail home screen (`launcher/slint/ui/screens/discover-rail/`, `launcher/slint/ui/fonts/`)
 

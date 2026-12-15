@@ -72,6 +72,10 @@ const BUILTIN: &[Builtin] = &[
         shell_json: include_str!("../../../../launcher/slint/ui/screens/discover-rail/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/discover-rail/skin.json"),
     },
+    Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/blue-bar/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/blue-bar/skin.json"),
+    },
 ];
 
 #[derive(Deserialize)]
@@ -327,7 +331,8 @@ mod tests {
                 "rainy-window",
                 "split-horizon",
                 "horizon-minimal",
-                "discover-rail"
+                "discover-rail",
+                "blue-bar"
             ]
         );
         for gone in REMOVED_SHELLS {

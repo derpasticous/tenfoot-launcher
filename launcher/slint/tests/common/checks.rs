@@ -55,16 +55,22 @@ pub fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>
     if a.ui().global::<Focus>().get_focused() != focused.as_str() {
         failures.push(format!("{name}: Slint shows another focus than the core {when}"));
     }
+    let t = a.ui().global::<Tokens>();
     let rings = ElementHandle::find_by_element_id(a.ui(), "FocusRing::ring").collect::<Vec<_>>();
-    if rings.len() != 1 {
+    // A screen that marks the focus its own way (Focusable `own-mark`, the
+    // default focus style only) has that one mark and no ring.
+    let own = ElementHandle::find_by_element_id(a.ui(), "Focusable::own").count();
+    let marked = rings.is_empty() && own == 1 && t.get_focus_style() == FocusStyle::Accent;
+    if rings.len() != 1 && !marked {
         failures.push(format!("{name}: {} focus rings {when} (one expected)", rings.len()));
         return;
     }
-    let ring = rings[0].size();
-    let t = a.ui().global::<Tokens>();
-    let width = (ring.width - item.rect.width) / 2.0 - t.get_focus_gap();
+    let ring = rings.first().map(ElementHandle::size);
+    let width = ring.map(|r| (r.width - item.rect.width) / 2.0 - t.get_focus_gap());
     let least = if t.get_focus_style() == FocusStyle::Bold { BOLD_RING } else { super::appearance::MIN_PERIMETER };
-    if width < least - 0.01 {
+    if let Some(width) = width
+        && width < least - 0.01
+    {
         failures.push(format!("{name}: the ring on {focused} is {width:.1} px wide (at least {least})"));
     }
     // The window's own size: the size tests run at many sizes, not only SIZE.
@@ -126,10 +132,46 @@ pub fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &m
             }
         }
     }
-    let missed: Vec<&String> = all.iter().filter(|id| !seen.contains(*id)).collect();
+    let mut missed: Vec<&String> = all.iter().filter(|id| !seen.contains(*id)).collect();
+    if !missed.is_empty() {
+        // Where an arrow goes may depend on the way there (Blue Bar: up from
+        // Search is the chosen word's shelf), and the walk above jumps from
+        // item to item. Walk again with keys only, each way from the start.
+        let keyed = reached_by_keys(app, screen, view, &all);
+        missed.retain(|id| !keyed.contains(*id));
+    }
     if !missed.is_empty() {
         failures.push(format!("{name}: the arrows never reach {missed:?}"));
     }
+}
+
+/// The items the arrows reach from the screen as it opens, every way played
+/// from the start with key presses only, until all of `wanted` are found.
+fn reached_by_keys(app: &AppRc, screen: &str, view: &str, wanted: &BTreeSet<String>) -> HashSet<String> {
+    let display = current_display(app);
+    super::show(app, screen, view, display);
+    let start = app.borrow().focused().unwrap_or_default();
+    let mut seen = HashSet::from([start]);
+    let mut queue = VecDeque::from([Vec::new()]);
+    while let Some(way) = queue.pop_front() {
+        if wanted.iter().all(|id| seen.contains(id)) {
+            break;
+        }
+        for arrow in ARROWS {
+            super::show(app, screen, view, display);
+            let mut longer: Vec<_> = way.clone();
+            longer.push(arrow);
+            for key in &longer {
+                app.borrow_mut().action(*key);
+                super::settle();
+            }
+            let to = app.borrow().focused().unwrap_or_default();
+            if app.borrow().current_screen() == screen && seen.insert(to) {
+                queue.push_back(longer);
+            }
+        }
+    }
+    seen
 }
 
 pub fn current_display(app: &AppRc) -> tenfoot_ui::skin::Display {
@@ -282,7 +324,8 @@ pub fn said_in_full(app: &AppRc, text: &str) -> bool {
         // browsing (a now-playing banner that is no focus stop). Plain text
         // does not count: its own label is the whole text even when shortened.
         let said = !id.is_empty() || item.accessible_role() == AccessibleRole::Groupbox;
-        if said && label.contains(text) {
+        // A name drawn in capitals (Blue Bar) is said as it is written.
+        if said && label.to_lowercase().contains(&text.to_lowercase()) {
             return ControlFlow::Break(());
         }
         ControlFlow::Continue(())

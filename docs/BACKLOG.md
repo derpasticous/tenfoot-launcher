@@ -9,7 +9,8 @@ read it before saying what is left.
 
 1. **The owner's home-screen designs** (built 1:1, every difference reported), owner picks the order.
    Round 2 of the picks (13 December) keeps: Rainy Window (**built 14 December**, the rain as a
-   Themes setting off by default; needs device test), Discover Rail (Stitch's latest, flat drawn art, no photos; **built 14 December**, needs device test), Geometric cards, and Split Horizon as the main family in two versions,
+   Themes setting off by default; needs device test), Discover Rail (Stitch's latest, flat drawn art, no photos; **built 14 December**, needs device test), Geometric cards (**the same design as Split Horizon**, whose source is its
+   picture 17; picture 14's refinements were built into Split Horizon on 15 December), and Split Horizon as the main family in two versions,
    Standard and Minimal (**built 14 December**, needs device test; Ambient Cinema and the warm sidebar fold into it). Needs work: Cinematic
    Dusk, Ambient Cinema. Nebula (aurora, faux glass from a pre-blurred wallpaper) is under review.
    Thrown out: Room Home, Room Cinema, Side A, the night-sky family, the warm cinema sidebar.
@@ -17,6 +18,18 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
+2. **The Kodi-style home screens** (owner, 14 December: "for sure", "1:1 with Kodi"): two, after Kodi's
+   classic skins. **Confluence: 1:1 (built 15 December as Blue Bar; needs device test; left: the player's
+   buttons beside Search while a song plays, a real shut-down menu behind the power button)**
+   (owner, 15 December): every position, size, font size, colour, fade and key taken from the skin's
+   own XML; its bars, panels and buttons redrawn to match, because the licence for its pictures is
+   unclear. Only the background and the logo are our own. A first trace from a screenshot is in
+   `tenfoot-design/kodi-confluence/`; the XML wins over it. **Estuary:** the dark side menu with
+   rows beside it; its art may ship under CC BY-SA 4.0 with credit. Both show your apps, not a film
+   library. No Kodi name, logo or sounds from Kodi.
+3. **UI sounds for every theme** (owner, 14 December): off by default, a choice of sound packs and a
+   volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
+   A skin already carries `sounds.enabled`; nothing plays yet.
 
 ## Not built
 
@@ -44,7 +57,6 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Fit/fill choice for your own background picture.
 - "Find a picture online" for tile pictures (idea).
 - Live wallpapers: the fireplace (the rain is built on Rainy Window, 14 December; needs the Wyse measurement).
-- Optional UI sounds.
 - Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
   as a widget in a slot.
 - A "now playing" toast (owner: "not now").

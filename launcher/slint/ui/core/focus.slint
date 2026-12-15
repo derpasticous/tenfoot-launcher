@@ -87,6 +87,12 @@ export component Focusable {
     in property <bool> enabled: true;
     // The ring follows this radius (the item's own corner radius).
     in property <length> radius: Tokens.radius-card;
+    // The screen marks the focused item itself, as clearly (a home screen
+    // rebuilt 1:1 from one that had no ring: Blue Bar). Only in the default
+    // focus style: Bold, Soft and Lift are a person's own choice and always
+    // draw their ring.
+    in property <bool> own-mark;
+    property <bool> ringed: !root.own-mark || Tokens.focus-style != FocusStyle.accent;
     // A shell may ask for a thicker ring, never a thinner one (the bold
     // style only: the subtler styles keep one width everywhere).
     in property <length> ring-width: Tokens.focus-ring-width;
@@ -140,8 +146,12 @@ export component Focusable {
         background: Tokens.color-text.with-alpha(Tokens.focus-brighten);
     }
 
+    // Nothing to see: tells the contract test that the screen's own mark
+    // is on, and on which item.
+    if has-focus && !root.ringed: own := Rectangle { }
+
     // Drawn last: nothing in the item can cover or hide it.
-    if has-focus: FocusRing {
+    if has-focus && root.ringed: FocusRing {
         x: 0;
         y: 0;
         width: parent.width;
@@ -189,8 +199,10 @@ export component Glide inherits Rectangle {
 export component Fade inherits Rectangle {
     in property <float> to-opacity;
     in property <duration> duration: Tokens.motion-screen;
+    in property <duration> delay: Tokens.motion-none;
     opacity: root.to-opacity;
     animate opacity {
+        delay: root.delay;
         duration: root.duration;
         easing: MotionTokens.ease;
     }

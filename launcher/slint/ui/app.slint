@@ -18,10 +18,14 @@ import "fonts/figtree-500.ttf";
 import "fonts/figtree-600.ttf";
 import "fonts/figtree-700.ttf";
 import "fonts/newsreader-600.ttf";
+import "fonts/inter-300.ttf";
+import "fonts/inter-400.ttf";
+import "fonts/inter-700.ttf";
+import "fonts/roboto-400.ttf";
+import "fonts/roboto-700.ttf";
 import "fonts/instrument-sans-400.ttf";
 import "fonts/instrument-sans-500.ttf";
 import "fonts/mulish-700.ttf";
-import "fonts/plus-jakarta-sans-300.ttf";
 import "fonts/plus-jakarta-sans-400.ttf";
 import "fonts/plus-jakarta-sans-600.ttf";
 import "fonts/plus-jakarta-sans-700.ttf";
@@ -44,6 +48,7 @@ import { PopStickerScreen } from "screens/pop-sticker/screen.slint";
 import { RainyWindowScreen } from "screens/rainy-window/screen.slint";
 import { SplitHorizonScreen } from "screens/split-horizon/screen.slint";
 import { DiscoverRailScreen } from "screens/discover-rail/screen.slint";
+import { BlueBarScreen } from "screens/blue-bar/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
 import { ThemesScreen } from "screens/themes/screen.slint";
@@ -67,6 +72,7 @@ export { PopStickerState, PopStickerTokens } from "screens/pop-sticker/screen.sl
 export { RainyWindowState, RainyWindowTokens } from "screens/rainy-window/screen.slint";
 export { SplitHorizonState, SplitHorizonTokens } from "screens/split-horizon/screen.slint";
 export { DiscoverRailState, DiscoverRailTokens, DiscoverEntry, DiscoverCard } from "screens/discover-rail/screen.slint";
+export { BlueBarState, BlueBarTokens, BlueBarWord, BlueBarCard, BlueBarButton } from "screens/blue-bar/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState, ComputerState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
 export { ThemesState, ThemesTokens } from "screens/themes/screen.slint";
@@ -164,6 +170,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "split-horizon" || Nav.screen == "horizon-minimal": SplitHorizonScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "blue-bar": BlueBarScreen {
             width: parent.width;
             height: parent.height;
         }

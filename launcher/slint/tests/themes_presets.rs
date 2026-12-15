@@ -146,6 +146,13 @@ fn each_screen_has_its_own_sets() {
             "warm-ember",
             "Discover Rail: Ember",
         ),
+        (
+            "blue-bar",
+            "Blue Bar",
+            ["soft-blue Soft blue", "silver-bar Silver", "high-contrast High contrast"],
+            "silver-bar",
+            "Blue Bar: Silver",
+        ),
     ] {
         let app = common::app();
         app.borrow_mut().set_home(shell);

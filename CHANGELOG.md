@@ -7,8 +7,9 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
 - A new home screen, Discover Rail: your rows in a rail on the left, the chosen row as big cards of drawn shapes and the next one under it, on deep teal. Choose it in Settings, Look and colors.
-- Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn shapes on one and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
+- Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn arches, rings, steps, dunes and orbits with a warm glow on one, and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
 - Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.
 - Settings now shows a QR code to support Tenfoot on Ko-fi, next to the licence. Nothing is locked and nothing pops up. The licence note, which sat where the remote could not reach, is now on screen too.
 - A new home screen, Rainy Window: a painted town at dusk behind a dock of your apps, with falling rain if you turn it on in Themes. Choose it in Settings, Look and colors.

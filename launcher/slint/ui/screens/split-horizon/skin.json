@@ -3,25 +3,25 @@
   "name": "Split Horizon",
   "shell": "split-horizon",
   "colors": {
-    "background": "#111827",
+    "background": "#121921",
     "surface": "#1f2735",
-    "surfaceStrong": "#242d3c",
+    "surfaceStrong": "#262f3e",
     "text": "#f8fafc",
-    "textMuted": "#b4bcc8",
+    "textMuted": "#c8d2de",
     "accent": "#ffffff",
-    "onAccent": "#111827",
+    "onAccent": "#121921",
     "focus": "#ffffff",
-    "focusInner": "#111827",
+    "focusInner": "#121921",
     "scrim": "#0a0f19cc",
     "warning": "#fecaca",
-    "selected": "#d6a24a",
-    "onSelected": "#111827"
+    "selected": "#d09b4a",
+    "onSelected": "#121921"
   },
   "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
   "textScale": 1,
   "radii": { "tile": 0.7, "card": 0.8, "dock": 0.8 },
   "wallpaper": { "ref": "none", "accent": "manual" },
   "sounds": { "enabled": false },
-  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
   "shellTokens": {}
 }

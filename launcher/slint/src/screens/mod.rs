@@ -8,6 +8,7 @@
 //! daemon, open or close a screen, focus an item, take Back for a sub-view).
 
 pub mod add_app;
+pub mod blue_bar;
 pub mod buttons;
 pub mod discover_rail;
 pub mod guide;
@@ -62,6 +63,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "split-horizon", home: true, views: &[""], make: split_horizon::make },
     ScreenDef { id: "horizon-minimal", home: true, views: &[""], make: split_horizon::make_minimal },
     ScreenDef { id: "discover-rail", home: true, views: HOME_WITH_CARD, make: discover_rail::make },
+    ScreenDef { id: "blue-bar", home: true, views: HOME_WITH_CARD, make: blue_bar::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

@@ -5,10 +5,10 @@
 // - Standard ("split-horizon"): on dark navy, a very large thin clock at the
 //   top left with the weather line under it, the gear at the top right, and
 //   the person's apps as one row of tall tiles along the bottom, each a flat
-//   drawn picture (sage, mustard, slate and cream shapes, drawn for this
-//   project) with the app in a round badge in its middle and its name under
-//   it. The focused tile grows a little inside the ring and its name turns
-//   bold and bright.
+//   drawn picture (the design's shapes in sage, mustard, slate and cream,
+//   redrawn for this project) with the app in a round badge in its middle and its name under
+//   it. The focused tile grows a little inside the ring, with a warm glow,
+//   and its name turns bold and bright.
 // - Minimal ("horizon-minimal"): the same layout with only the clock,
 //   the row and a quiet background: no weather line, and plain tiles with
 //   the badge and no drawn picture.
@@ -24,7 +24,7 @@ import { MotionTokens, Tokens } from "../../tokens.slint";
 import { Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, TileData } from "../../core/data.slint";
-import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
+import { Placeholder, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { SplitHorizonTokens } from "tokens.slint";
 
@@ -33,6 +33,8 @@ export { SplitHorizonTokens }
 export global SplitHorizonState {
     // Every app once, in the order of the rows (src/screens/split_horizon).
     in property <[TileData]> tiles;
+    // Each app's symbol for when it has no picture (-1: its letters).
+    in property <[int]> symbols;
     // The focused app; -1 while the focus is off the row.
     in property <int> active: 0;
     // Minimal: plain tiles, no drawn pictures.
@@ -45,43 +47,48 @@ export global SplitHorizonState {
     in property <string> weather-label: "Weather";
 }
 
-// The round badge in a tile's middle: the app's monogram as the badge, or
-// the dark badge with the app's symbol in white, the plus of "Add an app",
-// or the app's own picture (on its plate when it needs one).
+// The round badge in a tile's middle: dark, with the app's own picture (on
+// its plate when it needs one), its symbol, the plus of "Add an app", or,
+// with no picture, the symbol its name asks for or its letters.
 component Badge inherits Rectangle {
     in property <TileData> data;
+    // SplitHorizonTokens.symbols; -1 = none.
+    in property <int> symbol: -1;
     in property <length> size;
     width: root.size;
     height: root.size;
+    border-radius: root.size / 2;
+    background: Tokens.color-background;
 
-    if root.data.kind == 0: MonogramFace {
-        data: root.data;
-        radius: root.size / 2;
-        letters-size: root.size * SplitHorizonTokens.monogram-scale;
+    if Placeholder.is-add(root.data): PlusGlyph {
+        size: root.size * SplitHorizonTokens.plus-share;
+        ink: Tokens.color-text-muted;
     }
-    if root.data.kind != 0: Rectangle {
-        border-radius: root.size / 2;
-        background: Tokens.color-surface.with-alpha(SplitHorizonTokens.badge-alpha);
-        if Placeholder.is-add(root.data): PlusGlyph {
-            size: root.size * SplitHorizonTokens.symbol-share;
-            ink: Tokens.color-text;
-        }
-        if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
-            width: root.size * SplitHorizonTokens.symbol-share;
-            height: self.width;
-            source: root.data.icon;
-            colorize: Tokens.color-text;
-            accessible-role: none;
-        }
-        if root.data.kind == 2: AppPicture {
-            property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
-            width: root.size * SplitHorizonTokens.picture-share;
-            height: self.width;
-            data: root.data;
-            plate: self.needs-plate;
-            inset: self.needs-plate ? SplitHorizonTokens.plate-pad : 0;
-            radius: SplitHorizonTokens.icon-radius;
-        }
+    if root.data.kind == 0 && root.symbol < 0 && !Placeholder.is-add(root.data): Text {
+        text: root.data.letters;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: SplitHorizonTokens.font;
+        font-size: root.size * SplitHorizonTokens.monogram-scale;
+        font-weight: SplitHorizonTokens.weight-regular;
+        color: Tokens.color-text-muted;
+        accessible-role: none;
+    }
+    if (root.data.kind == 1 || (root.data.kind == 0 && root.symbol >= 0)) && !Placeholder.is-add(root.data): Image {
+        width: root.size * SplitHorizonTokens.symbol-share;
+        height: self.width;
+        source: root.data.kind == 1 ? root.data.icon : SplitHorizonTokens.symbols[root.symbol];
+        colorize: Tokens.color-text-muted;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: AppPicture {
+        property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        width: root.size * SplitHorizonTokens.picture-share;
+        height: self.width;
+        data: root.data;
+        plate: self.needs-plate;
+        inset: self.needs-plate ? SplitHorizonTokens.plate-pad : 0;
+        radius: SplitHorizonTokens.icon-radius;
     }
 }
 
@@ -91,6 +98,7 @@ component Badge inherits Rectangle {
 component HorizonTile inherits Focusable {
     in property <TileData> data;
     in property <int> index;
+    in property <int> symbol;
     in property <bool> plain;
     in property <length> art-w;
     in property <length> art-h;
@@ -98,23 +106,42 @@ component HorizonTile inherits Focusable {
     label: root.data.running ? root.data.name + ", still open" : root.data.name;
 
     Rectangle {
-        border-radius: SplitHorizonTokens.tile-radius;
-        background: Tokens.color-surface-strong;
-        clip: true;
-        if !root.plain: Image {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: root.art-w;
-            height: root.art-h;
-            source: SplitHorizonTokens.art[mod(root.index, SplitHorizonTokens.art.length)];
-            image-fit: cover;
+        if !root.plain && Tokens.shadow-opacity-focused > 0: Image {
+            x: -parent.width * SplitHorizonTokens.glow-room-x;
+            y: -parent.height * SplitHorizonTokens.glow-room-y;
+            width: parent.width * (1 + 2 * SplitHorizonTokens.glow-room-x);
+            height: parent.height * (1 + 2 * SplitHorizonTokens.glow-room-y);
+            source: SplitHorizonTokens.tile-glow;
+            image-fit: fill;
+            colorize: Tokens.color-selected;
+            opacity: root.has-focus ? Tokens.shadow-opacity-focused * SplitHorizonTokens.glow-alpha : 0;
             accessible-role: none;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
         }
-        Badge {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            data: root.data;
-            size: SplitHorizonTokens.badge-size;
+
+        Rectangle {
+            border-radius: SplitHorizonTokens.tile-radius;
+            background: Tokens.color-surface-strong;
+            clip: true;
+            if !root.plain: Image {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.art-w;
+                height: root.art-h;
+                source: SplitHorizonTokens.art[mod(root.index, SplitHorizonTokens.art.length)];
+                image-fit: cover;
+                accessible-role: none;
+            }
+            Badge {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                data: root.data;
+                symbol: root.symbol;
+                size: SplitHorizonTokens.badge-size;
+            }
         }
     }
 }
@@ -150,7 +177,7 @@ component ClockSlot inherits Rectangle {
             font-size: SplitHorizonTokens.clock-size;
             font-weight: SplitHorizonTokens.weight-light;
             letter-spacing: SplitHorizonTokens.clock-tracking * self.font-size;
-            color: Tokens.color-text;
+            color: Tokens.color-text-muted;
             accessible-label: root.widget == "weather" ? SplitHorizonState.weather-label + ": " + HomeData.temperature + ", " + SplitHorizonState.weather-words : self.text;
         }
         if root.widget == "network": NetworkWords {
@@ -159,7 +186,7 @@ component ClockSlot inherits Rectangle {
     }
 }
 
-// The small slot: the weather line ("64°F", a sun, "Clear sky"), or another
+// The small slot: the weather line ("64°F", a dot, a sun, "Clear sky"), or another
 // widget as small.
 component LineSlot inherits Rectangle {
     in property <string> widget;
@@ -176,10 +203,19 @@ component LineSlot inherits Rectangle {
                 color: Tokens.color-text-muted;
                 accessible-label: SplitHorizonState.weather-label + ": " + HomeData.temperature + ", " + SplitHorizonState.weather-words;
             }
-            // The weather's picture, once there is one.
-            Rectangle {
-                width: HomeData.now-icon.width > 0 ? SplitHorizonTokens.line-icon-before : 0;
+            if SplitHorizonState.weather-words != "" || HomeData.now-icon.width > 0: HorizontalLayout {
+                padding-left: SplitHorizonTokens.line-dot-gap;
+                padding-right: SplitHorizonTokens.line-dot-gap;
+                Text {
+                    text: SplitHorizonTokens.line-dot;
+                    vertical-alignment: center;
+                    font-family: SplitHorizonTokens.font;
+                    font-size: SplitHorizonTokens.line-size;
+                    color: Tokens.color-text-muted;
+                    accessible-role: none;
+                }
             }
+            // The weather's picture, once there is one.
             if HomeData.now-icon.width > 0: Image {
                 y: (parent.height - self.height) / 2;
                 width: SplitHorizonTokens.line-icon;
@@ -189,7 +225,7 @@ component LineSlot inherits Rectangle {
                 accessible-role: none;
             }
             Rectangle {
-                width: SplitHorizonState.weather-words == "" ? 0 : HomeData.now-icon.width > 0 ? SplitHorizonTokens.line-icon-after : SplitHorizonTokens.line-icon-before;
+                width: SplitHorizonState.weather-words != "" && HomeData.now-icon.width > 0 ? SplitHorizonTokens.line-icon-after : 0;
             }
             Text {
                 text: SplitHorizonState.weather-words;
@@ -286,6 +322,7 @@ export component SplitHorizonScreen inherits Rectangle {
             fid: "tile-0-" + i;
             data: t;
             index: i;
+            symbol: SplitHorizonState.symbols[i];
             plain: SplitHorizonState.minimal;
             art-w: root.tile-w * SplitHorizonTokens.focus-grow;
             art-h: root.tile-h * SplitHorizonTokens.focus-grow;

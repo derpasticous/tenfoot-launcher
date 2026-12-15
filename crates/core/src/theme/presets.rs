@@ -34,6 +34,7 @@ const POP_STICKER: &[&str] = &["pop-sticker"];
 const RAINY_WINDOW: &[&str] = &["rainy-window"];
 const SPLIT_HORIZON: &[&str] = &["split-horizon", "horizon-minimal"];
 const DISCOVER_RAIL: &[&str] = &["discover-rail"];
+const BLUE_BAR: &[&str] = &["blue-bar"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -524,6 +525,67 @@ const PRESETS: &[Preset] = &[
             "#ffffff",
         ],
     },
+    // ----- Blue Bar (the classic blue) -----
+    Preset {
+        id: "soft-blue",
+        name: "Soft blue",
+        shells: BLUE_BAR,
+        colors: [
+            "#020b20",
+            "#0b1426",
+            "#16233d",
+            "#f1f1f1",
+            "#b4b4b4",
+            "#8cc6ff",
+            "#00101f",
+            "#8cc6ff",
+            "#020b20",
+            "#000000cc",
+            "#fecaca",
+            "#1d4a73",
+            "#f1f1f1",
+        ],
+    },
+    Preset {
+        id: "silver-bar",
+        name: "Silver",
+        shells: BLUE_BAR,
+        colors: [
+            "#05080f",
+            "#12161f",
+            "#1d2330",
+            "#f1f1f1",
+            "#bcbcbc",
+            "#e8eef6",
+            "#0a0d13",
+            "#e8eef6",
+            "#05080f",
+            "#000000cc",
+            "#fecaca",
+            "#3a4658",
+            "#ffffff",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: BLUE_BAR,
+        colors: [
+            "#000000",
+            "#111111",
+            "#1a1a1a",
+            "#ffffff",
+            "#e5e5e5",
+            "#8fd0ff",
+            "#000000",
+            "#8fd0ff",
+            "#000000",
+            "#000000cc",
+            "#ffb4b4",
+            "#00436e",
+            "#ffffff",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -618,8 +680,8 @@ mod tests {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
         assert!(
-            all.len() >= 10,
-            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail"
+            all.len() >= 11,
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, blue bar"
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();

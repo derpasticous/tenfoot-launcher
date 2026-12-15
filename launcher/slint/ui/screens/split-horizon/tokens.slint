@@ -1,43 +1,47 @@
 // Split Horizon tokens: the owner's Split Horizon design (Stitch,
 // stitch_couch_pc_tv_launcher_ui/4._split_horizon, sent 8 December 2026;
 // kept as the main family in two versions on 13 December), measured on its
-// picture scaled to 1920 x 1080. Sizes in rem: 1 rem = 20 px at 1920 px.
-// The colours are the skin's (skin.json): background (the dark navy),
-// text (the clock and the focused app's name), text-muted (the weather
-// line, the gear and the other names), surface (the round badge on a tile),
-// surface-strong (Minimal's plain tiles). Only what no skin role covers
+// picture scaled to 1920 x 1080. The picture it follows is the refined one
+// the owner kept (round 2, number 14, "Geometric cards"): the same design with
+// a dot in the weather line and a warm glow on the focused tile. Sizes in rem: 1 rem = 20 px at 1920 px.
+// The colours are the skin's (skin.json): background (the dark navy,
+// and the round badge on a tile), text (the focused app's name),
+// text-muted (the clock, the weather line, the gear, the symbols and the
+// other names), surface-strong (Minimal's plain tiles), selected (the glow). Only what no skin role covers
 // lives here.
 
 import { Tokens } from "../../tokens.slint";
 
 export global SplitHorizonTokens {
-    // Plus Jakarta Sans, bundled (ui/fonts, OFL): the design's thin clock
+    // Inter, bundled (ui/fonts, OFL): the design's thin clock
     // (light, 300), its regular words and its bold focused name.
-    out property <string> font: "Plus Jakarta Sans";
+    out property <string> font: "Inter";
     out property <int> weight-light: 300;
     out property <int> weight-regular: 400;
     out property <int> weight-bold: 700;
 
-    // The page: 100 px at the sides, the clock 64 px from the top, the
-    // names 80 px above the bottom.
+    // The page: 100 px at the sides, the clock 68 px from the top, the
+    // names 72 px above the bottom.
     out property <length> safe-x: 5 * Tokens.rem;
-    out property <length> safe-top: 3.2 * Tokens.rem;
-    out property <length> safe-bottom: 4 * Tokens.rem;
+    out property <length> safe-top: 3.4 * Tokens.rem;
+    out property <length> safe-bottom: 3.6 * Tokens.rem;
 
     // Top left: the clock (thin and very large, fixed like every clock) and
     // the weather line under it (the temperature, a sun, the sky in words).
     out property <length> clock-size: 8 * Tokens.rem;
-    out property <float> clock-tracking: -0.02;
-    out property <length> line-size: max(Tokens.font-size-label-floor, 2.2 * Tokens.rem * Tokens.text-scale);
+    out property <float> clock-tracking: 0;
+    out property <length> line-size: max(Tokens.font-size-label-floor, 2.25 * Tokens.rem * Tokens.text-scale);
     out property <length> line-gap: 0.2 * Tokens.rem;
-    out property <length> line-icon: 2.2 * Tokens.rem * Tokens.text-scale;
-    out property <length> line-icon-before: 1.4 * Tokens.rem;
+    out property <length> line-icon: 2.9 * Tokens.rem * Tokens.text-scale;
+    // The dot between the temperature and the sky, this far from each.
+    out property <string> line-dot: "\u{2022}";
+    out property <length> line-dot-gap: 0.5 * Tokens.rem;
     out property <length> line-icon-after: 0.7 * Tokens.rem;
 
     // Top right: the gear, on its own, its middle 134 px from the top (the
     // middle of the clock's figures).
     out property <length> gear-mid: 6.7 * Tokens.rem;
-    out property <length> gear-size: 3.2 * Tokens.rem * Tokens.text-scale;
+    out property <length> gear-size: 3.8 * Tokens.rem * Tokens.text-scale;
     out property <length> gear-pad: 0.6 * Tokens.rem;
 
     // The row: five tall tiles across the page, 64 px apart, each 1.52 times
@@ -55,27 +59,45 @@ export global SplitHorizonTokens {
     // The name under a tile, 24 px below it: regular in the muted colour,
     // bold in the text colour on the focused tile. One line at the normal
     // text size; two at larger sizes.
-    out property <length> name-size: max(Tokens.font-size-label-floor, 2 * Tokens.rem * Tokens.text-scale);
+    out property <length> name-size: max(Tokens.font-size-label-floor, 2.2 * Tokens.rem * Tokens.text-scale);
     out property <length> name-gap: 1.2 * Tokens.rem;
     out property <int> name-lines: Tokens.text-scale > 1.1 ? 2 : 1;
 
-    // The round badge in the middle of a tile: the app's symbol in white on
-    // dark, the app's own picture inside it, or its monogram as the badge.
-    out property <length> badge-size: 5.6 * Tokens.rem * max(1, (1 + Tokens.text-scale) / 2);
-    out property <float> badge-alpha: 0.94;
-    out property <float> symbol-share: 0.5;
+    // The focused tile's warm glow (tile-glow.png: 40 px around a 307 x 467
+    // tile, drawn once, so nothing blurs at run time). None in Lite.
+    out property <image> tile-glow: @image-url("tile-glow.png");
+    out property <float> glow-room-x: 0.1303;
+    out property <float> glow-room-y: 0.0857;
+    out property <float> glow-alpha: 0.65;
+
+    // The round badge in the middle of a tile: the app's symbol on dark, the
+    // app's own picture inside it, or its letters.
+    out property <length> badge-size: 5.8 * Tokens.rem * max(1, (1 + Tokens.text-scale) / 2);
+    out property <float> symbol-share: 0.62;
+    out property <float> plus-share: 0.5;
     out property <float> picture-share: 0.6;
     out property <float> monogram-scale: 0.4;
     out property <length> plate-pad: 0.3 * Tokens.rem;
     out property <length> icon-radius: 0.6 * Tokens.rem;
 
-    // The drawn art (art-*.svg, made for this project): one of six in turn.
+    // The drawn art (art-*.svg): the design's five pictures, redrawn as
+    // shapes for this project; one per tile in turn.
     out property <[image]> art: [
-        @image-url("art-hills.svg"),
+        @image-url("art-arches.svg"),
         @image-url("art-rings.svg"),
-        @image-url("art-blocks.svg"),
-        @image-url("art-peaks.svg"),
-        @image-url("art-moon.svg"),
         @image-url("art-steps.svg"),
+        @image-url("art-dunes.svg"),
+        @image-url("art-orbits.svg"),
+    ];
+
+    // The design's symbols, for an app without a picture whose name says what
+    // it is (src/screens/split_horizon `symbol`): film, music, games,
+    // photos, web.
+    out property <[image]> symbols: [
+        @image-url("symbol-film.svg"),
+        @image-url("symbol-music.svg"),
+        @image-url("symbol-games.svg"),
+        @image-url("symbol-photos.svg"),
+        @image-url("symbol-web.svg"),
     ];
 }

@@ -16,12 +16,13 @@ import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
+import { BlueBarTokens } from "../blue-bar/tokens.slint";
 
 // The skin the preview shows (src/screens/themes/preview.rs fills it).
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
-    // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal" or
-    // "discover-rail"
+    // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal",
+    // "discover-rail" or "blue-bar"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -954,7 +955,7 @@ component MiniSplitHorizon inherits Rectangle {
         font-family: SplitHorizonTokens.font;
         font-size: 5 * r * root.ts;
         font-weight: SplitHorizonTokens.weight-light;
-        color: root.look.text;
+        color: root.look.text-muted;
         accessible-role: none;
     }
 
@@ -989,6 +990,147 @@ component MiniSplitHorizon inherits Rectangle {
             color: parent.on ? root.look.text : root.look.text-muted;
             accessible-role: none;
         }
+    }
+}
+
+// Blue Bar (ui/screens/blue-bar, the classic media-centre look): the first
+// row's apps as cards over the black bar, the rows' names on it (the first
+// in the middle in the accent), the floor with its two buttons.
+component MiniBlueBar inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    // The original's unit (blue-bar/tokens.slint).
+    property <length> u: root.width / 1280;
+    property <length> bar-y: root.height - 320 * root.u;
+    background: look.background;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: BlueBarTokens.backdrop;
+        image-fit: cover;
+        accessible-role: none;
+    }
+
+    for t[j] in root.rows[0].tiles: Rectangle {
+        visible: j < 5;
+        x: root.width / 2 + (j * 180 - min(5, root.rows[0].tiles.length) * 90) * root.u;
+        y: root.bar-y - 350 * root.u;
+        width: 180 * root.u;
+        height: 220 * root.u;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: BlueBarTokens.panel;
+            image-fit: fill;
+            accessible-role: none;
+        }
+        Rectangle {
+            x: 36 * root.u;
+            y: 15 * root.u;
+            width: 107 * root.u;
+            height: 160 * root.u;
+            background: t.kind == 0 ? t.face : root.look.surface-strong;
+            Text {
+                text: t.letters;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-family: BlueBarTokens.font;
+                font-size: parent.width * BlueBarTokens.letters;
+                font-weight: BlueBarTokens.bold;
+                color: t.kind == 0 ? t.fg : root.look.text;
+                accessible-role: none;
+            }
+        }
+        Text {
+            x: 15 * root.u;
+            y: 183 * root.u;
+            width: 150 * root.u;
+            height: 24 * root.u;
+            text: t.name;
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: 17 * root.u;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.bar-y + 5 * root.u;
+        width: parent.width;
+        height: 65 * root.u;
+        background: BlueBarTokens.bar-body;
+        clip: true;
+        for row[i] in root.rows: Text {
+            visible: i < 3;
+            x: root.width / 2 + (i * 300 - 145) * root.u;
+            y: -1 * root.u;
+            width: 290 * root.u;
+            height: 60 * root.u;
+            text: row.title.to-uppercase();
+            overflow: elide;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: 40 * root.u;
+            font-weight: BlueBarTokens.bold;
+            color: i == 0 ? BlueBarTokens.chosen(root.look.accent) : root.look.text.mix(BlueBarTokens.shade, 0.332);
+            accessible-role: none;
+        }
+        Text {
+            x: root.width / 2 - 445 * root.u;
+            y: -1 * root.u;
+            width: 290 * root.u;
+            height: 60 * root.u;
+            text: "SYSTEM";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-family: BlueBarTokens.font;
+            font-size: 40 * root.u;
+            font-weight: BlueBarTokens.bold;
+            color: root.look.text.mix(BlueBarTokens.shade, 0.332);
+            accessible-role: none;
+        }
+    }
+
+    Rectangle {
+        y: root.height - self.height;
+        height: 90 * root.u;
+        background: BlueBarTokens.floor;
+        Image {
+            x: 25 * root.u;
+            y: 40 * root.u;
+            width: 35 * root.u;
+            height: self.width;
+            source: BlueBarTokens.star;
+            accessible-role: none;
+        }
+        Image {
+            x: 80 * root.u;
+            y: 40 * root.u;
+            width: 35 * root.u;
+            height: self.width;
+            source: BlueBarTokens.power;
+            accessible-role: none;
+        }
+    }
+
+    Text {
+        x: root.width - self.width - 20 * root.u;
+        y: 5 * root.u;
+        text: HomeData.time;
+        font-family: BlueBarTokens.font;
+        font-size: 28 * root.u * root.user-scale;
+        font-weight: BlueBarTokens.bold;
+        color: root.look.text;
+        accessible-role: none;
     }
 }
 
@@ -1223,7 +1365,15 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail": MiniFallback {
+    if look.shell == "blue-bar": MiniBlueBar {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "blue-bar": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

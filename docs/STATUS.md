@@ -4,6 +4,30 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Blue Bar home screen (Confluence 1:1, the owner, 15 December; built 15 December).** A shell,
+  `blue-bar` (`ui/screens/blue-bar`, `src/screens/blue_bar`), from the 2016 skin's own layout numbers
+  (1 unit = 1.5 px at 1080p): positions, sizes, text sizes, colours, key order and times. Every picture is
+  drawn again by a script or by hand; no file or XML of the skin is in the repository. Our own: the
+  background and the name at the top left. Roboto (Apache 2.0) is bundled.
+  What its parts do here: the words are the person's rows and SYSTEM (Settings); the shelf is the row's
+  apps; the buttons are Add an app, Add a row, Tiles, Themes (SYSTEM: Themes, Widgets, Network, Buttons,
+  Tiles); Search opens the app library; the star opens Tiles; the power button opens the part of Settings
+  with Exit to desktop (Tenfoot has no shut-down yet). OK on a word goes to its shelf.
+  Not as the original: the bar fades nothing in and does not grow on opening (the software renderer can't
+  scale), the player's buttons beside Search are not there while a song plays, and the old buttons don't
+  slide away before the new ones slide out. **Against our own rules, for 1:1:** no focus ring in the default
+  focus style (`Focusable.own-mark`; Bold, Soft and Lift draw it), and the words not chosen are dark grey on
+  black (about 2:1); the High contrast colour set makes them light.
+  `contract_focus_lift` skips this screen in the default style for that reason (`NO_RING`); Bold, Soft and
+  Lift are measured on it. The colour set's accent is a lighter blue (#72bcff) than the original's #0084ff,
+  which is too weak for text and rings on the other screens; the home screen draws the original's blue itself.
+  Test changes: the reach test walks again with keys only before it calls an item unreachable (Up from Search
+  depends on the chosen word), and a name drawn in capitals counts as said in full.
+  Tests: `blue_bar` (the remote, every place against the original, ring or no ring, pictures). Needs device
+  test: everything on the Wyse, the full-screen picture above all.
+- **Memory test steadier (15 December).** `tests/memory.rs` failed once on four small steps of the
+  "screens" loop; 40 loops alone stood still for most of them (33 KB in all), so a cache, not a leak. It now
+  measures twice as long before it calls a leak.
 - **Discover Rail home screen (owner's design, round 3 `discover-rail/d-local`, 13 December; built
   14 December).** A shell, `discover-rail` (`ui/screens/discover-rail`), on deep teal (#071a21) with
   a soft light (a prepared picture). On the left a rail (288 px at 1920) with one entry per row
@@ -33,6 +57,18 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   Back from another screen; `--ignored` draws the pictures), the shell contract, sizes, Themes sets.
   **Needs device test:** the remote and the controller on the Wyse, and the time to draw the SVG
   pictures and the light on the software renderer.
+
+- **Split Horizon now follows the refined picture (owner's round 2, number 14, "Geometric cards"; 15
+  December).** That picture is the Split Horizon design with a dot in the weather line and a warm
+  glow, so it is built here and not as another home screen. Where this differs from the entry below,
+  this one counts: Inter (300, 400, 700; OFL) for every word; the clock, the weather line, the gear
+  and the symbols in one pale blue-grey on #121921; the design's own five pictures redrawn as shapes
+  (arches, rings, steps, dunes, orbits), one per tile in turn; a plain dark badge with the app's
+  picture, its symbol, or its letters (no corner fold); an app without a picture whose name says
+  film, music, games, photos or web gets the design's symbol; the focused tile's glow is a prepared
+  picture in the `selected` colour, left out in Lite and on Minimal. Minimal shares the face, the
+  colours and the badge. Differences from the design that remain: the core's focus ring is a little
+  thicker and closer, the tile grows 5 % (the design 5.7 %). **Needs device test:** as below.
 
 - **Split Horizon home screens, Standard and Minimal (owner's design `stitch_couch_pc_tv_launcher_ui/
   4._split_horizon`; the family and its two versions agreed 13 December; built 14 December).** Two
