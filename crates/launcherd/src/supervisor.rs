@@ -1538,7 +1538,7 @@ impl<D: Desktop> Daemon<D> {
             self.wallpaper_ready(prepared);
         }
         if let Some(event) = done.files {
-            self.files_event(event);
+            self.files_event(*event);
         }
         if let Some(event) = done.radio {
             self.radio_event(event);

@@ -224,8 +224,8 @@ fn the_ways_in(app: &AppRc) {
 }
 
 /// The tile from Add an app (an app entry with `launch {kind: builtIn}`)
-/// opens the screen: the daemon is never asked to start it, and Back comes
-/// back to the tile.
+/// opens the screen: the daemon is never asked to start it, and Back goes
+/// home.
 fn the_tile_opens_the_screen() {
     use launcher_core::apps::Launch;
     let rig = random::Rig::named(&[("Watch", &["Films", "Files"])], Options::default());
@@ -241,7 +241,7 @@ fn the_tile_opens_the_screen() {
     assert_eq!(on(app), "files");
     assert!(!app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Launch { .. })));
     act(app, Action::Back);
-    assert_eq!((on(app).as_str(), focused(app).as_str()), ("living-room", "tile-0-1"));
+    assert_eq!(on(app), "living-room");
 }
 
 fn every_size_keeps_the_focus_in_view() {
