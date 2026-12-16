@@ -25,6 +25,7 @@ const LOOKS: &[(&str, SystemLook)] = &[
     (crate::screens::blue_bar::ID, SystemLook::Glass),
     ("living-room", SystemLook::LivingRoom),
     ("one-row", SystemLook::LivingRoom),
+    ("pop-sticker", SystemLook::PopSticker),
 ];
 
 pub fn system_look(shell: &str) -> SystemLook {
