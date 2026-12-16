@@ -171,6 +171,12 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   Settings, Games: the on/off switch, each store's state in plain words ("Not installed", "28 games found",
   "Couldn't read games"; one store's trouble never stops the others) with a "Get it" button that downloads
   from the store's own source (Heroic on Linux), and a list to choose which games show.
+- Emulators (owner asked, 16 December): RetroArch right after Steam, Epic and GOG: its playlists (`.lpl`) as a shelf on
+  the Games wall, started with `retroarch -L <core> <content>`. Separate emulators after that. Tenfoot never
+  ships or links games (ROMs) or console BIOS files.
+- A game takes its own picture from the tile menu, like any tile ("Use my own picture").
+- README and the video: a short accessibility part (contrast, text size, focus ring, Lite mode, every input) and
+  voice. Say only what was tested: Narrator and NVDA not yet; voice is an optional build.
 - Browsers in Settings, This computer: version and an Update button. Helium's own version can't be judged as
   too old today, and its updater (it has one) must not pop up over the TV: needs a check.
 - The Debian appliance and everything under it.
