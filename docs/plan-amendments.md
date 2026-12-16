@@ -1726,7 +1726,9 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   and at 720p60, with mpv's fast profile and the video matched to the screen. 1080p60 depends on the file (one
   x264 clip played perfectly, Jellyfin's clips reach about 52 frames a second);
   4K is too much; 1080p24 HEVC played in VLC but not
-  yet in mpv. So the player checks what the PC can decode and asks for the best version it can play.
+  yet in mpv. So the player checks what the PC can decode and asks for the best version it can play. Two real recordings
+  at 1080p60 did not keep up, so don't choose 1080p60 on such a PC. mpv's default output showed wrong colors there and
+  `--vo=gpu --gpu-api=d3d11` did not: the player needs a fallback output and a "Does this look right?" check.
 - **Also test playing from a Jellyfin server (owner, 15 December 2026):** the same clips, after the run from the
   drive, so a slow network isn't taken for a slow box. Two cases: the original file over the network (direct play), and
   the server converting what the box can't play (4K or HEVC to 1080p H.264). Record the box's connection (cable or

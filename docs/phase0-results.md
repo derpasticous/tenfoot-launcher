@@ -21,10 +21,15 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
 - **Scrambled pictures under Linux (owner, December 2026):** Pluto TV and Roku live channels showed green lines and
   scrambled blocks. The plan is a video self-test that compares decoded frames (`docs/plan-amendments.md`, "First-boot
   video self-test").
-- **Wrong colors under Windows (15 December 2026, two photos):** mpv 0.42 with `--profile=fast` and d3d11va drew real
-  H.264 footage with inverted, banded colors. The file and its copy are intact and mpv's own label was white. Cause not
-  known; whether other mpv settings or VLC do it too is not known. Frame counts can't show this, and the abstract test clips
-  hid it, so a test needs footage with a known look (a blue sky).
+- **Wrong colors under Windows (15 December 2026; two photos, then a 7-clip test rated by a viewer):** mpv 0.42's default
+  video output (`gpu-next`) shows inverted, banded colors when the video fills the screen alone. **`--vo=gpu
+  --gpu-api=d3d11` with `--profile=fast` looks normal and lost 0 frames at 1080p30: use it here.** VLC looks normal too.
+  - What was seen: mpv's own screenshot is correct at the same moment, and the colors turn normal while another window is
+    in front, so the fault is in the last step to the screen, not in decoding or the file.
+  - Likely cause, not proven: `gpu-next` hands over more than 8 bits per color (its screenshots are 16-bit, those of
+    `--vo=gpu` 8-bit) and the driver shows that wrongly when nothing else is on screen. To try: `--d3d11-output-format=rgba8`.
+  - `--dither`, `d3d11va-copy` and mpv's default settings did not help; decoding on the processor looked normal but lost 72 %.
+  - Frame counts and screenshots can't show this fault. Only a person, or a camera, sees it, so a setup check must ask "Does this look right?"
 - **Real footage, mpv `--profile=fast`, with sound (15 December 2026):** 1080p30 and 720p60 lost 0 frames and the sound was
   good; 1080p60 lost 87-88 % with sound and 42 % muted. VLC had over 500 late pictures at 1080p60. Codec details:
   `spikes/0.11-local-playback/README.md`.
