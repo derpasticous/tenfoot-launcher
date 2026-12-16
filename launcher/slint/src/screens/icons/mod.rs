@@ -52,6 +52,8 @@ const NEW_ROW: &str = "icons-to-new-row";
 const MOVE: &str = "icons-move";
 /// Settings > Tiles: the Recently used row's switch, a row of the list, Add a row.
 const RECENT: &str = "icons-recent";
+/// The menu of a tile whose app is kept open in the background.
+const CLOSE: &str = "icons-close";
 const ROWS_ITEM: &str = "icons-rows-";
 const ADD_ROW: &str = "icons-add-row";
 
@@ -209,6 +211,12 @@ struct Icons {
     web_browsers: Vec<BrowserChoice>,
     /// A website's "Block adverts" (`None` for programs).
     web_ads: Option<bool>,
+    /// "Keep open when I go Home" (`None`: not known yet, or not an app).
+    keep_open: Option<bool>,
+    /// The app asked to close, until the daemon says it no longer runs.
+    closing: Option<String>,
+    /// The focus is on Close.
+    on_close: bool,
 }
 
 /// A row or tile change waiting for the daemon's answer.
@@ -283,6 +291,9 @@ impl Default for Icons {
             web_browser: None,
             web_browsers: Vec::new(),
             web_ads: None,
+            keep_open: None,
+            closing: None,
+            on_close: false,
         }
     }
 }
@@ -492,7 +503,7 @@ impl Icons {
 
     fn reply(&mut self, ctx: &mut Ctx, reply: IconsReply) {
         match reply {
-            IconsReply::Tile { app_id, source, background, auto_colors, browser, browsers, block_ads, .. } => {
+            IconsReply::Tile { app_id, source, background, auto_colors, browser, browsers, block_ads, keep_open } => {
                 if self.tile_id.as_deref() != Some(app_id.as_str()) {
                     return;
                 }
@@ -500,6 +511,8 @@ impl Icons {
                 self.web_browsers = browsers;
                 self.web_ads = block_ads;
                 self.show_browser(ctx);
+                self.keep_open = keep_open;
+                self.show_keep_open(ctx);
                 state(ctx).set_custom(source == IconSource::Custom);
                 self.described = Some(Described { background, auto_background: auto_colors.background });
                 if self.view == View::Colour {
@@ -637,6 +650,8 @@ impl Screen for Icons {
             MOVE => self.go(ctx, View::Move),
             "icons-browser" => self.go(ctx, View::Browser),
             "icons-ads" => self.toggle_ads(ctx),
+            "icons-keep-open" => self.toggle_keep_open(ctx),
+            CLOSE => self.close_app(ctx, app_id),
             NEW_ROW => self.new_row_name(ctx),
             "icons-remove" => self.go(ctx, View::Remove),
             "icons-remove-no" => self.go(ctx, View::Menu),
@@ -714,6 +729,7 @@ impl Screen for Icons {
     }
 
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
+        self.on_close = item == CLOSE;
         if self.view == View::Colour
             && let Some(token) = item.strip_prefix("icons-colour-")
         {
@@ -790,6 +806,7 @@ impl Screen for Icons {
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
         match message {
             DaemonMessage::Icons { reply } => self.reply(ctx, reply.clone()),
+            DaemonMessage::Running { app_ids, .. } => self.running_changed(ctx, app_ids),
             // A change is said once it is saved (its file has reloaded).
             DaemonMessage::ConfigChanged { what }
                 if self.pending.front().is_some_and(|p| p.answered_by(what, ctx.shared)) =>
@@ -817,8 +834,10 @@ impl Screen for Icons {
         }
     }
 
-    fn link_lost(&mut self, _ctx: &mut Ctx) {
+    fn link_lost(&mut self, ctx: &mut Ctx) {
         self.pending.clear();
+        self.closing = None;
+        self.show_still_open(ctx);
     }
 
     fn data_changed(&mut self, ctx: &mut Ctx) {

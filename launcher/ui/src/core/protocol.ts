@@ -106,7 +106,7 @@ export type DaemonMessage =
   | { type: "state"; state: SessionState }
   | { type: "input"; action: Action }
   | { type: "usb"; drives: UsbDrive[] }
-  /** `background`: apps kept open behind the launcher (Wave 2b; empty until then). */
+  /** `background`: apps kept open behind the launcher, the least recently used first. */
   | { type: "running"; appIds: string[]; background: string[] }
   | { type: "appExited"; appId: string; code: number | null }
   | { type: "launchFailed"; appId: string; message: string }
@@ -419,7 +419,7 @@ export interface AppEntry {
     size?: "normal" | "large";
   };
   fullscreen?: FullscreenMode;
-  /** Wave 2b: Home hides the app instead of closing it. */
+  /** Home hides the app instead of closing it. */
   keepOpen?: boolean;
   /** Wave 2b: started hidden at sign-in. */
   startHidden?: boolean;

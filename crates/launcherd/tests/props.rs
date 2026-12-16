@@ -12,7 +12,8 @@ use std::collections::BTreeSet;
 
 use launcher_core::protocol::SessionState;
 use launcherd::state::{
-    BOOT_TIMEOUT, CLOSE_GRACE, Effect, Event, LAUNCH_TIMEOUT, Millis, SAFE_MODE_AFTER, Session, State,
+    BOOT_TIMEOUT, CLOSE_GRACE, DEFAULT_BACKGROUND_LIMIT, Effect, Event, LAUNCH_TIMEOUT, Millis, SAFE_MODE_AFTER,
+    Session, State,
 };
 use launcherd::watchdog::{Action, DEFAULT_EXCEPTIONS, Phase, Snapshot, UiProcess, Watchdog, Window};
 use proptest::prelude::*;
@@ -48,6 +49,8 @@ fn event() -> impl Strategy<Value = Event> {
         1 => Just(Event::ClosePressed),
         2 => app().prop_map(Event::AppExited),
         2 => Just(Event::AppsGone),
+        1 => app().prop_map(Event::CloseBackground),
+        1 => app().prop_map(Event::BackgroundGone),
     ]
 }
 
@@ -146,10 +149,13 @@ fn check_step(before: &Session, event: &Event, now: Millis, after: &Session, fx:
     }
 
     // Closing and failures name only the apps of this session.
-    let mine: BTreeSet<String> = apps_of(prev).into_iter().chain(apps_of(next)).collect();
+    let hidden: BTreeSet<String> =
+        before.background().iter().cloned().chain(before.closing().map(str::to_owned)).collect();
+    let front: BTreeSet<String> = apps_of(prev).into_iter().chain(apps_of(next)).collect();
+    let mine: BTreeSet<String> = front.union(&hidden).cloned().collect();
     for e in fx {
         let named = match e {
-            Effect::RequestClose(a) | Effect::KillTree(a) | Effect::HideApps(a) => a.clone(),
+            Effect::RequestClose(a) | Effect::KillTree(a) | Effect::HideApps(a) | Effect::ShowApps(a) => a.clone(),
             Effect::LaunchFailed { app, .. } => vec![app.clone()],
             _ => continue,
         };
@@ -176,9 +182,40 @@ fn check_step(before: &Session, event: &Event, now: Millis, after: &Session, fx:
             _ => {}
         }
     }
-    let kills = fx.iter().filter(|e| matches!(e, Effect::KillTree(_))).count();
-    if kills > 1 {
-        return Err(format!("{kills} KillTree in one step"));
+    let killed: Vec<&String> =
+        fx.iter().filter_map(|e| if let Effect::KillTree(a) = e { Some(a) } else { None }).flatten().collect();
+    if killed.iter().collect::<BTreeSet<_>>().len() != killed.len() {
+        return Err(format!("ended twice in one step: {killed:?}"));
+    }
+    check_background(before, event, after, fx)
+}
+
+/// Apps kept open: each in one place at a time, never over the limit, and
+/// one that is open or closing there is never started a second time.
+fn check_background(before: &Session, event: &Event, after: &Session, fx: &[Effect]) -> Result<(), String> {
+    let places: Vec<String> = apps_of(after.state())
+        .into_iter()
+        .chain(after.background().iter().cloned())
+        .chain(after.closing().map(str::to_owned))
+        .collect();
+    if places.iter().collect::<BTreeSet<_>>().len() != places.len() {
+        return Err(format!("an app is in two places after {event:?}: {places:?}"));
+    }
+    if after.background().len() > DEFAULT_BACKGROUND_LIMIT {
+        return Err(format!("{:?} over the limit", after.background()));
+    }
+    let open = |app: &String| before.background().contains(app) || before.closing().any(|c| c == app);
+    for e in fx {
+        match e {
+            Effect::Spawn(app) if open(app) => return Err(format!("{app} started while it was still open")),
+            Effect::ShowApps(apps) if !apps.iter().all(|a| before.background().contains(a)) => {
+                return Err(format!("{e:?} was not in the background"));
+            }
+            Effect::HideApps(apps) if apps_of(before.state()) != *apps => {
+                return Err(format!("{e:?} was not in front"));
+            }
+            _ => {}
+        }
     }
     Ok(())
 }

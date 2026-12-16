@@ -338,9 +338,10 @@ impl<D: Desktop> Daemon<D> {
         Ok("Tenfoot will update when it is back at home with no app open.".into())
     }
 
-    /// Nothing is open: Tenfoot is at home, or starting, with no app running.
+    /// Nothing is open: Tenfoot is at home, or starting, with no app running,
+    /// also none kept in the background.
     fn no_app_open(&self) -> bool {
-        self.desk.running().iter().all(|a| a == UI_KEY)
+        !self.background_in_use() && self.desk.running().iter().all(|a| a == UI_KEY)
     }
 
     /// Installs the ready update if now is a good time. True when an
@@ -349,7 +350,15 @@ impl<D: Desktop> Daemon<D> {
         let (Some(want), Some((manifest, path))) = (self.update.want, self.update.ready.clone()) else {
             return false;
         };
-        if *self.session.state() != State::Home || !self.no_app_open() {
+        if *self.session.state() != State::Home {
+            return false;
+        }
+        // Asked for: the apps kept in the background close first, and the
+        // update goes on once they are gone. An automatic one waits for them.
+        if want == Want::Asked {
+            self.close_background_apps(now);
+        }
+        if !self.no_app_open() {
             return false;
         }
         if want == Want::Automatic && now.saturating_sub(self.update.last_input) < QUIET_BEFORE_AUTOMATIC_INSTALL {

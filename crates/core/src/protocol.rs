@@ -86,6 +86,13 @@ pub enum UiMessage {
         app_id: String,
         block: bool,
     },
+    /// The tile menu's "Keep open when I go Home" (the daemon writes
+    /// `keepOpen` in the app file).
+    #[serde(rename_all = "camelCase")]
+    SetAppKeepOpen {
+        app_id: String,
+        on: bool,
+    },
     /// The tile menu: a new title for a row (the daemon writes rows.json).
     #[serde(rename_all = "camelCase")]
     RenameRow {
@@ -362,7 +369,8 @@ pub enum DaemonMessage {
     Usb {
         drives: Vec<UsbDrive>,
     },
-    /// `background`: apps kept open behind the launcher (Wave 2b; empty until then).
+    /// `background`: apps kept open behind the launcher, the least recently
+    /// used first (they are in `appIds` too).
     #[serde(rename_all = "camelCase")]
     Running {
         app_ids: Vec<String>,
@@ -1725,7 +1733,7 @@ pub struct DaemonStatus {
     /// Process name and title of the foreground window.
     pub foreground: Option<String>,
     pub running: Vec<String>,
-    /// Apps kept open behind the launcher (Wave 2b; empty until then).
+    /// Apps kept open behind the launcher, the least recently used first.
     #[serde(default)]
     pub background: Vec<String>,
     pub ui_failures: u32,
@@ -2032,6 +2040,10 @@ mod tests {
     fn wave_2b_wire_format() {
         ui_cases(vec![
             (UiMessage::CloseApp { app_id: "vt".into() }, r#"{"type":"closeApp","appId":"vt"}"#),
+            (
+                UiMessage::SetAppKeepOpen { app_id: "vt".into(), on: true },
+                r#"{"type":"setAppKeepOpen","appId":"vt","on":true}"#,
+            ),
             (UiMessage::Media(MediaRequest::Seek { ms: 5000 }), r#"{"type":"media","action":"seek","ms":5000}"#),
             (UiMessage::Media(MediaRequest::PlayPause), r#"{"type":"media","action":"playPause"}"#),
             (UiMessage::AudioLevels { on: true }, r#"{"type":"audioLevels","on":true}"#),

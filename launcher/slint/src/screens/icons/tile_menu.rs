@@ -9,8 +9,66 @@ impl Icons {
         self.described = None;
         self.show_tiles(ctx);
         state(ctx).set_custom(false);
+        self.keep_open = None;
+        self.show_keep_open(ctx);
+        self.closing = None;
         self.go(ctx, View::Menu);
+        if self.show_still_open(ctx) {
+            ctx.focus_item(CLOSE);
+        }
         self.ask(ctx, IconsRequest::Describe { app_id: id.to_string() });
+    }
+
+    // ----- Kept open in the background -----
+
+    pub(super) fn show_keep_open(&self, ctx: &Ctx) {
+        let s = state(ctx);
+        s.set_can_keep_open(self.keep_open.is_some());
+        s.set_keep_open(self.keep_open == Some(true));
+    }
+
+    /// Whether the tile's app waits in the background: the menu offers Close.
+    pub(super) fn show_still_open(&self, ctx: &Ctx) -> bool {
+        let open = self.tile_id.as_deref().is_some_and(|id| ctx.shared.background.contains(id));
+        state(ctx).set_still_open(open);
+        open
+    }
+
+    /// One press: on to off and back, saved by the daemon.
+    pub(super) fn toggle_keep_open(&mut self, ctx: &mut Ctx) {
+        let (Some(was), Some(app_id)) = (self.keep_open, self.tile_id.clone()) else { return };
+        let on = !was;
+        self.keep_open = Some(on);
+        self.mock.keep_open(&app_id, on);
+        self.show_keep_open(ctx);
+        let name = self.tile_name(ctx);
+        let said = if on {
+            format!("{name} stays open when you go Home.")
+        } else {
+            format!("{name} closes when you go Home.")
+        };
+        let pending = Pending { answer: ConfigFile::Apps, ..Pending::rows(said) };
+        self.send_pending(ctx, UiMessage::SetAppKeepOpen { app_id, on }, pending);
+    }
+
+    pub(super) fn close_app(&mut self, ctx: &mut Ctx, app_id: String) {
+        self.set_status(ctx, &format!("Closing {}…", self.tile_name(ctx)), false);
+        self.closing = Some(app_id.clone());
+        ctx.send(UiMessage::CloseApp { app_id });
+    }
+
+    /// The daemon's `running`: Close goes with the app, and the focus with it
+    /// to the first item; a close that was asked for is said once it is done.
+    pub(super) fn running_changed(&mut self, ctx: &mut Ctx, app_ids: &[String]) {
+        let open = self.show_still_open(ctx);
+        if !open && self.on_close && self.view == View::Menu {
+            self.on_close = false;
+            ctx.focus_item(RENAME_TILE);
+        }
+        if let Some(id) = self.closing.take_if(|id| !app_ids.contains(id)) {
+            let name = ctx.shared.find_tile(&id).map(|t| t.name.clone()).unwrap_or_default();
+            self.set_status(ctx, &format!("{name} is closed."), false);
+        }
     }
 
     /// The tile's row (its title for the row actions; empty: the tile is in

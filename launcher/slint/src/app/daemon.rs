@@ -101,13 +101,16 @@ impl App {
                 self.refresh_weather();
             }
             DaemonMessage::InputMap { remapped_keys } => self.keys.set_remapped(remapped_keys),
-            DaemonMessage::Running { app_ids, .. } => {
+            DaemonMessage::Running { app_ids, background } => {
                 self.shared.running = app_ids.iter().cloned().collect();
+                let background = background.iter().cloned().collect();
+                // The tile menu's Close comes or goes with it.
+                let menu_changed = std::mem::replace(&mut self.shared.background, background) != self.shared.background;
                 if self.mark_running() {
                     data::show_rows(&self.ui, &self.shared.home_rows());
                     rebuild = true;
                 } else {
-                    look_again = false;
+                    look_again = menu_changed;
                 }
             }
             DaemonMessage::Usb { drives } => {

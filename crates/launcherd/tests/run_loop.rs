@@ -1795,13 +1795,378 @@ fn input_admin_menu_close_app_and_the_wave_2b_stubs() {
     r.ui(UiMessage::Radio(launcher_core::protocol::RadioRequest::Stop));
     r.ui(UiMessage::CallForHelp { note: None });
     let m = r.drain();
-    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Notice { message } if message.contains("not built yet"))));
+    assert!(m.iter().any(|x| matches!(x, DaemonMessage::Notice { message } if message.contains("is not open"))));
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::Radio { .. })));
     assert!(m.iter().any(|x| matches!(x, DaemonMessage::HelpFailed { .. })));
     let cec = r.ctl(CtlRequest::Cec(launcher_core::protocol::CecRequest::Status));
     assert!(!cec.ok && cec.message.unwrap().contains("not built yet"));
     let status = r.ctl(CtlRequest::Status).status.unwrap();
     assert!(status.background.is_empty());
+}
+
+// ----- Apps kept open in the background (`keepOpen`) -----
+
+fn kept(id: &str) -> AppEntry {
+    AppEntry { keep_open: true, ..program(id, FullscreenMode::Auto) }
+}
+
+impl Rig {
+    /// Starts `id`, opens its window and waits until it is in front.
+    fn open_app(&mut self, id: &str, window: WindowId) {
+        self.ui(UiMessage::Launch { app_id: id.into() });
+        let pid = self.app_pid(id);
+        self.d.desktop_mut().open_sized(window, pid, &format!("{id}.exe"), 1024, 768);
+        self.wait(1_000);
+        assert_eq!(*self.d.state(), State::App { apps: vec![id.into()] });
+    }
+
+    fn home(&mut self) {
+        self.d.handle(Incoming::Input(Action::Home), self.now);
+    }
+
+    /// `id` opened and hidden again.
+    fn hide_app(&mut self, id: &str, window: WindowId) {
+        self.open_app(id, window);
+        self.home();
+        assert_eq!(*self.d.state(), State::Home);
+    }
+
+    fn background(&mut self) -> Vec<String> {
+        self.ctl(CtlRequest::Status).status.unwrap().background
+    }
+
+    fn starts_of(&self, id: &str) -> usize {
+        self.d.desktop().spawned.iter().filter(|s| s.app == id).count()
+    }
+
+    fn minimized(&self, window: WindowId) -> bool {
+        self.d.desktop().windows.iter().any(|w| w.window.id == window && w.minimized)
+    }
+}
+
+/// The last `running` message: (every app, those in the background).
+fn last_running(m: &[DaemonMessage]) -> Option<(Vec<String>, Vec<String>)> {
+    m.iter().rev().find_map(|x| match x {
+        DaemonMessage::Running { app_ids, background } => Some((app_ids.clone(), background.clone())),
+        _ => None,
+    })
+}
+
+fn ids(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn home_hides_an_app_kept_open_and_its_tile_brings_it_back() {
+    let mut r = Rig::new("keep-hide", &[kept("tube")], &[]);
+    r.open_app("tube", 50);
+    r.drain();
+    r.home();
+    assert_eq!(*r.d.state(), State::Home, "home at once: nothing has to close");
+    assert!(r.minimized(50));
+    assert_eq!(r.d.desktop().foreground, Some(UI_WIN));
+    assert!(!r.calls().contains(&Call::Close(50)));
+    assert_eq!(r.calls().last(), Some(&Call::Taskbar(false)));
+    r.wait(10_000);
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(!r.calls().contains(&Call::Kill("tube".into())), "its processes stay");
+    let m = r.drain();
+    assert_eq!(states(&m), [SessionState::Home]);
+    assert_eq!(last_running(&m), Some((ids(&["tube"]), ids(&["tube"]))));
+    assert!(!m.iter().any(|x| matches!(x, DaemonMessage::AppExited { .. })));
+    // A window that starts again hears it after `ready`.
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    assert_eq!(last_running(&r.drain()), Some((ids(&["tube"]), ids(&["tube"]))));
+
+    // Its tile: the same window, full screen, no second start.
+    let calls = r.calls().len();
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    assert_eq!(*r.d.state(), State::App { apps: ids(&["tube"]) });
+    assert_eq!(r.calls()[calls..], [Call::Raise(50), Call::Taskbar(true), Call::SetVisible(UI_WIN, false)]);
+    assert_eq!(r.starts_of("tube"), 1);
+    assert!(!r.minimized(50));
+    r.wait(2_000);
+    assert_eq!(*r.d.state(), State::App { apps: ids(&["tube"]) });
+    assert!(r.d.desktop().is_fullscreen(50));
+    assert_eq!(r.d.desktop().foreground, Some(50));
+    assert_eq!(last_running(&r.drain()), Some((ids(&["tube"]), vec![])));
+    let counts = ConfigPaths::new(&r.root).load_launches().unwrap().counts;
+    assert_eq!(counts.get("tube"), Some(&2), "coming back counts as a use");
+
+    // And hidden once more.
+    r.home();
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.minimized(50));
+}
+
+#[test]
+fn a_window_that_lost_its_full_screen_behind_home_gets_it_back() {
+    let mut r = Rig::new("keep-full", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    let w = r.d.desktop_mut().window_mut(50).unwrap();
+    w.fullscreen = false;
+    w.rect.width = 800;
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    r.wait(500);
+    assert!(r.d.desktop().is_fullscreen(50));
+}
+
+#[test]
+fn home_while_an_app_kept_open_is_starting_closes_it() {
+    let mut r = Rig::new("keep-starting", &[kept("tube")], &[]);
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    r.home();
+    assert!(matches!(r.d.state(), State::Returning { .. }));
+    r.wait(CLOSE_GRACE + 1_000);
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.background().is_empty());
+}
+
+#[test]
+fn an_app_that_ends_in_the_background_is_forgotten() {
+    let mut r = Rig::new("keep-exit", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    r.wait(1_000);
+    r.drain();
+    r.d.desktop_mut().end_tree("tube", 0);
+    r.wait(1_000);
+    let m = r.drain();
+    assert_eq!(last_running(&m), Some((vec![], vec![])));
+    // `appExited` would end the "Opening ..." of another app.
+    assert!(!m.iter().any(|x| matches!(x, DaemonMessage::AppExited { .. })), "{m:?}");
+    assert!(states(&m).is_empty(), "home stays home");
+    r.open_app("tube", 51);
+    assert_eq!(r.starts_of("tube"), 2, "a new start");
+}
+
+/// The program ended and left a helper behind: not an open app any more.
+#[test]
+fn what_an_ended_background_app_leaves_is_closed() {
+    let mut r = Rig::new("keep-leftover", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    let pid = r.app_pid("tube");
+    r.d.desktop_mut().trees.get_mut("tube").unwrap().insert(9_999);
+    r.d.desktop_mut().end_process("tube", pid);
+    r.wait(500);
+    assert!(r.background().is_empty());
+    r.wait(CLOSE_GRACE + 1_000);
+    assert!(r.calls().contains(&Call::Kill("tube".into())));
+    assert_eq!(last_running(&r.drain()), Some((vec![], vec![])));
+}
+
+#[test]
+fn close_ends_an_app_in_front_or_in_the_background() {
+    let mut r = Rig::new("keep-close", &[kept("tube")], &[]);
+    let close = || UiMessage::CloseApp { app_id: "tube".into() };
+    r.open_app("tube", 50);
+    r.ui(close());
+    assert!(matches!(r.d.state(), State::Returning { .. }), "closed for good, not hidden");
+    r.wait(CLOSE_GRACE + 1_000);
+    assert!(r.calls().contains(&Call::Kill("tube".into())));
+
+    r.hide_app("tube", 51);
+    r.wait(500);
+    r.drain();
+    r.ui(close());
+    assert!(r.calls().contains(&Call::Close(51)));
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.background().is_empty());
+    r.ui(close());
+    r.wait(500);
+    let m = r.drain();
+    assert_eq!(last_running(&m), Some((ids(&["tube"]), vec![])), "running until it is gone");
+    assert!(!m.iter().any(|x| matches!(x, DaemonMessage::Notice { .. })), "asked twice: nothing to say");
+    // Its tile chosen while it closes: it starts again once it is gone.
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    assert_eq!(states(&r.drain()), [SessionState::Launching { app_id: "tube".into() }]);
+    assert_eq!(r.starts_of("tube"), 2);
+    r.wait(CLOSE_GRACE);
+    assert_eq!(r.starts_of("tube"), 3);
+    assert!(matches!(r.d.state(), State::Launching { .. }));
+}
+
+#[test]
+fn home_calls_off_an_app_that_waits_for_a_close() {
+    let mut r = Rig::new("keep-called-off", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    r.ui(UiMessage::CloseApp { app_id: "tube".into() });
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    r.drain();
+    r.home();
+    assert_eq!(states(&r.drain()), [SessionState::Home], "the screen takes \"Opening\" away");
+    r.wait(10_000);
+    assert_eq!(r.starts_of("tube"), 1);
+    assert_eq!(*r.d.state(), State::Home);
+}
+
+#[test]
+fn a_second_app_runs_while_the_first_waits() {
+    let mut r = Rig::new("keep-two", &[kept("tube"), program("game", FullscreenMode::Auto)], &[]);
+    r.hide_app("tube", 50);
+    r.open_app("game", 60);
+    assert_eq!(r.background(), ["tube"]);
+    assert_eq!(last_running(&r.drain()), Some((ids(&["game", "tube"]), ids(&["tube"]))));
+    // On a TV box it shows itself over the game, twice: put away, never
+    // closed. (On a shared PC a window in front is the person's choice.)
+    r.ui(UiMessage::ScreenMode { mode: launcher_core::config::ScreenMode::TvBox });
+    for _ in 0..2 {
+        r.d.desktop_mut().raise(50);
+        r.wait(4_000);
+        assert_eq!(r.d.desktop().foreground, Some(60));
+    }
+    assert!(!r.calls().contains(&Call::Close(50)));
+    // The game is not kept open: it closes, the other stays.
+    r.home();
+    r.wait(CLOSE_GRACE + 1_000);
+    assert_eq!(*r.d.state(), State::Home);
+    assert!(r.calls().contains(&Call::Kill("game".into())));
+    assert!(!r.calls().contains(&Call::Kill("tube".into())));
+    assert_eq!(r.background(), ["tube"]);
+}
+
+#[test]
+fn over_the_limit_the_one_not_used_longest_closes() {
+    let mut r = Rig::new("keep-limit", &[kept("a"), kept("b"), kept("c")], &[]);
+    r.hide_app("a", 50);
+    r.hide_app("b", 60);
+    r.hide_app("c", 70);
+    assert_eq!(r.background(), ["b", "c"], "two by default");
+    assert!(r.calls().contains(&Call::Close(50)));
+    r.wait(CLOSE_GRACE + 1_000);
+    assert!(r.calls().contains(&Call::Kill("a".into())));
+    assert_eq!(last_running(&r.drain()), Some((ids(&["b", "c"]), ids(&["b", "c"]))));
+
+    // None allowed: Home closes as ever.
+    let paths = ConfigPaths::new(&r.root);
+    let mut config = paths.load_config().unwrap();
+    config.max_background_apps = 0;
+    paths.save_config(&config).unwrap();
+    r.ctl(CtlRequest::Reload { what: ConfigFile::Config });
+    r.wait(CLOSE_GRACE + 1_000);
+    assert!(r.background().is_empty());
+    r.open_app("a", 51);
+    r.home();
+    assert!(matches!(r.d.state(), State::Returning { .. }));
+}
+
+/// A Store app's window belongs to a process outside its tree: it is still
+/// the app's window after a stay in the background.
+#[test]
+fn a_store_app_keeps_its_window_in_the_background() {
+    let store =
+        AppEntry { launch: Launch::StoreApp { app_user_model_id: "Contoso.Music_abc!App".into() }, ..kept("music") };
+    let mut r = Rig::new("keep-store", &[store], &[]);
+    r.ui(UiMessage::Launch { app_id: "music".into() });
+    r.d.desktop_mut().end_tree("music", 0);
+    r.d.desktop_mut().open_sized(72, 7_200, "music.exe", 1200, 800);
+    r.wait(1_000);
+    r.home();
+    r.wait(3_000);
+    assert_eq!(last_running(&r.drain()), Some((ids(&["music"]), ids(&["music"]))));
+    r.ui(UiMessage::Launch { app_id: "music".into() });
+    r.wait(1_000);
+    assert_eq!((r.starts_of("music"), r.d.desktop().foreground), (1, Some(72)));
+    r.home();
+    r.ui(UiMessage::CloseApp { app_id: "music".into() });
+    assert!(r.calls().contains(&Call::Close(72)));
+    r.wait(1_000);
+    assert_eq!(last_running(&r.drain()), Some((vec![], vec![])));
+}
+
+/// Two website tiles with one browser profile run in one browser, so the
+/// hidden one closes before the other starts.
+#[test]
+fn an_app_that_shares_the_hidden_ones_browser_waits_until_it_is_closed() {
+    let shared = |id: &str| {
+        let mut app = AppEntry { keep_open: true, ..website(id, BrowserChoice::Auto) };
+        if let Launch::Website { profile, .. } = &mut app.launch {
+            *profile = ProfileMode::Shared("family".into());
+        }
+        app
+    };
+    let mut r = Rig::new("keep-shared", &[shared("news"), shared("films")], &[(BrowserKind::Edge, "msedge.exe")]);
+    r.hide_app("news", 50);
+    r.ui(UiMessage::Launch { app_id: "films".into() });
+    assert!(r.calls().contains(&Call::Close(50)));
+    assert_eq!(r.starts_of("films"), 0);
+    r.d.desktop_mut().end_tree("news", 0);
+    r.wait(500);
+    assert_eq!(r.starts_of("films"), 1);
+    assert!(matches!(r.d.state(), State::Launching { app, .. } if app == "films"));
+}
+
+#[test]
+fn a_hidden_app_without_a_window_starts_again() {
+    let mut r = Rig::new("keep-windowless", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    r.d.desktop_mut().windows.retain(|w| w.window.id != 50);
+    r.wait(2_000);
+    assert_eq!(r.background(), ["tube"], "its processes may still play");
+    r.ui(UiMessage::Launch { app_id: "tube".into() });
+    assert!(r.calls().contains(&Call::Kill("tube".into())));
+    r.wait(500);
+    assert_eq!(r.starts_of("tube"), 2);
+}
+
+#[test]
+fn the_setting_is_saved_and_a_removed_tile_closes_its_hidden_app() {
+    let mut r = Rig::new("keep-setting", &[program("tube", FullscreenMode::Auto)], &[]);
+    let set = |on: bool| UiMessage::SetAppKeepOpen { app_id: "tube".into(), on };
+    r.ui(set(true));
+    assert!(r.drain().contains(&DaemonMessage::ConfigChanged { what: ConfigFile::Apps }));
+    let saved = |r: &Rig| ConfigPaths::new(&r.root).load_apps().unwrap().0[0].keep_open;
+    assert!(saved(&r));
+    r.hide_app("tube", 50);
+    r.ui(set(false));
+    assert!(!saved(&r));
+    r.wait(1_000);
+    assert_eq!(r.background(), ["tube"], "what is open now stays open");
+    r.ui(UiMessage::SetAppKeepOpen { app_id: "nope".into(), on: true });
+    assert!(
+        r.drain()
+            .iter()
+            .any(|m| matches!(m, DaemonMessage::Notice { message } if message.starts_with("The tile was not changed")))
+    );
+    r.ui(UiMessage::DeleteApp { app_id: "tube".into() });
+    r.wait(500);
+    assert!(r.background().is_empty(), "nobody could reach it any more");
+    assert!(r.calls().contains(&Call::Close(50)));
+}
+
+/// What plays in a hidden app is still said: nothing in the daemon ties a
+/// media session to the app in front.
+#[test]
+fn now_playing_goes_on_while_its_app_is_hidden() {
+    use launcher_core::protocol::NowPlaying;
+    use launcherd::ipc::JobDone;
+    use launcherd::media::{MediaCommand, MediaLink};
+    let mut r = Rig::new("keep-media", &[kept("tube")], &[]);
+    let (media, commands) = MediaLink::for_test();
+    r.d.set_services(Services { media, ..Services::default() });
+    r.open_app("tube", 50);
+    let film = NowPlaying { title: Some("Film".into()), playing: true, ..NowPlaying::default() };
+    let message = DaemonMessage::NowPlaying { session: Some(film) };
+    r.d.handle(Incoming::JobDone(JobDone { messages: vec![message.clone()], ..JobDone::default() }), r.now);
+    r.drain();
+    let _ = commands.try_iter().count();
+    r.home();
+    r.wait(5_000);
+    let sent: Vec<MediaCommand> = commands.try_iter().collect();
+    assert_eq!(sent, [MediaCommand::AtHome(true)], "only where the person is; the player is not touched");
+    assert!(!r.drain().iter().any(|m| matches!(m, DaemonMessage::NowPlaying { .. })), "not taken away");
+    r.ui(UiMessage::Ready { protocol: PROTOCOL_VERSION, shell: "living-room".into() });
+    assert!(r.drain().contains(&message), "a new window hears it too");
+}
+
+#[test]
+fn leaving_tenfoot_closes_the_hidden_apps() {
+    let mut r = Rig::new("keep-leave", &[kept("tube")], &[]);
+    r.hide_app("tube", 50);
+    r.ui(UiMessage::ExitToDesktop);
+    assert!(r.d.exit_requested());
+    r.d.shutdown();
+    assert!(r.calls().contains(&Call::Close(50)));
+    assert!(r.d.desktop().running().is_empty());
 }
 
 fn installed_pwa(id: &str) -> AppEntry {

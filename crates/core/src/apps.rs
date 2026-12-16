@@ -31,8 +31,8 @@ pub struct AppEntry {
     /// Feature C: how the daemon makes the app fill the screen.
     #[serde(default)]
     pub fullscreen: FullscreenMode,
-    /// App lifecycle (Wave 2b): Home hides the app instead of closing it, and
-    /// choosing the tile brings it back. Long-press Home or `closeApp` closes it.
+    /// App lifecycle: Home hides the app instead of closing it, and choosing
+    /// the tile brings it back. `closeApp` closes it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub keep_open: bool,
     /// Started hidden at sign-in, so opening it is instant (implies `keepOpen`).

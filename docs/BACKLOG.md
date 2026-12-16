@@ -53,11 +53,12 @@ home screens, Standard and Minimal (14 December, needs device test); the Discove
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
-- Keep an app open (`keepOpen`): Home always closes the app today. Blocks "music by the fire".
+- *Built 16 December: keep an app open when I go Home, with a limit of two and Close in the tile menu
+  (`keepOpen`, needs device test).*
 - Start hidden at sign-in (VacuumTube) and a quiet night-time restart so it can update.
-- A limit on background apps; close the least recently used when memory runs low.
+- Close the least recently used background app when memory runs low (the limit counts apps only).
 - Close an app from inside it (long press of Home, or Back+Start held).
-- A "Close" choice on a running app's tile and in the Home overlay.
+- A "Close" choice for a running app in the Home overlay (the tile menu has it).
 - One sound at a time: pause other players when an app starts (the radio already stops for it).
 - Focus an app that is already running instead of refusing a second app.
 - Play/pause/seek from the remote reaching the app in front (needs device test).
@@ -142,7 +143,6 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Should an unreadable shell-trial record count as "trial pending"?
 - A shared profile and an app with the same ID share one folder; renaming would sign people out.
 - The disk budget: keep one installer, shrink launcherctl, or count program files only.
-- When background apps (keepOpen) come in.
 - Local Now: does it play without signing in, with a remote? (It is offered already.)
 - Which owner design to build first (see Next, item 3).
 - Linux questions (`docs/linux-plan.md` §9).
@@ -166,4 +166,11 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   in the video.** First step: the installed Steam games as tiles with Steam's own box art from the PC (no key,
   no account; parser from Sofa, MIT, notice kept), started through `steam://rungameid`. Then Epic and GOG's
   installed games, then RetroArch. Behind the Games switch. Where every store keeps its games: `docs/research/games-2026-12.md`.
+  **Agreed later that day:** installed games only, no accounts and no downloads. Our own readers (no Heronite
+  code, so the licence stays "or later"), order Steam, Epic and GOG, Xbox and Ubisoft, Battle.net and EA.
+  Settings, Games: the on/off switch, each store's state in plain words ("Not installed", "28 games found",
+  "Couldn't read games"; one store's trouble never stops the others) with a "Get it" button that downloads
+  from the store's own source (Heroic on Linux), and a list to choose which games show.
+- Browsers in Settings, This computer: version and an Update button. Helium's own version can't be judged as
+  too old today, and its updater (it has one) must not pop up over the TV: needs a check.
 - The Debian appliance and everything under it.

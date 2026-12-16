@@ -42,7 +42,7 @@ pub fn catalog_no_installs(name: &str) -> String {
     format!("Tenfoot cannot install {name}. Install it on this PC, then add it here.")
 }
 
-/// Close for an app that is not in front (only the app in front closes today).
-pub fn close_not_in_front() -> String {
-    "Closing an app kept in the background is not built yet.".into()
+/// Close for an app that is neither in front nor in the background.
+pub fn close_not_open() -> String {
+    "That app is not open.".into()
 }
