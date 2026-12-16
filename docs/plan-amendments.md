@@ -1723,7 +1723,8 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   player's controls are drawn in Lua, not with our Slint parts, so focus, text size and contrast need their own tests.
   Couchfin itself runs on Linux only (Unix sockets); on Windows the same works over mpv's named pipe. Try this first.
 - **First results on the Wyse (15 December 2026, `spikes/0.11-local-playback/README.md`):** H.264 is smooth up to 1080p30
-  and at 720p60, with mpv's fast profile and the video matched to the screen. 1080p60 reaches about 52 frames a second;
+  and at 720p60, with mpv's fast profile and the video matched to the screen. 1080p60 depends on the file (one
+  x264 clip played perfectly, Jellyfin's clips reach about 52 frames a second);
   4K is too much; 1080p24 HEVC played in VLC but not
   yet in mpv. So the player checks what the PC can decode and asks for the best version it can play.
 - **Also test playing from a Jellyfin server (owner, 15 December 2026):** the same clips, after the run from the
