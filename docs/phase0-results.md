@@ -24,6 +24,30 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
   - What it did show: YouTube gives Brave VP9 and VacuumTube 2.1.1 AV1 by default. VacuumTube has its own H.264 setting, off
     by default: `h264ify` in `%APPDATA%\VacuumTube\config.json`; with it on, it got H.264. It has a portable build (not
     signed), runs as a guest, and can be measured from inside with `--remote-debugging-port`.
+- **Browsers (15 December 2026; one run each, empty profiles, one at a time).** Brave and Helium 0.23 (both Chromium 159), Waterfox 6.7.10.
+  720p60 game footage with sound from the local drive, full screen, rated by a viewer:
+
+  | | H.264 | VP9 (decoded by the processor) |
+  |---|---|---|
+  | Brave | good, 0 lost | good, 0.2 % lost |
+  | Helium | good, 0 lost | good, 5.4 % lost, 96 % speed |
+  | Waterfox | good, 0.6 % lost, 92 % speed | a little jerky, 32 % lost |
+
+  | Loaded, then frames a second while scrolling | Wikipedia | BBC News | CNN | GitHub |
+  |---|---|---|---|---|
+  | Brave | 6.1 s, 57 | 7.5 s, 58 | 30.8 s, 15 | 6.5 s, 27 |
+  | Helium | 17.2 s, 59 | 9.7 s, 58 | 31.3 s, not valid (the page did not move) | 6.5 s, 27 |
+  | Waterfox | 13.2 s, 58 | 4.5 s, 56 | 14.1 s, 4 | 6.0 s, 14 |
+
+  | The 7 heavy pages of 12 December | Memory | Processor while loading | Then, just sitting there |
+  |---|---|---|---|
+  | Brave | 1,037 MB | 183 s | 11.2 % |
+  | Helium | 1,032 MB | 178 s | 16.6 % |
+  | Waterfox | 2,016 MB | 196 s | 20.4 % |
+
+  Reading: H.264 at 720p60 is fine in Brave and Helium. **Helium's big lead on the desktop (0.1 % against 14.6 %) did not show
+  here.** Not known why: whether its ad blocker was already working in the empty profile was not checked. Repeat with a used
+  profile before changing the default. Waterfox is the weakest here. First page of each browser includes its first start.
 - **Scrambled pictures under Linux (owner, December 2026):** Pluto TV and Roku live channels showed green lines and
   scrambled blocks. The plan is a video self-test that compares decoded frames (`docs/plan-amendments.md`, "First-boot
   video self-test").
