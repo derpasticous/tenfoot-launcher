@@ -53,6 +53,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 **Home and look**
 - Splash screen at startup (brother), in the look's own style.
 - Hide a tile or a row and bring it back (Projectivy).
+- Show a new, empty row at once with an "Add an app" card, and open a row's menu from its name, on every home screen
+  (**built 15 December on Blue Bar only**; the others still hide an empty row until it has an app).
 - Right-click opens the tile menu (today right-click is Back: owner to say which wins).
 - Fit/fill choice for your own background picture.
 - "Find a picture online" for tile pictures (idea).

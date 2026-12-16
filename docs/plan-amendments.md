@@ -1734,6 +1734,9 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   kept 1080p60 reliably, so on such a PC choose 720p60 or 1080p30. QMPlay2 came closest (55 a second) with DXVA2
   decoding and OpenGL output: this mpv build can't use that pair. **Player settings for weak graphics:
   `--profile=fast --vo=gpu --gpu-api=d3d11 --framedrop=decoder+vo`** (skips late frames before decoding; tested 16 December).
+- **Hidden mpv and Windows' media controls (checked 16 December 2026, mpv 0.42, desktop PC, no sound):** with `--no-video
+  --force-window=no` mpv shows up as `mpv.exe` with title, length, play, pause, next, previous and stop; next and pause worked from outside;
+  28 MB. So the Now playing card can control music without a second control channel. Radio's messages are already in `docs/contracts.md`.
 - **Also test playing from a Jellyfin server (owner, 15 December 2026):** the same clips, after the run from the
   drive, so a slow network isn't taken for a slow box. Two cases: the original file over the network (direct play), and
   the server converting what the box can't play (4K or HEVC to 1080p H.264). Record the box's connection (cable or
