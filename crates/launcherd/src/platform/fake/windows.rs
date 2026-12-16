@@ -249,6 +249,18 @@ impl AppProcesses for FakeDesktop {
         Ok(pid)
     }
 
+    /// Nothing of the game runs yet: a test puts it into `trees`.
+    fn start_game(&mut self, app: &str, address: &str, _folder: &Path) -> Result<(), String> {
+        self.calls.push(Call::Spawn(app.into()));
+        self.trees.entry(app.into()).or_default();
+        self.spawned.push(Spawned { app: app.into(), program: address.into(), args: vec![], pid: 0 });
+        Ok(())
+    }
+
+    fn forget_game(&mut self, app: &str) {
+        self.trees.remove(app);
+    }
+
     fn pids(&self, app: &str) -> BTreeSet<u32> {
         self.trees.get(app).cloned().unwrap_or_default()
     }

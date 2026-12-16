@@ -73,6 +73,7 @@ What is built today. What comes next is in the [roadmap](ROADMAP.md).
 | **Programs and shortcuts** | Any `.exe` (with options), `.lnk` or `.url` shortcut. Tenfoot brings it full screen and closes it on Home. |
 | **Store apps** | Apps from the Microsoft Store, found by scanning the PC. |
 | **App library** | Search 41 common TV apps in 7 categories and add one with one press. Game launchers and media players are found where they are usually installed. Tenfoot installs nothing by itself. |
+| **Games** | A wall of covers of the games Steam has installed on this PC, last played first. No account needed. Home keeps a game open; new, and not yet tried with many real games. |
 | **Apps on this PC** | Lists Start-menu and desktop shortcuts and Store apps to add as tiles. |
 
 ### Around the home screen
@@ -93,8 +94,10 @@ Accessibility is a rule here, not a setting. A screen does not ship until it pas
 |---|---|
 | **Contrast** | Text at least 7:1 on its background, labels at least 4.5:1, checked by tests for every layout and color. |
 | **Large text** | Any size from 0.75× to 2×, one step at a time, applied at once. Every screen is tested at both ends. |
+| **One way around** | Arrows, OK and Back reach everything, the same on every screen: remote, gamepad, keyboard, mouse or touch. One item is always focused. |
 | **Focus ring** | Drawn by Tenfoot's core over every layout, visible on every tile color. A thick outline is available as an option. |
-| **Lite mode** | Keeps only simple movement and fades and drops the shadow pictures. Movement can also be switched off. |
+| **Less movement** | Movement can be switched off. Lite mode keeps only simple movement and fades and drops the shadow pictures. |
+| **Voice typing** | Say it instead of typing it, fully offline: nothing you say leaves the PC. Experimental, and an optional build for now. |
 | **Screen readers** | The focused item is passed to Windows' accessibility tree. Narrator and NVDA still need a real test. |
 
 ### Light enough for low-power PCs

@@ -541,18 +541,35 @@ const KEPT_PICTURES: usize = 8;
 /// A picture turned the right way up and no larger than `size`, as a file in
 /// `cache/pictures` (the only folder the screen reads a person's pictures from).
 pub fn screen_picture(paths: &ConfigPaths, media: &LocalMedia, size: (u32, u32)) -> Result<PathBuf, String> {
-    use std::io::Read;
     if media.kind != MediaKind::Picture {
         return Err(NOT_MEDIA.into());
     }
     let size = (size.0.clamp(64, 3_840), size.1.clamp(64, 2_160));
-    let file = std::fs::File::open(&media.path).map_err(|_| FILE_GONE)?;
+    let dir = paths.pictures_cache_dir();
+    let out = small_copy(&dir, &media.path, size)?;
+    trim_cache(&dir);
+    Ok(out)
+}
+
+/// Width and height in pixels.
+pub(crate) type JpegSize = (u32, u32);
+
+/// Where [`small_copy`] keeps its copy of `picture`; a changed picture gets
+/// another name.
+pub(crate) fn small_copy_path(dir: &Path, picture: &Path, size: JpegSize) -> Option<PathBuf> {
+    Some(dir.join(cache_name(picture, &std::fs::metadata(picture).ok()?, size)))
+}
+
+/// A JPEG of `picture` in `dir`, turned the right way up and no larger than
+/// `size`; the one that is there already when the picture has not changed.
+pub(crate) fn small_copy(dir: &Path, picture: &Path, size: JpegSize) -> Result<PathBuf, String> {
+    use std::io::Read;
+    let file = std::fs::File::open(picture).map_err(|_| FILE_GONE)?;
     let meta = file.metadata().map_err(|_| FILE_GONE)?;
     if meta.len() > MAX_PICTURE_BYTES {
         return Err("This picture is too large to show (more than 80 MB).".into());
     }
-    let dir = paths.pictures_cache_dir();
-    let out = dir.join(cache_name(&media.path, &meta, size));
+    let out = dir.join(cache_name(picture, &meta, size));
     if out.is_file() {
         return Ok(out);
     }
@@ -570,13 +587,12 @@ pub fn screen_picture(paths: &ConfigPaths, media: &LocalMedia, size: (u32, u32))
         .encode_image(&on_black(&picture))
         .map_err(|_| BAD_PICTURE)?;
     let not_kept = |e: std::io::Error| format!("The picture could not be made ready ({e}).");
-    std::fs::create_dir_all(&dir).map_err(not_kept)?;
+    std::fs::create_dir_all(dir).map_err(not_kept)?;
     let temp = out.with_extension("tmp");
     std::fs::write(&temp, jpeg.into_inner()).and_then(|()| std::fs::rename(&temp, &out)).map_err(|e| {
         let _ = std::fs::remove_file(&temp);
         not_kept(e)
     })?;
-    trim_cache(&dir);
     Ok(out)
 }
 

@@ -1,0 +1,23 @@
+// The Games wall's sizes, derived from the shared tokens.
+
+import { Tokens } from "../../tokens.slint";
+import { GlassTokens } from "../../core/glass/tokens.slint";
+
+export global GamesTokens {
+    // The least a cover may be wide: as many go side by side as fit.
+    out property <length> least-w: (Tokens.glass ? 190 * GlassTokens.p : 10.5 * Tokens.rem) * min(1.5, max(1, Tokens.text-scale));
+    out property <length> gap: Tokens.glass ? 24 * GlassTokens.p : Tokens.space-m;
+    // Room for the focus mark of the first and the last cover.
+    out property <length> edge: Tokens.glass ? 12 * GlassTokens.p : 0;
+    out property <length> line-gap: Tokens.space-l;
+    out property <length> name-gap: Tokens.space-s;
+    out property <length> pad: Tokens.space-s;
+    out property <length> name-pad: Tokens.space-xs;
+    out property <length> name-pad-y: Tokens.space-xs / 2;
+    out property <length> name: Tokens.font-size-body;
+    // Store covers are two wide and three high.
+    out property <float> shape: 1.5;
+    // "Still open", on the cover, whatever is under it.
+    out property <color> badge: #000000d9;
+    out property <color> badge-ink: #ffffff;
+}

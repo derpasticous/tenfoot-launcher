@@ -123,6 +123,8 @@ pub struct Session {
     /// Never the app in front, and never one that is closing.
     background: Vec<String>,
     background_limit: usize,
+    /// How long the app being started may take to show a window.
+    launch_limit: Millis,
     /// Background apps that were asked to close and are not gone yet.
     closing: Vec<Closing>,
 }
@@ -143,6 +145,7 @@ impl Session {
             ui_ready_at: None,
             background: Vec::new(),
             background_limit: DEFAULT_BACKGROUND_LIMIT,
+            launch_limit: LAUNCH_TIMEOUT,
             closing: Vec::new(),
         };
         let effects = vec![Effect::RestartUi { after_ms: 0, safe_theme: false }, Effect::Notify(SessionState::Booting)];
@@ -218,10 +221,17 @@ impl Session {
         self.closing.push(Closing { app, since: now, killed: false });
     }
 
+    /// For the next launch: a game takes longer than an app.
+    pub fn set_launch_limit(&mut self, limit: Millis) {
+        self.launch_limit = limit;
+    }
+
     /// Closes the least recently used apps over the limit.
     fn keep_the_limit(&mut self, now: Millis, effects: &mut Vec<Effect>) {
         while self.background.len() > self.background_limit {
-            let oldest = self.background[0].clone();
+            // A game goes last: closing it could lose what was not saved.
+            let first = self.background.iter().find(|a| !launcher_core::games::is_game(a));
+            let oldest = first.unwrap_or(&self.background[0]).clone();
             self.close_background(&oldest, now, effects);
         }
     }
@@ -344,6 +354,7 @@ impl Session {
             self.ui_failures = 0;
         }
         let expired = |since: Millis, limit: Millis| now.saturating_sub(since) >= limit;
+        let launch_limit = self.launch_limit;
         self.keep_the_limit(now, fx);
         for c in self.closing.iter_mut().filter(|c| !c.killed && expired(c.since, CLOSE_GRACE)) {
             c.killed = true;
@@ -355,7 +366,7 @@ impl Session {
                 // Counts as a failure; `UiFailed` restarts with backoff.
                 fx.extend(self.handle(Event::UiFailed, now));
             }
-            State::Launching { app, since } if expired(*since, LAUNCH_TIMEOUT) => {
+            State::Launching { app, since } if expired(*since, launch_limit) => {
                 let app = std::mem::take(app);
                 fx.push(Effect::LaunchFailed {
                     app: app.clone(),

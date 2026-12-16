@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::admin::CodeAsks;
 use crate::apps::{AppEntry, RowsFile};
 use crate::config::{HomeWidgets, OnScreenKeyboard, ScreenMode, ShellOptions, TemperatureUnit};
+use crate::games::GameStore;
 pub use crate::icons::requests::{IconsReply, IconsRequest};
 use crate::skin::SkinV1;
 
@@ -203,6 +204,8 @@ pub enum UiMessage {
     /// Files on this PC: open one, a picture for the screen, the music folder
     /// (16 December 2026). Folders are listed with `icons {action: browse}`.
     Files(FilesRequest),
+    /// The games installed on this PC (16 December 2026).
+    Games(GamesRequest),
     /// The app finder.
     Catalog(CatalogRequest),
     /// "Call for help": opens an issue in the maintainer's repository.
@@ -502,6 +505,10 @@ pub enum DaemonMessage {
     /// The answer to `files`, and what plays from a file.
     Files {
         reply: FilesReply,
+    },
+    /// The answer to `games`.
+    Games {
+        reply: GamesReply,
     },
     Catalog {
         reply: CatalogReply,
@@ -1292,6 +1299,58 @@ pub enum FilesReply {
     Failed { path: String, message: String },
 }
 
+/// `games {action, ...}`. Nothing here changes a store's files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum GamesRequest {
+    /// Looks at every store now. A second answer follows when covers had to
+    /// be made ready first.
+    List,
+    /// Starts a game, or brings an open one back. It is an app whose ID is
+    /// the game's, and Home keeps it open.
+    Open { id: String },
+    /// Puts a game on the Games wall or takes it off (config.json `hiddenGames`).
+    Show { id: String, on: bool },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum GamesReply {
+    /// Every installed game, also the hidden ones: last played first.
+    List { stores: Vec<StoreGames>, games: Vec<GameTile> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoreGames {
+    pub store: GameStore,
+    pub state: StoreState,
+    /// How many of its games are installed.
+    pub games: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StoreState {
+    NotInstalled,
+    Ready,
+    /// It is there, and its files did not read.
+    Unreadable,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameTile {
+    pub id: String,
+    pub name: String,
+    pub store: GameStore,
+    /// A JPEG in Tenfoot's own cache folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    /// On the Games wall.
+    pub shown: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum RadioRequest {
@@ -2056,6 +2115,11 @@ mod tests {
                 r#"{"type":"files","action":"open","path":"E:\\a.mkv"}"#,
             ),
             (UiMessage::Files(FilesRequest::Stop), r#"{"type":"files","action":"stop"}"#),
+            (UiMessage::Games(GamesRequest::List), r#"{"type":"games","action":"list"}"#),
+            (
+                UiMessage::Games(GamesRequest::Show { id: "@game:steam:1".into(), on: false }),
+                r#"{"type":"games","action":"show","id":"@game:steam:1","on":false}"#,
+            ),
             (
                 UiMessage::Files(FilesRequest::Picture { path: "p".into(), width: 1920, height: 1080 }),
                 r#"{"type":"files","action":"picture","path":"p","width":1920,"height":1080}"#,
@@ -2153,6 +2217,21 @@ mod tests {
             (
                 DaemonMessage::Files { reply: FilesReply::Failed { path: "p".into(), message: "No.".into() } },
                 r#"{"type":"files","reply":{"kind":"failed","path":"p","message":"No."}}"#,
+            ),
+            (
+                DaemonMessage::Games {
+                    reply: GamesReply::List {
+                        stores: vec![StoreGames { store: GameStore::Steam, state: StoreState::NotInstalled, games: 0 }],
+                        games: vec![GameTile {
+                            id: "@game:steam:1".into(),
+                            name: "A".into(),
+                            store: GameStore::Steam,
+                            cover: None,
+                            shown: true,
+                        }],
+                    },
+                },
+                r#"{"type":"games","reply":{"kind":"list","stores":[{"store":"steam","state":"notInstalled","games":0}],"games":[{"id":"@game:steam:1","name":"A","store":"steam","shown":true}]}}"#,
             ),
             (
                 DaemonMessage::Radio { reply: RadioReply::State { station: None, playing: false } },

@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use launcher_core::config::ConfigPaths;
 use launcher_core::files::{MediaKind, media_kind};
 use launcher_core::protocol::{
-    Action, DaemonMessage, FilesRequest, PROTOCOL_VERSION, SessionState, UiMessage, VIDEO_APP, VoiceRequest, VoiceState,
+    Action, DaemonMessage, FilesRequest, GamesRequest, PROTOCOL_VERSION, SessionState, UiMessage, VIDEO_APP,
+    VoiceRequest, VoiceState,
 };
 use launcher_core::voice::{VoiceCommand, for_text_field, interpret};
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -1055,6 +1056,13 @@ impl App {
                         self.video = Some(folder_name(path));
                         self.launch_started(from, VIDEO_APP);
                     }
+                    if let UiMessage::Games(GamesRequest::Open { id }) = &message {
+                        if self.daemon_gone {
+                            self.show_notice(NO_DAEMON_NOTICE);
+                            continue;
+                        }
+                        self.launch_started(from, id);
+                    }
                     if let UiMessage::Launch { app_id } = &message {
                         // Nobody to start it: "Opening ..." would wait for ever.
                         if self.daemon_gone {
@@ -1263,7 +1271,10 @@ impl App {
     fn set_opening(&mut self, app_id: Option<&str>) {
         let name = app_id.map(|id| match &self.video {
             Some(video) if id == VIDEO_APP => video.clone(),
-            _ => self.shared.find_tile(id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into()),
+            _ => {
+                let name = self.shared.find_tile(id).map(|t| &t.name).or_else(|| self.shared.games.get(id));
+                name.cloned().unwrap_or_else(|| "your app".into())
+            }
         });
         self.shared.launching = app_id.map(str::to_owned);
         self.ui.global::<Nav>().set_opening(name.unwrap_or_default().into());

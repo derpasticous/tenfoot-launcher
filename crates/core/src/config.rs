@@ -94,6 +94,8 @@ pub struct Config {
     /// Where the person keeps their music (Settings, Sound; 16 December
     /// 2026). `None`: not chosen. The music screens use it later.
     pub music_folder: Option<PathBuf>,
+    /// Games the person took off the Games wall (`Game::id`; 16 December 2026).
+    pub hidden_games: std::collections::BTreeSet<String>,
 }
 
 /// How Tenfoot shares the screen with the Windows desktop (config.json
@@ -343,6 +345,7 @@ impl Default for Config {
             ui_sounds: false,
             screen_mode: None,
             music_folder: None,
+            hidden_games: Default::default(),
         }
     }
 }
@@ -430,6 +433,10 @@ impl ConfigPaths {
     /// pictures only from here.
     pub fn pictures_cache_dir(&self) -> PathBuf {
         self.root.join("cache").join("pictures")
+    }
+    /// Small copies of the games' covers.
+    pub fn games_cache_dir(&self) -> PathBuf {
+        self.root.join("cache").join("games")
     }
     /// Saved skins (`<name>.json`, each a `SkinV1`).
     pub fn skins_dir(&self) -> PathBuf {

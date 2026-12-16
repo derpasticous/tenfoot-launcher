@@ -108,6 +108,12 @@ impl AppProcesses for WinDesktop {
     fn spawn(&mut self, app: &str, program: &Path, args: &[String], working_dir: Option<&Path>) -> Result<u32, String> {
         self.processes.spawn(app, program, args, working_dir)
     }
+    fn start_game(&mut self, app: &str, address: &str, folder: &Path) -> Result<(), String> {
+        self.processes.start_game(app, address, folder)
+    }
+    fn forget_game(&mut self, app: &str) {
+        self.processes.forget_game(app)
+    }
     fn pids(&self, app: &str) -> BTreeSet<u32> {
         self.processes.pids(app)
     }

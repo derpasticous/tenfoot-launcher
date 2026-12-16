@@ -59,6 +59,7 @@ const PICTURES: &[(&str, &str, &str, &str, f64)] = &[
     ("tiles", "icons", "", "", 1.0),
     ("themes", "themes", "", "", 1.0),
     ("music", "music", "", "", 1.0),
+    ("games", "games", "", "games-card-1", 1.0),
     ("add-app", "add-app", "", "", 1.0),
     ("updates", "settings", "updates", "", 1.0),
     ("widgets", "settings", "widgets", "", 1.0),

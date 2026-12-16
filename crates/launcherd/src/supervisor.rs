@@ -28,6 +28,7 @@ mod background;
 mod boot;
 mod desktop;
 mod files;
+mod games;
 mod radio;
 mod requests;
 mod update;
@@ -35,6 +36,7 @@ mod visualiser;
 mod voice;
 
 pub use files::FilesEvent;
+pub use games::{FindSteam, GAME_GONE_AFTER, GAME_LAUNCH_LIMIT, GAME_WINDOWLESS_AFTER, GamesEvent};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -45,6 +47,7 @@ use std::time::{Duration, Instant};
 use launcher_core::apps::{AppEntry, BrowserChoice, Launch, ProfileMode, RowsFile};
 use launcher_core::browsers::{BrowserKind, WebLaunch, backend, kind_name};
 use launcher_core::config::{Config, ConfigPaths, ScreenMode};
+use launcher_core::games::is_game;
 
 #[cfg(windows)]
 pub use crate::platform::windows::desktop::WinDesktop;
@@ -67,7 +70,7 @@ use crate::platform::{
     NoNetworkControl, NoSounds, NoSystemKeyboard, Sounds, SystemFacts, SystemKeyboard, WindowSystem,
 };
 use crate::setup::{NoScripts, Scripts};
-use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
+use crate::state::{CLOSE_GRACE, Effect, Event, LAUNCH_TIMEOUT, Millis, Session, State};
 use crate::watchdog::{self, Action as WdAction, DEFAULT_EXCEPTIONS, Phase, Snapshot, UiProcess, Watchdog, WindowId};
 
 /// The process-tree key of the launcher UI in `AppProcesses` (not a valid app ID).
@@ -217,6 +220,8 @@ pub struct Services {
     pub sounds: Arc<dyn Sounds>,
     /// What the PC plays, for the visualizer (16 December 2026).
     pub played: Arc<dyn crate::visualiser::PlayedSound>,
+    /// Where Steam is, for the Games wall (16 December 2026).
+    pub steam: FindSteam,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -243,6 +248,7 @@ impl Default for Services {
             radio: Arc::new(crate::radio::Directory::new(Box::new(crate::radio::NoNetwork))),
             player: crate::player::Player::default(),
             sounds: Arc::new(NoSounds),
+            steam: Arc::new(|| None),
             played: Arc::new(crate::visualiser::NoPlayedSound),
         }
     }
@@ -328,6 +334,7 @@ pub struct Daemon<D: Desktop> {
     visualiser: Option<Sender<()>>,
     /// Files: the video that is open, the newest requests (`files.rs`).
     files: files::FilesRun,
+    games: games::GamesRun,
     /// Apps kept open behind the launcher (`background.rs`).
     background: background::BackgroundRun,
 }
@@ -401,6 +408,7 @@ impl<D: Desktop> Daemon<D> {
             radio: crate::radio::RadioRun::default(),
             visualiser: None,
             files: files::FilesRun::default(),
+            games: games::GamesRun::default(),
             background: background::BackgroundRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
@@ -791,12 +799,15 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// An app by its ID: a tile's, or the video opened from Files.
+    /// An app by its ID: a tile's, the video opened from Files, or a game.
     fn app(&self, id: &str) -> Option<&AppEntry> {
-        if id == VIDEO_APP { self.files.video.as_ref() } else { self.apps.get(id) }
+        if id == VIDEO_APP { self.files.video.as_ref() } else { self.apps.get(id).or_else(|| self.game(id)) }
     }
 
     fn spawn_app(&mut self, id: &str, now: Millis) -> Result<(), String> {
+        if is_game(id) {
+            return self.spawn_game(id, now);
+        }
         let app = self.app(id).cloned().ok_or_else(|| format!("There is no app called {id}."))?;
         let (program, args, dir) = self.command_for(&app)?;
         self.radio_make_way();
@@ -815,8 +826,8 @@ impl<D: Desktop> Daemon<D> {
     fn launched(&mut self, id: &str) {
         let next = self.launch_order.values().max().map_or(1, |n| n + 1);
         self.launch_order.insert(id.to_string(), next);
-        // A video is not a tile: "most used" does not count it.
-        if id != VIDEO_APP {
+        // A video or a game is not a tile: "most used" does not count it.
+        if id != VIDEO_APP && !is_game(id) {
             self.count_launch(id);
         }
     }
@@ -886,6 +897,10 @@ impl<D: Desktop> Daemon<D> {
         {
             return true;
         }
+        // A game ends when `games_tick` says so: it may restart itself.
+        if is_game(app) && !matches!(self.session.state(), State::Returning { .. }) {
+            return true;
+        }
         let outside = self.apps.get(app).is_some_and(|e| AppKind::of(&e.launch) == AppKind::OutsideTree);
         outside && matches!(self.session.state(), State::Launching { .. })
     }
@@ -905,6 +920,7 @@ impl<D: Desktop> Daemon<D> {
         if self.waits_for_a_close(app_id, now) {
             return Ok(());
         }
+        self.session.set_launch_limit(if is_game(app_id) { GAME_LAUNCH_LIMIT } else { LAUNCH_TIMEOUT });
         self.feed(Event::LaunchRequested(app_id.into()), now);
         Ok(())
     }
@@ -1257,6 +1273,7 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::Radio(request) => self.radio_request(request),
             UiMessage::Visualiser(request) => self.visualiser_request(request),
             UiMessage::Files(request) => self.files_request(request),
+            UiMessage::Games(request) => self.games_request(request, now),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {
                 let scan = self.services.apps.clone();
@@ -1572,6 +1589,9 @@ impl<D: Desktop> Daemon<D> {
         if let Some(event) = done.files {
             self.files_event(*event);
         }
+        if let Some(event) = done.games {
+            self.games_event(*event, self.files.now);
+        }
         if let Some(event) = done.radio {
             self.radio_event(event);
         }
@@ -1692,6 +1712,7 @@ impl<D: Desktop> Daemon<D> {
         // One look at the process trees for the tick: it may cost a snapshot.
         let running = self.desk.running();
         self.background_tick(&running, now);
+        self.games_tick(now);
         self.say_running_changes(running);
 
         // Stepped aside for the desktop, or back (`desktop.rs`).

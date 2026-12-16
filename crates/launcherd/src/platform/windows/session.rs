@@ -353,6 +353,13 @@ fn from_wide(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..end])
 }
 
+/// Steam's folder as Steam writes it for this user.
+pub fn steam_folder() -> Option<std::path::PathBuf> {
+    let written = reg_get(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath").ok()??;
+    // Steam writes "c:/program files (x86)/steam".
+    Some(std::path::PathBuf::from(written.replace('/', "\\"))).filter(|p| p.is_absolute())
+}
+
 /// A string value; `Ok(None)` when the key or value does not exist.
 fn reg_get(root: HKEY, key: &str, name: &str) -> Result<Option<String>, String> {
     let (key_w, name_w) = (wide(key), wide(name));

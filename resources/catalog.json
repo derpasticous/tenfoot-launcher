@@ -307,6 +307,21 @@
       ]
     },
     {
+      "id": "games",
+      "name": "Games",
+      "kind": "builtIn",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "A wall of the games on this PC. Steam's installed games show by themselves.",
+      "category": "Games",
+      "keywords": [
+        "steam",
+        "library",
+        "play",
+        "covers"
+      ]
+    },
+    {
       "id": "steam-big-picture",
       "name": "Steam Big Picture",
       "kind": "windowsApp",

@@ -19,11 +19,13 @@ use launcher_core::buttons::{InputFile, action_name, button_name};
 use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::files::{MediaKind, media_kind};
+use launcher_core::games::GameStore;
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, FilesReply,
-    FilesRequest, InstalledApp, InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource,
-    RadioReply, RadioRequest, SessionState, Station, ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus,
-    VIDEO_APP, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
+    FilesRequest, GameTile, GamesReply, GamesRequest, InstalledApp, InstalledKind, MicrophoneInfo, ModelState,
+    NetworkStatus, Package, PackageSource, RadioReply, RadioRequest, SessionState, Station, StoreGames, StoreState,
+    ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus, VIDEO_APP, VoiceRequest, VoiceState,
+    VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::sentences;
 use launcher_core::skin::SkinV1;
@@ -73,6 +75,7 @@ pub struct OfflineLink {
     /// Apps with "Keep open when I go Home" on, and those kept open now.
     keep_open: BTreeSet<String>,
     background: Vec<String>,
+    hidden_games: BTreeSet<String>,
     replies: Replies,
     /// The look, as the daemon would keep it: the shell and a saved skin.
     shell: String,
@@ -221,6 +224,41 @@ pub fn sample_installed() -> Vec<InstalledApp> {
 /// The password of the sample network "Upstairs".
 pub const SAMPLE_PASSWORD: &str = "correct horse";
 
+/// Made-up games, the last played first. The last one has no cover.
+fn sample_games(hidden: &BTreeSet<String>) -> Vec<GameTile> {
+    const NAMES: [&str; 18] = [
+        "Neon Courier",
+        "Moss & Stone",
+        "Paper Fleet",
+        "Night Ferry",
+        "Orbit Garden",
+        "The Long Way Up the Mountain",
+        "Copper Valley",
+        "Tiny Kingdoms",
+        "Last Signal",
+        "Harbor Lights",
+        "Glass Desert",
+        "Rooftop Racers",
+        "Winterkeep",
+        "Deep Blue Mile",
+        "Clockwork Circus",
+        "Fox and Lantern",
+        "Star Freight",
+        "Puddle Jumpers",
+    ];
+    let tile = |(i, name): (usize, &&str)| {
+        let id = format!("@game:steam:{}", i + 1);
+        GameTile {
+            name: name.to_string(),
+            store: GameStore::Steam,
+            cover: (i + 1 < NAMES.len()).then(|| format!("sample-{i}.jpg")),
+            shown: !hidden.contains(&id),
+            id,
+        }
+    };
+    NAMES.iter().enumerate().map(tile).collect()
+}
+
 fn sample_wifi() -> Vec<WifiNetwork> {
     let network =
         |ssid: &str, signal, secure, known| WifiNetwork { ssid: ssid.into(), signal, secure, known, connected: false };
@@ -247,6 +285,7 @@ impl OfflineLink {
             away: None,
             in_front: false,
             keep_open: BTreeSet::new(),
+            hidden_games: BTreeSet::new(),
             background: Vec::new(),
             replies,
             shell: theme::DEFAULT_SHELL.to_string(),
@@ -425,6 +464,20 @@ impl OfflineLink {
         self.answer(DaemonMessage::State { state });
     }
 
+    fn launch(&mut self, app_id: &str) {
+        if self.away.is_some() {
+            self.answer(DaemonMessage::LaunchFailed {
+                app_id: app_id.to_string(),
+                message: "Another app is still open or starting.".into(),
+            });
+        } else if let Some(at) = self.background.iter().position(|a| a == app_id) {
+            self.background.remove(at);
+            self.state(SessionState::App { app_ids: vec![app_id.to_string()] });
+        } else {
+            self.state(SessionState::Launching { app_id: app_id.to_string() });
+        }
+    }
+
     /// Back home the way the daemon goes: an app kept open is hidden, any
     /// other closes.
     fn go_home(&mut self) {
@@ -565,6 +618,23 @@ impl OfflineLink {
             self.answer(DaemonMessage::Network { status: self.network_status() });
         }
         self.answer(DaemonMessage::WifiNetworks { networks: self.wifi.clone() });
+    }
+
+    /// The Games wall, with made-up games: nothing starts.
+    fn games(&mut self, request: &GamesRequest) {
+        match request {
+            GamesRequest::List => {}
+            GamesRequest::Open { id } => {
+                // Home keeps every game open, as the daemon does.
+                self.keep_open.insert(id.clone());
+                return self.launch(id);
+            }
+            GamesRequest::Show { id, on: true } => _ = self.hidden_games.remove(id),
+            GamesRequest::Show { id, on: false } => _ = self.hidden_games.insert(id.clone()),
+        }
+        let games = sample_games(&self.hidden_games);
+        let store = StoreGames { store: GameStore::Steam, state: StoreState::Ready, games: games.len() as u32 };
+        self.answer(DaemonMessage::Games { reply: GamesReply::List { stores: vec![store], games } });
     }
 
     /// `catalog {...}` as the daemon answers it (launcherd library.rs), on the
@@ -817,19 +887,8 @@ impl DaemonLink for OfflineLink {
                 self.config_changed(ConfigFile::Config);
                 self.answer(self.ui_settings());
             }
-            UiMessage::Launch { app_id } => {
-                if self.away.is_some() {
-                    self.answer(DaemonMessage::LaunchFailed {
-                        app_id: app_id.clone(),
-                        message: "Another app is still open or starting.".into(),
-                    });
-                } else if let Some(at) = self.background.iter().position(|a| a == app_id) {
-                    self.background.remove(at);
-                    self.state(SessionState::App { app_ids: vec![app_id.clone()] });
-                } else {
-                    self.state(SessionState::Launching { app_id: app_id.clone() });
-                }
-            }
+            UiMessage::Launch { app_id } => self.launch(app_id),
+            UiMessage::Games(request) => self.games(request),
             UiMessage::Home => self.go_home(),
             // Like the daemon: the app in front or one in the background closes.
             UiMessage::CloseApp { app_id } => {

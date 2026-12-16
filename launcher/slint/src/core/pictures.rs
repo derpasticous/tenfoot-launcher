@@ -20,6 +20,18 @@ pub fn load(shared: &Shared, path: &str, file: &str) -> Option<Image> {
     Image::load_from_path(file).ok()
 }
 
+/// A game's cover the daemon made ready; offline a drawn one.
+pub fn load_cover(shared: &Shared, name: &str, file: &str) -> Option<Image> {
+    if shared.offline {
+        return Some(sample(name));
+    }
+    let (folder, file) = (shared.paths.as_ref()?.games_cache_dir(), Path::new(file));
+    if file.parent() != Some(folder.as_path()) {
+        return None;
+    }
+    Image::load_from_path(file).ok()
+}
+
 /// Sky, sun and hills, a little different for every name.
 fn sample(name: &str) -> Image {
     const W: u32 = 960;

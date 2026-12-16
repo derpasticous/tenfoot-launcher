@@ -13,6 +13,7 @@ pub mod buttons;
 pub mod cinematic_dusk;
 pub mod discover_rail;
 pub mod files;
+pub mod games;
 pub mod guide;
 pub mod icons;
 pub mod lavender;
@@ -80,6 +81,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
     ScreenDef { id: "files", home: false, views: files::VIEWS, make: files::make },
+    ScreenDef { id: "games", home: false, views: games::VIEWS, make: games::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
     ScreenDef { id: "music", home: false, views: music::VIEWS, make: music::make },
     ScreenDef { id: visualiser::ID, home: false, views: visualiser::VIEWS, make: visualiser::make },
@@ -180,6 +182,8 @@ pub struct Shared {
     /// Kept here, not only on the tiles, so a tile that comes back with a
     /// reload of the rows gets its flag again.
     pub running: std::collections::BTreeSet<String>,
+    /// The names of the games on this PC, by ID ("Opening ...").
+    pub games: std::collections::BTreeMap<String, String>,
     /// Those of them kept open in the background: the tile menu's Close.
     pub background: std::collections::BTreeSet<String>,
     /// The config folder the window reads (`--config-dir`, or the usual

@@ -1,6 +1,6 @@
 //! The app side of the daemon link: every daemon message, handled.
 
-use launcher_core::protocol::FilesReply;
+use launcher_core::protocol::{FilesReply, GamesReply};
 
 use super::*;
 
@@ -101,6 +101,9 @@ impl App {
                 self.refresh_weather();
             }
             DaemonMessage::InputMap { remapped_keys } => self.keys.set_remapped(remapped_keys),
+            DaemonMessage::Games { reply: GamesReply::List { games, .. } } => {
+                self.shared.games = games.iter().map(|g| (g.id.clone(), g.name.clone())).collect();
+            }
             DaemonMessage::Running { app_ids, background } => {
                 self.shared.running = app_ids.iter().cloned().collect();
                 let background = background.iter().cloned().collect();

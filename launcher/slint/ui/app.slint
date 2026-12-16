@@ -65,6 +65,7 @@ import { NetworkScreen } from "screens/network/screen.slint";
 import { AddAppScreen } from "screens/add-app/screen.slint";
 import { FilesScreen } from "screens/files/screen.slint";
 import { ButtonsScreen } from "screens/buttons/screen.slint";
+import { GamesScreen } from "screens/games/screen.slint";
 import { MusicScreen } from "screens/music/screen.slint";
 import { VisualiserScreen } from "screens/visualiser/screen.slint";
 import { LockScreen } from "screens/lock/screen.slint";
@@ -95,6 +96,7 @@ export { NetworkState, NetworkTokens, NetRow } from "screens/network/screen.slin
 export { AddAppState, AddAppTokens, LibEntry } from "screens/add-app/screen.slint";
 export { FilesState, FilesTokens } from "screens/files/screen.slint";
 export { ButtonsState, ButtonsTokens, ButtonRow } from "screens/buttons/screen.slint";
+export { GamesState, GameCard, GameChoice } from "screens/games/screen.slint";
 export { MusicState, MusicRow } from "screens/music/screen.slint";
 export { VisualiserState } from "screens/visualiser/screen.slint";
 export { VisualLight, VisualScene } from "core/visualiser/picture.slint";
@@ -246,6 +248,10 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "files": FilesScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "games": GamesScreen {
             width: parent.width;
             height: parent.height;
         }
