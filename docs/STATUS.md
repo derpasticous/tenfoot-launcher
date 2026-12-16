@@ -96,6 +96,26 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   the design's places at 1080p, five screen sizes, contrast on the painting, the shell contract's checks;
   `--ignored` draws the pictures), Themes sets, looks. **Needs device test:** everything on the Wyse,
   above all the time to draw the full-screen picture and the glow on the software renderer.
+- **Nebula home screen (owner's design, `round-3-13dec/nebula`; built 16 December).** A shell, `nebula`
+  (`ui/screens/nebula`): northern lights over the whole screen; a glass menu on the left (300 px) with the
+  rows, each with a symbol by its name, and Settings at its foot; the clock in Alata over the date, a
+  thin line, the weather; the chosen row's apps as glass tiles along the bottom, six across, the focused
+  one 5 % larger in a cyan frame. Instrument Sans for the words. The glass is a blurred copy of the picture
+  under a tint: nothing blurs at run time. Left from the first tile and Back go to the menu, Up and
+  Down there choose a row (the tiles follow), Right or OK goes to its tiles; more tiles slide under the
+  menu; Menu on a row or an app opens its menu; Home lands on the first tile. While something plays, its
+  title and artist stand in the header behind a line of their own (left out when there is no room).
+  Slots: "clock", "under" (date), "side" (weather). Three color sets (Green lights, Violet sky, High
+  contrast), its own settings look, the `glass` sounds, the visualizer's Lights, a Themes miniature.
+  **Differences from the design:** the picture is drawn for this project after the design's (the source of
+  the design's `aurora.jpg` is not clear enough to ship); the menu has the person's rows, so no Home and
+  no Library; tiles are apps with their own pictures (72 px; a symbol keeps the design's 60); the symbols
+  are Tenfoot's line drawings; a row name too long for 300 px widens the menu (up to 420); the frame is
+  the core's ring (6 px, 3 px of glass inside it; the design 4 px) at the design's outer size; a glow without the dark line
+  around the frame, left out in Lite; with large text the tiles are taller and fewer fit. Tests: `nebula`
+  (the remote, the design's places at 1080p, five screen sizes, contrast on the picture, the shell
+  contract's checks; `--ignored` draws the pictures), Themes sets, looks. **Needs device test:** everything
+  on the Wyse, above all the time to draw the full-screen picture and the glass on the software renderer.
 - **Discover Rail home screen (owner's design, round 3 `discover-rail/d-local`, 13 December; built
   14 December).** A shell, `discover-rail` (`ui/screens/discover-rail`), on deep teal (#071a21) with
   a soft light (a prepared picture). On the left a rail (288 px at 1920) with one entry per row

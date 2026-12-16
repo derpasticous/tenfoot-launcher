@@ -56,6 +56,7 @@ pub fn shell_slots(shell: &str) -> Option<&'static ShellSlots> {
         "horizon-minimal" => Some(&crate::screens::split_horizon::MINIMAL_SLOTS),
         "discover-rail" => Some(&crate::screens::discover_rail::SLOTS),
         "cinematic-dusk" => Some(&crate::screens::cinematic_dusk::SLOTS),
+        "nebula" => Some(&crate::screens::nebula::SLOTS),
         "blue-bar" => Some(&crate::screens::blue_bar::SLOTS),
         "rainy-window" => Some(&crate::screens::rainy_window::SLOTS),
         _ => None,

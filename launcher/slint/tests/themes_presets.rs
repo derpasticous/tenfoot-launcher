@@ -95,7 +95,7 @@ fn each_screen_has_its_own_sets() {
     assert_eq!(sent.last().map(|s| s.name.as_str()), Some("Lavender: Rose dusk"));
     assert_eq!(chosen(&app), "rose-dusk");
 
-    // Guide, Split, Pop Sticker, Rainy Window, Split Horizon, Discover Rail and Cinematic Dusk: their own colours stay the default, the sets are options.
+    // Guide, Split, Pop Sticker, Rainy Window, Split Horizon, Discover Rail, Cinematic Dusk and Nebula: their own colours stay the default, the sets are options.
     for (shell, name, want, pick, saved_as) in [
         (
             "guide",
@@ -152,6 +152,13 @@ fn each_screen_has_its_own_sets() {
             &["rose-evening Rose evening", "moonlit Moonlit", "high-contrast High contrast"][..],
             "moonlit",
             "Cinematic Dusk: Moonlit",
+        ),
+        (
+            "nebula",
+            "Nebula",
+            &["green-lights Green lights", "violet-sky Violet sky", "high-contrast High contrast"][..],
+            "violet-sky",
+            "Nebula: Violet sky",
         ),
         (
             "blue-bar",

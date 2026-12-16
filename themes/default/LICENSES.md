@@ -126,6 +126,17 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 
 The letters are Plus Jakarta Sans, bundled for other home screens (above).
 
+## The Nebula home screen (`launcher/slint/ui/screens/nebula/`, `launcher/slint/ui/fonts/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/nebula/aurora.jpg`, `screens/nebula/aurora-blur.jpg` | The northern lights over a lake, and the same picture blurred once for the glass | Drawn for this project by a script (curves and noise), after the composition of the owner's design; no photo used |
+| `screens/nebula/icon-*.svg` | The menu's line icons (screen, headphones, game controller) and the note | Drawn for this project (24-unit line drawings); the other symbols are Discover Rail's |
+| `screens/nebula/tile-glow.png` | The focused tile's glow, drawn once so nothing blurs at run time | Drawn for this project by a script |
+| `fonts/alata-400.ttf` | Alata Regular, Nebula's clock | Copyright 2016 The Alata Project Authors (https://github.com/SorkinType/Alata). SIL Open Font License 1.1, text in `fonts/OFL-alata.txt`. From google/fonts (`ofl/alata`), cut to the same Latin characters as the bundled Mulish with fontTools |
+
+The other letters are Instrument Sans, bundled for Discover Rail (above).
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

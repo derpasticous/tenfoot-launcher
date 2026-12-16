@@ -17,6 +17,7 @@ import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
 import { CinematicDuskTokens } from "../cinematic-dusk/tokens.slint";
+import { NebulaTokens } from "../nebula/tokens.slint";
 import { BlueBarTokens } from "../blue-bar/tokens.slint";
 import { Poster } from "../blue-bar/screen.slint";
 
@@ -24,7 +25,7 @@ import { Poster } from "../blue-bar/screen.slint";
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
     // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal",
-    // "discover-rail", "cinematic-dusk" or "blue-bar"
+    // "discover-rail", "cinematic-dusk", "nebula" or "blue-bar"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -1351,6 +1352,104 @@ component MiniCinematicDusk inherits Rectangle {
     }
 }
 
+// Nebula (ui/screens/nebula, the owner's design): the northern lights, the
+// glass menu of rows, the clock, and the first row as glass tiles along the
+// bottom, the first in its cyan frame.
+component MiniNebula inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: user-scale;
+    property <length> menu-w: 15 * r;
+    property <length> x0: root.menu-w + 3.2 * r;
+    property <length> gap: 1.2 * r;
+    property <length> tile-w: (root.width - root.x0 - 3.6 * r - 5 * root.gap) / 6;
+    property <color> glass: root.look.background.with-alpha(NebulaTokens.glass);
+    background: look.background;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: NebulaTokens.backdrop;
+        image-fit: cover;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        x: 0;
+        width: root.menu-w;
+        background: root.glass;
+    }
+
+    for row[i] in root.rows: Rectangle {
+        visible: i < 6;
+        x: 1 * r;
+        y: 4.8 * r + i * 3.6 * r;
+        width: root.menu-w - 2 * r;
+        height: 3.1 * r;
+        border-radius: 0.7 * r;
+        background: i == 0 ? root.look.accent.with-alpha(NebulaTokens.chosen-fill) : transparent;
+        Text {
+            x: 1.1 * r;
+            width: parent.width - 2.2 * r;
+            text: row.title;
+            overflow: elide;
+            vertical-alignment: center;
+            font-family: NebulaTokens.font;
+            font-size: 1.4 * r * root.ts;
+            font-weight: NebulaTokens.weight-medium;
+            color: i == 0 ? root.look.text : root.look.text-muted;
+            accessible-role: none;
+        }
+    }
+
+    Text {
+        x: root.x0;
+        y: 2.6 * r;
+        text: HomeData.time;
+        font-family: NebulaTokens.font-clock;
+        font-size: 4.8 * r;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    for t[j] in root.rows[0].tiles: Rectangle {
+        visible: j < 6;
+        x: root.x0 + j * (root.tile-w + root.gap);
+        y: root.height - 3.6 * r - self.height;
+        width: root.tile-w;
+        height: 10.8 * r;
+        border-radius: 0.9 * r;
+        border-width: j == 0 ? max(Tokens.hairline, 0.3 * r) : Tokens.hairline;
+        border-color: j == 0 ? root.look.accent : root.look.text.with-alpha(NebulaTokens.glass-line);
+        background: j == 0 ? root.look.accent.mix(root.look.background, 0.25) : root.glass;
+        MiniBadge {
+            x: (parent.width - self.width) / 2;
+            y: 2.4 * r;
+            look: root.look;
+            data: t;
+            size: 3.4 * r;
+            letters: 1.4 * r;
+        }
+
+        Text {
+            x: 0.6 * r;
+            y: 7 * r;
+            width: parent.width - 1.2 * r;
+            text: t.name;
+            horizontal-alignment: center;
+            overflow: elide;
+            font-family: NebulaTokens.font;
+            font-size: 1.4 * r * root.ts;
+            font-weight: NebulaTokens.weight-medium;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -1480,6 +1579,14 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
+    if look.shell == "nebula": MiniNebula {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
     if look.shell == "blue-bar": MiniBlueBar {
         width: parent.width;
         height: parent.height;
@@ -1488,7 +1595,7 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: PreviewIcons.toned ? PreviewIcons.rows : root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "cinematic-dusk" && look.shell != "blue-bar": MiniFallback {
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "cinematic-dusk" && look.shell != "nebula" && look.shell != "blue-bar": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

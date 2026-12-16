@@ -6,8 +6,8 @@
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
 //! Split, Pop Sticker, Rainy Window, Split Horizon (both versions, one
-//! palette, so they share their sets), Discover Rail and Cinematic Dusk keep
-//! their own colours as the default; their sets are options.
+//! palette, so they share their sets), Discover Rail, Cinematic Dusk and Nebula
+//! keep their own colours as the default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
 use crate::theme::default_skin;
@@ -35,6 +35,7 @@ const RAINY_WINDOW: &[&str] = &["rainy-window"];
 const SPLIT_HORIZON: &[&str] = &["split-horizon", "horizon-minimal"];
 const DISCOVER_RAIL: &[&str] = &["discover-rail"];
 const CINEMATIC_DUSK: &[&str] = &["cinematic-dusk"];
+const NEBULA: &[&str] = &["nebula"];
 const BLUE_BAR: &[&str] = &["blue-bar"];
 
 const PRESETS: &[Preset] = &[
@@ -587,6 +588,67 @@ const PRESETS: &[Preset] = &[
             "#000000",
         ],
     },
+    // ----- Nebula (cyan on northern lights) -----
+    Preset {
+        id: "green-lights",
+        name: "Green lights",
+        shells: NEBULA,
+        colors: [
+            "#0b1410",
+            "#122019",
+            "#1a3226",
+            "#eef6f0",
+            "#cfdfd5",
+            "#8ef0b4",
+            "#06281a",
+            "#8ef0b4",
+            "#0b1410",
+            "#070d0acc",
+            "#fecaca",
+            "#1f5038",
+            "#eefff4",
+        ],
+    },
+    Preset {
+        id: "violet-sky",
+        name: "Violet sky",
+        shells: NEBULA,
+        colors: [
+            "#120f1c",
+            "#1d182c",
+            "#2c2444",
+            "#f4f0fb",
+            "#d9d0e8",
+            "#cdb4ff",
+            "#21123f",
+            "#cdb4ff",
+            "#120f1c",
+            "#0b0812cc",
+            "#fecaca",
+            "#45347a",
+            "#f6f0ff",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: NEBULA,
+        colors: [
+            "#000000",
+            "#0e1313",
+            "#1a2424",
+            "#ffffff",
+            "#e5e5e5",
+            "#7df9ff",
+            "#000000",
+            "#7df9ff",
+            "#000000",
+            "#000000e6",
+            "#ffb4b4",
+            "#0d4d5c",
+            "#ffffff",
+        ],
+    },
     // ----- Blue Bar (the classic blue) -----
     Preset {
         id: "soft-blue",
@@ -822,8 +884,8 @@ mod tests {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
         assert!(
-            all.len() >= 12,
-            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, cinematic dusk, blue bar"
+            all.len() >= 13,
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, cinematic dusk, nebula, blue bar"
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();
