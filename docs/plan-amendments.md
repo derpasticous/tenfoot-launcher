@@ -1747,6 +1747,10 @@ start or from Settings. This is the Windows side of the "First-boot video self-t
 design for both. Evidence: `docs/phase0-results.md` ("Known about this device") and `spikes/0.11-local-playback/results-2026-12-15.csv`.
 Decide from what is measured, never from a PC's or a graphics chip's name.
 
+**This is for everyone, not for the test device** (owner, 16 December: it was "just a challenge to prove it can run on even this" machine).
+The limits found there apply only where a PC's own check finds them. A PC that passes gets full quality, with no limit:
+1080p60, 4K, HEVC, AV1 and mpv's normal output.
+
 **When it runs:** in Setup (can be skipped), from Settings > Video ("Check video again"), and offered again when the graphics driver or
 the adapter changes. The result is kept with the driver's version. It never runs while something plays.
 
