@@ -10,7 +10,9 @@ steps.
 
 Usage: python -I scripts/make_visualiser_art.py
 Needs Pillow and numpy. Writes:
-- disc.png     a circle of light: clear glass with a brighter edge
+- disc*.png    a circle of light: clear glass with a brighter edge, in three
+               sizes (pictures are drawn without smoothing, so a circle
+               far from its own size would show steps)
 - soft.png     the same out of focus
 - glow.png     light around a point
 - ring.png     a thin ring with a soft edge, for the waves of a beat
@@ -50,12 +52,12 @@ def edge(r, at, soft):
     return t * t * (3 - 2 * t)
 
 
-def disc(n=512):
+def disc(n, name, blur):
     x, y = field(n)
     r = np.hypot(x, y)
     body = 0.50 + 0.22 * r**3 + 0.16 * y
     rim = 0.42 * np.exp(-(((r - 0.965) / 0.016) ** 2)) * (0.75 + 0.25 * y)
-    save((body + rim) * edge(r, 0.985, 0.012), "disc.png")
+    save((body + rim) * edge(r, 0.975, blur), name)
 
 
 def soft(n=256):
@@ -103,7 +105,10 @@ def note():
 
 def main():
     ART.mkdir(parents=True, exist_ok=True)
-    for draw in (disc, soft, glow, ring, beam, dark, note):
+    disc(1024, "disc-big.png", 0.011)
+    disc(512, "disc.png", 0.016)
+    disc(192, "disc-small.png", 0.034)
+    for draw in (soft, glow, ring, beam, dark, note):
         draw()
     print("wrote the visualizer's pictures in", ART)
 

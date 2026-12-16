@@ -35,6 +35,7 @@ use scene::Scene;
 pub const VIEWS: &[&str] = &["", "bars", "rings"];
 /// The one item: pause and play.
 pub const PLAY: &str = "visualiser-play";
+pub const ID: &str = "visualiser";
 /// The shell setting that keeps the style (shell.json `options`).
 pub const OPTION: &str = "visualiser";
 const OFF: &str = "off";
@@ -82,15 +83,13 @@ struct Visualiser {
     scene: Option<Rc<RefCell<Scene>>>,
     source: Source,
     playing: bool,
+    /// The made-up song was put up by this screen, which takes it away again.
+    own_song: bool,
     /// The station that plays, to start it again after a pause.
     station: Option<launcher_core::protocol::Station>,
 }
 
 impl Visualiser {
-    fn open(&self) -> bool {
-        self.scene.is_some()
-    }
-
     /// The song line again, for a while.
     fn stir(ctx: &Ctx) {
         let state = ctx.ui.global::<VisualiserState>();
@@ -127,6 +126,7 @@ impl Visualiser {
         }
         let sample = ctx.shared.offline && ctx.shared.now_playing.is_none() && ctx.shared.station.is_none();
         if sample && !shown.get_shown() {
+            self.own_song = true;
             crate::data::show_now_playing(ctx.ui, now_playing::sample(now_playing::VIEWS[0]).as_ref(), None);
         }
         let (title, artist) = if sample {
@@ -241,7 +241,7 @@ impl Screen for Visualiser {
             ctx.ui.global::<VisualiserState>().on_tick(|_| {});
             ctx.send(UiMessage::Visualiser(VisualiserRequest::Listen { on: false }));
         }
-        if self.source == Source::Sample {
+        if std::mem::take(&mut self.own_song) {
             crate::data::show_now_playing(ctx.ui, None, None);
         }
         self.source = Source::Nothing;

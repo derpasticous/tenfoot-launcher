@@ -86,7 +86,7 @@ component Lights inherits Rectangle {
         wide: root.width;
     }
     for l in root.scene.lights: Circle {
-        source: l.soft ? @image-url("soft.png") : @image-url("disc.png");
+        source: l.soft ? @image-url("soft.png") : l.size > VisualTokens.disc-big ? @image-url("disc-big.png") : l.size < VisualTokens.disc-small ? @image-url("disc-small.png") : @image-url("disc.png");
         light: l;
         colors: root.colors;
         high: root.height;
@@ -133,7 +133,7 @@ component Bars inherits Rectangle {
     }
 
     // The bass in the middle, the highs at both sides.
-    for i in 2 * root.n: Rectangle {
+    for i in 2 * root.n: bar-column := Rectangle {
         property <int> band: i < root.n ? root.n - 1 - i : i - root.n;
         property <float> level: root.scene.bands[self.band];
         property <float> side: self.band / root.n;
@@ -143,13 +143,13 @@ component Bars inherits Rectangle {
         width: root.bar;
         height: root.height;
         Rectangle {
-            height: max(2 * VisualTokens.dot, round(parent.level * root.high / VisualTokens.dot) * VisualTokens.dot);
+            height: max(2 * VisualTokens.dot, round(bar-column.level * root.high / VisualTokens.dot) * VisualTokens.dot);
             y: root.floor - self.height;
             clip: true;
             Rectangle {
                 y: parent.height - self.height;
                 height: root.high;
-                background: @linear-gradient(0deg, parent.parent.tint.mix(root.colors.night, 0.5) 0%, parent.parent.tint 42%, parent.parent.tint.mix(root.colors.bright, 0.35) 100%);
+                background: @linear-gradient(0deg, bar-column.tint.mix(root.colors.night, 0.5) 0%, bar-column.tint 42%, bar-column.tint.mix(root.colors.bright, 0.35) 100%);
             }
             // Light from the left, as on glass.
             if !root.lite: Rectangle {
@@ -164,19 +164,19 @@ component Bars inherits Rectangle {
             }
         }
         Rectangle {
-            y: root.floor - root.scene.caps[parent.band] * root.high - (VisualTokens.cap-high + VisualTokens.cap-gap) * root.height;
+            y: root.floor - root.scene.caps[bar-column.band] * root.high - (VisualTokens.cap-high + VisualTokens.cap-gap) * root.height;
             height: max(2 * VisualTokens.dot, round(VisualTokens.cap-high * root.height / VisualTokens.dot) * VisualTokens.dot);
             background: root.colors.bright;
         }
         // The same in the polished floor, fading with the depth.
         Rectangle {
             y: root.floor + 3 * VisualTokens.dot;
-            height: max(VisualTokens.dot, round(parent.level * root.mirror / VisualTokens.dot) * VisualTokens.dot);
+            height: max(VisualTokens.dot, round(bar-column.level * root.mirror / VisualTokens.dot) * VisualTokens.dot);
             clip: true;
             Rectangle {
                 y: 0;
                 height: root.mirror;
-                background: root.lite ? parent.parent.tint.with-alpha(VisualTokens.mirror-alpha * 0.4) : @linear-gradient(180deg, parent.parent.tint.with-alpha(VisualTokens.mirror-alpha) 0%, parent.parent.tint.with-alpha(VisualTokens.mirror-alpha * 0.35) 45%, parent.parent.tint.with-alpha(0) 100%);
+                background: root.lite ? bar-column.tint.with-alpha(VisualTokens.mirror-alpha * 0.4) : @linear-gradient(180deg, bar-column.tint.with-alpha(VisualTokens.mirror-alpha) 0%, bar-column.tint.with-alpha(VisualTokens.mirror-alpha * 0.35) 45%, bar-column.tint.with-alpha(0) 100%);
             }
         }
     }

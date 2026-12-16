@@ -232,8 +232,12 @@ impl Scene {
             lights: ModelRc::from(self.shown_lights.clone()),
             waves: ModelRc::from(self.shown_waves.clone()),
             spokes: self.spokes(|level| (0.0, 0.03 + 0.97 * level)).into(),
-            tips: if self.lite { String::new() } else { self.spokes(|level| (0.03 + 0.62 * level, 0.03 + 0.97 * level)) }
-                .into(),
+            tips: if self.lite {
+                String::new()
+            } else {
+                self.spokes(|level| (0.03 + 0.62 * level, 0.03 + 0.97 * level))
+            }
+            .into(),
             dots: if self.lite { String::new() } else { self.dots() }.into(),
             bass: self.now.bass,
             mid: self.now.mid,
@@ -250,12 +254,12 @@ impl Scene {
         let y = (l.y + l.size / 2.0 - t).rem_euclid(room) - l.size / 2.0;
         let x = l.x * 1.16 - 0.08 + 0.05 * (TAU * (t * 1.7 + l.turn)).sin();
         // The large ones are quiet glass until the bass lights them.
-        let (least, most) = if l.size > 0.32 { (0.10, 0.66) } else { (0.14, 0.95) };
+        let (least, most) = if l.size > 0.32 { (0.15, 0.80) } else { (0.20, 1.0) };
         VisualLight {
             x,
             y,
             size: l.size * (0.94 + 0.16 * level),
-            strength: least + (most - least) * level.powf(1.3),
+            strength: least + (most - least) * level.powf(1.15),
             tone: (l.tone * 0.8 + 0.2 * level).min(1.0),
             soft: l.soft,
         }

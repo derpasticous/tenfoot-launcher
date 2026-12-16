@@ -98,6 +98,7 @@ pub struct Analyser {
     /// The loudest of the last seconds.
     top_db: f32,
     bass_average: f32,
+    bass_before: f32,
     since_beat: f32,
     re: Vec<f32>,
     im: Vec<f32>,
@@ -119,6 +120,7 @@ impl Analyser {
             levels: Levels::default(),
             top_db: QUIETEST_TOP_DB,
             bass_average: 0.0,
+            bass_before: 0.0,
             since_beat: BEAT_GAP,
             re: vec![0.0; WINDOW],
             im: vec![0.0; WINDOW],
@@ -183,7 +185,9 @@ impl Analyser {
         let bass = self.levels.bass;
         self.since_beat += dt;
         self.levels.beat *= (-dt / PULSE).exp();
-        if bass > BEAT_LEAST && bass > BEAT_OVER * self.bass_average && self.since_beat >= BEAT_GAP {
+        // Only while it grows: the end of a long note is no beat.
+        let grows = bass > std::mem::replace(&mut self.bass_before, bass);
+        if grows && bass > BEAT_LEAST && bass > BEAT_OVER * self.bass_average && self.since_beat >= BEAT_GAP {
             self.levels.beat = 1.0;
             self.since_beat = 0.0;
         }

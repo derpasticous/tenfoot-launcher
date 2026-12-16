@@ -72,7 +72,11 @@ component Chevron inherits Rectangle {
 
 // The song, over the picture.
 component SongLine inherits Rectangle {
-    property <string> font: Tokens.skin-font-display;
+    // The theme's, or that of Blue Bar's own look.
+    property <string> font: Tokens.font-display;
+    // Rings has the cover in its middle.
+    property <bool> has-cover: VisualiserState.has-cover && VisualiserState.style != "rings";
+    out property <Point> key-at: key.absolute-position;
     // Room for the cover's height even when the words need more.
     property <length> block-h: max(VisualTokens.cover, words.preferred-height);
     property <bool> small-window: root.width < 70 * Tokens.rem || Tokens.large-text;
@@ -102,7 +106,7 @@ component SongLine inherits Rectangle {
         accessible-role: none;
     }
 
-    if VisualiserState.has-cover: Image {
+    if root.has-cover: Image {
         x: VisualTokens.edge;
         y: parent.height - VisualTokens.edge - self.height;
         width: VisualTokens.cover;
@@ -113,7 +117,7 @@ component SongLine inherits Rectangle {
     }
 
     words := VerticalLayout {
-        x: VisualTokens.edge + (VisualiserState.has-cover ? VisualTokens.cover + 1.2 * VisualTokens.gap : 0);
+        x: VisualTokens.edge + (root.has-cover ? VisualTokens.cover + 1.2 * VisualTokens.gap : 0);
         y: parent.height - VisualTokens.edge - root.block-h;
         width: parent.width - self.x - VisualTokens.edge;
         height: root.block-h;
@@ -144,12 +148,7 @@ component SongLine inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
-                key := Focusable {
-                    fid: "visualiser-play";
-                    label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name;
-                    description: "Left and Right change the picture.";
-                    own-mark: true;
-                    radius: VisualTokens.key / 2;
+                key := Rectangle {
                     width: VisualTokens.key;
                     height: VisualTokens.key;
                     Rectangle {
@@ -203,7 +202,11 @@ component SongLine inherits Rectangle {
             if !VisualiserState.timed: Rectangle {
                 horizontal-stretch: 1;
             }
-            Chevron { }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Chevron { }
+            }
 
             VerticalLayout {
                 alignment: center;
@@ -219,8 +222,12 @@ component SongLine inherits Rectangle {
                 }
             }
 
-            Chevron {
-                right: true;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Chevron {
+                    right: true;
+                }
             }
         }
     }
@@ -260,15 +267,28 @@ export component VisualiserScreen inherits Rectangle {
         }
     }
 
-    // Never quite gone: the one item on it keeps the focus.
-    SongLine {
+    song := SongLine {
         width: parent.width;
         height: parent.height;
-        opacity: root.line ? 1 : VisualTokens.gone;
+        opacity: root.line ? 1 : 0;
         animate opacity {
             duration: VisualTokens.fade;
             easing: MotionTokens.ease;
         }
+    }
+
+    // The one item, over the button of the line: it stays, and keeps the
+    // focus, when the line has left. The button is its own mark.
+    Focusable {
+        x: song.key-at.x - root.absolute-position.x;
+        y: song.key-at.y - root.absolute-position.y;
+        fid: "visualiser-play";
+        label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name;
+        description: "Left and Right change the picture.";
+        own-mark: true;
+        radius: VisualTokens.key / 2;
+        width: VisualTokens.key;
+        height: VisualTokens.key;
     }
 
     Timer {

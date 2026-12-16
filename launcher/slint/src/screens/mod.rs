@@ -74,7 +74,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
     ScreenDef { id: "music", home: false, views: music::VIEWS, make: music::make },
-    ScreenDef { id: "visualiser", home: false, views: visualiser::VIEWS, make: visualiser::make },
+    ScreenDef { id: visualiser::ID, home: false, views: visualiser::VIEWS, make: visualiser::make },
     ScreenDef { id: "lock", home: false, views: &[""], make: lock::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
     // through the pack self-check (src/packs/check.rs, tests/packs.rs).

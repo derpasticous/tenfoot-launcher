@@ -348,9 +348,15 @@ fn music_pictures() {
         save(&app, "music-radio");
         common::focus(&app, "music-station-3");
         save(&app, "music-radio-station");
-        app.borrow_mut().receive(DaemonMessage::Radio { reply: RadioReply::Failed { message: "Quiet Room is not answering. Choose another station, or try again later.".into() } });
+        app.borrow_mut().receive(DaemonMessage::Radio {
+            reply: RadioReply::Failed {
+                message: "Quiet Room is not answering. Choose another station, or try again later.".into(),
+            },
+        });
         answered(&app);
         save(&app, "music-radio-failed");
+        act(&app, Action::Left);
+        act(&app, Action::Down);
         common::focus(&app, "music-saved-0");
         save(&app, "music-favorites");
         common::focus(&app, "music-track-5");
@@ -374,6 +380,7 @@ fn music_pictures() {
         save(&app, "home-living-room");
         visualiser(&app, "bars", "living-room");
         home(&app, "living-room", "now-playing");
+        cover(&app);
         app.borrow_mut().open("music", "");
         answered(&app);
         save(&app, "living-room-music-now");

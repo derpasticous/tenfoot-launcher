@@ -19,7 +19,8 @@ export global MusicTokens {
     out property <color> track-back: Tokens.color-text.with-alpha(0.22);
     // The mark of what plays, and a favorite's star.
     out property <length> mark: 1.5 * Tokens.rem * root.ts;
-    out property <float> detail-share: 0.42;
+    // The most the detail may take of its line.
+    out property <length> detail-w: Tokens.glass ? 0.45 * GlassTokens.rows-w : 26 * Tokens.rem;
     out property <duration> second-long: 1s;
     out property <int> second-ms: 1000;
 }

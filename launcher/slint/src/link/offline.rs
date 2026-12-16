@@ -20,9 +20,9 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, RadioReply, RadioRequest, SessionState, Station, ThemeRequest,
-    UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork,
-    WifiRequest,
+    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, RadioReply, RadioRequest,
+    SessionState, Station, ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState,
+    VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::sentences;
 use launcher_core::skin::SkinV1;

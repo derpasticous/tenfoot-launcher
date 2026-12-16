@@ -38,9 +38,12 @@ export global VisualTokens {
     };
 
     // One pixel of the screen: bars are whole pixels, so their edges are sharp.
-    out property <length> dot: 1phx;
+    out property <length> dot: 1px;
 
     // ----- Lights -----
+    // Which of the three pictures of a circle is nearest in size.
+    out property <float> disc-big: 0.36;
+    out property <float> disc-small: 0.15;
     out property <float> flare: 0.55;
 
     // ----- Bars: shares of the picture -----
@@ -85,8 +88,6 @@ export global VisualTokens {
     out property <length> shadow: 0.1 * Tokens.rem;
     // The song line leaves this many seconds after the last button.
     out property <int> stays: 6;
-    // What is left of it then: too little to see, enough to hold the focus.
-    out property <float> gone: 0.02;
     out property <duration> fade: Tokens.reduce-motion ? Tokens.motion-none : 450ms;
     out property <duration> second-long: 1s;
     out property <int> second-ms: 1000;

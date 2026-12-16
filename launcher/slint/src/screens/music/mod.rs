@@ -170,6 +170,20 @@ impl Music {
     }
 
     /// The first time a section needs the stations.
+    /// Shows a section, and reads its list the first time. What failed in
+    /// another section is not said here.
+    fn turn_to(&mut self, ctx: &mut Ctx, section: &str) {
+        let state = Self::state(ctx);
+        if state.get_section() != section {
+            state.set_section(section.into());
+            if matches!(self.status, Status::Failed(_)) {
+                self.status = Status::Quiet;
+                self.show(ctx);
+            }
+        }
+        self.look_once(ctx, section);
+    }
+
     fn look_once(&mut self, ctx: &mut Ctx, section: &str) {
         let needs = match section {
             RADIO => self.stations.is_empty(),
@@ -233,8 +247,7 @@ impl Music {
     }
 
     fn go_to(&mut self, ctx: &mut Ctx, section: &str) {
-        Self::state(ctx).set_section(section.into());
-        self.look_once(ctx, section);
+        self.turn_to(ctx, section);
         self.show(ctx);
         let prefix = if ctx.ui.global::<Tokens>().get_glass() { GROUP } else { SECTION };
         ctx.focus_item(&format!("{prefix}{section}"));
@@ -419,8 +432,7 @@ impl Screen for Music {
     fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
         // A group at the left shows its rows as soon as it is reached.
         if let Some(section) = item.strip_prefix(GROUP) {
-            Self::state(ctx).set_section(section.into());
-            self.look_once(ctx, section);
+            self.turn_to(ctx, section);
         }
     }
 

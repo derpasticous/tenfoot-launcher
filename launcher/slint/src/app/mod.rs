@@ -167,6 +167,8 @@ pub struct App {
     launched: Option<Launched>,
     /// A screen listens for raw presses (`Ctx::capture_input`): only Home acts.
     captured: Option<&'static str>,
+    /// The item the visualizer was opened from: Back goes to it again.
+    before_picture: Option<String>,
     /// A screen's `focus_item` took effect (so `open` keeps it).
     focus_asked: bool,
     /// Tenfoot's on-screen keyboard (`Ctx::request_text`), the screen that
@@ -288,6 +290,7 @@ impl App {
             visible: true,
             launched: None,
             captured: None,
+            before_picture: None,
             focus_asked: false,
             keyboard: Keyboard::default(),
             keyboard_owner: None,
@@ -1041,6 +1044,9 @@ impl App {
             return;
         }
         if self.top() != def.id {
+            if def.id == screens::visualiser::ID {
+                self.before_picture = self.core.focused().map(Into::into);
+            }
             self.stack.push(def.id);
         }
         self.reset_scroll();
@@ -1060,9 +1066,7 @@ impl App {
         }
         self.close_keyboard(None);
         self.end_typing(false);
-        if self.pop_screen().is_none() {
-            return;
-        }
+        let Some(left) = self.pop_screen() else { return };
         if self.stack.len() == 1 {
             // Back on the home screen: the next visit asks for the code again.
             self.shared.visit_ok = false;
@@ -1071,7 +1075,9 @@ impl App {
         self.reset_scroll();
         self.show_screen(top);
         // A home screen may ask for the item it had (`Screen::return_focus`).
+        let picture = self.before_picture.take().filter(|_| left == screens::visualiser::ID);
         let back_to = self.return_focus(top);
+        let back_to = picture.or(back_to);
         if back_to.is_some() {
             self.land_on(back_to);
         } else {

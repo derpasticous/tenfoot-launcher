@@ -102,12 +102,12 @@ component PlaysMark inherits Path {
 // One line: the name at the left, the detail at the right (under the name
 // when the text is large).
 component MusicLine inherits Focusable {
-    in property <MusicRow> row;
-    property <bool> lit: root.has-focus || root.row.playing;
+    in property <MusicRow> item;
+    property <bool> lit: root.has-focus || root.item.playing;
     property <color> ink: root.lit ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
     property <bool> stacked: Tokens.glass ? GlassTokens.stacked : ControlTokens.stacked;
-    label: root.row.label;
-    description: root.row.hint;
+    label: root.item.label;
+    description: root.item.hint;
     own-mark: Tokens.glass;
     radius: Tokens.glass ? 0 : Tokens.radius-card;
     Rectangle {
@@ -125,7 +125,7 @@ component MusicLine inherits Focusable {
             padding-top: Tokens.glass ? GlassTokens.row-pad-y : ControlTokens.row-pad-y;
             padding-bottom: self.padding-top;
             spacing: Tokens.space-m;
-            if root.row.playing: VerticalLayout {
+            if root.item.playing: VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
                 PlaysMark { }
@@ -134,7 +134,7 @@ component MusicLine inherits Focusable {
                 horizontal-stretch: 1;
                 alignment: center;
                 Label {
-                    text: root.row.name;
+                    text: root.item.name;
                     font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
                     font-weight: Tokens.glass ? GlassTokens.regular : Tokens.font-weight-strong;
                     color: root.ink;
@@ -142,8 +142,8 @@ component MusicLine inherits Focusable {
                     full-text-elsewhere: true;
                 }
 
-                if root.stacked && root.row.detail != "": Label {
-                    text: root.row.detail;
+                if root.stacked && root.item.detail != "": Label {
+                    text: root.item.detail;
                     font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
                     color: root.ink;
                     max-lines: 2;
@@ -151,7 +151,7 @@ component MusicLine inherits Focusable {
                 }
             }
 
-            if root.row.favorite: VerticalLayout {
+            if root.item.favorite: VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
                 Star {
@@ -159,8 +159,9 @@ component MusicLine inherits Focusable {
                 }
             }
             if !root.stacked: Label {
-                width: root.width * MusicTokens.detail-share;
-                text: root.row.detail;
+                horizontal-stretch: 0;
+                max-width: MusicTokens.detail-w;
+                text: root.item.detail;
                 font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-body;
                 color: root.ink;
                 max-lines: 1;
@@ -401,7 +402,7 @@ export component MusicScreen inherits Rectangle {
             }
             for row[i] in MusicState.stations: MusicLine {
                 fid: "music-station-" + i;
-                row: row;
+                item: row;
             }
         }
 
@@ -417,7 +418,7 @@ export component MusicScreen inherits Rectangle {
             }
             for row[i] in MusicState.saved: MusicLine {
                 fid: "music-saved-" + i;
-                row: row;
+                item: row;
             }
             PushRow {
                 fid: "music-find-stations";
@@ -433,7 +434,7 @@ export component MusicScreen inherits Rectangle {
             }
             for row[i] in MusicState.tracks: MusicLine {
                 fid: "music-track-" + i;
-                row: row;
+                item: row;
             }
             PushRow {
                 fid: "music-folder";
