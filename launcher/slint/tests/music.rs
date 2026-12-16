@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use launcher_core::levels::{self, BANDS, Levels};
 use launcher_core::protocol::{Action, DaemonMessage, RadioReply, RadioRequest, UiMessage, VisualiserRequest};
 use slint::{ComponentHandle, Model};
-use tenfoot_ui::app::AppRc;
+use tenfoot_ui::app::{AppRc, Options};
 use tenfoot_ui::screens::visualiser::{levels_message, set_frame_ms};
 use tenfoot_ui::{MusicState, NowPlaying, VisualiserState};
 
@@ -388,5 +388,20 @@ fn music_pictures() {
         answered(&app);
         common::focus(&app, "music-station-0");
         save(&app, "living-room-music-radio");
+    }
+    // Large text, and a small old screen.
+    if only.is_empty() || only == "sizes" {
+        for (w, h, scale, name) in [(1920, 1080, 2.0, "large-text"), (1024, 768, 1.0, "1024x768")] {
+            let app = tenfoot_ui::offline_app(Options::default(), (w, h)).expect("the window");
+            home(&app, "blue-bar", "now-playing");
+            app.borrow_mut().set_display(common::display(false, scale));
+            cover(&app);
+            for (screen, view) in [("music", ""), ("music", "radio"), ("visualiser", "bars"), ("visualiser", "rings")] {
+                app.borrow_mut().open(screen, view);
+                answered(&app);
+                save(&app, &format!("{name}-{screen}{view}"));
+                act(&app, Action::Home);
+            }
+        }
     }
 }

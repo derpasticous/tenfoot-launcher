@@ -140,7 +140,8 @@ fn every_setting_of_the_plain_look_is_there_with_the_remote() {
         let reached: BTreeSet<String> = all_by_remote(&app, screen, view).into_iter().collect();
         let mut missing: Vec<String> = plain.difference(&reached).cloned().collect();
         // Music's sections are the groups at the left here.
-        missing.retain(|id| !id.strip_prefix("music-section-").is_some_and(|s| reached.contains(&format!("group-{s}"))));
+        missing
+            .retain(|id| !id.strip_prefix("music-section-").is_some_and(|s| reached.contains(&format!("group-{s}"))));
         // The remote's own Back leaves a page with groups, and Settings' list
         // keeps the keyboard choice in General.
         missing.retain(|id| !(id.ends_with("-back") && !group(&app).is_empty()));
