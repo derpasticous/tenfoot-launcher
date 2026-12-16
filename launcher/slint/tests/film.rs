@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
+use launcher_core::apps::{IconSource, TileBackground};
 use launcher_core::config::ConfigPaths;
 use launcher_core::icons::requests::{BrowseWant, EntryKind, FolderEntry, IconsReply};
 use launcher_core::levels::{self, Levels};
@@ -51,11 +52,11 @@ struct Daemon(Rc<RefCell<OfflineLink>>, Inbox, ConfigPaths);
 fn film_folder(path: &str) -> Option<Vec<FolderEntry>> {
     let file = |name: &str, kind, mb: u64| FolderEntry {
         size: Some(mb * 1_048_576),
-        ..FolderEntry::new(name, &format!("{path}\\{name}"), kind)
+        ..FolderEntry::new(name, format!("{path}\\{name}"), kind)
     };
     let folder = |name: &str| FolderEntry {
         items: Some(12),
-        ..FolderEntry::new(name, &format!("{path}\\{name}"), EntryKind::Folder)
+        ..FolderEntry::new(name, format!("{path}\\{name}"), EntryKind::Folder)
     };
     Some(match path.rsplit('\\').next()? {
         "Videos" => vec![
@@ -123,6 +124,20 @@ impl DaemonLink for Daemon {
                 IconsReply::Folder { path: Some(path.clone()), parent: Some(String::new()), entries, more: false };
             return self.1.borrow_mut().push_back(DaemonMessage::Icons { reply });
         }
+        if let UiMessage::Icons { request: IconsRequest::Describe { app_id } } = message {
+            let reply = IconsReply::Tile {
+                app_id: app_id.clone(),
+                source: IconSource::Executable,
+                background: TileBackground::Auto,
+                auto_colors: serde_json::from_str(r##"{"background":"#1b2a41","foreground":"#ffffff"}"##)
+                    .expect("colors"),
+                browser: None,
+                browsers: Vec::new(),
+                block_ads: None,
+                keep_open: Some(false),
+            };
+            return self.1.borrow_mut().push_back(DaemonMessage::Icons { reply });
+        }
         self.0.borrow_mut().send(message);
     }
     fn set_heartbeat(&mut self, on: bool) {
@@ -158,7 +173,7 @@ fn mono(path: &Path) -> (Vec<f32>, u32) {
     let bytes = std::fs::read(path).expect("the song");
     let rate = u32::from_le_bytes(bytes[24..28].try_into().expect("a WAV header"));
     let data = bytes.windows(4).position(|w| w == b"data").expect("a data part") + 8;
-    let samples = bytes[data..].chunks_exact(2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0);
+    let samples = bytes[data..].as_chunks::<2>().0.iter().map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0);
     (samples.collect(), rate)
 }
 
