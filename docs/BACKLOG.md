@@ -173,10 +173,13 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   code, so the licence stays "or later"), order Steam, Epic and GOG, Xbox and Ubisoft, Battle.net and EA.
   Settings, Games: the on/off switch, each store's state in plain words ("Not installed", "28 games found",
   "Couldn't read games"; one store's trouble never stops the others) with a "Get it" button that downloads
-  from the store's own source (Heroic on Linux), and a list to choose which games show.
+  from the store's own source (Heroic on Linux), and a list to choose which games show. **Done for Steam:** the
+  line in Settings, the states, "Get it" and the list. Left: the on/off switch. Epic has a new launcher in
+  preview with its own list of games: read both (`docs/research/games-2026-12.md`).
 - Emulators (owner asked, 16 December): RetroArch right after Steam, Epic and GOG: its playlists (`.lpl`) as a shelf on
   the Games wall, started with `retroarch -L <core> <content>`. Separate emulators after that. Tenfoot never
   ships or links games (ROMs) or console BIOS files.
+- Games: hide demos and playtests at once in Choose games (16 December; a real library has dozens).
 - A game takes its own picture from the tile menu, like any tile ("Use my own picture").
 - README and the video: a short accessibility part (contrast, text size, focus ring, Lite mode, every input) and
   voice. Say only what was tested: Narrator and NVDA not yet; voice is an optional build.

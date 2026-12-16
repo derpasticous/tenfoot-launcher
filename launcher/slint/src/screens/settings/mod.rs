@@ -443,6 +443,7 @@ impl Screen for Settings {
             "settings-network" => ctx.open("network", ""),
             "settings-music" => ctx.open("music", ""),
             "settings-files" => ctx.open("files", ""),
+            "settings-games" => ctx.open("games", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => self.open_guarded(ctx, Guarded::Look, "themes"),

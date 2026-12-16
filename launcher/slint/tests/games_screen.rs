@@ -28,6 +28,7 @@ fn games_screen() {
         a_game_is_taken_off_and_put_back(&app);
         a_game_kept_open_says_so_and_can_be_closed(&app);
         a_pc_without_games_says_why(&app);
+        settings_opens_it(&app);
     }
     every_size_keeps_the_focus_in_view();
 }
@@ -147,6 +148,19 @@ fn a_pc_without_games_says_why(app: &AppRc) {
     act(app, Action::Home);
 }
 
+fn settings_opens_it(app: &AppRc) {
+    // Back lands on the line each screen was opened from.
+    for screen in ["network", "music", "files", "games"] {
+        common::show(app, "settings", "list", common::display(false, 1.0));
+        let line = format!("settings-{screen}");
+        choose(app, &line);
+        assert_eq!(app.borrow().current_screen(), screen);
+        act(app, Action::Back);
+        assert_eq!((app.borrow().current_screen(), focused(app)), ("settings", line));
+    }
+    act(app, Action::Home);
+}
+
 fn every_size_keeps_the_focus_in_view() {
     for size in [(1024, 768), (1280, 720), (3840, 2160)] {
         for text in [1.0, 2.0] {
@@ -203,6 +217,10 @@ fn games_pictures() {
                 save(&app, &format!("{home}-{name}{tag}"));
                 act(&app, Action::Home);
             }
+            common::show(&app, "settings", "list", common::display(false, scale));
+            assert!(common::focus(&app, "settings-games"));
+            save(&app, &format!("{home}-settings{tag}"));
+            act(&app, Action::Home);
         }
     }
 }
