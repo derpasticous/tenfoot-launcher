@@ -101,7 +101,7 @@ fn all_by_remote(app: &AppRc, screen: &str, view: &str) -> HashSet<String> {
             keys.push(Action::Ok);
         }
         for key in keys {
-            assert!(of.is_empty() || common::focus(app, &of), "{screen} {view}: {of} can have the focus");
+            assert!(of.is_empty() || common::focus_group(app, &of), "{screen} {view}: {of} can have the focus");
             assert!(common::focus(app, &from), "{screen} {view}: {from} can have the focus");
             if key == Action::Ok {
                 // Closed by Back if it was left open.
@@ -220,9 +220,9 @@ fn the_list_explains_the_section_and_keeps_the_rest() {
         seen.push(focused(app));
     }
     assert_eq!(
-        seen[10..],
+        seen[11..],
         ["settings-setup", "settings-about", "settings-close"],
-        "after the ten sections: what else the list offers"
+        "after the eleven sections: what else the list offers"
     );
     act(app, Action::Up);
     let about = |app: &AppRc| app.borrow().ui().global::<tenfoot_ui::SettingsState>().get_about();
@@ -394,7 +394,7 @@ fn text_keeps_its_contrast_in_every_colour_set() {
                 .max_by(|a, b| common::appearance::luminance(*a).total_cmp(&common::appearance::luminance(*b)))
                 .expect("pixels")
         };
-        let plate = brightest(600..1690, 215..800);
+        let plate = brightest(600..1690, 300..800);
         let column = brightest(160..220, 190..350);
         let a = app.borrow();
         let g = a.ui().global::<tenfoot_ui::GlassTokens>();
