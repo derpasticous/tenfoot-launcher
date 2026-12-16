@@ -1835,3 +1835,14 @@ This replaces "system screens keep one fixed look" (visual redesign D1) for the 
 - **Editing buttons** (Add an app, Add a row, Tiles, Themes) show only while Settings is chosen on a home screen, not all the time.
 - **Previews:** the owner sees a mockup before a look is built, and pictures of the real screens before it is finished and pushed.
 - New, empty rows with an "Add an app" card on the other home screens: mockups sent 16 December, not answered yet.
+- **Night of 16 December 2026 (owner: "keep building out", two agents at a time, usage under about 50%):** the other home screens' settings and
+  the Files screen are built without a mockup round; the owner sees pictures of the real screens before they are pushed.
+
+## Files screen and file picker (owner, 16 December 2026)
+
+- **One screen, two jobs:** browse this PC's folders, drives and USB sticks and open videos, music and pictures; and pick a file or a folder
+  wherever Tenfoot needs one. Opens and picks only: nothing is deleted, moved or renamed. Network folders later.
+- **Blue Bar's picker is 1:1 with Kodi's** ("isn't there a file picker in Kodi?"): the panel from the right, the list, OK and Cancel beside it,
+  the picture of the chosen file under them, the path at the bottom. Kodi's two-pane file manager copies, moves and deletes: not now.
+- The other home screens get it in their own settings look.
+- Videos play full screen in mpv, the player already chosen; Home closes them like any app.

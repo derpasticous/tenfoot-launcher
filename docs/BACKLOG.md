@@ -104,6 +104,11 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Per-device bindings for separate remotes; a remapped letter key still types into text fields;
   remapping in `--sample` mode.
 
+**Files screen (the owner, 16 December: "now would be a good time"; mockups first)**
+- A real file browser: this PC's folders, drives and USB sticks, opening videos, music and pictures. One screen that also picks a file or a
+  folder (the music folder, themes to import, own pictures), grown from today's picker (`core/browser.rs`), which lists pictures and programs
+  only. First version opens and picks; it never deletes, moves or renames. Later: network folders (NAS).
+
 **Other ideas the owner or lead raised (never scheduled)**
 - Internet radio: the screen (the daemon's half is built). Music visualiser, HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
   and close apps after a long idle time at night (visualiser and CEC answer "not built yet").
