@@ -75,6 +75,9 @@ It reads mpv's own counters, so nothing else runs. Follow it from another PC whi
 ssh <user>@<pc> powershell -NoProfile -Command "Get-Content C:\kit\results.log -Wait -Tail 5"
 ```
 
+Each clip shows its number, size, speed and codec in the top left corner, and the CSV has the same number, so someone
+watching can say "clip 3 was jerky".
+
 ## Over SSH
 
 A program started over SSH runs outside the signed-in person's session, so its window is not on the TV. Start it

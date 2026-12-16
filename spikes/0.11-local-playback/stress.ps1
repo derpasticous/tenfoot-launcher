@@ -33,11 +33,13 @@ $hwdec = if ($Software) { 'no' } else { 'auto-safe' }
 $out = Join-Path ([IO.Path]::GetTempPath()) ("tenfoot-stress-{0}.json" -f $PID)
 $cores = [Environment]::ProcessorCount
 $number = 0
+# Clip numbers go on across runs into the same results file.
+$before = if (Test-Path -LiteralPath $Results) { @(Import-Csv -LiteralPath $Results).Count } else { 0 }
 foreach ($clip in $clips) {
     $number++
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
     $arguments = @('--no-config', '--fullscreen', '--no-audio', '--ytdl=no', '--idle=no', '--keep-open=no', "--length=$Seconds", "--hwdec=$hwdec",
-        "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live`"")
+        "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live,stress-number=$($before + $number)`"")
     if ($VideoOut) { $arguments += "--vo=$VideoOut" }
     if ($Options) { $arguments += $Options.Split(' ') }
     $arguments += "`"$($clip.FullName)`""
@@ -53,8 +55,8 @@ foreach ($clip in $clips) {
     $cpu = [math]::Round(100 * $p.TotalProcessorTime.TotalSeconds / $ran / $cores, 1)
     $m = $null
     if (Test-Path -LiteralPath $out) { $text = Get-Content -LiteralPath $out -Raw; if ($text) { $m = $text | ConvertFrom-Json } }
-    $row = [ordered]@{ clip = $clip.Name; verdict = 'DID NOT PLAY'; droppedPercent = ''; speedPercent = ''; hwdec = ''; cpuPercent = $cpu; memoryMB = [math]::Round($peak / 1MB)
-        codec = ''; pixel = ''; width = ''; height = ''; fps = ''; screenHz = ''; late = ''; decoder = ''; exitCode = $p.ExitCode }
+    $row = [ordered]@{ number = $before + $number; clip = $clip.Name; verdict = 'DID NOT PLAY'; droppedPercent = ''; speedPercent = ''; hwdec = ''; cpuPercent = $cpu; memoryMB = [math]::Round($peak / 1MB)
+        codec = ''; pixel = ''; width = ''; height = ''; fps = ''; screenHz = ''; late = ''; decoder = ''; exitCode = $p.ExitCode; options = $Options }
     if ($m -and $m.seconds -gt 0 -and $m.wall -gt 0) {
         $frames = $m.seconds * $m.fps
         $dropped = [math]::Round(100 * ($m.late + $m.decoder) / $frames, 2)
@@ -64,7 +66,7 @@ foreach ($clip in $clips) {
         $row.verdict = if ($dropped -le 0.5 -and $speed -ge 98) { 'SMOOTH' } elseif ($dropped -le 3 -and $speed -ge 95) { 'SMALL STUTTERS' } else { 'NOT WATCHABLE' }
     }
     [pscustomobject]$row | Export-Csv -LiteralPath $Results -Append -NoTypeInformation -Encoding UTF8
-    Write-Host ("{0,3}/{1}  {2,-15} {3,6}% dropped  {4,5}% processor  {5,-12} {6}" -f $number, $clips.Count, $row.verdict, $row.droppedPercent, $cpu, $row.hwdec, $clip.Name)
+    Write-Host ("clip {0} of {1}  {2,-15} {3,6}% dropped  {4,5}% processor  {5,-12} {6}" -f ($before + $number), ($before + $clips.Count), $row.verdict, $row.droppedPercent, $cpu, $row.hwdec, $clip.Name)
 }
 Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
 Write-Host "Saved: $Results and $live"
