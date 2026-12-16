@@ -98,6 +98,14 @@ export component Focusable {
     in property <length> ring-width: Tokens.focus-ring-width;
     out property <bool> has-focus: fid != "" && Focus.focused == fid;
     out property <bool> has-hover: touch.has-hover;
+    // In a home screen's own look (Tokens.own-look) the focused item has a
+    // fill too, with its own words on it. What an item draws with: the face of
+    // a row and of a chip, its name, its other words.
+    out property <bool> filled-in: Tokens.own-look && root.has-focus && root.enabled;
+    out property <color> row-face: root.filled-in ? Tokens.color-lit : Tokens.color-row;
+    out property <color> chip-face: root.filled-in ? Tokens.color-lit : Tokens.color-surface-strong;
+    out property <color> name-ink: root.filled-in ? Tokens.color-on-lit : root.has-focus && root.enabled ? Tokens.color-text : Tokens.color-text-muted;
+    out property <color> word-ink: root.filled-in ? Tokens.color-on-lit : Tokens.color-text-muted;
 
     min-width: content.min-width;
     min-height: content.min-height;
@@ -116,8 +124,24 @@ export component Focusable {
         Focus.clicked(fid);
     }
 
+    // The sticker look: a hard shadow under the item, an ink outline over it.
+    if Tokens.outline > 0 && root.enabled: Rectangle {
+        x: Tokens.outline-shadow;
+        y: Tokens.outline-shadow;
+        width: parent.width;
+        height: parent.height;
+        border-radius: root.radius;
+        background: Tokens.color-text;
+    }
+
     content := VerticalLayout {
         @children
+    }
+
+    if Tokens.outline > 0: Rectangle {
+        border-radius: root.radius;
+        border-width: Tokens.outline;
+        border-color: Tokens.color-text;
     }
 
     touch := TouchArea {

@@ -13,6 +13,8 @@
 // in the React build. Use them as `1.2 * Tokens.rem` only inside tokens files;
 // screens use the named sizes below.
 
+import { LookStyle, Looks, SystemLook } from "core/look/tokens.slint";
+
 // How the core marks the focused item (ui/core/focus.slint). `accent` is the
 // default (owner, 7 December 2026); `bold`, the thick yellow outline, remains
 // as the "Strong focus outline" accessibility choice. The first value is the
@@ -23,13 +25,9 @@
 //           under 3:1 on the background)
 export enum FocusStyle { accent, bold, soft, lift }
 
-// How the system screens look (Settings and all it opens). The home screen in
-// use chooses it (src/skin.rs `system_look`); the shared frames and rows
-// (ui/core) read `Tokens.glass`.
-//   plain:  the Neutral palette, a rail and cards; the default
-//   glass:  a dark glass panel over the home screen's backdrop, one-line rows
-//           lit from their edges, in the skin's own colours (ui/core/glass)
-export enum SystemLook { plain, glass }
+// How the system screens look (Settings and all it opens): the home screen in
+// use chooses it (src/look.rs `system_look`); ui/core/look has the list.
+export { SystemLook }
 
 export global Tokens {
     // One rem: the window width / 96, but no more than the height / 54 (set
@@ -56,11 +54,11 @@ export global Tokens {
     in property <color> skin-color-selected: #d9dde3;
     in property <color> skin-color-on-selected: #14171c;
 
-    // ----- The system palette (visual redesign D1) -----
+    // ----- The system palette -----
     // Settings, Buttons, Network, Icons, Add an app, Themes, Setup, the code
-    // screen and the voice overlay draw in this fixed Neutral palette whatever
-    // the skin (crates/core theme/system.rs; src/skin.rs writes the same
-    // values). `system-color-accent` is the skin's accent where it keeps 3:1
+    // screen and the voice overlay draw in these. src/look.rs makes them from
+    // the skin, for the home screen's own look; the values here are the plain
+    // look's fixed Neutral palette (crates/core theme/system.rs). `system-color-accent` is the skin's accent where it keeps 3:1
     // on these colours, else the Neutral text: it is only ever the ring.
     in property <color> system-color-background: #101318;
     in property <color> system-color-surface: #171b22;
@@ -78,12 +76,19 @@ export global Tokens {
     // and clearly off the unchosen chips (design audit, 12 December; was #3a4352).
     in property <color> system-color-selected: #44505f;
     in property <color> system-color-on-selected: #f2f4f8;
+    // The focused row of a home screen's own look, and the words on it.
+    in property <color> system-color-lit: #1d222b;
+    in property <color> system-color-on-lit: #f2f4f8;
     // A system screen is on top (src/app.rs): every role below reads the
     // system palette. False on the home shells, which keep their skin.
     in property <bool> system: false;
     // The look the home screen in use chose for the system screens.
     in property <SystemLook> system-look: SystemLook.plain;
     out property <bool> glass: system && system-look == SystemLook.glass;
+    // The plain layout in the home screen's own colours, font, shapes and
+    // background (ui/core/look).
+    out property <bool> own-look: system && system-look != SystemLook.glass && system-look != SystemLook.plain;
+    out property <LookStyle> style: Looks.of(own-look ? system-look : SystemLook.plain);
 
     // ----- The colour roles screens use -----
     // State contract (redesign §3.3): the accent is the focus ring only;
@@ -103,10 +108,23 @@ export global Tokens {
     out property <color> color-selected: system ? system-color-selected : skin-color-selected;
     out property <color> color-on-selected: system ? system-color-on-selected : skin-color-on-selected;
     // A settings row's own surface: none in the glass look (a row lies on the
-    // panel and lights up when it is focused).
-    out property <color> color-row: glass ? transparent : color-surface;
+    // panel and lights up when it is focused) and in the flat looks (it lies
+    // on the page). A task's card keeps one.
+    out property <color> color-row: glass || style.flat ? transparent : color-surface;
+    out property <color> color-card: glass ? transparent : color-surface;
+    // The focused item's fill in a home screen's own look.
+    out property <color> color-lit: system-color-lit;
+    out property <color> color-on-lit: system-color-on-lit;
+    // A page's own background: none where the look's backdrop lies behind it
+    // (app.slint). The rail's is the page's, as dark and solid as the look says.
+    out property <color> color-page: own-look ? transparent : color-background;
+    out property <color> color-rail: style.outline > 0 ? color-surface : style.rail-darker > 0 ? color-background.mix(color-shade, 1 - style.rail-darker).with-alpha(style.rail) : color-background.with-alpha(style.rail);
+    out property <color> color-shade: #000000;
+    // The outline around an item and its hard shadow (Pop Sticker).
+    out property <length> outline: style.outline * rem;
+    out property <length> outline-shadow: style.shadow * rem;
     // Elevation (redesign §3.2): an elevated surface's top edge, light from above.
-    out property <float> hairline-alpha: 0.14;
+    out property <float> hairline-alpha: style.line;
     out property <color> color-hairline: color-text.with-alpha(hairline-alpha);
     // The scrim role split for the shells' scrims: its colour and its strength
     // relative to the default #00000080 (1 = the shell's own scrims).
@@ -117,10 +135,12 @@ export global Tokens {
     in property <string> skin-font-body: "Atkinson Hyperlegible Next";
     in property <string> skin-font-display: "Lexend";
     out property <string> glass-font: "Roboto";
-    out property <string> font-body: glass ? glass-font : skin-font-body;
-    out property <string> font-display: glass ? glass-font : skin-font-display;
-    out property <int> font-weight-regular: glass ? 400 : 450;
-    out property <int> font-weight-strong: glass ? 700 : 650;
+    out property <string> font-body: glass ? glass-font : style.body != "" ? style.body : skin-font-body;
+    out property <string> font-display: glass ? glass-font : style.display != "" ? style.display : skin-font-display;
+    out property <int> font-weight-regular: glass ? 400 : style.regular;
+    out property <int> font-weight-strong: glass ? 700 : style.strong;
+    // A page's title.
+    out property <int> font-weight-title: glass ? 700 : style.title;
     out property <float> line-height: 1.25;
 
     // ----- Text size: one control, Settings, General (owner, 12 December
@@ -152,11 +172,11 @@ export global Tokens {
     // under 1 rem.
     out property <length> font-size-floor: max(1 * rem, font-size-least);
     out property <length> font-size-label-floor: max(1 * rem, font-size-least);
-    out property <length> font-size-micro: max(font-size-floor, 1.1 * rem * text-scale);
-    out property <length> font-size-body: max(font-size-floor, 1.15 * rem * text-scale);
-    out property <length> font-size-label: max(font-size-label-floor, 1.35 * rem * text-scale);
-    out property <length> font-size-title: max(font-size-label-floor, 1.8 * rem * text-scale);
-    out property <length> font-size-display: max(font-size-label-floor, 2.6 * rem * text-scale);
+    out property <length> font-size-micro: max(font-size-floor, 1.1 * rem * text-scale * style.grow);
+    out property <length> font-size-body: max(font-size-floor, 1.15 * rem * text-scale * style.grow);
+    out property <length> font-size-label: max(font-size-label-floor, 1.35 * rem * text-scale * style.grow);
+    out property <length> font-size-title: max(font-size-label-floor, 1.8 * rem * text-scale * style.grow);
+    out property <length> font-size-display: max(font-size-label-floor, 2.6 * rem * text-scale * style.grow);
     out property <length> font-size-clock: 7.4 * rem;
     out property <int> font-weight-clock: 500;
     // The shell-pack API (draft 1) calls the micro size `font-size-small`.
@@ -180,9 +200,9 @@ export global Tokens {
     in property <float> skin-radius-card: 1.3;
     in property <float> skin-radius-dock: 1.6;
     out property <float> glass-radius: 0.3;
-    out property <float> system-radius-control: glass ? glass-radius : 0.6;
-    out property <float> system-radius-card: glass ? glass-radius : 0.8;
-    out property <float> system-radius-panel: glass ? glass-radius : 1;
+    out property <float> system-radius-control: glass ? glass-radius : own-look ? skin-radius-tile : 0.6;
+    out property <float> system-radius-card: glass ? glass-radius : own-look ? skin-radius-card : 0.8;
+    out property <float> system-radius-panel: glass ? glass-radius : own-look ? skin-radius-dock : 1;
     out property <length> radius-tile: (system ? system-radius-control : skin-radius-tile) * rem;
     out property <length> radius-control: radius-tile;
     out property <length> radius-card: (system ? system-radius-card : skin-radius-card) * rem;

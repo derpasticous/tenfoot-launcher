@@ -32,7 +32,6 @@ export component PushRow inherits Focusable {
     description: Tokens.glass ? root.hint : "";
     own-mark: Tokens.glass;
     radius: Tokens.radius-card;
-    property <bool> lit: root.has-focus && !root.disabled;
     property <bool> value-under: ControlTokens.stacked && root.value != "";
     if Tokens.glass: RowFace {
         text: root.text;
@@ -41,7 +40,7 @@ export component PushRow inherits Focusable {
     }
     if !Tokens.glass: Rectangle {
         border-radius: Tokens.radius-card;
-        background: root.disabled ? transparent : Tokens.color-row;
+        background: root.disabled ? transparent : root.row-face;
         border-width: root.disabled ? Tokens.hairline : 0;
         border-color: Tokens.color-hairline;
         HorizontalLayout {
@@ -55,7 +54,7 @@ export component PushRow inherits Focusable {
                 horizontal-stretch: 0;
                 Glyph {
                     kind: root.glyph;
-                    ink: root.lit ? Tokens.color-text : Tokens.color-text-muted;
+                    ink: root.name-ink;
                 }
             }
             VerticalLayout {
@@ -66,19 +65,19 @@ export component PushRow inherits Focusable {
                     text: root.text;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
-                    color: root.lit ? Tokens.color-text : Tokens.color-text-muted;
+                    color: root.name-ink;
                 }
 
                 if root.hint != "": Label {
                     text: root.hint;
                     font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
+                    color: root.word-ink;
                 }
                 if root.value-under: Label {
                     text: root.value;
                     font-size: Tokens.font-size-body;
                     font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text-muted;
+                    color: root.word-ink;
                 }
             }
 
@@ -89,6 +88,7 @@ export component PushRow inherits Focusable {
                 ValueText {
                     text: root.value;
                     wrap: word-wrap;
+                    color: root.word-ink;
                 }
             }
             if root.push: VerticalLayout {
@@ -96,7 +96,7 @@ export component PushRow inherits Focusable {
                 horizontal-stretch: 0;
                 Glyph {
                     kind: "chevron";
-                    ink: root.lit ? Tokens.color-text : Tokens.color-text-muted;
+                    ink: root.name-ink;
                 }
             }
         }
@@ -132,7 +132,7 @@ export component ToggleRow inherits Focusable {
     }
     if !Tokens.glass: Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-row;
+        background: root.row-face;
         HorizontalLayout {
             padding-left: ControlTokens.pad-x;
             padding-right: ControlTokens.pad-x;
@@ -147,13 +147,13 @@ export component ToggleRow inherits Focusable {
                     text: root.text;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
-                    color: root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
+                    color: root.name-ink;
                 }
 
                 if root.hint != "" && !root.disabled: Label {
                     text: root.hint;
                     font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
+                    color: root.word-ink;
                 }
                 if root.hint != "" && root.disabled: StatusLine {
                     text: root.hint;
@@ -215,7 +215,7 @@ export component ChoiceOption inherits Focusable {
     radius: Tokens.radius-control;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: root.chosen ? Tokens.color-selected : root.disabled ? transparent : Tokens.color-surface-strong;
+        background: root.chosen && !root.filled-in ? Tokens.color-selected : root.disabled && !root.chosen ? transparent : root.chip-face;
         border-width: root.disabled && !root.chosen ? Tokens.hairline : 0;
         border-color: Tokens.color-hairline;
         HorizontalLayout {
@@ -227,7 +227,9 @@ export component ChoiceOption inherits Focusable {
             alignment: center;
             if root.chosen: VerticalLayout {
                 alignment: center;
-                CheckMark { }
+                CheckMark {
+                    ink: root.filled-in ? Tokens.color-on-lit : Tokens.color-on-selected;
+                }
             }
             // Side by side only when every option fits on one line (the
             // ChoiceRow decides); one under the other, a long name (a row
@@ -238,7 +240,7 @@ export component ChoiceOption inherits Focusable {
                 full-text-elsewhere: true;
                 font-size: Tokens.font-size-label;
                 font-weight: root.chosen ? Tokens.font-weight-strong : Tokens.font-weight-regular;
-                color: root.chosen ? Tokens.color-on-selected : root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.chosen && !root.filled-in ? Tokens.color-on-selected : root.name-ink;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -298,6 +300,8 @@ export component ChoiceRow inherits Rectangle {
     property <bool> in-line: !root.stacked && root.columns <= 0 && root.one-line-fits;
     border-radius: Tokens.radius-card;
     background: root.bare ? transparent : Tokens.color-row;
+    border-width: root.bare ? 0 : Tokens.outline;
+    border-color: Tokens.color-text;
     // The row's width never depends on how its options are arranged (that
     // depends on the width): it asks for its options on one line and can be
     // narrower (they wrap).
@@ -425,7 +429,7 @@ component StepButton inherits Focusable {
     radius: Tokens.radius-control;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         HorizontalLayout {
             padding-left: ControlTokens.pad-x;
             padding-right: ControlTokens.pad-x;
@@ -436,7 +440,7 @@ component StepButton inherits Focusable {
                 wrap: no-wrap;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.name-ink;
                 horizontal-alignment: center;
             }
         }
@@ -466,6 +470,8 @@ export component StepperRow inherits Rectangle {
     property <bool> under: Tokens.large-text;
     border-radius: Tokens.radius-card;
     background: Tokens.color-row;
+    border-width: Tokens.outline;
+    border-color: Tokens.color-text;
     VerticalLayout {
         // One line with the value; OK opens the two steps under it.
         if Tokens.glass: GlassRow {
@@ -579,7 +585,7 @@ export component TextBox inherits TextField {
         border-radius: Tokens.radius-control;
         border-width: ControlTokens.field-border;
         border-color: Tokens.color-hairline;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         HorizontalLayout {
             padding-left: ControlTokens.pad-x;
             padding-right: ControlTokens.pad-x;
@@ -588,7 +594,7 @@ export component TextBox inherits TextField {
             Label {
                 // A space keeps the empty field one line high.
                 text: root.value != "" ? root.shown : root.placeholder != "" ? root.placeholder : " ";
-                color: root.value != "" && root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.value != "" ? root.name-ink : root.word-ink;
                 font-size: root.value != "" ? Tokens.font-size-label : Tokens.font-size-body;
                 wrap: char-wrap;
                 max-lines: root.max-lines;

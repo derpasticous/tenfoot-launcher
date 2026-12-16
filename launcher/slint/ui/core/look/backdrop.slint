@@ -1,0 +1,119 @@
+// What lies behind a system screen in its home screen's look: that home
+// screen's own picture or pattern, calm enough to read on. One for the whole
+// window (app.slint draws it under the screen; the frames leave their own
+// background out: `Tokens.color-page`). Static: nothing here moves, and every
+// picture is one the home screen already has.
+
+import { Tokens } from "../../tokens.slint";
+import { SystemLook } from "tokens.slint";
+import { ControlTokens } from "../basics.slint";
+import { GuideTokens } from "../../screens/guide/tokens.slint";
+import { PopStickerTokens } from "../../screens/pop-sticker/tokens.slint";
+import { DiscoverRailTokens } from "../../screens/discover-rail/tokens.slint";
+
+component Picture inherits Rectangle {
+    in property <image> source;
+    in property <ImageFit> fit: cover;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        image-fit: root.fit;
+        accessible-role: none;
+    }
+
+    @children
+}
+
+export component LookBackdrop inherits Rectangle {
+    property <SystemLook> look: Tokens.system-look;
+    property <color> page: Tokens.color-background;
+    background: root.page;
+    accessible-role: none;
+    clip: true;
+
+    if root.look == SystemLook.living-room && Tokens.has-wallpaper: Picture {
+        source: Tokens.wallpaper;
+    }
+    if root.look == SystemLook.rainy-window: Picture {
+        source: @image-url("../../screens/rainy-window/backdrop.jpg");
+    }
+    if root.look == SystemLook.horizon: Picture {
+        y: parent.height - self.height;
+        height: parent.height * 0.6;
+        fit: fill;
+        source: @image-url("../../screens/split-horizon/art-dunes.svg");
+    }
+    if root.look == SystemLook.lavender: Picture {
+        x: parent.width - self.width;
+        y: 0;
+        width: parent.width * 0.67;
+        height: self.width * 0.45;
+        source: @image-url("../../screens/lavender/backdrop.jpg");
+        // Into the page before the rows, and to the left.
+        Rectangle {
+            background: @linear-gradient(90deg, root.page 0%, root.page.with-alpha(0) 45%);
+        }
+
+        Rectangle {
+            background: @linear-gradient(180deg, root.page.with-alpha(0) 25%, root.page 100%);
+        }
+    }
+
+    // The page's colour over the picture.
+    if Tokens.style.veil < 1: Rectangle {
+        background: root.page.with-alpha(Tokens.style.veil);
+    }
+
+    if root.look == SystemLook.discover-rail: Image {
+        width: parent.width;
+        height: parent.height;
+        source: DiscoverRailTokens.ambient;
+        image-fit: fill;
+        colorize: Tokens.color-accent.mix(root.page, DiscoverRailTokens.ambient-mix);
+        opacity: DiscoverRailTokens.ambient-alpha;
+        accessible-role: none;
+    }
+
+    // The guide's columns, half an hour each, and the band over them.
+    if root.look == SystemLook.guide: Rectangle {
+        Rectangle {
+            y: 0;
+            height: ControlTokens.pane-pad-top * 0.6;
+            background: GuideTokens.banner;
+        }
+
+        Rectangle {
+            y: ControlTokens.pane-pad-top * 0.6;
+            height: 2 * Tokens.hairline;
+            background: Tokens.color-hairline;
+        }
+
+        for i in 5: Rectangle {
+            x: parent.width * (ControlTokens.rail-share + (i + 1) * (1 - ControlTokens.rail-share) / 6);
+            width: Tokens.hairline;
+            background: Tokens.color-hairline;
+        }
+    }
+
+    // The dotted paper, from the prepared size nearest the screen's.
+    if root.look == SystemLook.pop-sticker: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Tokens.rem < 12.5 * Tokens.walk-unit ? @image-url("../../screens/pop-sticker/dots-14.svg") : Tokens.rem < 17 * Tokens.walk-unit ? @image-url("../../screens/pop-sticker/dots-21.svg") : Tokens.rem < 23.5 * Tokens.walk-unit ? @image-url("../../screens/pop-sticker/dots-32.svg") : Tokens.rem < 33.5 * Tokens.walk-unit ? @image-url("../../screens/pop-sticker/dots-43.svg") : @image-url("../../screens/pop-sticker/dots-64.svg");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        colorize: root.page == PopStickerTokens.paper ? PopStickerTokens.dot : root.page.darker(PopStickerTokens.dot-darker);
+        accessible-role: none;
+    }
+}
+
+// What lies behind the rail: the rail's own colour, over Split's road.
+export component RailFace inherits Rectangle {
+    if Tokens.own-look && Tokens.system-look == SystemLook.split: Picture {
+        source: @image-url("../../screens/split/backdrop.jpg");
+    }
+    Rectangle {
+        background: Tokens.color-rail;
+    }
+}

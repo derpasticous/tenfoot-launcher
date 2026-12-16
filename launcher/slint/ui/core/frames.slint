@@ -5,6 +5,7 @@ import { Tokens } from "../tokens.slint";
 import { Focus } from "focus.slint";
 import { Label, TopEdge, CheckMark } from "widgets.slint";
 import { ControlTokens, Glyph, PlainButton, RailEntry } from "basics.slint";
+import { RailFace } from "look/backdrop.slint";
 import { GlassNav, GlassTokens } from "glass/tokens.slint";
 import { Area, GlassChrome, GlassSide, MoreBelow, SideItem } from "glass/parts.slint";
 
@@ -13,15 +14,20 @@ component Rail inherits Rectangle {
     in property <string> title;
     in property <[RailEntry]> entries;
     in property <string> current;
-    background: Tokens.color-background;
     accessible-role: none;
+    clip: true;
+    RailFace {
+        width: parent.width;
+        height: parent.height;
+    }
+
     // The rail's edge: a hairline, structure only.
     Rectangle {
-        x: parent.width - Tokens.hairline;
+        x: parent.width - self.width;
         y: 0;
-        width: Tokens.hairline;
+        width: max(Tokens.hairline, Tokens.outline);
         height: parent.height;
-        background: Tokens.color-hairline;
+        background: Tokens.outline > 0 ? Tokens.color-text : Tokens.color-hairline;
     }
 
     VerticalLayout {
@@ -84,6 +90,7 @@ component Rail inherits Rectangle {
 // its own surface colour.
 export component ScrollFade inherits Image {
     source: @image-url("art/fade-neutral.png");
+    colorize: Tokens.color-background;
     image-fit: fill;
     accessible-role: none;
 }
@@ -91,6 +98,7 @@ export component ScrollFade inherits Image {
 // The same cue at the top of a list that has scrolled: the row above peeks.
 export component ScrollFadeUp inherits Image {
     source: @image-url("art/fade-neutral-up.png");
+    colorize: Tokens.color-background;
     image-fit: fill;
     accessible-role: none;
 }
@@ -141,12 +149,14 @@ export component ConsoleFrame inherits Rectangle {
     // Where this page is ("Settings - Network"), and the plate's header.
     in property <string> crumb: root.rail-title == "" || root.rail-title == root.title ? root.title : root.rail-title + " - " + root.title;
     in property <string> heading: root.title;
+    // The glass look's picture before it (a gear: these are settings).
+    in property <image> mark: GlassTokens.gear-picture;
     out property <length> rail-width: root.rail.length == 0 ? 0 : root.width * ControlTokens.rail-share;
     property <length> glass-x: GlassTokens.left(root.width);
     property <length> glass-more: GlassTokens.taller(root.height);
     // The pane's inner width (for screens that lay out columns).
     out property <length> pane-width: Tokens.glass ? view.width : root.width - root.rail-width - 2 * ControlTokens.pane-pad-x;
-    background: Tokens.color-background;
+    background: Tokens.color-page;
     accessible-role: none;
     clip: true;
 
@@ -154,6 +164,7 @@ export component ConsoleFrame inherits Rectangle {
         width: root.width;
         height: root.height;
         crumb: root.crumb;
+        mark: root.mark;
         heading: GlassNav.group-name == "" ? root.heading : GlassNav.group-name + " - " + root.heading;
         list: root.overview;
         about: root.about;
@@ -210,7 +221,7 @@ export component ConsoleFrame inherits Rectangle {
                     wrap: word-wrap;
                     font-family: Tokens.font-display;
                     font-size: Tokens.font-size-display;
-                    font-weight: Tokens.font-weight-strong;
+                    font-weight: Tokens.font-weight-title;
                     color: Tokens.color-text;
                 }
 
@@ -271,7 +282,7 @@ export component TaskFrame inherits Rectangle {
     in property <bool> warning;
     in property <length> card-width: ControlTokens.card-width;
     property <length> glass-x: GlassTokens.left(root.width);
-    background: Tokens.color-background;
+    background: Tokens.color-page;
     accessible-role: none;
     clip: true;
 
@@ -304,9 +315,9 @@ export component TaskFrame inherits Rectangle {
                 Rectangle {
                     width: Tokens.glass ? min(view.width, max(GlassTokens.card-least, root.card-width)) : min(root.width - 2 * Tokens.space-xxl, root.card-width);
                     border-radius: Tokens.radius-dock;
-                    background: Tokens.color-row;
-                    border-width: root.warning && !Tokens.glass ? ControlTokens.warning-edge : 0;
-                    border-color: Tokens.color-warning;
+                    background: Tokens.color-card;
+                    border-width: root.warning && !Tokens.glass ? max(ControlTokens.warning-edge, Tokens.outline) : Tokens.outline;
+                    border-color: root.warning ? Tokens.color-warning : Tokens.color-text;
                     VerticalLayout {
                         padding: Tokens.glass ? GlassTokens.rows-top : ControlTokens.card-pad;
                         spacing: ControlTokens.card-gap;
@@ -374,7 +385,7 @@ export component ScreenFrame inherits Rectangle {
     out property <length> glass-width: GlassTokens.rows-w;
     property <length> glass-x: GlassTokens.left(root.width);
     in property <length> column-width: 74 * Tokens.rem;
-    background: Tokens.color-background;
+    background: Tokens.color-page;
     // A screen reader hears the screen's name first.
     accessible-role: none;
     // The core scrolls the column so the focused item is always on screen.
@@ -418,7 +429,7 @@ export component ScreenFrame inherits Rectangle {
                 text: root.title;
                 font-family: Tokens.font-display;
                 font-size: Tokens.font-size-display;
-                font-weight: Tokens.font-weight-strong;
+                font-weight: Tokens.font-weight-title;
                 color: Tokens.color-text;
                 wrap: word-wrap;
             }

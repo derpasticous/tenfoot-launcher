@@ -359,6 +359,7 @@ component Plate inherits Rectangle {
 // explanation under the rows. `bar` and the two numbers after it: the scroll bar.
 export component GlassChrome inherits Rectangle {
     in property <string> crumb;
+    in property <image> mark: GlassTokens.gear-picture;
     in property <string> heading;
     in property <bool> list;
     in property <bool> about;
@@ -390,7 +391,7 @@ export component GlassChrome inherits Rectangle {
         y: GlassTokens.gear-y;
         width: GlassTokens.gear;
         height: GlassTokens.gear;
-        source: GlassTokens.gear-picture;
+        source: root.mark;
         accessible-role: none;
     }
 

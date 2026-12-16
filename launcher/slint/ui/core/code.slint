@@ -16,7 +16,7 @@ component CodeKey inherits Focusable {
     min-height: ControlTokens.key-height;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: !Tokens.glass ? Tokens.color-surface-strong : root.has-focus ? Tokens.color-selected : GlassTokens.key;
+        background: !Tokens.glass ? root.chip-face : root.has-focus ? Tokens.color-selected : GlassTokens.key;
         border-width: Tokens.glass ? GlassTokens.line : 0;
         border-color: GlassTokens.key-edge;
         HorizontalLayout {
@@ -27,7 +27,7 @@ component CodeKey inherits Focusable {
                 font-family: root.word ? Tokens.font-body : Tokens.font-display;
                 font-size: root.word ? (!Tokens.glass ? Tokens.font-size-label : ControlTokens.code-wide ? GlassTokens.hint-font : GlassTokens.row-font) : Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
-                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.name-ink;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -56,7 +56,7 @@ export component CodeSlots inherits HorizontalLayout {
         border-radius: Tokens.radius-control;
         background: Tokens.glass ? GlassTokens.key : Tokens.color-surface-strong;
         border-width: Tokens.hairline;
-        border-color: i < root.typed ? Tokens.color-text-muted : Tokens.color-hairline;
+        border-color: i < root.typed || Tokens.own-look ? Tokens.color-text-muted : Tokens.color-hairline;
         Text {
             text: i < root.typed ? "•" : "";
             font-family: Tokens.font-display;

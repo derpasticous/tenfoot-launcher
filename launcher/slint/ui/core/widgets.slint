@@ -108,7 +108,7 @@ export component TopEdge inherits Rectangle {
         border-radius: root.radius;
         border-width: Tokens.hairline;
         // A glass row has its own lines (glass/parts.slint).
-        border-color: Tokens.glass ? transparent : Tokens.color-hairline;
+        border-color: Tokens.glass || Tokens.outline > 0 ? transparent : Tokens.color-hairline;
     }
 }
 
@@ -135,7 +135,7 @@ export component ListButton inherits Focusable {
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         VerticalLayout {
             padding-left: Tokens.space-l;
             padding-right: Tokens.space-l;
@@ -146,13 +146,13 @@ export component ListButton inherits Focusable {
                 text: root.title;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.name-ink;
             }
 
             if root.detail != "": Label {
                 text: root.detail;
                 font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
+                color: root.word-ink;
             }
         }
 
@@ -175,7 +175,7 @@ export component Button inherits Focusable {
     radius: Tokens.radius-control;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         HorizontalLayout {
             padding-left: Tokens.space-l;
             padding-right: Tokens.space-l;
@@ -185,7 +185,7 @@ export component Button inherits Focusable {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.name-ink;
                 horizontal-alignment: center;
             }
         }

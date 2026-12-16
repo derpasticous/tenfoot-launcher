@@ -128,7 +128,7 @@ component ThemeButton inherits Focusable {
     Rectangle {
         min-height: ThemesTokens.button-min-height;
         border-radius: Tokens.radius-control;
-        background: root.chosen ? Tokens.color-selected : Tokens.glass ? transparent : Tokens.color-surface-strong;
+        background: root.chosen && !root.filled-in ? Tokens.color-selected : Tokens.glass ? transparent : root.chip-face;
         if Tokens.glass: GlassMark {
             width: parent.width;
             height: parent.height;
@@ -142,6 +142,7 @@ component ThemeButton inherits Focusable {
             spacing: Tokens.space-s;
             alignment: start;
             if root.chosen: CheckMark {
+                ink: root.filled-in ? Tokens.color-on-lit : Tokens.color-on-selected;
                 y: (parent.height - self.height) / 2;
             }
             Label {
@@ -150,7 +151,7 @@ component ThemeButton inherits Focusable {
                 vertical-alignment: center;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.chosen ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.chosen && !root.filled-in ? Tokens.color-on-selected : root.name-ink;
             }
         }
 
@@ -216,7 +217,7 @@ component LookCard inherits Focusable {
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         // One layout holds both forms, so the card takes the shown one's height.
         VerticalLayout {
             if !root.side: VerticalLayout {
@@ -238,12 +239,13 @@ component LookCard inherits Focusable {
                     font-family: Tokens.font-display;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
+                    color: root.filled-in ? Tokens.color-on-lit : Tokens.color-text;
                 }
 
                 Label {
                     text: root.card.description;
                     font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
+                    color: root.word-ink;
                 }
             }
             if root.side: HorizontalLayout {
@@ -268,6 +270,7 @@ component LookCard inherits Focusable {
                         font-family: Tokens.font-display;
                         font-size: Tokens.font-size-label;
                         font-weight: Tokens.font-weight-strong;
+                    color: root.filled-in ? Tokens.color-on-lit : Tokens.color-text;
                     }
 
                     if root.card.in-use: HorizontalLayout {
@@ -277,7 +280,7 @@ component LookCard inherits Focusable {
                     Label {
                         text: root.card.description;
                         font-size: Tokens.font-size-body;
-                        color: Tokens.color-text-muted;
+                        color: root.word-ink;
                     }
                 }
             }
@@ -317,7 +320,7 @@ component RoleButton inherits Focusable {
         height: root.cell-height;
         border-radius: Tokens.radius-card;
         // The role being changed: the chosen fill, and a check beside its chip.
-        background: role.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
+        background: role.chosen && !root.filled-in ? Tokens.color-selected : root.chip-face;
         border-width: role.chosen ? 0 : Tokens.hairline;
         border-color: Tokens.color-hairline;
         HorizontalLayout {
@@ -333,18 +336,19 @@ component RoleButton inherits Focusable {
                 y: (parent.height - self.height) / 2;
                 border-radius: Tokens.radius-tile;
                 border-width: ThemesTokens.border;
-                border-color: Tokens.color-text;
+                border-color: root.filled-in ? Tokens.color-on-lit : Tokens.color-text;
                 background: role.colour;
             }
 
             // The check beside the chip, as on every other chosen button
             // ("✓ Standard"): a badge on the chip's corner covered the colour.
             if role.chosen: CheckMark {
+                ink: root.filled-in ? Tokens.color-on-lit : Tokens.color-on-selected;
                 y: (parent.height - self.height) / 2;
             }
 
             Label {
-                color: role.chosen ? Tokens.color-on-selected : Tokens.color-text;
+                color: root.filled-in ? Tokens.color-on-lit : role.chosen ? Tokens.color-on-selected : Tokens.color-text;
                 width: root.cell-width - 2 * root.pad - ThemesTokens.chip-size - Tokens.space-s - (role.chosen ? Tokens.check-size + Tokens.space-s : 0);
                 height: root.cell-height - 2 * ThemesTokens.button-pad-y;
                 text: role.name;

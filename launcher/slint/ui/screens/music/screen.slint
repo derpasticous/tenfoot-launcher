@@ -104,7 +104,7 @@ component PlaysMark inherits Path {
 component MusicLine inherits Focusable {
     in property <MusicRow> item;
     property <bool> lit: root.has-focus || root.item.playing;
-    property <color> ink: root.lit ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+    property <color> ink: root.filled-in ? Tokens.color-on-lit : root.lit ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
     property <bool> stacked: Tokens.glass ? GlassTokens.stacked : ControlTokens.stacked;
     label: root.item.label;
     description: root.item.hint;
@@ -113,7 +113,7 @@ component MusicLine inherits Focusable {
     Rectangle {
         min-height: max(Tokens.glass ? GlassTokens.row-h : 0, line.min-height);
         border-radius: root.radius;
-        background: Tokens.glass ? transparent : Tokens.color-row;
+        background: Tokens.glass ? transparent : root.row-face;
         if Tokens.glass: GlassMark {
             width: parent.width;
             height: parent.height;
@@ -309,11 +309,12 @@ export component MusicScreen inherits Rectangle {
     pure function shows(id: string) -> bool {
         Tokens.glass ? GlassNav.shows(id) : MusicState.section == id
     }
-    background: Tokens.color-background;
+    background: Tokens.color-page;
     ConsoleFrame {
         width: root.width;
         height: root.height;
         title: "Music";
+        mark: @image-url("../../core/visualiser/note.svg");
         back-fid: "music-back";
         side: root.groups;
 

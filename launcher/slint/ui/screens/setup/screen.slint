@@ -34,7 +34,7 @@ export component SetupScreen inherits Rectangle {
     property <length> page: min(self.width - 2 * SetupTokens.pad-x, SetupTokens.page-width);
     property <length> side: (self.width - self.page) / 2;
     property <length> ring: SetupTokens.ring-room;
-    background: Tokens.color-background;
+    background: Tokens.color-page;
 
     // The mouse test: every move counts (and still goes to the core).
     if SetupState.watch-mouse: TouchArea {
