@@ -6,6 +6,9 @@
 //! skin: its accent, for the focus ring, where it keeps 3:1 on the Neutral
 //! surfaces (otherwise the Neutral text colour).
 //!
+//! Since 16 December 2026 each home screen can give these screens its own look
+//! (`launcher/slint/src/look.rs`); this palette is what they use without one.
+//!
 //! The home shells keep their skins. [`accent_ring`] is the ring rule for both.
 
 use crate::skin::{ColorRoles, HexColor, Radii};

@@ -7,7 +7,7 @@
 // (VisualTokens), its font and its corners.
 //
 // Keys: Left and Right change the style, OK pauses and plays, Back leaves.
-// Focus id: "visualiser-play", the one item; its light is its own mark.
+// Focus id: "visualiser-play", the one item.
 
 import { MotionTokens, Tokens } from "../../tokens.slint";
 import { Focus, Focusable } from "../../core/focus.slint";
@@ -278,14 +278,14 @@ export component VisualiserScreen inherits Rectangle {
     }
 
     // The one item, over the button of the line: it stays, and keeps the
-    // focus, when the line has left. The button is its own mark.
+    // focus, when the line has left. The ring leaves with the line.
     Focusable {
         x: song.key-at.x - root.absolute-position.x;
         y: song.key-at.y - root.absolute-position.y;
         fid: "visualiser-play";
         label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name;
         description: "Left and Right change the picture.";
-        own-mark: true;
+        own-mark: !root.line;
         radius: VisualTokens.key / 2;
         width: VisualTokens.key;
         height: VisualTokens.key;

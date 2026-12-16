@@ -54,7 +54,8 @@ export global BrowserTokens {
 component BrowserRow inherits Focusable {
     in property <BrowserEntry> entry;
     property <bool> under: root.entry.value != "" && (Tokens.glass ? GlassTokens.stacked : ControlTokens.stacked);
-    property <color> ink: root.has-focus ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+    property <color> ink: Tokens.glass && !root.has-focus ? GlassTokens.grey : root.name-ink;
+    property <color> value-ink: Tokens.glass ? root.ink : root.word-ink;
     property <length> name-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
     property <length> value-size: Tokens.glass && !root.under ? GlassTokens.row-font : Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
     label: root.entry.label;
@@ -65,7 +66,7 @@ component BrowserRow inherits Focusable {
     Rectangle {
         min-height: max(BrowserTokens.row-h, line.min-height);
         border-radius: root.radius;
-        background: Tokens.color-row;
+        background: root.row-face;
         if Tokens.glass: GlassMark {
             width: parent.width;
             height: parent.height;
@@ -105,7 +106,7 @@ component BrowserRow inherits Focusable {
                 if root.under: Label {
                     text: root.entry.value;
                     font-size: root.value-size;
-                    color: root.ink;
+                    color: root.value-ink;
                 }
             }
 
@@ -114,7 +115,7 @@ component BrowserRow inherits Focusable {
                 text: root.entry.value;
                 wrap: no-wrap;
                 font-size: root.value-size;
-                color: root.ink;
+                color: root.value-ink;
                 horizontal-alignment: right;
                 vertical-alignment: center;
             }

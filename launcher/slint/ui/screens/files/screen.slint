@@ -117,7 +117,7 @@ component PictureView inherits Rectangle {
 }
 
 export component FilesScreen inherits Rectangle {
-    background: Tokens.color-background;
+    background: Tokens.color-page;
     if !FilesState.picture-open: ConsoleFrame {
         title: FilesState.inside && !Tokens.glass ? FilesState.title : "Files";
         crumb: "Files";

@@ -223,6 +223,7 @@ impl Film {
             "wait" => {}
             "press" => self.press(arg(0)),
             "shell" => {
+                self.note(&format!("look {}", arg(0)));
                 let mut a = self.app.borrow_mut();
                 a.set_display(common::display(false, 1.0));
                 a.set_home(arg(0));
