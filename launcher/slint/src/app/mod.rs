@@ -137,6 +137,8 @@ pub struct App {
     screens: Vec<(&'static str, Box<dyn Screen>)>,
     /// The screens open, home at the bottom.
     stack: Vec<&'static str>,
+    /// For each screen above home, the item it was opened from.
+    left_at: Vec<Option<String>>,
     shared: Shared,
     /// Interface sounds (`crate::sounds`); silent until opened.
     pub sounds: crate::sounds::Player,
@@ -275,6 +277,7 @@ impl App {
         let app = App {
             screens: REGISTRY.iter().map(|d| (d.id, (d.make)())).collect(),
             stack: Vec::new(),
+            left_at: Vec::new(),
             core: FocusCore::default(),
             keys: KeyMap::default(),
             shared,
@@ -1130,6 +1133,7 @@ impl App {
             if def.id == screens::visualiser::ID {
                 self.before_picture = self.core.focused().map(Into::into);
             }
+            self.left_at.push(self.core.focused().map(Into::into));
             self.stack.push(def.id);
         }
         self.reset_scroll();
@@ -1150,6 +1154,7 @@ impl App {
         self.close_keyboard(None);
         self.close_picker(None);
         self.end_typing(false);
+        let left_at = self.left_at.last().cloned().flatten();
         let Some(left) = self.pop_screen() else { return };
         if self.stack.len() == 1 {
             // Back on the home screen: the next visit asks for the code again.
@@ -1158,10 +1163,12 @@ impl App {
         let top = self.top();
         self.reset_scroll();
         self.show_screen(top);
-        // A home screen may ask for the item it had (`Screen::return_focus`).
+        // A home screen may ask for the item it had (`Screen::return_focus`);
+        // any other screen comes back to the item that opened the one above.
         let picture = self.before_picture.take().filter(|_| left == screens::visualiser::ID);
         let back_to = self.return_focus(top);
-        let back_to = picture.or(back_to);
+        let on_home = screens::find(top).is_some_and(|d| d.home);
+        let back_to = picture.or(back_to).or(left_at.filter(|_| !on_home));
         if back_to.is_some() {
             self.land_on(back_to);
         } else {
@@ -1173,6 +1180,7 @@ impl App {
     /// button capture it held go with it. The screen that left, if any.
     fn pop_screen(&mut self) -> Option<&'static str> {
         let leaving = self.stack.pop()?;
+        self.left_at.pop();
         self.run_screen(leaving, |s, ctx| s.leave(ctx));
         self.core.clear_back(leaving);
         if self.captured == Some(leaving) {
