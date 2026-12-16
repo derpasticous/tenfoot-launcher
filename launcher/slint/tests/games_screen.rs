@@ -109,10 +109,8 @@ fn a_game_is_taken_off_and_put_back(app: &AppRc) {
 
 fn a_game_kept_open_says_so_and_can_be_closed(app: &AppRc) {
     show(app, "");
-    let id = match {
-        choose(app, "games-card-1");
-        last_request(app)
-    } {
+    choose(app, "games-card-1");
+    let id = match last_request(app) {
         Some(GamesRequest::Open { id }) => id,
         other => panic!("{other:?}"),
     };
