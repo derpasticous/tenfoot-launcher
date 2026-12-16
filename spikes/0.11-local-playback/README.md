@@ -30,6 +30,27 @@ Add `-Software` for a second pass on the processor alone.
 `hwdec` says `no` when the processor did the work. Dropped frames are mpv's own count; someone in the room
 still confirms that it looks smooth. The verdict limits are our choice, not a standard.
 
+## Results: Dell Wyse 5020 (15 December 2026)
+
+GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, clips on its own drive, screen at
+1600x900 and 60 Hz (not yet 1080p). Frames dropped, 20 seconds a clip with mpv's defaults, 15 with the others:
+
+| Clip | Defaults | `--profile=fast` | Processor |
+|---|---|---|---|
+| 480p30 H.264 | 7.1 % | 0 | 7 % |
+| 720p30 H.264 | 26.1 % | 0 | 7 % |
+| 720p60 H.264 | 60.9 % | 1.4 % | 10 % |
+| 1080p30 H.264 | 26.1 % | 0 | 8 % |
+| 480p30 HEVC | 0 | not run | 25 % |
+| 720p24 HEVC | 0 | not run | 40 % |
+| 1080p24 HEVC | 42.3 % | not run | 63 % |
+
+- The graphics chip decodes H.264 (`d3d11va`, no decoder drops); mpv's default scaling is what it can't keep up
+  with. **Our player must use `--profile=fast` on weak graphics.** `--vo=gpu` and `--vo=direct3d` did no better.
+- HEVC is decoded by the processor here. Not run yet: HEVC with the fast profile, 1080p60, 1080p output, sound.
+- **mpv's official build does not start without Microsoft's Visual C++ files** (`vcruntime140.dll`,
+  `vcruntime140_1.dll`): put them beside `mpv.exe`, and ship them with Tenfoot's player.
+
 ## From a USB stick
 
 For a PC with no usable network, or for someone else to run. Put `clips`, `made`, `players/mpv`, `stress.ps1`,
@@ -37,6 +58,15 @@ For a PC with no usable network, or for someone else to run. Put `clips`, `made`
 `clips` (about 25 minutes), and leaves two files on the stick: the results, saved after each clip, and the PC's model,
 processor, graphics and Windows version. Windows only. A very slow stick can itself cause stutters in the largest clips
 (up to 150 Mbps): copy a clip that stutters to the PC's own drive and play it again before blaming the PC.
+
+## Live frame counter
+
+Each run also writes a `.log` beside the CSV: one line a second with the frames shown, the frames missed and who decodes.
+It reads mpv's own counters, so nothing else runs. Follow it from another PC while a clip plays:
+
+```powershell
+ssh <user>@<pc> powershell -NoProfile -Command "Get-Content C:\kit\results.log -Wait -Tail 5"
+```
 
 ## Over SSH
 

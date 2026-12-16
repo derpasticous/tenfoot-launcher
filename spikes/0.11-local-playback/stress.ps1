@@ -7,6 +7,7 @@
 # -Match '1080p AVC'  only clips whose name contains this text
 # -Software           decode on the processor only, to compare with the graphics chip
 # -VideoOut null      no window (checks the script; says nothing about smoothness)
+# -Options '--profile=fast'  more mpv options, separated by spaces
 # Needs: stress.lua beside this file. Installs nothing and changes no setting.
 param(
     [Parameter(Mandatory = $true)][string]$Mpv,
@@ -15,6 +16,7 @@ param(
     [int]$Seconds = 20,
     [switch]$Software,
     [string]$VideoOut = '',
+    [string]$Options = '',
     [string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +28,7 @@ $clips = @(Get-ChildItem -LiteralPath $Media -Filter *.mp4 -File | Where-Object 
 if ($clips.Count -eq 0) { Write-Host "MISSING: clips matching '$Match'  How to fix: check -Media and -Match."; exit 1 }
 $mode = if ($Software) { 'processor' } else { 'graphics' }
 if (-not $Results) { $Results = Join-Path $PSScriptRoot ("stress-{0}-{1}-{2}.csv" -f $env:COMPUTERNAME, $mode, (Get-Date -Format 'yyyyMMdd-HHmm')) }
+$live = [IO.Path]::ChangeExtension([IO.Path]::GetFullPath($Results), 'log')   # one line a second while a clip plays
 $hwdec = if ($Software) { 'no' } else { 'auto-safe' }
 $out = Join-Path ([IO.Path]::GetTempPath()) ("tenfoot-stress-{0}.json" -f $PID)
 $cores = [Environment]::ProcessorCount
@@ -34,8 +37,9 @@ foreach ($clip in $clips) {
     $number++
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
     $arguments = @('--no-config', '--fullscreen', '--no-audio', '--ytdl=no', '--idle=no', '--keep-open=no', "--length=$Seconds", "--hwdec=$hwdec",
-        "--script=`"$lua`"", "--script-opts=`"stress-out=$out`"")
+        "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live`"")
     if ($VideoOut) { $arguments += "--vo=$VideoOut" }
+    if ($Options) { $arguments += $Options.Split(' ') }
     $arguments += "`"$($clip.FullName)`""
     $p = Start-Process -FilePath $Mpv -ArgumentList $arguments -PassThru
     $null = $p.Handle      # keeps the processor time readable after it ends
@@ -63,4 +67,4 @@ foreach ($clip in $clips) {
     Write-Host ("{0,3}/{1}  {2,-15} {3,6}% dropped  {4,5}% processor  {5,-12} {6}" -f $number, $clips.Count, $row.verdict, $row.droppedPercent, $cpu, $row.hwdec, $clip.Name)
 }
 Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
-Write-Host "Saved: $Results"
+Write-Host "Saved: $Results and $live"

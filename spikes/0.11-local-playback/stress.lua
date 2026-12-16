@@ -1,8 +1,11 @@
 -- Spike 0.11 stress run: writes what mpv measured for one clip when it ends.
 -- The first two seconds (opening the file and the window) are not counted.
-local opts = { out = "" }
+-- With a log file it also adds one line a second, to follow live.
+local opts = { out = "", log = "" }
 require("mp.options").read_options(opts, "stress")
 local last, first = nil, nil
+local log = opts.log ~= "" and io.open(opts.log, "a") or nil
+local told = nil
 mp.add_periodic_timer(0.25, function()
     local t = mp.get_property_number("time-pos")
     if not t or t < 2 then return end
@@ -21,8 +24,19 @@ mp.add_periodic_timer(0.25, function()
     }
     first = first or now
     last = now
+    told = told or now
+    local wall = now.clock - told.clock
+    if log and wall >= 1 then
+        local missed = (now.late - told.late) + (now.decoder - told.decoder)
+        local shown = math.max(0, (now.t - told.t) * now.fps - missed) / wall
+        log:write(string.format("%s  %5.1f s  %5.1f of %.0f fps  missed %d  %s  %s\n", os.date("%H:%M:%S"), t, shown, now.fps,
+            missed, now.hwdec, mp.get_property("filename", "")))
+        log:flush()
+        told = now
+    end
 end)
 mp.register_event("shutdown", function()
+    if log then log:close() end
     local f = io.open(opts.out, "w")
     if not f then return end
     if last then
