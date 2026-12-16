@@ -1418,6 +1418,17 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - **Needs device test:** hearing a station; pausing Spotify and a browser; mpv and the station list on Tiny10; a
   network that drops while a station plays.
 
+### Games (16 December 2026)
+
+- **Done:** Steam's installed games read from its own files (no account, nothing changed), their covers as small copies, the
+  Games wall with its menu and "Choose games", a game started through Steam and followed by its install folder, kept open by
+  Home, closed only when asked. Tested on a fake desktop and made-up files; the reader also on a real Steam (28 games).
+- **Needs device test:** starting, hiding and coming back to a real game (full-screen-exclusive games above all); a game with
+  its own launcher; Steam closed before the start; the controller inside a game.
+- **Known:** a start called off with Home closes the game when it turns up within 120 s. `maxBackgroundApps` closes other kept
+  apps first, then a game. A message from Steam (an update, a cloud question) is behind the Tenfoot window until the start
+  gives up.
+
 ### Files and the file picker (16 December 2026)
 
 - **Done:** the Files screen (places, folders, sizes, a folder's count when cheap), videos in mpv as a tracked app, songs in the

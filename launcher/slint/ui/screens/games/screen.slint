@@ -1,0 +1,206 @@
+// The Games wall: the covers of the games on this PC, one game's few choices
+// (Menu), and which games show. Rust (src/screens/games) holds the state;
+// this file only draws it.
+//
+// Focus ids: "games-back", "games-choose" (the header's action);
+//   the wall:   "games-card-<i>", "games-get" without a store
+//   one game:   "games-play", "games-close" while it is open, "games-hide"
+//   the choice: "games-show-<i>"
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { ConsoleFrame, NoteRow, PushRow, StatusLine, ToggleRow } from "../../core/controls.slint";
+import { GamesTokens } from "tokens.slint";
+
+export struct GameCard {
+    name: string,
+    has-cover: bool,
+    cover: image,
+    // Kept open behind the home screen.
+    open: bool,
+}
+
+export struct GameChoice {
+    name: string,
+    on: bool,
+}
+
+export global GamesState {
+    // "" the wall, "game" one game, "choose" which games show.
+    in property <string> view;
+    in property <bool> loaded;
+    in property <[GameCard]> cards;
+    in property <[GameChoice]> choices;
+    // "28 games", for the glass look's header.
+    in property <string> heading;
+    // What each store says ("Steam: 28 games").
+    in property <string> stores;
+    // Why the wall is empty, "" when it is not.
+    in property <string> empty;
+    // The store that can be added from here, "" when there is nothing to add.
+    in property <string> get;
+    // The game of the "game" view.
+    in property <string> name;
+    in property <bool> open;
+}
+
+component Cover inherits Focusable {
+    in property <GameCard> game;
+    label: root.game.name + (root.game.open ? ", still open" : "");
+    description: "OK plays it. Menu has more.";
+    radius: Tokens.radius-card;
+    Rectangle {
+        border-radius: root.radius;
+        background: Tokens.color-surface-strong;
+        clip: true;
+        if root.game.has-cover: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.game.cover;
+            image-fit: cover;
+            accessible-role: none;
+        }
+        // Without a picture the name is the cover.
+        if !root.game.has-cover: VerticalLayout {
+            padding: GamesTokens.pad;
+            alignment: center;
+            Label {
+                text: root.game.name;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                horizontal-alignment: center;
+                max-lines: 5;
+                full-text-elsewhere: true;
+            }
+        }
+        if root.game.open: Rectangle {
+            y: parent.height - self.height;
+            height: words.preferred-height;
+            background: GamesTokens.badge;
+            words := VerticalLayout {
+                padding: GamesTokens.pad;
+                Label {
+                    text: "Still open";
+                    font-size: GamesTokens.name;
+                    color: GamesTokens.badge-ink;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component Wall inherits VerticalLayout {
+    in property <length> room;
+    property <length> inner: root.room - 2 * GamesTokens.edge;
+    property <int> n: max(1, floor((root.inner + GamesTokens.gap) / (GamesTokens.least-w + GamesTokens.gap)));
+    property <length> card-w: (root.inner - (root.n - 1) * GamesTokens.gap) / root.n;
+    padding-left: GamesTokens.edge;
+    padding-right: GamesTokens.edge;
+    padding-top: GamesTokens.edge;
+    spacing: GamesTokens.line-gap;
+    alignment: start;
+    for line in ceil(GamesState.cards.length / root.n): HorizontalLayout {
+        spacing: GamesTokens.gap;
+        alignment: start;
+        for k in min(root.n, GamesState.cards.length - root.n * line): item := VerticalLayout {
+            property <GameCard> game: GamesState.cards[root.n * line + k];
+            width: root.card-w;
+            spacing: GamesTokens.name-gap;
+            alignment: start;
+            cover := Cover {
+                fid: "games-card-" + (root.n * line + k);
+                game: item.game;
+                height: root.card-w * GamesTokens.shape;
+            }
+
+            // Where a look fills the focused row, the focused name is filled.
+            if item.game.has-cover: Rectangle {
+                height: name.preferred-height;
+                border-radius: Tokens.radius-control;
+                background: cover.filled-in ? Tokens.color-lit : transparent;
+                name := VerticalLayout {
+                    padding-left: cover.filled-in ? GamesTokens.name-pad : 0;
+                    padding-right: self.padding-left;
+                    padding-top: GamesTokens.name-pad / 2;
+                    padding-bottom: self.padding-top;
+                    Label {
+                        text: item.game.name;
+                        font-size: GamesTokens.name;
+                        color: cover.filled-in ? Tokens.color-on-lit : Tokens.color-text;
+                        max-lines: 1;
+                        full-text-elsewhere: true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GamesScreen inherits Rectangle {
+    background: Tokens.color-page;
+    page := ConsoleFrame {
+        width: root.width;
+        height: root.height;
+        title: GamesState.view == "game" ? GamesState.name : GamesState.view == "choose" ? "Choose games" : "Games";
+        crumb: "Games";
+        heading: GamesState.view == "" ? GamesState.heading : self.title;
+        explains: GamesState.view != "";
+        back-fid: "games-back";
+        action-fid: GamesState.view == "" && GamesState.loaded ? "games-choose" : "";
+        action-text: "Choose games";
+
+        if !GamesState.loaded: StatusLine {
+            text: "Looking for your games…";
+            waiting: true;
+        }
+        if GamesState.loaded && GamesState.view == "" && GamesState.empty != "": NoteRow {
+            text: GamesState.empty;
+        }
+        if GamesState.loaded && GamesState.view == "" && GamesState.get != "": PushRow {
+            fid: "games-get";
+            text: "Get " + GamesState.get;
+            hint: "Opens Add an app, where it can be added.";
+        }
+        if GamesState.loaded && GamesState.view == "": Wall {
+            room: page.pane-width;
+        }
+        if GamesState.view == "game": VerticalLayout {
+            spacing: Tokens.space-s;
+            alignment: start;
+            PushRow {
+                fid: "games-play";
+                text: GamesState.open ? "Go back to the game" : "Play";
+                push: false;
+            }
+
+            if GamesState.open: PushRow {
+                fid: "games-close";
+                text: "Close the game";
+                hint: "Save in the game first: what was not saved is lost.";
+                push: false;
+            }
+            PushRow {
+                fid: "games-hide";
+                text: "Take off this screen";
+                hint: "The game stays installed. Choose games brings it back.";
+                push: false;
+            }
+        }
+        if GamesState.view == "choose": VerticalLayout {
+            spacing: Tokens.space-s;
+            alignment: start;
+            NoteRow {
+                text: GamesState.stores;
+            }
+
+            for game[i] in GamesState.choices: ToggleRow {
+                fid: "games-show-" + i;
+                text: game.name;
+                on: game.on;
+            }
+        }
+    }
+}
