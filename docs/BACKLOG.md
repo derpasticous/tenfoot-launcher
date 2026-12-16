@@ -46,7 +46,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - A limit on background apps; close the least recently used when memory runs low.
 - Close an app from inside it (long press of Home, or Back+Start held).
 - A "Close" choice on a running app's tile and in the Home overlay.
-- One sound at a time: pause other players when an app starts.
+- One sound at a time: pause other players when an app starts (the radio already stops for it).
 - Focus an app that is already running instead of refusing a second app.
 - Play/pause/seek from the remote reaching the app in front (needs device test).
 
@@ -103,8 +103,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   remapping in `--sample` mode.
 
 **Other ideas the owner or lead raised (never scheduled)**
-- Internet radio, music visualiser, HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
-  and close apps after a long idle time at night (radio, visualiser and CEC answer "not built yet").
+- Internet radio: the screen (the daemon's half is built). Music visualiser, HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
+  and close apps after a long idle time at night (visualiser and CEC answer "not built yet").
 - A Disconnect button on the Network screen (the daemon supports it).
 - Aero Glass and Cinema shells.
 

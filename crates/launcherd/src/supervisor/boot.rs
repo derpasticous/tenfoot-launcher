@@ -4,6 +4,7 @@
 //! unchanged (code-quality review, 12 December 2026).
 
 use super::*;
+use crate::platform::NoHiddenProcess;
 
 /// Options from the environment, with a `MISSING:` line for each gap.
 pub fn options_from_env() -> Result<(Options, Vec<String>), String> {
@@ -98,6 +99,10 @@ pub fn run_daemon_with(args: Vec<String>, hooks: Hooks) -> i32 {
             return 1;
         }
     }
+    // Only the radio needs it, so the check passes without it.
+    if cfg!(windows) && crate::player::find_mpv().is_none() {
+        println!("{}", missing_line("mpv, which plays the radio", crate::player::MPV_HOW));
+    }
     if check_only {
         return i32::from(!missing.is_empty());
     }
@@ -169,6 +174,14 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
             hooks.installer.unwrap_or_else(|| Arc::new(crate::update::NoInstaller)),
         ),
         media,
+        radio: Arc::new(crate::radio::Directory::new(Box::new(crate::radio::RealNetwork))),
+        player: crate::player::Player::new(
+            hooks.hidden_process.unwrap_or_else(|| Arc::new(NoHiddenProcess)),
+            Arc::new(crate::player::find_mpv),
+            // Laptop test mode makes no sound.
+            std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_some(),
+        ),
+        sounds: hooks.sounds.unwrap_or_else(|| Arc::new(NoSounds)),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

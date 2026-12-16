@@ -310,3 +310,63 @@ impl MediaSessions for NoMediaSessions {
         Err("no media sessions on this computer".into())
     }
 }
+
+/// Every program's sound, for "one sound at a time" (added 16 December 2026).
+/// [`MediaSessions`] follows the one session the home screen shows; this
+/// looks at all of them. Called only off the run loop.
+pub trait Sounds: Send + Sync {
+    /// The program behind each session that plays now (`Spotify.exe`,
+    /// `mpv.exe`), once per session.
+    fn playing(&self) -> Result<Vec<String>, String>;
+    /// Asks every session that plays now to pause.
+    fn pause_all(&self) -> Result<(), String>;
+}
+
+/// Stands in where there are no media sessions: nothing else ever plays.
+pub struct NoSounds;
+
+impl Sounds for NoSounds {
+    fn playing(&self) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
+    fn pause_all(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// One background program without a window that ends with the daemon (the
+/// music player's mpv; added 16 December 2026). Not an app: it is no part of
+/// [`AppProcesses`], so it is never "running", raised or closed as one.
+pub trait HiddenProcess: Send + Sync {
+    /// Starts it, ending the one before. `Err` when the system will not tie
+    /// it to the daemon: it must never be left running alone.
+    fn start(&self, program: &Path, args: &[String]) -> Result<(), String>;
+    /// Ends it, if it runs.
+    fn stop(&self);
+    /// Its exit code, said once, when it ended by itself.
+    fn ended(&self) -> Option<i32>;
+}
+
+/// Stands in on other platforms and in tests: nothing starts.
+pub struct NoHiddenProcess;
+
+impl HiddenProcess for NoHiddenProcess {
+    fn start(&self, _: &Path, _: &[String]) -> Result<(), String> {
+        Err("music cannot play in this build".into())
+    }
+    fn stop(&self) {}
+    fn ended(&self) -> Option<i32> {
+        None
+    }
+}
+
+/// The name behind an address (reverse DNS), `None` when it has none.
+pub fn host_name_of(ip: std::net::IpAddr) -> Option<String> {
+    #[cfg(windows)]
+    return windows::dns::host_name_of(ip);
+    #[cfg(not(windows))]
+    {
+        let _ = ip;
+        None
+    }
+}

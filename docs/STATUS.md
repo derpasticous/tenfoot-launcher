@@ -1372,6 +1372,16 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
   with Spotify and a browser:** whether each player gives a timeline and `LastUpdatedTime`, how often it
   raises the event, and whether the line keeps pace (`real_media` prints the position twice, 3 s apart).
 
+### Internet radio, the daemon's half (16 December 2026)
+
+- **Done:** search, play, stop, favourites (`<config>/radio.json`) and state for the `radio` messages; a hidden mpv
+  that ends with the daemon (its own job object); starting a station pauses every other player, and an app or another
+  program that starts to play stops the radio. No screen yet.
+- **Tested:** on fakes (`crates/launcherd/tests/radio.rs`); by hand on the desktop PC with the real list, mpv 0.42 and
+  Windows' media sessions, without a sound (`crates/launcherd/tests/real_radio.rs`).
+- **Needs device test:** hearing a station; pausing Spotify and a browser; mpv and the station list on Tiny10; a
+  network that drops while a station plays.
+
 ### Testing additions (8 December 2026; plan-amendments "Testing additions")
 
 Each one writes its results to a file, so the same scripts run on the Wyse. Details in

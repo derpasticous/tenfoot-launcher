@@ -42,6 +42,10 @@ fn main() {
         microphones: Some(std::sync::Arc::new(launcherd::voice::microphone::CpalMicrophones)),
         installer: Some(std::sync::Arc::new(launcherd::platform::windows::installer::WinInstaller)),
         media: Some(std::sync::Arc::new(launcherd::platform::windows::media::WinMediaSessions::new())),
+        sounds: Some(std::sync::Arc::new(launcherd::platform::windows::sounds::WinSounds)),
+        hidden_process: Some(std::sync::Arc::new(
+            launcherd::platform::windows::hidden_process::WinHiddenProcess::default(),
+        )),
     };
     #[cfg(not(windows))]
     let hooks = launcherd::supervisor::Hooks::default();

@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Joins the multithreaded apartment on this thread, once.
-fn com() {
+pub(super) fn com() {
     COM_READY.with(|ready| {
         if !ready.get() {
             // SAFETY: called on the worker thread before any WinRT call; a
@@ -70,7 +70,7 @@ pub struct WinMediaSessions {
     state: Mutex<State>,
 }
 
-fn sentence(e: &windows::core::Error) -> String {
+pub(super) fn sentence(e: &windows::core::Error) -> String {
     format!("Windows media sessions: {} ({:#x})", e.message(), e.code().0)
 }
 

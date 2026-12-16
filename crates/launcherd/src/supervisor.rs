@@ -26,6 +26,7 @@
 
 mod boot;
 mod desktop;
+mod radio;
 mod requests;
 mod update;
 mod voice;
@@ -57,8 +58,8 @@ use crate::input::{Context as InputContext, InputShared};
 use crate::ipc::{Incoming, JobDone, UiOutbox};
 use crate::media::{MediaCommand, MediaLink};
 use crate::platform::{
-    AppProcesses, AppScan, FullscreenControl, MediaSessions, NetworkControl, NoAppScan, NoNetworkControl,
-    NoSystemKeyboard, SystemFacts, SystemKeyboard, WindowSystem,
+    AppProcesses, AppScan, FullscreenControl, HiddenProcess, MediaSessions, NetworkControl, NoAppScan,
+    NoNetworkControl, NoSounds, NoSystemKeyboard, Sounds, SystemFacts, SystemKeyboard, WindowSystem,
 };
 use crate::setup::{NoScripts, Scripts};
 use crate::state::{CLOSE_GRACE, Effect, Event, Millis, Session, State};
@@ -204,6 +205,11 @@ pub struct Services {
     /// Basic now playing (9 December 2026): the media worker's commands.
     /// The default goes nowhere (tests, a platform without media sessions).
     pub media: MediaLink,
+    /// Internet radio (16 December 2026): the station list, the hidden mpv,
+    /// and the other programs' sound.
+    pub radio: Arc<crate::radio::Directory>,
+    pub player: crate::player::Player,
+    pub sounds: Arc<dyn Sounds>,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -227,6 +233,9 @@ impl Default for Services {
             download: Arc::new(voice::no_download),
             update: crate::update::UpdateServices::default(),
             media: MediaLink::default(),
+            radio: Arc::new(crate::radio::Directory::new(Box::new(crate::radio::NoNetwork))),
+            player: crate::player::Player::default(),
+            sounds: Arc::new(NoSounds),
         }
     }
 }
@@ -304,6 +313,8 @@ pub struct Daemon<D: Desktop> {
     /// The Windows app store package being installed (its `entryId`): one
     /// install at a time (`packages.rs`).
     package_install: Option<String>,
+    /// Internet radio: the last search, what plays (`radio.rs`).
+    radio: crate::radio::RadioRun,
 }
 
 /// The browser profile an app shares with other apps, if it does: a named
@@ -372,6 +383,7 @@ impl<D: Desktop> Daemon<D> {
             aside: None,
             aside_seen: None,
             package_install: None,
+            radio: crate::radio::RadioRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -760,6 +772,7 @@ impl<D: Desktop> Daemon<D> {
     fn spawn_app(&mut self, id: &str, now: Millis) -> Result<(), String> {
         let app = self.apps.get(id).cloned().ok_or_else(|| format!("There is no app called {id}."))?;
         let (program, args, dir) = self.command_for(&app)?;
+        self.radio_make_way();
         let before = self.desk.windows();
         self.exit_reported.remove(id);
         self.desk.spawn(id, &program, &args, dir.as_deref()).map_err(|e| format!("The app could not start: {e}"))?;
@@ -1064,6 +1077,7 @@ impl<D: Desktop> Daemon<D> {
                 // Always, `None` too: a UI that starts again after the music
                 // stopped must not keep the old song (review 12 December, #7).
                 self.send(DaemonMessage::NowPlaying { session: self.now_playing.clone() });
+                self.radio_ui_ready();
                 let shells = self.shell_settings_message();
                 self.send(shells);
                 self.send_input_map();
@@ -1183,9 +1197,7 @@ impl<D: Desktop> Daemon<D> {
                     self.notice("The music picture is not built yet.");
                 }
             }
-            UiMessage::Radio(_) => self.send(DaemonMessage::Radio {
-                reply: launcher_core::protocol::RadioReply::Failed { message: "Radio is not built yet.".into() },
-            }),
+            UiMessage::Radio(request) => self.radio_request(request),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {
                 let scan = self.services.apps.clone();
@@ -1474,7 +1486,7 @@ impl<D: Desktop> Daemon<D> {
         if done.rescan_browsers {
             (self.opts.browsers, self.opts.too_old) = find_browsers();
         }
-        for m in done.messages {
+        for mut m in done.messages {
             // The network status is kept, and sent only when it changed.
             if let DaemonMessage::Network { status } = &m {
                 if self.network.as_ref() == Some(status) {
@@ -1483,7 +1495,8 @@ impl<D: Desktop> Daemon<D> {
                 self.log(format!("network: {}", describe_network(status)));
                 self.network = Some(status.clone());
             }
-            if let DaemonMessage::NowPlaying { session } = &m {
+            if let DaemonMessage::NowPlaying { session } = &mut m {
+                self.radio_name_session(session);
                 self.now_playing.clone_from(session);
             }
             self.send(m);
@@ -1493,6 +1506,9 @@ impl<D: Desktop> Daemon<D> {
         }
         if let Some(prepared) = done.wallpaper {
             self.wallpaper_ready(prepared);
+        }
+        if let Some(event) = done.radio {
+            self.radio_event(event);
         }
     }
 
@@ -1538,6 +1554,7 @@ impl<D: Desktop> Daemon<D> {
         }
         self.self_test_step(now);
         self.update_tick(now);
+        self.radio_tick();
         let windows = self.desk.windows();
         let foreground = self.desk.foreground();
 
@@ -1681,6 +1698,7 @@ impl<D: Desktop> Daemon<D> {
 
     /// Leaves TV mode: ends the apps and the UI and shows the taskbar.
     pub fn shutdown(&mut self) {
+        self.radio_end();
         for app in self.desk.running() {
             self.desk.kill_tree(&app);
         }
@@ -1777,6 +1795,10 @@ pub struct Hooks {
     pub installer: Option<Arc<dyn crate::update::RunInstaller>>,
     /// The system's media sessions (basic now playing, 9 December 2026).
     pub media: Option<Arc<dyn MediaSessions>>,
+    /// Every program's sound, for the radio (16 December 2026).
+    pub sounds: Option<Arc<dyn Sounds>>,
+    /// Runs the hidden mpv (16 December 2026).
+    pub hidden_process: Option<Arc<dyn HiddenProcess>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).

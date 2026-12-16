@@ -4,7 +4,9 @@
 
 pub mod apps;
 pub mod desktop;
+pub mod dns;
 pub mod fullscreen;
+pub mod hidden_process;
 pub mod installer;
 pub mod keyboard;
 pub mod media;
@@ -13,4 +15,5 @@ pub mod process;
 pub mod processes;
 pub mod scripts;
 pub mod session;
+pub mod sounds;
 pub mod window_list;

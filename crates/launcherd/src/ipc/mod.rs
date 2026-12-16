@@ -56,6 +56,8 @@ pub struct JobDone {
     pub wallpaper: Option<Result<launcher_core::theme::PreparedWallpaper, String>>,
     /// An install from the Windows app store ended: another may start.
     pub package_done: bool,
+    /// A radio job's result (`supervisor/radio.rs`).
+    pub radio: Option<crate::radio::RadioEvent>,
 }
 
 /// Messages to the UI; the pipe server writes them as lines.

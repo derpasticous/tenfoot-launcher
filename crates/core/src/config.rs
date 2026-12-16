@@ -412,6 +412,11 @@ impl ConfigPaths {
     pub fn load_launches(&self) -> io::Result<crate::apps::LaunchCounts> {
         Ok(read_json(&self.launches_file())?.unwrap_or_default())
     }
+    /// The favourite radio stations (`launcherd::radio::Favourites`), written
+    /// by the daemon only.
+    pub fn radio_file(&self) -> PathBuf {
+        self.root.join("radio.json")
+    }
     /// Saved skins (`<name>.json`, each a `SkinV1`).
     pub fn skins_dir(&self) -> PathBuf {
         self.root.join("skins")

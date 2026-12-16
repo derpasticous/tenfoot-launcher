@@ -322,7 +322,8 @@ pub fn geocode_url(name: &str, country: Option<&str>) -> String {
     url
 }
 
-fn percent_encode(text: &str) -> String {
+/// `text` as one part of a web address.
+pub fn percent_encode(text: &str) -> String {
     let mut out = String::new();
     for b in text.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
@@ -583,6 +584,11 @@ pub fn http_get(url: &str) -> Result<String, String> {
 /// One GET with a timeout in seconds (also the Jellyfin address check). The
 /// error is the bare reason; callers put it in plain words.
 pub fn http_get_within(url: &str, seconds: u64) -> Result<String, String> {
+    http_get_as(url, seconds, "tenfoot-launcher")
+}
+
+/// [`http_get_within`] with the client name the service asks for.
+pub fn http_get_as(url: &str, seconds: u64, client: &str) -> Result<String, String> {
     use std::time::Duration;
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -590,7 +596,7 @@ pub fn http_get_within(url: &str, seconds: u64) -> Result<String, String> {
         .tls_config(
             TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build(),
         )
-        .user_agent("tenfoot-launcher")
+        .user_agent(client)
         .build()
         .into();
     let mut response = agent.get(url).call().map_err(|e| e.to_string())?;

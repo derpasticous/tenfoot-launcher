@@ -18,6 +18,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Sounds (Blue Bar) | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
+| Internet radio, daemon only (no screen yet): search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |
 
 ## Rows and apps
 
