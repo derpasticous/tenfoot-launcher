@@ -42,6 +42,9 @@ read it before saying what is left.
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
    **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume. The other homes have placeholder sets (Kenney, CC0)
    since 16 December: the owner still has to choose.
+   **Owner, 16 December: anyone may pick the sounds, on any theme.** A list in Settings, General: "Match the theme" (the
+   default), each set by name, "Off"; moving onto a set plays it. Six more sets were drawn in code (Velvet, Marimba,
+   Crystal, Thock, Bubble, Arcade; nobody else's samples); the owner listens and picks.
 
 ## Not built
 
