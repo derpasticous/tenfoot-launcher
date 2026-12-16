@@ -65,7 +65,9 @@ GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, c
 - **1080p60 H.264 depends on the file.** A clip made with x264 (9 Mbit/s, 4 reference frames, B-frames, the bottom fifth
   black) played perfectly in mpv with `--profile=fast`: 0 lost, 99.9 % speed, rated good. `display-resample` gave 97.6 %
   speed, and VLC had 386 late pictures; both were also rated good. Jellyfin's clips at the same size, rate and bitrate
-  (1 reference frame) do not keep up. The cause is not known, so the player should measure, not refuse 1080p60.
+  (1 reference frame) do not keep up. **Two real game recordings from YouTube (6 Mbit/s) lost
+  87-88 % with sound, and one lost 42 % muted: don't choose 1080p60 here.** At 1080p30 and 720p60 the same recording lost none.
+- **Colors were wrong on that real footage** (see "Known about this device" in `docs/phase0-results.md`).
 - The Jellyfin 1080p60 clips were too much for both players: VLC had 423 late pictures in 20 s and was rated bad (second run, after the
   antivirus had scanned it); mpv ran at 90 % speed; `--vo=direct3d --hwdec=d3d11va-copy` lost 84 %.
 - **`display-resample` hides slowness:** it plays in slow motion instead of dropping frames, and the viewer rated clips at

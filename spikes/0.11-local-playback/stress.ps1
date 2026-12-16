@@ -10,6 +10,7 @@
 # -Options '--profile=fast'  more mpv options, separated by spaces
 # -First 3           the number on the first clip (otherwise it goes on from the results file)
 # -Name 'mpv B'      shown after the clip's number, to tell settings apart
+# -Sound             plays the sound too (muted otherwise)
 # Needs: stress.lua beside this file. Installs nothing and changes no setting.
 param(
     [Parameter(Mandatory = $true)][string]$Mpv,
@@ -21,6 +22,7 @@ param(
     [string]$Options = '',
     [int]$First = 0,
     [string]$Name = 'mpv',
+    [switch]$Sound,
     [string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -42,7 +44,7 @@ $before = if ($First) { $First - 1 } elseif (Test-Path -LiteralPath $Results) { 
 foreach ($clip in $clips) {
     $number++
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
-    $arguments = @('--no-config', '--fullscreen', '--no-audio', '--ytdl=no', '--idle=no', '--keep-open=no', "--length=$Seconds", "--hwdec=$hwdec",
+    $arguments = @('--no-config', '--fullscreen', $(if ($Sound) { '--audio=auto' } else { '--no-audio' }), '--ytdl=no', '--idle=no', '--keep-open=no', "--length=$Seconds", "--hwdec=$hwdec",
         "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live,stress-number=$($before + $number),stress-name=$Name`"")
     if ($VideoOut) { $arguments += "--vo=$VideoOut" }
     if ($Options) { $arguments += $Options.Split(' ') }

@@ -3,11 +3,31 @@
 Fill in one section per spike after running it on the Wyse with the remote and gamepad the family will use.
 Set **Status** to `pass`, `partial`, `fail` or leave `not run`. The spikes also write CSV files to `results\`; attach or paste the important lines.
 
-**Device:** Dell Wyse 5020, AMD GX-415GA, Radeon HD 8330E, 6 GB
-**Windows build (from `spike-0.10\run.cmd check`):**
-**Graphics driver (Microsoft Basic Display Adapter = no hardware video):**
+**Device:** Dell Wyse 5020, AMD GX-415GA, Radeon HD 8330E, 6 GB (the one tested on 15 December 2026 has 8 GB)
+**Windows build (from `spike-0.10\run.cmd check`):** Windows 10 Enterprise LTSC, 19044
+**Graphics driver (Microsoft Basic Display Adapter = no hardware video):** AMD 26.20.12028.2
 **Remote / gamepad / keyboard used:**
 **Date:**
+
+---
+
+## Known about this device: read before any test on it
+
+Add every new fact here, with its date and source, so nobody has to repeat it.
+
+- **YouTube (owner, 6 and 15 December 2026, not measured yet):** VacuumTube plays it far better than anything else tried:
+  1080p with no stutter where Brave stutters, and 720p60 "way better than anything else". Any browser or YouTube test here
+  includes VacuumTube as the one to beat.
+- **Scrambled pictures under Linux (owner, December 2026):** Pluto TV and Roku live channels showed green lines and
+  scrambled blocks. The plan is a video self-test that compares decoded frames (`docs/plan-amendments.md`, "First-boot
+  video self-test").
+- **Wrong colors under Windows (15 December 2026, two photos):** mpv 0.42 with `--profile=fast` and d3d11va drew real
+  H.264 footage with inverted, banded colors. The file and its copy are intact and mpv's own label was white. Cause not
+  known; whether other mpv settings or VLC do it too is not known. Frame counts can't show this, and the abstract test clips
+  hid it, so a test needs footage with a known look (a blue sky).
+- **Real footage, mpv `--profile=fast`, with sound (15 December 2026):** 1080p30 and 720p60 lost 0 frames and the sound was
+  good; 1080p60 lost 87-88 % with sound and 42 % muted. VLC had over 500 late pictures at 1080p60. Codec details:
+  `spikes/0.11-local-playback/README.md`.
 
 ---
 
