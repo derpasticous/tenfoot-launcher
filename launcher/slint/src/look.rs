@@ -28,6 +28,7 @@ const LOOKS: &[(&str, SystemLook)] = &[
     ("lavender", SystemLook::Lavender),
     ("guide", SystemLook::Guide),
     ("split", SystemLook::Split),
+    ("discover-rail", SystemLook::DiscoverRail),
     ("rainy-window", SystemLook::RainyWindow),
     ("pop-sticker", SystemLook::PopSticker),
 ];
