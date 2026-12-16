@@ -26,6 +26,7 @@ const LOOKS: &[(&str, SystemLook)] = &[
     ("living-room", SystemLook::LivingRoom),
     ("one-row", SystemLook::LivingRoom),
     ("lavender", SystemLook::Lavender),
+    ("guide", SystemLook::Guide),
     ("rainy-window", SystemLook::RainyWindow),
     ("pop-sticker", SystemLook::PopSticker),
 ];
