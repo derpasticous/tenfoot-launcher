@@ -73,6 +73,21 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
   - Brave and Helium got worse from run to run. Heat or a lower clock is a guess; neither was measured.
   - One perfect mpv run did not repeat in five tries: **never decide here from a single run.**
   - Ratings by eye don't find low frame rates: 14 a second was rated "good". Use them for colors, sound and obvious faults.
+- **mpv settings against 1080p60 (16 December 2026, nobody watching; all with `--profile=fast --vo=gpu --gpu-api=d3d11`).** Frames
+  shown each second by PresentMon, or lost by mpv's own count where that log is missing:
+
+  | Added setting | Forza 1080p60, every run | Processor |
+  |---|---|---|
+  | none | 83, 84, 87 % lost (about 11 shown the evening before) | 21-25 % |
+  | `--framedrop=decoder+vo` | 32, 36, 27 shown; 31, 33, 35 % lost in three more | 19-27 % |
+  | the same and `--vf=d3d11vpp=scale=0.8333` | 60, 60, 29, 36, 28, 24, 60 shown (Subway clip: 23, 39, 19) | 19-28 % |
+  | `--vd-queue-enable=yes` | 79 % lost, three times (falls back to `d3d11va-copy`) | 40-43 % |
+  | `--gpu-api=opengl --hwdec=dxva2` | 37-48 % lost (not a test of DXVA2: mpv decoded on the processor) | 67-73 % |
+
+  - **`--framedrop=decoder+vo` helps every time and costs nothing at 720p60 (1 % lost) or 1080p30 (0.15 %): use it here.** It skips late
+    frames before decoding them. With the video filter as well, 720p60 and 1080p30 lost 0.
+  - 1080p60 stays unreliable: with the same settings mpv either keeps up perfectly or falls behind. What decides it is not known.
+  - The video filter's colors have not been checked by a person since the color fault was found.
 - **Other players here (15 December 2026):** 720p60 was good in MPC-BE (59 a second), MPC-HC (59) and QMPlay2 with hardware decoding (59).
   1080p24 HEVC, which this chip can't decode, showed all 24 a second in mpv (0.2 % lost, `--vo=gpu`), MPC-HC and MPC-BE, with 57-63 % of
   the processor; mpv had failed on it earlier that day with other settings. QMPlay2 needs `Renderer=opengl` (its Vulkan does not start on this driver) and
