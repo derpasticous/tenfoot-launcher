@@ -96,7 +96,7 @@ fn target(item: &str) -> Target {
 /// The rail's symbol for a row, from its name (DiscoverRailTokens.icons):
 /// 0 apps (any other name), 1 a compass, 2 a clock, 3 a TV, 4 film,
 /// 5 a note, 6 a game controller.
-fn rail_icon(title: &str) -> i32 {
+pub(crate) fn rail_icon(title: &str) -> i32 {
     let words: Vec<String> = title.to_lowercase().split(|c: char| !c.is_alphanumeric()).map(str::to_string).collect();
     let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
     if has(&["recent", "recently", "continue", "last"]) {

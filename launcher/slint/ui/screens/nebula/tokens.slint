@@ -1,0 +1,106 @@
+// Nebula tokens: the owner's Nebula design (tenfoot-design/round-3-13dec/
+// nebula/nebula.html, 1920 x 1080). Sizes in rem: 1 rem = 20 px at 1920 px.
+// The colours are the skin's (skin.json); only how strong they lie on the
+// picture is here.
+
+import { Tokens, FocusStyle } from "../../tokens.slint";
+
+export global NebulaTokens {
+    // The design's faces, bundled (ui/fonts, OFL).
+    out property <string> font: "Instrument Sans";
+    out property <string> font-clock: "Alata";
+    out property <int> weight-regular: 400;
+    out property <int> weight-medium: 500;
+    property <float> ts: Tokens.text-scale;
+
+    // The glass: the blurred picture under the page's colour, a thin line
+    // around it and a little light on its top edge.
+    out property <float> glass: 0.66;
+    out property <float> glass-line: 0.16;
+    out property <float> glass-top: 0.1;
+
+    // The menu: 300 px wide (a long name makes it wider, up to 420 px), its
+    // entries 96 px down, Settings 56 px above the bottom.
+    out property <length> menu-w: 15 * Tokens.rem;
+    out property <length> menu-most: 21 * Tokens.rem;
+    out property <length> menu-top: 4.8 * Tokens.rem;
+    out property <length> menu-bottom: 2.8 * Tokens.rem;
+    out property <length> menu-pad: 1 * Tokens.rem;
+    out property <length> entry-gap: 0.5 * Tokens.rem;
+    out property <length> entry-pad-x: 1.1 * Tokens.rem;
+    out property <length> entry-pad-y: 0.7 * Tokens.rem;
+    out property <length> entry-radius: 0.7 * Tokens.rem;
+    out property <length> entry-size: max(Tokens.font-size-label-floor, 1.4 * Tokens.rem * root.ts);
+    out property <length> entry-icon: 1.6 * Tokens.rem * max(1, root.ts);
+    out property <length> entry-icon-gap: 1.1 * Tokens.rem;
+    // The chosen row: a little of the accent in it and around it.
+    out property <float> chosen-fill: 0.14;
+    out property <float> chosen-line: 0.22;
+    out property <float> chosen-ink: 0.35;
+
+    // The page: 64 px from the menu and the top, 72 px from the right and
+    // the bottom.
+    out property <length> page-left: 3.2 * Tokens.rem;
+    out property <length> page-top: 3.2 * Tokens.rem;
+    out property <length> page-right: 3.6 * Tokens.rem;
+    out property <length> page-bottom: 3.6 * Tokens.rem;
+
+    // The header: the clock (96 px on a line as tall, fixed like every
+    // clock) over the date, a thin line, the weather.
+    out property <length> clock-size: 4.8 * Tokens.rem;
+    out property <length> clock-tracking: -0.075 * Tokens.rem;
+    out property <length> period-size: max(Tokens.font-size-label-floor, 1.5 * Tokens.rem);
+    out property <length> period-gap: 0.45 * Tokens.rem;
+    out property <length> value-size: max(Tokens.font-size-label-floor, 1.5 * Tokens.rem * root.ts);
+    out property <length> sub-size: max(Tokens.font-size-label-floor, 1.4 * Tokens.rem * root.ts);
+    out property <length> sub-gap: 0.5 * Tokens.rem;
+    out property <length> head-gap: 1.8 * Tokens.rem;
+    out property <length> rule-h: 4.8 * Tokens.rem;
+    out property <float> rule-alpha: 0.35;
+    out property <length> weather-size: 1.6 * Tokens.rem * max(1, root.ts);
+    out property <length> weather-gap: 0.6 * Tokens.rem;
+    // What plays needs this much room in the header, or it is left out.
+    out property <length> playing-least: 10 * Tokens.rem;
+    out property <length> playing-most: 30 * Tokens.rem;
+
+    // The tiles: six across, 24 px apart, 216 px tall.
+    out property <length> tile-gap: 1.2 * Tokens.rem;
+    out property <length> tile-least: 10.4 * Tokens.rem * (Tokens.large-text ? 1 + 0.75 * (root.ts - 1) : 1);
+    out property <length> tile-h: 10.8 * Tokens.rem;
+    out property <length> tile-radius: 0.9 * Tokens.rem;
+    out property <length> tile-pad: 0.7 * Tokens.rem;
+    out property <length> tile-size: max(Tokens.font-size-label-floor, 1.5 * Tokens.rem * root.ts);
+    out property <length> symbol: 3 * Tokens.rem;
+    out property <length> symbol-gap: 0.9 * Tokens.rem;
+    // An app's own picture carries its own margin: a little larger.
+    out property <length> picture: 3.6 * Tokens.rem;
+    out property <length> picture-radius: 0.5 * Tokens.rem;
+    out property <length> plate-pad: 0.25 * Tokens.rem;
+    out property <float> monogram-scale: 0.42;
+    // The focused tile is 5 % larger with its 4 px frame; the core's ring is
+    // that frame, so the tile inside it is smaller by the ring.
+    out property <float> focus-grow: 0.05;
+    out property <length> ring-room: Tokens.focus-gap + Tokens.focus-width;
+    out property <bool> own-frame: Tokens.focus-style == FocusStyle.accent;
+    out property <float> focus-tint: 0.2;
+    // The glow, a prepared picture (nothing blurs at run time), with this
+    // much room around the tile, as a share of it.
+    out property <float> glow-room-x: 60 / 238;
+    out property <float> glow-room-y: 60 / 227;
+
+    out property <image> backdrop: @image-url("aurora.jpg");
+    out property <image> backdrop-blur: @image-url("aurora-blur.jpg");
+    out property <image> tile-glow: @image-url("tile-glow.png");
+    out property <image> note: @image-url("icon-note.svg");
+    // A row's symbol by its name (src/screens/discover_rail `rail_icon`):
+    // apps, a compass, a clock, a TV, film, headphones, a game controller.
+    out property <[image]> icons: [
+        @image-url("../discover-rail/icon-apps.svg"),
+        @image-url("../discover-rail/icon-compass.svg"),
+        @image-url("../discover-rail/icon-recent.svg"),
+        @image-url("icon-screen.svg"),
+        @image-url("../discover-rail/icon-film.svg"),
+        @image-url("icon-headphones.svg"),
+        @image-url("icon-pad.svg"),
+    ];
+}

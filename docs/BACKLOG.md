@@ -18,7 +18,7 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
-   **Owner, 16 December:** Cinematic Dusk and Nebula are good to go (Dusk first); Ambient Cinema is out. Guide
+   **Owner, 16 December:** Cinematic Dusk (**built 16 December**, needs device test) and Nebula (**built 16 December**, needs device test) are good to go (Dusk first); Ambient Cinema is out. Guide
    "looks weird": it goes back to the owner's own design (`owner-images/12.webp`) or channel numbers, the
    owner picks. Discover Rail has too much blank space in and above its cards. Split Horizon and Minimal look
    like the same thing: make them one with a switch for the pictures (proposed). New: the **Media Center**
@@ -42,6 +42,9 @@ read it before saying what is left.
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
    **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume. The other homes have placeholder sets (Kenney, CC0)
    since 16 December: the owner still has to choose.
+   **Owner, 16 December: anyone may pick the sounds, on any theme.** A list in Settings, General: "Match the theme" (the
+   default), each set by name, "Off"; moving onto a set plays it. Six more sets were drawn in code (Velvet, Marimba,
+   Crystal, Thock, Bubble, Arcade; nobody else's samples); the owner listens and picks.
 
 ## Not built
 
@@ -49,7 +52,7 @@ read it before saying what is left.
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
 recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the support link (a Ko-fi QR code and one line on Settings, above the licence buttons; the licence note, which sat under the last button where a remote could never scroll, moved up with it); the
 Rainy Window home screen with its rain setting (14 December, needs device test); the Split Horizon
-home screens, Standard and Minimal (14 December, needs device test); the Discover Rail home screen (14 December, needs device test); the Ko-fi Sponsor button and README section; big icons stay sharp (Spotify's gzipped manifest and YouTube Music's browser check fixed; a small icon such as Netflix's 64 px one is cached at its own size and drawn at a size it holds on its own background, 14 December, needs device test); a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
+home screens, Standard and Minimal (14 December, needs device test); the Discover Rail home screen (14 December, needs device test); the Cinematic Dusk and Nebula home screens (16 December, needs device test); the Ko-fi Sponsor button and README section; big icons stay sharp (Spotify's gzipped manifest and YouTube Music's browser check fixed; a small icon such as Netflix's 64 px one is cached at its own size and drawn at a size it holds on its own background, 14 December, needs device test); a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**

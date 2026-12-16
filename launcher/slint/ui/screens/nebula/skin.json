@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Nebula",
+  "shell": "nebula",
+  "colors": {
+    "background": "#0c1213",
+    "surface": "#132022",
+    "surfaceStrong": "#18292c",
+    "text": "#eaf2f3",
+    "textMuted": "#d3dee0",
+    "accent": "#67e8f9",
+    "onAccent": "#06262b",
+    "focus": "#67e8f9",
+    "focusInner": "#0c1213",
+    "scrim": "#080c0dcc",
+    "warning": "#fecaca",
+    "selected": "#1d4b54",
+    "onSelected": "#eafcff"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.9, "card": 0.9, "dock": 0.9 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}
