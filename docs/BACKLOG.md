@@ -88,6 +88,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Import a theme from a link or QR code; a hand editor for every skin value; a pack.css editor.
 - Theme packs (zip) and import/export from a file or USB stick; installing an icon pack.
 - Shell packs on by default with a Settings screen for them; docs for theme authors.
+- A theme maker with drag and drop: open, change and save whole themes by moving things around (the owner's idea, 16 December; "at some
+  point"). Best as a program or page for a PC with a mouse, saving a theme pack Tenfoot can import; needs the two items above first.
 
 **Store and installs**
 - "Update all" and the winget COM interface.

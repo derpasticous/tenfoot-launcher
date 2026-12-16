@@ -1826,3 +1826,12 @@ output chosen, the quality limit and the last check's numbers. No names, paths o
   - Slint on Android TV: a memory leak with Skia on Mali chips is open (issue 14397), one Back press can arrive twice on
     Android 16 (15380), and Slint has no gamepad events (12854; ours come from the daemon).
 - **A map for any AI tool:** `docs/MAP.md` and `AGENTS.md`.
+
+## Settings that match the home screen, and editing buttons only in context (owner, 16 December 2026)
+
+This replaces "system screens keep one fixed look" (visual redesign D1) for the look; the readability rules stay.
+- **Blue Bar first, 1:1 with Kodi's classic settings** (mockups approved; own artwork, no Kodi name or logo). The other home screens only
+  need their own background, colors, font and shapes ("less picky about the rest"), done together with one full check.
+- **Editing buttons** (Add an app, Add a row, Tiles, Themes) show only while Settings is chosen on a home screen, not all the time.
+- **Previews:** the owner sees a mockup before a look is built, and pictures of the real screens before it is finished and pushed.
+- New, empty rows with an "Add an app" card on the other home screens: mockups sent 16 December, not answered yet.
