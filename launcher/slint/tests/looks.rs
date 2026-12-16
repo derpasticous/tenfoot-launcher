@@ -155,6 +155,33 @@ fn the_focus_is_plain_to_see() {
     assert!(failures.is_empty(), "{} failures:\n  {}", failures.len(), failures.join("\n  "));
 }
 
+/// The file picker covers the screen that asked: with that screen gone, the
+/// picture is the same. (The looks' pages have no background of their own.)
+#[test]
+fn nothing_shows_through_the_file_picker() {
+    common::init();
+    let app = &common::app();
+    for home in homes() {
+        common::set_under(home);
+        common::show(app, "settings", "general", common::display(false, 1.0));
+        in_colours(app, home, None);
+        assert!(common::focus(app, "general-music-folder"), "{home}");
+        app.borrow_mut().action(Action::Ok);
+        common::settle();
+        assert!(app.borrow().picker_open(), "{home}");
+        let picture = || app.borrow().ui().window().take_snapshot().expect("a snapshot");
+        let with = picture();
+        app.borrow().ui().global::<tenfoot_ui::Nav>().set_screen("nothing".into());
+        common::settle();
+        let without = picture();
+        let shown = with.as_bytes().iter().zip(without.as_bytes()).filter(|(a, b)| a != b).count();
+        assert_eq!(shown, 0, "{home}: the settings show through the picker");
+        app.borrow().ui().global::<tenfoot_ui::Nav>().set_screen("settings".into());
+        app.borrow_mut().action(Action::Back);
+        common::settle();
+    }
+}
+
 /// No text is cut off in any look: each font has its own widths.
 #[test]
 fn text_fits_in_every_look() {

@@ -16,6 +16,7 @@ import { ConsoleFrame, PushRow, StatusLine } from "../controls.slint";
 import { FileArt } from "../files/art.slint";
 import { GlassMark } from "../glass/parts.slint";
 import { GlassTokens } from "../glass/tokens.slint";
+import { LookBackdrop } from "../look/backdrop.slint";
 import { Label } from "../widgets.slint";
 import { PickerTokens } from "tokens.slint";
 
@@ -355,6 +356,12 @@ export component FilePicker inherits Rectangle {
     }
 
     if Tokens.glass: Sheet {
+        width: parent.width;
+        height: parent.height;
+    }
+    // The look's own background again: the page leaves it out, and the screen
+    // that asked is still underneath.
+    if Tokens.own-look && !Tokens.glass: LookBackdrop {
         width: parent.width;
         height: parent.height;
     }

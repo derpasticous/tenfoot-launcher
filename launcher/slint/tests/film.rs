@@ -24,11 +24,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
+use launcher_core::config::ConfigPaths;
 use launcher_core::icons::requests::{BrowseWant, EntryKind, FolderEntry, IconsReply};
 use launcher_core::levels::{self, Levels};
-use launcher_core::protocol::{self, Action, DaemonMessage, IconsRequest, SessionState, UiMessage};
+use launcher_core::protocol::{self, Action, ConfigFile, DaemonMessage, IconsRequest, SessionState, UiMessage};
 use slint::{ComponentHandle, SharedPixelBuffer};
 use tenfoot_ui::app::{App, AppRc, Options};
+use tenfoot_ui::core::input::KeyPress;
+use tenfoot_ui::core::keyboard::KeyAct;
 use tenfoot_ui::link::offline::OfflineLink;
 use tenfoot_ui::link::{DaemonLink, Inbox};
 use tenfoot_ui::screens::visualiser::{levels_message, set_frame_ms};
@@ -38,10 +41,12 @@ use tenfoot_ui::{AppWindow, BlueBarState, HomeData, NowPlaying};
 const BEAT: f64 = 60.0 * 60.0 / 122.0;
 /// Where the first beat of the song is.
 const SONG_STARTS_MS: f64 = 450.8;
+/// Where in the video the film comes in.
+const VIDEO_MS: f64 = 53_000.0;
 
 /// The offline daemon, in reach of the film too, with folders of films and
 /// songs that may be shown.
-struct Daemon(Rc<RefCell<OfflineLink>>, Inbox);
+struct Daemon(Rc<RefCell<OfflineLink>>, Inbox, ConfigPaths);
 
 fn film_folder(path: &str) -> Option<Vec<FolderEntry>> {
     let file = |name: &str, kind, mb: u64| FolderEntry {
@@ -70,8 +75,44 @@ fn film_folder(path: &str) -> Option<Vec<FolderEntry>> {
     })
 }
 
+impl Daemon {
+    /// Rows are really changed, as the daemon does it.
+    fn change_rows(&self, message: &UiMessage) -> bool {
+        let (apps, _) = self.2.load_apps().expect("the apps");
+        let mut file = self.2.load_rows(&apps).expect("the rows");
+        match message {
+            UiMessage::AddRow { title, app_id } => {
+                for row in &mut file.rows {
+                    row.apps.retain(|a| Some(a) != app_id.as_ref());
+                }
+                let mut row = file.rows[0].clone();
+                row.id = title.to_lowercase().replace(' ', "-");
+                row.title = title.clone();
+                row.apps = app_id.iter().cloned().collect();
+                file.rows.push(row);
+            }
+            UiMessage::MoveApp { app_id, row_id, index: None, by: None } => {
+                for row in &mut file.rows {
+                    row.apps.retain(|a| a != app_id);
+                    if row.id == *row_id {
+                        row.apps.push(app_id.clone());
+                    }
+                }
+            }
+            _ => return false,
+        }
+        let text = serde_json::to_string_pretty(&file).expect("the rows as text");
+        std::fs::write(self.2.rows_file(), text).expect("the rows are saved");
+        self.1.borrow_mut().push_back(DaemonMessage::ConfigChanged { what: ConfigFile::Rows });
+        true
+    }
+}
+
 impl DaemonLink for Daemon {
     fn send(&mut self, message: &UiMessage) {
+        if self.change_rows(message) {
+            return;
+        }
         if let UiMessage::Icons { request: IconsRequest::Browse { path: Some(path), want } } = message
             && let Some(mut entries) = film_folder(path)
         {
@@ -140,6 +181,9 @@ struct Film {
     levels: Vec<Levels>,
     listening: bool,
     song: Option<protocol::NowPlaying>,
+    video: protocol::NowPlaying,
+    /// The frame a video began on, while it is what plays.
+    video_from: Option<u64>,
     out: Out,
 }
 
@@ -166,6 +210,7 @@ impl Film {
         home.set_period("PM".into());
         home.set_date_short("Wed, Dec 16".into());
         a.ui().global::<BlueBarState>().set_long_date("Wednesday, December 16".into());
+        let at_ms = self.video_from.map_or(at_ms, |from| VIDEO_MS + (self.at() - from) as f64 * 1000.0 / 60.0);
         if self.song.is_some() {
             let p = a.ui().global::<NowPlaying>();
             p.set_position_ms(at_ms as i32);
@@ -256,8 +301,38 @@ impl Film {
                 self.app.borrow().ui().global::<tenfoot_ui::Tokens>().set_focus_style(style);
             }
             "song" => {
-                let session = if arg(0) == "on" { self.song.clone() } else { None };
+                self.video_from = (arg(0) == "video").then(|| self.at());
+                let session = match arg(0) {
+                    "on" => self.song.clone(),
+                    "video" => Some(self.video.clone()),
+                    _ => None,
+                };
                 self.say(DaemonMessage::NowPlaying { session });
+            }
+            // One letter each time on the keyboard that is open; "done" ends it.
+            "type" => {
+                let key = |act: KeyAct| {
+                    self.app.borrow().keyboard().keys().into_iter().find(|k| k.act == act).expect("a key").id
+                };
+                match arg(0) {
+                    "clear" | "done" => {
+                        let key = key(if arg(0) == "clear" { KeyAct::Clear } else { KeyAct::Done });
+                        self.app.borrow_mut().click(&key);
+                    }
+                    letter => {
+                        let (letter, act) = match letter {
+                            "space" => (" ", KeyAct::Space),
+                            _ => {
+                                let small = letter.to_lowercase().chars().next().expect("a letter");
+                                (letter, KeyAct::Char(small))
+                            }
+                        };
+                        // The highlight goes along, as with a remote.
+                        let key = key(act);
+                        self.app.borrow_mut().focus(&key);
+                        assert!(self.app.borrow_mut().key(&KeyPress::text(letter)), "{letter} is typed");
+                    }
+                }
             }
             "levels" => {
                 self.listening = arg(0) == "on";
@@ -305,7 +380,7 @@ fn film() {
         weather_get: Some(|_| Err("the film asks nobody".into())),
         ..Options::default()
     };
-    let app = App::new(ui, options, Box::new(Daemon(daemon.clone(), inbox.clone())), inbox);
+    let app = App::new(ui, options, Box::new(Daemon(daemon.clone(), inbox.clone(), ConfigPaths::new(&root))), inbox);
     app.borrow_mut().start();
     common::settle();
     app.borrow_mut().pump();
@@ -332,7 +407,7 @@ fn film() {
         let (samples, rate) = mono(&song);
         levels::levels_of(&samples, rate, 60)
     });
-    let cover = launcher_core::config::ConfigPaths::new(&root).now_playing_dir().join("art-1.jpg");
+    let cover = ConfigPaths::new(&root).now_playing_dir();
     let song = protocol::NowPlaying {
         source: Some("Spotify.exe".into()),
         title: Some("Dreamer".into()),
@@ -345,8 +420,16 @@ fn film() {
         can_seek: true,
         position_ms: Some(0),
         duration_ms: Some(155_000),
-        art: Some(cover.display().to_string()),
+        art: Some(cover.join("art-1.jpg").display().to_string()),
         ..protocol::NowPlaying::default()
+    };
+    let video = protocol::NowPlaying {
+        source: Some("VacuumTube".into()),
+        title: Some("Big Buck Bunny".into()),
+        artist: Some("Blender".into()),
+        duration_ms: Some(634_000),
+        art: Some(cover.join("art-3.jpg").display().to_string()),
+        ..song.clone()
     };
     daemon.borrow_mut().send(&UiMessage::UiSettings {
         on_screen_keyboard: None,
@@ -365,6 +448,8 @@ fn film() {
         levels,
         listening: false,
         song: Some(song),
+        video,
+        video_from: None,
         out,
     };
     let text = std::fs::read_to_string(&script).expect("the scenes");
