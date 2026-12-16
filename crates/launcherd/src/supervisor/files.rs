@@ -95,7 +95,8 @@ impl<D: Desktop> Daemon<D> {
                 let number = self.files.open;
                 self.job("files-open", move |_| {
                     let text = path.clone();
-                    let result = files::within(CHECK, move || LocalMedia::check(&text));
+                    let result =
+                        LocalMedia::by_name(&text).and_then(|_| files::within(CHECK, move || LocalMedia::check(&text)));
                     event(FilesEvent::Checked { number, path, result })
                 });
             }
