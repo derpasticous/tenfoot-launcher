@@ -11,6 +11,7 @@ pub mod add_app;
 pub mod blue_bar;
 pub mod buttons;
 pub mod discover_rail;
+pub mod files;
 pub mod guide;
 pub mod icons;
 pub mod lavender;
@@ -33,10 +34,12 @@ pub mod visualiser;
 
 pub use launcher_core::admin::Guarded;
 use launcher_core::admin::{CodeAsks, Gate};
+use launcher_core::icons::requests::BrowseWant;
 use launcher_core::protocol::{Action, DaemonMessage, SetupRequest, UiMessage};
 use launcher_core::weather::UiWeather;
 
 pub use crate::core::keyboard::{TextMode, TextRequest};
+pub use crate::core::picker::PickRequest;
 
 use crate::AppWindow;
 use crate::data::{Row, Tile, TileAction};
@@ -72,6 +75,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "setup", home: false, views: setup::VIEWS, make: setup::make },
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
+    ScreenDef { id: "files", home: false, views: files::VIEWS, make: files::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
     ScreenDef { id: "music", home: false, views: music::VIEWS, make: music::make },
     ScreenDef { id: visualiser::ID, home: false, views: visualiser::VIEWS, make: visualiser::make },
@@ -138,6 +142,9 @@ pub struct Shared {
     pub keyboard: launcher_core::config::OnScreenKeyboard,
     /// config.json's `homeWidgets`: each shell's widgets (`core::widgets`).
     pub home_widgets: launcher_core::config::HomeWidgets,
+    /// The tiles that open a screen of Tenfoot's own (an app entry's
+    /// `launch {kind: builtIn}`): app ID -> registry ID.
+    pub built_in: std::collections::BTreeMap<String, String>,
     /// config.json's `shellOptions`: each shell's own settings (`shell.json`
     /// `options`; the daemon's `shellSettings`). Read them with `shell_option`.
     pub shell_options: launcher_core::config::ShellOptions,
@@ -259,6 +266,8 @@ pub enum Command {
     Capture(bool),
     /// Text entry (see `Ctx::request_text`).
     RequestText(TextRequest),
+    /// The file picker (see `Ctx::pick`).
+    Pick(PickRequest),
     /// The settings code was typed right (see `Ctx::code_entered`).
     CodeEntered,
     /// The settings code's stored hash changed (see `Ctx::code_changed`).
@@ -348,6 +357,14 @@ impl Ctx<'_> {
     /// arrives as `text_entered` with `done` false, and Enter as done.
     pub fn request_text(&mut self, request: TextRequest) {
         self.commands.push(Command::RequestText(request));
+    }
+
+    /// Asks for one file or folder (`want`). The core shows the file picker
+    /// over this screen and gives the path back through `Screen::picked`
+    /// with the same `key`; nothing comes back after Cancel, Back or Home. A
+    /// screen never draws a file browser of its own for this.
+    pub fn pick(&mut self, key: &str, title: &str, want: BrowseWant) {
+        self.commands.push(Command::Pick(PickRequest { key: key.into(), title: title.into(), want }));
     }
 
     /// True when `what` must ask for the settings code first (the gate in
@@ -504,6 +521,10 @@ pub trait Screen {
     /// (or Enter when typed in place), false after Back (or Home), which keeps
     /// what was typed so far, and after each change while typed in place.
     fn text_entered(&mut self, _ctx: &mut Ctx, _key: &str, _text: &str, _done: bool) {}
+
+    /// The answer to `Ctx::pick` with this `key`: a full path on this PC. The
+    /// focus is back on the item that asked, unless the screen moves it.
+    fn picked(&mut self, _ctx: &mut Ctx, _key: &str, _path: &str) {}
 
     /// Every message from the daemon, whether or not the screen is on top.
     fn message(&mut self, _ctx: &mut Ctx, _message: &DaemonMessage) {}

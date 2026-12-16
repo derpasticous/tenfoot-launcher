@@ -26,11 +26,14 @@
 
 mod boot;
 mod desktop;
+mod files;
 mod radio;
 mod requests;
 mod update;
 mod visualiser;
 mod voice;
+
+pub use files::FilesEvent;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -51,7 +54,7 @@ pub use boot::{USAGE, options_from_env, run_daemon, run_daemon_with, run_with_de
 use launcher_core::protocol::{
     Action, AutolaunchMethod, AutolaunchRequest, AutolaunchStatus, CecRequest, ConfigFile, CtlRequest, CtlResponse,
     DaemonMessage, DaemonStatus, NowPlaying, PROTOCOL_VERSION, SessionState, ShellModeRequest, ShellModeStatus,
-    UiMessage,
+    UiMessage, VIDEO_APP,
 };
 
 use crate::fullscreen::{self, AppKind, Scene, Takeover};
@@ -321,6 +324,8 @@ pub struct Daemon<D: Desktop> {
     radio: crate::radio::RadioRun,
     /// The visualizer listens while this is held (`visualiser.rs`).
     visualiser: Option<Sender<()>>,
+    /// Files: the video that is open, the newest requests (`files.rs`).
+    files: files::FilesRun,
 }
 
 /// The browser profile an app shares with other apps, if it does: a named
@@ -391,6 +396,7 @@ impl<D: Desktop> Daemon<D> {
             package_install: None,
             radio: crate::radio::RadioRun::default(),
             visualiser: None,
+            files: files::FilesRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -770,14 +776,20 @@ impl<D: Desktop> Daemon<D> {
                 }
                 Ok((program, Vec::new(), None))
             }
+            Launch::BuiltIn { .. } => Err("This tile opens inside Tenfoot.".into()),
             Launch::StoreApp { app_user_model_id } => {
                 Ok((PathBuf::from(format!("{STORE_APP_PREFIX}{app_user_model_id}")), Vec::new(), None))
             }
         }
     }
 
+    /// An app by its ID: a tile's, or the video opened from Files.
+    fn app(&self, id: &str) -> Option<&AppEntry> {
+        if id == VIDEO_APP { self.files.video.as_ref() } else { self.apps.get(id) }
+    }
+
     fn spawn_app(&mut self, id: &str, now: Millis) -> Result<(), String> {
-        let app = self.apps.get(id).cloned().ok_or_else(|| format!("There is no app called {id}."))?;
+        let app = self.app(id).cloned().ok_or_else(|| format!("There is no app called {id}."))?;
         let (program, args, dir) = self.command_for(&app)?;
         self.radio_make_way();
         self.visualiser_end();
@@ -788,7 +800,10 @@ impl<D: Desktop> Daemon<D> {
         self.launch_order.insert(id.to_string(), next);
         self.takeover.start(id, app.fullscreen, AppKind::of(&app.launch), &before, now);
         self.log(format!("{id}: started {}", program.display()));
-        self.count_launch(id);
+        // A video is not a tile: "most used" does not count it.
+        if id != VIDEO_APP {
+            self.count_launch(id);
+        }
         Ok(())
     }
 
@@ -860,7 +875,7 @@ impl<D: Desktop> Daemon<D> {
 
     /// Starts an app as if its tile was chosen.
     pub fn launch(&mut self, app_id: &str, now: Millis) -> Result<(), String> {
-        if !self.apps.contains_key(app_id) {
+        if self.app(app_id).is_none() {
             return Err(format!("There is no app called {app_id}."));
         }
         match self.session.state() {
@@ -1036,6 +1051,7 @@ impl<D: Desktop> Daemon<D> {
 
     /// One message from the pipe servers, the input thread or a job.
     pub fn handle(&mut self, incoming: Incoming, now: Millis) {
+        self.files.now = now;
         match incoming {
             Incoming::UiConnected => {
                 let state = self.session.public_state();
@@ -1089,6 +1105,7 @@ impl<D: Desktop> Daemon<D> {
                 // stopped must not keep the old song (review 12 December, #7).
                 self.send(DaemonMessage::NowPlaying { session: self.now_playing.clone() });
                 self.radio_ui_ready();
+                self.files_ui_ready();
                 let shells = self.shell_settings_message();
                 self.send(shells);
                 self.send_input_map();
@@ -1210,6 +1227,7 @@ impl<D: Desktop> Daemon<D> {
             }
             UiMessage::Radio(request) => self.radio_request(request),
             UiMessage::Visualiser(request) => self.visualiser_request(request),
+            UiMessage::Files(request) => self.files_request(request),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {
                 let scan = self.services.apps.clone();
@@ -1518,6 +1536,9 @@ impl<D: Desktop> Daemon<D> {
         }
         if let Some(prepared) = done.wallpaper {
             self.wallpaper_ready(prepared);
+        }
+        if let Some(event) = done.files {
+            self.files_event(event);
         }
         if let Some(event) = done.radio {
             self.radio_event(event);

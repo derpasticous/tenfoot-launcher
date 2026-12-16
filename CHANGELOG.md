@@ -9,6 +9,9 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 - Music has its own screen: what's playing, internet radio by kind or by name, your favorite stations, and a place for your own music. Open it in Settings, or under a row called Music on Blue Bar.
 - A visualizer turns your music into a moving picture over the whole screen: Lights, Bars or Rings, in your theme's colors. Open it from what's playing; Left and Right change the picture. Each home screen has its own, and can turn it off in Look and colors.
+- New: Files. Look through your folders, drives and USB sticks with the remote; OK plays a video full screen, plays a song in the background or shows a picture, and Left and Right show the next one. It is in Settings, and as a tile in Add an app.
+- Choosing a picture, a program or a folder works the same everywhere now, with the folders you know first. On Blue Bar it slides in from the right.
+- Settings, General has a Music folder: where your songs are.
 - A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
 - On Blue Bar, Settings and the pages around it now look like the home screen: dark glass, groups on the left, one line per setting, and the chosen one explained at the bottom. They take the color set too.
 - Settings and the pages around it now look like your home screen on every home screen, not only Blue Bar: its own background, colors, letters and highlight. The color set you choose changes them too.

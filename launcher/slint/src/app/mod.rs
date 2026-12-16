@@ -9,16 +9,19 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use launcher_core::config::ConfigPaths;
+use launcher_core::files::{MediaKind, media_kind};
 use launcher_core::protocol::{
-    Action, DaemonMessage, PROTOCOL_VERSION, SessionState, UiMessage, VoiceRequest, VoiceState,
+    Action, DaemonMessage, FilesRequest, PROTOCOL_VERSION, SessionState, UiMessage, VIDEO_APP, VoiceRequest, VoiceState,
 };
 use launcher_core::voice::{VoiceCommand, for_text_field, interpret};
 use slint::{ComponentHandle, Timer, TimerMode};
 
+use crate::core::browser::folder_name;
 use crate::core::focus::{FocusCore, Item, Outcome};
 use crate::core::input::{KeyMap, KeyPress, digit_of};
 use crate::core::keyboard::KEY_PREFIX;
 use crate::core::keyboard::{Keyboard, KeyboardChoice, TextRequest, Typing};
+use crate::core::picker::PICK_PREFIX;
 use crate::core::walk;
 use crate::data;
 use crate::icons::WeatherInk;
@@ -47,6 +50,7 @@ const LOCK: &str = "lock";
 mod daemon;
 mod glass;
 mod keyboard;
+mod picker;
 mod voice;
 
 /// One GET to the weather service: the URL in, the body or a reason out.
@@ -176,6 +180,11 @@ pub struct App {
     keyboard: Keyboard,
     keyboard_owner: Option<&'static str>,
     keyboard_return: Option<String>,
+    /// The file picker (`Ctx::pick`) and what it goes back to.
+    pick: picker::PickerRun,
+    /// The video that opens or plays (`files {action: open}`): its name, for
+    /// "Opening ...".
+    video: Option<String>,
     /// Text typed in place (no on-screen keyboard, or the system's), and the
     /// screen that asked.
     typing: Option<(&'static str, Typing)>,
@@ -295,6 +304,8 @@ impl App {
             keyboard: Keyboard::default(),
             keyboard_owner: None,
             keyboard_return: None,
+            pick: picker::PickerRun::default(),
+            video: None,
             typing: None,
             typing_start: false,
             listening: false,
@@ -452,6 +463,7 @@ impl App {
                         println!("An app file could not be read: {b}");
                     }
                     self.shared.rows = loaded.rows;
+                    self.shared.built_in = loaded.built_in;
                     keep(&mut self.shared, loaded.recent_on, loaded.recent);
                 }
                 Err(e) => println!("The apps could not be read ({e})"),
@@ -666,6 +678,14 @@ impl App {
             // Home closes the keyboard (keeping the text), then goes home.
             self.close_keyboard(None);
         }
+        if self.picking() {
+            if action != Action::Home {
+                self.picker_action(action);
+                self.pump();
+                return;
+            }
+            self.close_picker(None);
+        }
         if self.typing_action(action) {
             self.refresh_focus(false);
             self.pump();
@@ -750,6 +770,9 @@ impl App {
         if press.alt || press.control || press.meta || self.opening() || self.captured.is_some() {
             return false;
         }
+        if self.picking() && !self.keyboard.is_open() {
+            return false;
+        }
         let mut chars = press.text.chars();
         let (Some(c), None) = (chars.next(), chars.next()) else { return false };
         let backspace = c == char::from(slint::platform::Key::Backspace);
@@ -800,6 +823,12 @@ impl App {
         if self.core.focus(id) {
             self.sound(crate::sounds::Sound::Ok);
             self.focus_moved();
+            if self.picking() {
+                self.picker_press(id);
+                self.refresh_focus(false);
+                self.pump();
+                return;
+            }
             self.choose(id);
             self.refresh_focus(false);
             self.pump();
@@ -852,15 +881,36 @@ impl App {
         self.show_hint();
     }
 
+    /// The focus on `id` of a screen that has just changed. When the item it
+    /// was on is gone, it does not stop at the first one on its way: that
+    /// would open the first group of a page in the glass look. False when the
+    /// screen has no such item.
+    fn put_focus(&mut self, id: &str) -> bool {
+        let items = self.look();
+        if items.iter().any(|i| i.id == id) {
+            self.looks += 1;
+            self.core.set_items(items);
+            self.publish_order();
+        } else {
+            self.refresh_focus(false);
+        }
+        let found = self.focus_id(id);
+        if found {
+            self.focus_moved();
+        }
+        found
+    }
+
     /// The focusable items on screen: only the keyboard's keys while it is
-    /// open (the screen underneath cannot take the focus).
+    /// open, or the file picker's (the screen underneath cannot take the focus).
     fn look(&self) -> Vec<Item> {
         let mut items = walk::focusable_items(&self.ui);
         if self.settle_glass(&items) {
             items = walk::focusable_items(&self.ui);
         }
         let open = self.keyboard.is_open();
-        items.retain(|i| i.id.starts_with(KEY_PREFIX) == open);
+        let picking = self.picking() && !open;
+        items.retain(|i| i.id.starts_with(KEY_PREFIX) == open && i.id.starts_with(PICK_PREFIX) == picking);
         items
     }
 
@@ -882,6 +932,10 @@ impl App {
         self.ui.global::<Focus>().set_focused(id.as_str().into());
         if self.keyboard.is_open() {
             self.keyboard.remember(&id);
+            return;
+        }
+        if self.picking() {
+            self.picker_focused(&id);
             return;
         }
         // Typing in place ends when the focus leaves the field.
@@ -980,9 +1034,27 @@ impl App {
         }
         let mut focus = None;
         let mut text = None;
+        let mut pick = None;
         for command in commands {
             match command {
                 Command::Send(message) => {
+                    // A tile of Tenfoot's own opens its screen: nothing starts.
+                    if let UiMessage::Launch { app_id } = &message
+                        && let Some(screen) = self.shared.built_in.get(app_id).cloned()
+                    {
+                        self.open(&screen, "");
+                        continue;
+                    }
+                    if let UiMessage::Files(FilesRequest::Open { path }) = &message
+                        && media_kind(path.as_ref()) == Some(MediaKind::Video)
+                    {
+                        if self.daemon_gone {
+                            self.show_notice(NO_DAEMON_NOTICE);
+                            continue;
+                        }
+                        self.video = Some(folder_name(path));
+                        self.launch_started(from, VIDEO_APP);
+                    }
                     if let UiMessage::Launch { app_id } = &message {
                         // Nobody to start it: "Opening ..." would wait for ever.
                         if self.daemon_gone {
@@ -1010,6 +1082,7 @@ impl App {
                 Command::Notice(text) => self.show_notice(&text),
                 Command::Capture(on) => self.captured = on.then_some(from),
                 Command::RequestText(request) => text = Some(request),
+                Command::Pick(request) => pick = Some(request),
                 Command::CodeEntered => {
                     self.shared.visit_ok = true;
                     self.shared.startup_unlocked = true;
@@ -1018,11 +1091,7 @@ impl App {
             }
         }
         if let Some(id) = focus {
-            self.refresh_focus(false);
-            if self.focus_id(&id) {
-                self.focus_moved();
-                self.focus_asked = true;
-            }
+            self.focus_asked |= self.put_focus(&id);
         }
         // Last, so a screen can focus its field and ask for its text at once:
         // the keyboard returns there, and typing in place types there.
@@ -1030,6 +1099,10 @@ impl App {
             self.request_text(from, request);
             // The keyboard takes the focus (and `open` must not move it).
             self.focus_asked = self.keyboard.is_open() || self.focus_asked;
+        }
+        if let Some(request) = pick {
+            self.open_picker(from, request);
+            self.focus_asked = true;
         }
     }
 
@@ -1043,6 +1116,8 @@ impl App {
             self.go_home(false);
             return;
         }
+        // Settings over an open picker (the admin combination).
+        self.close_picker(None);
         if self.top() != def.id {
             if def.id == screens::visualiser::ID {
                 self.before_picture = self.core.focused().map(Into::into);
@@ -1065,6 +1140,7 @@ impl App {
             return;
         }
         self.close_keyboard(None);
+        self.close_picker(None);
         self.end_typing(false);
         let Some(left) = self.pop_screen() else { return };
         if self.stack.len() == 1 {
@@ -1125,6 +1201,7 @@ impl App {
     /// focus, and (`tell`) the daemon hears `home`.
     pub fn go_home(&mut self, tell: bool) {
         self.close_keyboard(None);
+        self.close_picker(None);
         self.end_typing(false);
         let from_above = self.stack.len() > 1;
         while self.stack.len() > 1 {
@@ -1184,8 +1261,10 @@ impl App {
 
     /// Shows "Opening <name>" for this app, or takes it away.
     fn set_opening(&mut self, app_id: Option<&str>) {
-        let name =
-            app_id.map(|id| self.shared.find_tile(id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into()));
+        let name = app_id.map(|id| match &self.video {
+            Some(video) if id == VIDEO_APP => video.clone(),
+            _ => self.shared.find_tile(id).map(|t| t.name.clone()).unwrap_or_else(|| "your app".into()),
+        });
         self.shared.launching = app_id.map(str::to_owned);
         self.ui.global::<Nav>().set_opening(name.unwrap_or_default().into());
     }

@@ -177,15 +177,17 @@ impl App {
         false
     }
 
-    /// OK on a group goes into its rows, as Right does. True for a group.
+    /// OK on a group goes into its rows, as Right does. False when it has none
+    /// (yet): the screen hears the press.
     pub(super) fn enter_group(&mut self, id: &str) -> bool {
         if !self.glass() || !id.starts_with(GROUP) {
             return false;
         }
-        if self.core.handle(Action::Right) == Outcome::Moved {
+        let moved = self.core.handle(Action::Right) == Outcome::Moved;
+        if moved {
             self.focus_moved();
         }
-        true
+        moved
     }
 
     /// OK on a row with options opens or closes them. True when it did.

@@ -101,6 +101,7 @@ impl BundledSet {
             }
             Launch::Program { command, .. } => text.push_str(&format!(" {}", file_stem(command))),
             Launch::Shortcut { path } => text.push_str(&format!(" {}", file_stem(path))),
+            Launch::BuiltIn { screen } => text.push_str(&format!(" {screen}")),
             Launch::StoreApp { app_user_model_id } => {
                 text.push_str(&format!(" {}", app_user_model_id.replace(['.', '_', '!'], " ")))
             }

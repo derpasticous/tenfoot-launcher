@@ -18,11 +18,12 @@ use std::rc::Rc;
 use launcher_core::buttons::{InputFile, action_name, button_name};
 use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
+use launcher_core::files::{MediaKind, media_kind};
 use launcher_core::protocol::{
-    ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, RadioReply, RadioRequest,
-    SessionState, Station, ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState,
-    VoiceStatus, WifiNetwork, WifiRequest,
+    ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, FilesReply,
+    FilesRequest, InstalledApp, InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource,
+    RadioReply, RadioRequest, SessionState, Station, ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus,
+    VIDEO_APP, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::sentences;
 use launcher_core::skin::SkinV1;
@@ -542,6 +543,27 @@ impl OfflineLink {
 
     /// `catalog {...}` as the daemon answers it (launcherd library.rs), on the
     /// built-in list with [`SAMPLE_PROGRAMS`] on this PC.
+    /// Files, from the made-up folders: nothing opens and no file is read. A
+    /// video is said to be in front (a test says when it ends), a song plays.
+    fn files(&mut self, request: &FilesRequest) {
+        let say = |reply| DaemonMessage::Files { reply };
+        match request {
+            FilesRequest::Open { path } if media_kind(path.as_ref()) == Some(MediaKind::Video) => {
+                self.answer(say(FilesReply::Playing { path: None }));
+                let app_id = VIDEO_APP.to_string();
+                self.answer(DaemonMessage::State { state: SessionState::Launching { app_id } });
+            }
+            FilesRequest::Open { path } => self.answer(say(FilesReply::Playing { path: Some(path.clone()) })),
+            FilesRequest::Stop => self.answer(say(FilesReply::Playing { path: None })),
+            FilesRequest::Picture { path, .. } => {
+                self.answer(say(FilesReply::Picture { path: path.clone(), file: String::new() }));
+            }
+            FilesRequest::MusicFolder { path } => {
+                self.answer(say(FilesReply::Settings { music_folder: path.clone() }));
+            }
+        }
+    }
+
     fn catalog(&mut self, request: &CatalogRequest) {
         let list = Catalog::builtin();
         let reply = match request {
@@ -553,7 +575,7 @@ impl OfflineLink {
                 CatalogReply::Results { entries, installed }
             }
             CatalogRequest::Add { entry_id, .. } => match list.find(entry_id) {
-                Some(e) if e.kind == CatalogKind::Website || SAMPLE_PROGRAMS.contains(&e.id.as_str()) => {
+                Some(e) if e.kind != CatalogKind::WindowsApp || SAMPLE_PROGRAMS.contains(&e.id.as_str()) => {
                     self.config_changed(ConfigFile::Apps);
                     let message = sentences::catalog_added(&e.name);
                     CatalogReply::Done { entry_id: entry_id.clone(), app_id: Some(e.id.clone()), message }
@@ -878,6 +900,7 @@ impl DaemonLink for OfflineLink {
                 };
                 self.answer(DaemonMessage::Icons { reply });
             }
+            UiMessage::Files(request) => self.files(request),
             _ => {}
         }
     }

@@ -16,14 +16,18 @@ use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, GetObjectW, HBITMAP,
     ReleaseDC,
 };
-use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW};
 use windows_sys::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
-use windows_sys::Win32::UI::Shell::{SHFILEINFOW, SHGFI_ICONLOCATION, SHGetFileInfoW};
+use windows_sys::Win32::UI::Shell::{
+    FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, SHFILEINFOW, SHGFI_ICONLOCATION,
+    SHGetFileInfoW, SHGetKnownFolderPath,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO, PrivateExtractIconsW};
 
 use super::picture;
+use super::requests::Place;
 use super::resolve::ExeIcons;
 
 /// What kind of drive a root such as `E:\` is, for the folder browser.
@@ -46,6 +50,57 @@ pub fn drive_kind(root: &Path) -> DriveKind {
         5 => DriveKind::Disc,
         _ => DriveKind::Other,
     }
+}
+
+/// The name the person gave a drive; `None` when it has none.
+pub fn volume_label(root: &Path) -> Option<String> {
+    let name = wide(root);
+    let mut label = [0u16; 64];
+    // SAFETY: `name` is a NUL-terminated root path and `label` a buffer of the
+    // length given; both outlive the call. The other outputs may be null.
+    let ok = unsafe {
+        GetVolumeInformationW(
+            name.as_ptr(),
+            label.as_mut_ptr(),
+            label.len() as u32,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            0,
+        )
+    };
+    let end = label.iter().position(|c| *c == 0).unwrap_or(label.len());
+    let text = String::from_utf16_lossy(&label[..end]).trim().to_string();
+    (ok != 0 && !text.is_empty()).then_some(text)
+}
+
+/// Where one of the person's own folders is (it may have been moved, to
+/// OneDrive for one).
+pub fn known_folder(place: Place) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    let id = match place {
+        Place::Last => return None,
+        Place::Videos => &FOLDERID_Videos,
+        Place::Music => &FOLDERID_Music,
+        Place::Pictures => &FOLDERID_Pictures,
+        Place::Downloads => &FOLDERID_Downloads,
+    };
+    let mut text: *mut u16 = null_mut();
+    // SAFETY: `id` is a static GUID, no token means this person, and `text` is
+    // a valid place for the pointer Windows allocates.
+    let result = unsafe { SHGetKnownFolderPath(id, 0, null_mut(), &mut text) };
+    let path = (result == 0 && !text.is_null()).then(|| {
+        // SAFETY: on success `text` is a NUL-terminated string, valid until it is freed below.
+        let wide = unsafe {
+            let length = (0..).take_while(|i| *text.add(*i) != 0).count();
+            std::slice::from_raw_parts(text, length)
+        };
+        PathBuf::from(std::ffi::OsString::from_wide(wide))
+    });
+    // SAFETY: the pointer came from SHGetKnownFolderPath (null is allowed) and is freed once.
+    unsafe { CoTaskMemFree(text.cast()) };
+    path
 }
 
 /// Icons larger than this are not real program icons.

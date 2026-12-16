@@ -193,6 +193,9 @@ pub enum UiMessage {
     Radio(RadioRequest),
     /// Added 16 December 2026 (the visualizer).
     Visualiser(VisualiserRequest),
+    /// Files on this PC: open one, a picture for the screen, the music folder
+    /// (16 December 2026). Folders are listed with `icons {action: browse}`.
+    Files(FilesRequest),
     /// The app finder.
     Catalog(CatalogRequest),
     /// "Call for help": opens an issue in the maintainer's repository.
@@ -487,6 +490,10 @@ pub enum DaemonMessage {
     /// Added 16 December 2026 (the visualizer).
     Visualiser {
         reply: VisualiserReply,
+    },
+    /// The answer to `files`, and what plays from a file.
+    Files {
+        reply: FilesReply,
     },
     Catalog {
         reply: CatalogReply,
@@ -1241,6 +1248,42 @@ pub struct NowPlaying {
     pub position_at: Option<u64>,
 }
 
+/// `files {action, ...}`. Nothing here changes a file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum FilesRequest {
+    /// A video opens full screen as the app [`VIDEO_APP`]; a song plays in
+    /// the hidden player. Both start only from a full path on this PC.
+    Open { path: String },
+    /// Stops the song.
+    Stop,
+    /// A picture, turned the right way up and no larger than this, as a file
+    /// the screen can load.
+    Picture { path: String, width: u32, height: u32 },
+    /// Sets `musicFolder` in config.json; without a `path` only says it.
+    MusicFolder {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+    },
+}
+
+/// The app ID of a video opened from Files, in `state`, `launchFailed` and
+/// `appExited`. Not a possible ID of a tile.
+pub const VIDEO_APP: &str = "@video";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FilesReply {
+    /// The song that plays; `null` when none does.
+    Playing { path: Option<String> },
+    /// `file` is a JPEG in Tenfoot's own cache folder.
+    Picture { path: String, file: String },
+    #[serde(rename_all = "camelCase")]
+    Settings { music_folder: Option<String> },
+    /// `path`: the file or folder it is about. `message` is a plain sentence.
+    Failed { path: String, message: String },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum RadioRequest {
@@ -1409,6 +1452,8 @@ impl Package {
 pub enum CatalogKind {
     Website,
     WindowsApp,
+    /// One of Tenfoot's own screens (`files`).
+    BuiltIn,
 }
 
 /// How a download is checked before it runs.
@@ -1995,6 +2040,16 @@ mod tests {
                 r#"{"type":"radio","action":"search","country":"GB"}"#,
             ),
             (
+                UiMessage::Files(FilesRequest::Open { path: "E:\\a.mkv".into() }),
+                r#"{"type":"files","action":"open","path":"E:\\a.mkv"}"#,
+            ),
+            (UiMessage::Files(FilesRequest::Stop), r#"{"type":"files","action":"stop"}"#),
+            (
+                UiMessage::Files(FilesRequest::Picture { path: "p".into(), width: 1920, height: 1080 }),
+                r#"{"type":"files","action":"picture","path":"p","width":1920,"height":1080}"#,
+            ),
+            (UiMessage::Files(FilesRequest::MusicFolder { path: None }), r#"{"type":"files","action":"musicFolder"}"#),
+            (
                 UiMessage::Radio(RadioRequest::Favourite { station_uuid: "u".into(), on: true }),
                 r#"{"type":"radio","action":"favourite","stationUuid":"u","on":true}"#,
             ),
@@ -2074,6 +2129,18 @@ mod tests {
             (
                 DaemonMessage::AudioLevels { bands: [0; 16] },
                 r#"{"type":"audioLevels","bands":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#,
+            ),
+            (
+                DaemonMessage::Files { reply: FilesReply::Playing { path: None } },
+                r#"{"type":"files","reply":{"kind":"playing","path":null}}"#,
+            ),
+            (
+                DaemonMessage::Files { reply: FilesReply::Settings { music_folder: Some("D:\\Music".into()) } },
+                r#"{"type":"files","reply":{"kind":"settings","musicFolder":"D:\\Music"}}"#,
+            ),
+            (
+                DaemonMessage::Files { reply: FilesReply::Failed { path: "p".into(), message: "No.".into() } },
+                r#"{"type":"files","reply":{"kind":"failed","path":"p","message":"No."}}"#,
             ),
             (
                 DaemonMessage::Radio { reply: RadioReply::State { station: None, playing: false } },

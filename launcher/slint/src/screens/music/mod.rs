@@ -7,16 +7,22 @@
 //!   which is also how the favorites are read.
 //! - What plays is the now-playing session every home screen shows (our own
 //!   radio has one too), or the station where its player has none.
-//! - My music is a list another part fills ([`Track`]); until then it offers
-//!   to choose a folder.
+//! - My music is the music folder (`files {musicFolder}`, read with `icons
+//!   browse`): its folders and songs. OK plays a song in the hidden player.
 //!
 //! Views: "" and "radio", "favorites", "library" (Blue Bar's buttons under
 //! Music, the contract test, the pictures).
 
-use launcher_core::protocol::{Action, DaemonMessage, MediaRequest, RadioReply, RadioRequest, Station, UiMessage};
+use std::path::Path;
+
+use launcher_core::icons::requests::{BrowseWant, EntryKind};
+use launcher_core::protocol::{
+    Action, DaemonMessage, FilesReply, FilesRequest, MediaRequest, RadioReply, RadioRequest, Station, UiMessage,
+};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Ctx, Screen, TextMode, TextRequest, visualiser};
+use crate::core::browser::{Answer, FileBrowser};
 use crate::{ChoiceData, MusicRow, MusicState, NowPlaying, Tokens};
 
 pub const VIEWS: &[&str] = &["", "radio", "favorites", "library"];
@@ -58,9 +64,22 @@ pub fn make() -> Box<dyn Screen> {
     Box::new(Music::default())
 }
 
-/// A song on this PC (filled by the part that reads the music folder).
+/// What a line of My music is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Kind {
+    #[default]
+    Song,
+    Folder,
+    /// The folder above.
+    Up,
+}
+
+/// A line of My music: a song on this PC, or a folder in the music folder.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Track {
+    kind: Kind,
+    /// Empty: made up.
+    path: String,
     pub title: String,
     pub artist: String,
     pub album: String,
@@ -75,6 +94,7 @@ fn sample_tracks() -> Vec<Track> {
         artist: artist.into(),
         album: album.into(),
         length,
+        ..Track::default()
     };
     vec![
         track("Amber Streetlights", "Nova Lane", "Night Bus", 222),
@@ -149,6 +169,15 @@ struct Music {
     /// The station asked to play last.
     wanted: Option<String>,
     tracks: Vec<Track>,
+    /// The music folder (config.json `musicFolder`), and where in it one is.
+    folder: Option<String>,
+    songs: FileBrowser,
+    /// The song that plays from a file.
+    song: Option<String>,
+    /// The folder asked for takes the focus when it comes.
+    go_in: bool,
+    /// Why the folder can't be shown, or is empty.
+    said: String,
 }
 
 impl Music {
@@ -253,6 +282,83 @@ impl Music {
         ctx.focus_item(&format!("{prefix}{section}"));
     }
 
+    // ----- My music -----
+
+    fn open_folder(&mut self, ctx: &mut Ctx, path: String, go_in: bool) {
+        self.songs.start(BrowseWant::Media);
+        self.go_in = go_in;
+        let request = self.songs.ask(Some(path));
+        ctx.send(UiMessage::Icons { request });
+    }
+
+    /// The folder that came: its folders and songs.
+    fn folder_came(&mut self, ctx: &mut Ctx, answer: Answer) {
+        let (entries, here) = match self.songs.folder() {
+            Some(f) => (f.entries.as_slice(), f.path.clone()),
+            None => (&[][..], None),
+        };
+        let above = here.is_some() && here != self.folder;
+        let mut tracks: Vec<Track> = Vec::new();
+        if above {
+            tracks.push(Track { kind: Kind::Up, title: "Up one folder".into(), ..Track::default() });
+        }
+        for e in entries {
+            let kind = match e.kind {
+                EntryKind::Folder => Kind::Folder,
+                EntryKind::Music => Kind::Song,
+                _ => continue,
+            };
+            let title = match (kind, Path::new(&e.name).file_stem()) {
+                (Kind::Song, Some(stem)) => stem.to_string_lossy().into_owned(),
+                _ => e.name.clone(),
+            };
+            tracks.push(Track { kind, path: e.path.clone(), title, ..Track::default() });
+        }
+        self.said = match answer {
+            Answer::Failed(why) => why,
+            Answer::Shown if tracks.len() == usize::from(above) => "There are no songs in this folder.".into(),
+            Answer::Shown => String::new(),
+        };
+        let first = if tracks.len() > 1 && above { 1 } else { 0 };
+        self.tracks = tracks;
+        self.show(ctx);
+        if std::mem::take(&mut self.go_in) {
+            let item = if self.tracks.is_empty() { "music-folder".into() } else { format!("{TRACK}{first}") };
+            ctx.focus_item(&item);
+        }
+    }
+
+    fn open_track(&mut self, ctx: &mut Ctx, track: &Track) {
+        match track.kind {
+            Kind::Up => {
+                let above =
+                    self.songs.here().and_then(|h| Path::new(h).parent()).map(|p| p.to_string_lossy().into_owned());
+                if let Some(path) = above.or_else(|| self.folder.clone()) {
+                    self.open_folder(ctx, path, true);
+                }
+            }
+            Kind::Folder => self.open_folder(ctx, track.path.clone(), true),
+            Kind::Song if track.path.is_empty() => ctx.notice("This is a made-up song: nothing plays."),
+            Kind::Song if self.song.as_ref() == Some(&track.path) => ctx.send(UiMessage::Files(FilesRequest::Stop)),
+            Kind::Song => ctx.send(UiMessage::Files(FilesRequest::Open { path: track.path.clone() })),
+        }
+    }
+
+    fn files_said(&mut self, ctx: &mut Ctx, reply: &FilesReply) {
+        match reply {
+            FilesReply::Playing { path } => self.song.clone_from(path),
+            FilesReply::Settings { music_folder } if *music_folder != self.folder => {
+                self.folder.clone_from(music_folder);
+                self.tracks.clear();
+                if let Some(path) = self.folder.clone().filter(|_| self.open) {
+                    self.open_folder(ctx, path, true);
+                }
+            }
+            FilesReply::Failed { message, .. } if self.open => self.said.clone_from(message),
+            _ => {}
+        }
+    }
+
     // ----- Showing -----
 
     fn station_row(&self, ctx: &Ctx, station: &Station) -> MusicRow {
@@ -282,6 +388,23 @@ impl Music {
     }
 
     fn track_row(track: &Track, playing: bool) -> MusicRow {
+        if track.kind != Kind::Song || !track.path.is_empty() {
+            let (detail, hint) = match track.kind {
+                Kind::Up => ("", "Goes back to the folder above."),
+                Kind::Folder => ("Folder", "Press OK to open it."),
+                Kind::Song if playing => ("Playing", "Press OK to stop it."),
+                Kind::Song => ("", "Press OK to play."),
+            };
+            let label = if detail.is_empty() { track.title.clone() } else { format!("{}, {detail}", track.title) };
+            return MusicRow {
+                name: track.title.as_str().into(),
+                label: label.into(),
+                detail: detail.into(),
+                playing,
+                favorite: false,
+                hint: hint.into(),
+            };
+        }
         let length = minutes(track.length);
         let detail = if length.is_empty() { track.artist.clone() } else { format!("{} · {length}", track.artist) };
         MusicRow {
@@ -317,9 +440,17 @@ impl Music {
         let tracks: Vec<MusicRow> = self
             .tracks
             .iter()
-            .map(|t| Self::track_row(t, playing.as_ref().is_some_and(|p| p.as_str() == t.title)))
+            .map(|t| {
+                let on = match &self.song {
+                    Some(path) => *path == t.path,
+                    None => t.path.is_empty() && playing.as_ref().is_some_and(|p| p.as_str() == t.title),
+                };
+                Self::track_row(t, on)
+            })
             .collect();
         s.set_tracks(ModelRc::new(VecModel::from(tracks)));
+        s.set_folder_chosen(self.folder.is_some());
+        s.set_folder_said(self.said.as_str().into());
         self.show_song(ctx);
     }
 
@@ -400,6 +531,9 @@ impl Screen for Music {
         if ctx.shared.offline && self.tracks.is_empty() {
             self.tracks = sample_tracks();
         }
+        if let Some(path) = self.folder.clone() {
+            self.open_folder(ctx, path, false);
+        }
         let kinds: Vec<ChoiceData> = KINDS
             .iter()
             .map(|(id, name, _)| ChoiceData { value: (*id).into(), label: (*name).into(), disabled: false })
@@ -417,6 +551,7 @@ impl Screen for Music {
 
     fn leave(&mut self, _ctx: &mut Ctx) {
         self.open = false;
+        self.songs.close();
     }
 
     fn link_lost(&mut self, ctx: &mut Ctx) {
@@ -469,11 +604,11 @@ impl Screen for Music {
                 initial: self.query.clone(),
                 max_len: Some(LONGEST_SEARCH),
             }),
-            "music-folder" => ctx.notice("Choosing a music folder is not built yet."),
+            "music-folder" => ctx.pick("music-folder", "Choose the music folder", BrowseWant::Folder),
             _ => {
                 let i = item.strip_prefix(TRACK).and_then(|i| i.parse::<usize>().ok());
-                if let Some(track) = i.and_then(|i| self.tracks.get(i)) {
-                    ctx.notice(&format!("{} can't play yet: that is not built.", track.title));
+                if let Some(track) = i.and_then(|i| self.tracks.get(i)).cloned() {
+                    self.open_track(ctx, &track);
                 }
             }
         }
@@ -486,6 +621,12 @@ impl Screen for Music {
                 self.kind = POPULAR.into();
             }
             self.look(ctx);
+        }
+    }
+
+    fn picked(&mut self, ctx: &mut Ctx, key: &str, path: &str) {
+        if key == "music-folder" {
+            ctx.send(UiMessage::Files(FilesRequest::MusicFolder { path: Some(path.to_owned()) }));
         }
     }
 
@@ -504,6 +645,13 @@ impl Screen for Music {
     fn message(&mut self, ctx: &mut Ctx, message: &DaemonMessage) {
         match message {
             DaemonMessage::Radio { reply } => self.radio_said(reply),
+            DaemonMessage::Files { reply } => self.files_said(ctx, reply),
+            DaemonMessage::Icons { reply } if self.open => {
+                if let Some(answer) = self.songs.reply(reply) {
+                    self.folder_came(ctx, answer);
+                }
+                return;
+            }
             DaemonMessage::NowPlaying { .. } | DaemonMessage::ShellSettings { .. } => {}
             _ => return,
         }

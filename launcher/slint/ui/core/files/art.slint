@@ -1,0 +1,34 @@
+// The pictures of the file browser (scripts/make_files_art.py): `line`, thin
+// lines to colour, and `art`, lit and in colour. `kind` is what a row is
+// (src/core/browser.rs `icon`); one without a drawing of its own is a folder.
+
+export global FileArt {
+    public pure function line(kind: string) -> image {
+        kind == "up" ? @image-url("line-up.svg")
+            : kind == "video" ? @image-url("line-video.svg")
+            : kind == "music" ? @image-url("line-music.svg")
+            : kind == "picture" ? @image-url("line-picture.svg")
+            : kind == "program" ? @image-url("line-program.svg")
+            : kind == "drive" ? @image-url("line-drive.svg")
+            : kind == "usb" ? @image-url("line-usb.svg")
+            : @image-url("line-folder.svg")
+    }
+    public pure function art(kind: string) -> image {
+        kind == "up" ? @image-url("art-up.svg")
+            : kind == "video" ? @image-url("art-video.svg")
+            : kind == "music" ? @image-url("art-music.svg")
+            : kind == "picture" ? @image-url("art-picture.svg")
+            : kind == "program" ? @image-url("art-program.svg")
+            : kind == "drive" ? @image-url("art-drive.svg")
+            : kind == "usb" ? @image-url("art-usb.svg")
+            : @image-url("art-folder.svg")
+    }
+}
+
+export component FileIcon inherits Image {
+    in property <string> kind;
+    in property <color> ink;
+    source: FileArt.line(root.kind);
+    colorize: root.ink;
+    accessible-role: none;
+}

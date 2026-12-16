@@ -34,9 +34,10 @@ use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use launcher_core::apps::{AppEntry, FullscreenMode};
+use launcher_core::icons::requests::BrowseWant;
 use launcher_core::protocol::{
-    Action, AutolaunchRequest, AutolaunchStatus, CheckItem, ConfigFile, DaemonMessage, Place, ShellModeRequest,
-    ShellModeStatus, UiMessage, WeatherRequest,
+    Action, AutolaunchRequest, AutolaunchStatus, CheckItem, ConfigFile, DaemonMessage, FilesReply, FilesRequest, Place,
+    ShellModeRequest, ShellModeStatus, UiMessage, WeatherRequest,
 };
 use launcher_core::weather::UiWeather;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
@@ -46,10 +47,14 @@ use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ScreenMode, snap_text
 use launcher_core::protocol::SetupRequest;
 
 use super::{Ctx, Guarded, Screen, TextMode, TextRequest};
+use crate::core::browser::folder_name;
 use crate::core::input::digit_of;
 use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
+
+/// General's "Music folder": the row, and what the file picker is asked for.
+const MUSIC_FOLDER: &str = "general-music-folder";
 
 pub const VIEWS: &[&str] = &[
     "code",
@@ -337,6 +342,22 @@ impl Settings {
     }
 }
 
+/// What the daemon says about the music folder: which it is, or why the one
+/// just chosen can't be it.
+fn music_folder(ctx: &Ctx, reply: &FilesReply) {
+    let s = state(ctx);
+    match reply {
+        FilesReply::Settings { music_folder } => {
+            s.set_music_folder(music_folder.as_deref().map(folder_name).unwrap_or_default().into());
+            s.set_music_folder_said(music_folder.as_deref().unwrap_or_default().into());
+        }
+        FilesReply::Failed { message, .. } if ctx.screen_id() == "settings" && s.get_view() == GENERAL => {
+            s.set_music_folder_said(message.as_str().into());
+        }
+        _ => {}
+    }
+}
+
 impl Screen for Settings {
     fn enter(&mut self, ctx: &mut Ctx, view: &str) {
         self.typed.clear();
@@ -421,6 +442,7 @@ impl Screen for Settings {
             _ if item.starts_with("updates-") && updates::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
             "settings-music" => ctx.open("music", ""),
+            "settings-files" => ctx.open("files", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => self.open_guarded(ctx, Guarded::Look, "themes"),
@@ -461,6 +483,13 @@ impl Screen for Settings {
             && state(ctx).get_view() == "code"
         {
             self.type_digit(ctx, char::from(b'0' + d));
+        }
+    }
+
+    fn picked(&mut self, ctx: &mut Ctx, key: &str, path: &str) {
+        if key == MUSIC_FOLDER {
+            let path = Some(path.to_owned());
+            ctx.send(UiMessage::Files(FilesRequest::MusicFolder { path }));
         }
     }
 
@@ -545,6 +574,7 @@ impl Screen for Settings {
                     self.now_playing = None;
                 }
             }
+            DaemonMessage::Files { reply } => music_folder(ctx, reply),
             DaemonMessage::Notice { message } if message.starts_with(SETTINGS_NOT_SAVED) => {
                 self.forget_unconfirmed(ctx);
             }

@@ -23,6 +23,9 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Music screen: now playing, radio (popular, kinds, search), favorites, my music (a list another part fills) | `launcher/slint/src/screens/music/mod.rs`, `launcher/slint/ui/screens/music/` | `launcher/slint/tests/music.rs` |
 | Visualizer: music as a full-screen picture (Lights, Bars, Rings), each home screen its own style or off | `launcher/slint/src/screens/visualiser/`, `launcher/slint/ui/core/visualiser/`, `launcher/slint/ui/screens/visualiser/`, `scripts/make_visualiser_art.py` | `launcher/slint/tests/music.rs` |
 | Sound levels for it: 32 bands, bass, middle, highs and beats; the daemon listens to what the PC plays | `crates/core/src/levels.rs`, `crates/launcherd/src/visualiser.rs`, `crates/launcherd/src/supervisor/visualiser.rs` | `crates/launcherd/tests/visualiser.rs` |
+| Files: folders, drives and USB sticks; a video full screen in mpv, a song in the background, a picture on the whole screen with Left and Right. Opens only, changes nothing | `launcher/slint/src/screens/files`, `launcher/slint/src/core/browser.rs`, `crates/core/src/files.rs`, `crates/launcherd/src/supervisor/files.rs` | `launcher/slint/tests/files_screen.rs`, `crates/launcherd/tests/files.rs` |
+| The file picker every screen uses for a file or a folder (`Ctx::pick`; Blue Bar: the panel from the right) | `launcher/slint/src/core/picker.rs`, `launcher/slint/src/app/picker.rs`, `launcher/slint/ui/core/picker` | `launcher/slint/tests/files_screen.rs` |
+| The music folder (Settings, General), kept for the music screens | `launcher/slint/src/screens/settings/general.rs`, `crates/launcherd/src/supervisor/files.rs` | `launcher/slint/tests/files_screen.rs` |
 
 ## Rows and apps
 

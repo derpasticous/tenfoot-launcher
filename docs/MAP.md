@@ -43,6 +43,7 @@ Settings live in one folder: `%APPDATA%\tv-launcher` on Windows, `~/.config/tv-l
 |---|---|---|---|
 | Home screens | `launcher/slint/src/screens`, `launcher/slint/ui/screens` | | `crates/core/src/theme/shells.rs` |
 | Colors and themes | `launcher/slint/src/skin.rs`, `launcher/slint/src/look.rs` (settings in each home screen's look; its fonts and shapes in `launcher/slint/ui/core/look`), `launcher/slint/src/screens/themes` | | `crates/core/src/skin.rs`, `crates/core/src/theme` |
+| Files and the file picker | `launcher/slint/src/screens/files`, `launcher/slint/src/core/picker.rs` | `crates/launcherd/src/supervisor/files.rs` | `crates/core/src/files.rs` |
 | Icons | `launcher/slint/src/data.rs`, `launcher/slint/src/screens/icons` | `crates/launcherd/src/supervisor/requests.rs` | `crates/core/src/icons` |
 | Apps and rows | `launcher/slint/src/screens/add_app` | `crates/launcherd/src/registry.rs`, `crates/launcherd/src/library.rs` | `crates/core/src/apps.rs`, `crates/core/src/catalog.rs` |
 | Starting and closing apps | `launcher/slint/src/app/daemon.rs` | `crates/launcherd/src/supervisor.rs`, `crates/launcherd/src/watchdog.rs` | `crates/core/src/browsers.rs` |

@@ -77,6 +77,9 @@ impl<D: Desktop> Daemon<D> {
     // ----- feature A ---------------------------------------------------------------
 
     pub(super) fn icons(&mut self, request: IconsRequest) {
+        if let IconsRequest::Browse { path, want } = request {
+            return self.browse(path, want);
+        }
         let paths = self.opts.paths.clone();
         // Downloads and picture decoding run off the loop; the rest is quick.
         if matches!(request, IconsRequest::Refresh { .. } | IconsRequest::Preview { .. }) {

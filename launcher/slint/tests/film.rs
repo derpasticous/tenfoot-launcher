@@ -24,8 +24,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
+use launcher_core::icons::requests::{BrowseWant, EntryKind, FolderEntry, IconsReply};
 use launcher_core::levels::{self, Levels};
-use launcher_core::protocol::{self, Action, DaemonMessage, SessionState, UiMessage};
+use launcher_core::protocol::{self, Action, DaemonMessage, IconsRequest, SessionState, UiMessage};
 use slint::{ComponentHandle, SharedPixelBuffer};
 use tenfoot_ui::app::{App, AppRc, Options};
 use tenfoot_ui::link::offline::OfflineLink;
@@ -38,11 +39,49 @@ const BEAT: f64 = 60.0 * 60.0 / 122.0;
 /// Where the first beat of the song is.
 const SONG_STARTS_MS: f64 = 450.8;
 
-/// The offline daemon, in reach of the film too.
-struct Daemon(Rc<RefCell<OfflineLink>>);
+/// The offline daemon, in reach of the film too, with folders of films and
+/// songs that may be shown.
+struct Daemon(Rc<RefCell<OfflineLink>>, Inbox);
+
+fn film_folder(path: &str) -> Option<Vec<FolderEntry>> {
+    let file = |name: &str, kind, mb: u64| FolderEntry {
+        size: Some(mb * 1_048_576),
+        ..FolderEntry::new(name, &format!("{path}\\{name}"), kind)
+    };
+    let folder = |name: &str| FolderEntry {
+        items: Some(12),
+        ..FolderEntry::new(name, &format!("{path}\\{name}"), EntryKind::Folder)
+    };
+    Some(match path.rsplit('\\').next()? {
+        "Videos" => vec![
+            folder("Family"),
+            file("Big Buck Bunny.mp4", EntryKind::Video, 691),
+            file("Night of the Living Dead (1968).mp4", EntryKind::Video, 1180),
+            file("Sintel.mkv", EntryKind::Video, 1126),
+        ],
+        "Music" => vec![
+            folder("Evening"),
+            folder("Road songs"),
+            file("Alan Walker - Dreamer.mp3", EntryKind::Music, 6),
+            file("First light.flac", EntryKind::Music, 28),
+            file("Slow river.mp3", EntryKind::Music, 8),
+        ],
+        _ => return None,
+    })
+}
 
 impl DaemonLink for Daemon {
     fn send(&mut self, message: &UiMessage) {
+        if let UiMessage::Icons { request: IconsRequest::Browse { path: Some(path), want } } = message
+            && let Some(mut entries) = film_folder(path)
+        {
+            if *want == BrowseWant::Folder {
+                entries.retain(|e| e.kind == EntryKind::Folder);
+            }
+            let reply =
+                IconsReply::Folder { path: Some(path.clone()), parent: Some(String::new()), entries, more: false };
+            return self.1.borrow_mut().push_back(DaemonMessage::Icons { reply });
+        }
         self.0.borrow_mut().send(message);
     }
     fn set_heartbeat(&mut self, on: bool) {
@@ -265,7 +304,7 @@ fn film() {
         weather_get: Some(|_| Err("the film asks nobody".into())),
         ..Options::default()
     };
-    let app = App::new(ui, options, Box::new(Daemon(daemon.clone())), inbox);
+    let app = App::new(ui, options, Box::new(Daemon(daemon.clone(), inbox.clone())), inbox);
     app.borrow_mut().start();
     common::settle();
     app.borrow_mut().pump();

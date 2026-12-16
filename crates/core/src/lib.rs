@@ -11,6 +11,7 @@ pub mod buttons;
 pub mod catalog;
 pub mod changelog;
 pub mod config;
+pub mod files;
 pub mod icons;
 pub mod levels;
 pub mod protocol;

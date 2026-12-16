@@ -1410,6 +1410,17 @@ budget". The Settings screen for updates came with redesign step 2 (Settings →
 - **Needs device test:** hearing a station; pausing Spotify and a browser; mpv and the station list on Tiny10; a
   network that drops while a station plays.
 
+### Files and the file picker (16 December 2026)
+
+- **Done:** the Files screen (places, folders, sizes, a folder's count when cheap), videos in mpv as a tracked app, songs in the
+  hidden player, a picture viewer; one picker for Add an app, Tiles, Themes and the new Music folder setting; a Files tile in
+  Add an app and a Files line in Settings. Nothing copies, moves, renames or deletes a file. Network folders are refused.
+- **Tested:** refused paths, the one-sound rule, the slow and missing drive and the mpv arguments on fakes and made-up folders
+  (`crates/launcherd/tests/files.rs`); the focus after Back, the picker and the sizes offline (`launcher/slint/tests/files_screen.rs`).
+- **Needs device test:** a real video full screen, Home closing it and the focus coming back; smooth 1080p on the Wyse
+  (`--vo=gpu --hwdec=auto-safe`); a song heard and the radio stopping; a USB stick pulled out while its folder is open;
+  a large folder of photos on a USB stick; the remote's keys in the video; the picker's slide on the Wyse.
+
 ### Testing additions (8 December 2026; plan-amendments "Testing additions")
 
 Each one writes its results to a file, so the same scripts run on the Wyse. Details in

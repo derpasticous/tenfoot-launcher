@@ -3,7 +3,7 @@
 // with the arrows. Rust (src/screens/icons) asks the daemon (`icons
 // {request}`) and fills IconsState from the replies; this file only draws it.
 //
-// Views (IconsState.view): "tiles", "menu", "bundled", "browse", "crop", "colour",
+// Views (IconsState.view): "tiles", "menu", "bundled", "crop", "colour",
 // "remove", "move" (to another row), "remove-row", "row" (one row from the list of rows).
 // Focus ids (as in React): "settings-back" (the page's Back: one view back, the
 // only Back; no Back inside the lists), "icons-tile-<app id>",
@@ -23,7 +23,6 @@ import { Label } from "../../core/widgets.slint";
 import { TileData } from "../../core/data.slint";
 import { AppPicture } from "../../core/placeholder/placeholder.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
-import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { NoteRow, Section, StateChip, StatusLine, ToggleRow } from "../../core/controls.slint";
 import { RowFace } from "../../core/glass/parts.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
@@ -92,8 +91,6 @@ export global IconsState {
 
     in property <[PictureRow]> bundled;
 
-    // The shared file browser (core/browser.slint).
-    in property <BrowserData> browser;
 
     // The crop preview.
     in property <bool> has-preview;
@@ -622,17 +619,6 @@ export component IconsScreen inherits SettingsFrame {
                         }
                     }
                 }
-            }
-        }
-
-        // ----- A folder of pictures or programs -----
-        if IconsState.view == "browse": VerticalLayout {
-            spacing: SettingsTokens.gap-m;
-            alignment: start;
-            FileBrowser {
-                data: IconsState.browser;
-                up-id: "icons-up";
-                entry-id: "icons-entry-";
             }
         }
 

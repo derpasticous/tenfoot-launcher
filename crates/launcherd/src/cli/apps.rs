@@ -68,6 +68,7 @@ fn list(paths: &ConfigPaths) -> Result<String, String> {
             Launch::Website { url, .. } => format!("website {url}"),
             Launch::Program { command, .. } => format!("program {command}"),
             Launch::Shortcut { path } => format!("shortcut {path}"),
+            Launch::BuiltIn { screen } => format!("Tenfoot's own screen {screen}"),
             Launch::StoreApp { app_user_model_id } => format!("store app {app_user_model_id}"),
         };
         out.push_str(&format!("{:<20} {:<24} fullscreen={:<8} {what}\n", app.id, app.name, mode_name(app.fullscreen)));

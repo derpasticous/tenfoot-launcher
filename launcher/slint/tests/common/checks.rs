@@ -100,14 +100,22 @@ pub fn setup_footer(id: &str) -> bool {
     id == "overview-leave" || ["-next", "-skip", "-back"].iter().any(|end| id.ends_with(end))
 }
 
+/// The chosen group of a page in the glass look, "" on every other page.
+fn group(app: &AppRc) -> String {
+    app.borrow().ui().global::<tenfoot_ui::GlassNav>().get_group().into()
+}
+
 /// Every item can be reached with the arrows from the first one.
 pub fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
     let all: BTreeSet<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
     let start = app.borrow().focused().unwrap_or_default();
     let mut seen = HashSet::from([start.clone()]);
-    let mut queue = VecDeque::from([start]);
-    while let Some(from) = queue.pop_front() {
+    let mut queue = VecDeque::from([(group(app), start)]);
+    while let Some((of, from)) = queue.pop_front() {
         for arrow in ARROWS {
+            if group(app) != of {
+                super::focus_group(app, &of);
+            }
             // An item hidden in the current state (the Living Room hides its
             // top chips while a lower row is active) is reached from the view's start.
             if !app.borrow_mut().focus(&from) && app.borrow().focused().as_deref() != Some(from.as_str()) {
@@ -128,7 +136,7 @@ pub fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &m
             if let Some(to) = a.focused()
                 && seen.insert(to.clone())
             {
-                queue.push_back(to);
+                queue.push_back((group(app), to));
             }
         }
     }

@@ -126,6 +126,15 @@ pub fn set_home_default(app: &AppRc, shell: &str) {
     app.borrow_mut().refresh_focus(false);
 }
 
+/// Moves onto a group of the glass look's left column; what it asks the daemon
+/// for has come (the groups of Files are folders).
+pub fn focus_group(app: &AppRc, id: &str) -> bool {
+    let there = focus(app, id);
+    app.borrow_mut().pump();
+    settle();
+    there
+}
+
 /// Focuses one item and lets every move finish.
 pub fn focus(app: &AppRc, id: &str) -> bool {
     let moved = app.borrow_mut().focus(id);

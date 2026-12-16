@@ -133,7 +133,8 @@ fn the_focus_is_plain_to_see() {
             ] {
                 common::show(app, screen, view, common::display(false, 1.0));
                 in_colours(app, home, set);
-                for (name, style) in common::FOCUS_STYLES.into_iter().filter(|(n, _)| matches!(*n, "bold" | "c-accent")) {
+                for (name, style) in common::FOCUS_STYLES.into_iter().filter(|(n, _)| matches!(*n, "bold" | "c-accent"))
+                {
                     common::set_focus_style(app, style);
                     for id in items {
                         if !common::focus(app, id) {
@@ -176,7 +177,8 @@ fn text_fits_in_every_look() {
         common::settle();
         for home in ["pop-sticker", "horizon-minimal"] {
             common::set_under(home);
-            for (screen, view) in [("settings", "list"), ("settings", "general"), ("settings", "code"), ("buttons", "")] {
+            for (screen, view) in [("settings", "list"), ("settings", "general"), ("settings", "code"), ("buttons", "")]
+            {
                 let mut found = Vec::new();
                 common::checks::no_clipped_text(app, screen, view, scale, &mut found);
                 failures.extend(found.into_iter().map(|f| format!("{home} at {size:?}: {f}")));

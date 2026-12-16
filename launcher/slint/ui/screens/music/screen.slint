@@ -75,6 +75,9 @@ export global MusicState {
 
     // ----- My music -----
     in property <[MusicRow]> tracks;
+    // The music folder is chosen; what there is to say about it.
+    in property <bool> folder-chosen;
+    in property <string> folder-said;
 }
 
 component Star inherits Path {
@@ -430,8 +433,11 @@ export component MusicScreen inherits Rectangle {
 
         // ----- My music -----
         if root.shows("library"): Section {
-            if MusicState.tracks.length == 0: NoteRow {
-                text: "The songs in a folder of this PC show here.";
+            if MusicState.folder-said != "": NoteRow {
+                text: MusicState.folder-said;
+            }
+            if MusicState.tracks.length == 0 && MusicState.folder-said == "": NoteRow {
+                text: MusicState.folder-chosen ? "Looking in your music folder…" : "The songs in a folder of this PC show here.";
             }
             for row[i] in MusicState.tracks: MusicLine {
                 fid: "music-track-" + i;
@@ -439,7 +445,7 @@ export component MusicScreen inherits Rectangle {
             }
             PushRow {
                 fid: "music-folder";
-                text: MusicState.tracks.length == 0 ? "Choose a music folder" : "Choose another music folder";
+                text: MusicState.folder-chosen || MusicState.tracks.length > 0 ? "Choose another music folder" : "Choose a music folder";
                 hint: "Where your music is on this PC.";
             }
         }

@@ -438,6 +438,30 @@ pub fn name_session(session: &mut NowPlaying, station: &Station) {
     }
 }
 
+/// What the hidden player can play: one slot, so one sound at a time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heard {
+    Station(Station),
+    /// A song opened in Files.
+    Song(launcher_core::files::LocalMedia),
+}
+
+impl Playing {
+    pub fn station(&self) -> Option<&Station> {
+        match &self.what {
+            Heard::Station(station) => Some(station),
+            Heard::Song(_) => None,
+        }
+    }
+
+    pub fn song(&self) -> Option<&launcher_core::files::LocalMedia> {
+        match &self.what {
+            Heard::Song(song) => Some(song),
+            Heard::Station(_) => None,
+        }
+    }
+}
+
 /// The run loop's radio state.
 #[derive(Default)]
 pub struct RadioRun {
@@ -452,10 +476,11 @@ pub struct RadioRun {
     pub playing: Option<Playing>,
 }
 
+/// The one thing Tenfoot's own hidden player plays.
 pub struct Playing {
     /// The number of the request that started it.
     pub play: u64,
-    pub station: Station,
+    pub what: Heard,
     /// Dropped with it, which ends [`watch`].
     pub watch: Option<Sender<()>>,
 }

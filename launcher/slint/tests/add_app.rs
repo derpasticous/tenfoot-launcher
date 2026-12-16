@@ -15,10 +15,10 @@ use launcher_core::apps::{Launch, WindowMode};
 use launcher_core::protocol::{Action, CatalogReply, CatalogRequest, DaemonMessage, InstallStage, UiMessage};
 use slint::platform::Key;
 use slint::{ComponentHandle, Model};
-use tenfoot_ui::AddAppState;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::core::input::KeyPress;
 use tenfoot_ui::core::keyboard::KeyAct;
+use tenfoot_ui::{AddAppState, PickerState};
 
 #[test]
 fn add_app() {
@@ -370,22 +370,26 @@ fn a_program_with_options_or_a_shortcut_is_typed(app: &AppRc) {
 fn a_program_is_chosen_by_browsing(app: &AppRc) {
     open(app, "program");
     press(app, "add-prog-browse");
-    assert_eq!(state_view(app), "browse");
-    assert_eq!(focused(app), "add-browse-0", "the places, Start menu first");
+    assert!(app.borrow().picker_open());
+    assert_eq!(focused(app), "pick-entry-0", "the places, Start menu first");
     ok(app);
-    assert_eq!(focused(app), "add-browse-up", "inside a folder, Up comes first");
+    assert_eq!(focused(app), "pick-up", "inside a folder, Up comes first");
     assert_eq!(entry_count(app), 2, "Games and Notepad");
-    press(app, "add-browse-0");
-    press(app, "add-browse-up");
-    assert_eq!(focused(app), "add-browse-up");
-    // Back leaves the browser for the form, the path unchanged.
-    app.borrow_mut().action(Action::Back);
-    common::settle();
+    press(app, "pick-entry-0");
+    press(app, "pick-up");
+    assert_eq!(focused(app), "pick-entry-0", "on the folder one came from");
+    // Back goes up, then leaves the picker for the form, the path unchanged.
+    for _ in 0..2 {
+        assert!(app.borrow().picker_open());
+        app.borrow_mut().action(Action::Back);
+        common::settle();
+    }
+    assert!(!app.borrow().picker_open());
     assert_eq!((state_view(app).as_str(), focused(app).as_str()), ("program", "add-prog-browse"));
     // A shortcut chosen: the path is filled in and the focus is on Add.
     press(app, "add-prog-browse");
-    press(app, "add-browse-0");
-    press(app, "add-browse-1");
+    press(app, "pick-entry-0");
+    press(app, "pick-entry-1");
     assert_eq!((state_view(app).as_str(), focused(app).as_str()), ("program", "add-prog-add"));
     press(app, "add-prog-add");
     let added = added_app(app);
@@ -403,8 +407,8 @@ fn a_program_is_chosen_by_browsing(app: &AppRc) {
 fn its_picture_is_chosen_after_adding(app: &AppRc) {
     open(app, "program");
     press(app, "add-prog-browse");
-    press(app, "add-browse-0");
-    press(app, "add-browse-1");
+    press(app, "pick-entry-0");
+    press(app, "pick-entry-1");
     let pictured = || app.borrow().ui().global::<AddAppState>().get_picture_for().to_string();
     assert_eq!(pictured(), "", "nothing added yet");
     press(app, "add-prog-add");
@@ -431,7 +435,7 @@ fn state_view(app: &AppRc) -> String {
 }
 
 fn entry_count(app: &AppRc) -> usize {
-    app.borrow().ui().global::<AddAppState>().get_browser().entries.row_count()
+    app.borrow().ui().global::<PickerState>().get_browser().entries.row_count()
 }
 
 fn back_and_home(app: &AppRc) {

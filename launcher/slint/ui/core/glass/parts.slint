@@ -8,6 +8,7 @@ import { Focus, Focusable, TextField } from "../focus.slint";
 import { HomeData } from "../data.slint";
 import { Label } from "../widgets.slint";
 import { BlueBarTokens } from "../../screens/blue-bar/tokens.slint";
+import { FileIcon } from "../files/art.slint";
 import { GlassNav, GlassTokens } from "tokens.slint";
 
 // One item of the left column: a group of the page ("group-<id>"), or a
@@ -18,6 +19,8 @@ export struct SideItem {
     text: string,
     hint: string,
     value: string,
+    // A line drawing before the text (files/art.slint), "" for none.
+    icon: string,
     // Only words: they show while it is focused, and OK does nothing.
     words: bool,
 }
@@ -213,6 +216,17 @@ component SideButton inherits Focusable {
         words := HorizontalLayout {
             padding-left: GlassTokens.side-pad / 2;
             padding-right: GlassTokens.side-pad;
+            spacing: GlassTokens.side-pad / 2;
+            if root.item.icon != "": VerticalLayout {
+                alignment: center;
+                padding-left: GlassTokens.side-icon-in;
+                FileIcon {
+                    width: GlassTokens.side-icon;
+                    height: self.width;
+                    kind: root.item.icon;
+                    ink: root.has-focus || root.chosen ? GlassTokens.text : GlassTokens.grey;
+                }
+            }
             Label {
                 text: root.item.text;
                 font-size: root.font-size;

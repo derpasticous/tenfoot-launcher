@@ -11,7 +11,9 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use launcher_core::levels::{self, BANDS, Levels};
-use launcher_core::protocol::{Action, DaemonMessage, RadioReply, RadioRequest, UiMessage, VisualiserRequest};
+use launcher_core::protocol::{
+    Action, DaemonMessage, FilesReply, RadioReply, RadioRequest, UiMessage, VisualiserRequest,
+};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
 use tenfoot_ui::screens::visualiser::{levels_message, set_frame_ms};
@@ -45,6 +47,39 @@ fn state<T>(app: &AppRc, read: impl Fn(&VisualiserState) -> T) -> T {
 
 fn music<T>(app: &AppRc, read: impl Fn(&MusicState) -> T) -> T {
     read(&app.borrow().ui().global::<MusicState>())
+}
+
+#[test]
+fn my_music_is_the_chosen_folder_and_plays() {
+    common::init();
+    let app = common::app();
+    home(&app, "blue-bar", "");
+    app.borrow_mut().open("music", "library");
+    answered(&app);
+    assert!(common::focus(&app, "music-folder"));
+    act(&app, Action::Ok);
+    assert!(app.borrow().picker_open(), "the one file picker");
+    act(&app, Action::Back);
+    assert_eq!(focused(&app), "music-folder", "back on its button");
+    // The daemon says which folder was chosen.
+    let chosen = FilesReply::Settings { music_folder: Some(r"E:\Holiday".into()) };
+    app.borrow_mut().receive(DaemonMessage::Files { reply: chosen });
+    answered(&app);
+    answered(&app);
+    let names: Vec<_> = music(&app, |s| s.get_tracks()).iter().map(|r| r.name.to_string()).collect();
+    let song = names.iter().position(|n| n == "Evening song").expect("its song, without the ending");
+    assert!(!names.iter().any(|n| n.contains("jpg") || n.contains("trip")), "songs and folders only: {names:?}");
+    assert!(common::focus(&app, &format!("music-track-{song}")));
+    act(&app, Action::Ok);
+    let plays = |app: &AppRc| music(app, |s| s.get_tracks()).row_data(song).expect("the song").playing;
+    assert!(plays(&app));
+    act(&app, Action::Ok);
+    assert!(!plays(&app), "OK on the song that plays stops it");
+    assert!(common::focus(&app, "music-track-0"));
+    act(&app, Action::Ok);
+    answered(&app);
+    assert_eq!(music(&app, |s| s.get_tracks()).row_data(0).expect("a row").name, "Up one folder");
+    act(&app, Action::Back);
 }
 
 /// `seconds` of drawn frames, as the film does it: 60 a second.

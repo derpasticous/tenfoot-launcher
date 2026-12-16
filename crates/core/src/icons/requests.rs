@@ -69,6 +69,10 @@ pub enum IconsRequest {
 pub enum BrowseWant {
     Picture,
     Program,
+    /// Videos, music and pictures (the Files screen; `crate::files`).
+    Media,
+    /// Only folders ("Use this folder").
+    Folder,
 }
 
 /// Where a new icon comes from.
@@ -103,6 +107,19 @@ pub enum EntryKind {
     Folder,
     Picture,
     Program,
+    Video,
+    Music,
+}
+
+/// Which of the places a folder is (its picture in the list).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Place {
+    Last,
+    Videos,
+    Music,
+    Pictures,
+    Downloads,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +129,21 @@ pub struct FolderEntry {
     pub name: String,
     pub path: String,
     pub kind: EntryKind,
+    /// A file's size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    /// How many entries a folder would show, when that was quick to count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<u32>,
+    /// Only among the places.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Place>,
+}
+
+impl FolderEntry {
+    pub fn new(name: impl Into<String>, path: impl Into<String>, kind: EntryKind) -> FolderEntry {
+        FolderEntry { name: name.into(), path: path.into(), kind, size: None, items: None, place: None }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -307,53 +339,10 @@ fn picture_for(pick: &IconPick, ctx: &Context) -> Result<RgbaImage, String> {
     }
 }
 
-const PICTURE_TYPES: [&str; 6] = ["png", "jpg", "jpeg", "svg", "ico", "bmp"];
-const PROGRAM_TYPES: [&str; 2] = ["exe", "lnk"];
-
-/// Lists a folder for the picture or program browser. No `path`: the places
-/// (drives and the Pictures folder).
+/// Lists a folder or the places (`crate::files`), waiting for the drive within
+/// its limits. The daemon asks `files::browse_within` itself, off its run loop.
 pub fn browse(path: Option<&str>, want: BrowseWant) -> Result<IconsReply, String> {
-    let Some(path) = path.filter(|p| !p.is_empty()) else {
-        return Ok(IconsReply::Folder { path: None, parent: None, entries: places(want), more: false });
-    };
-    let dir = PathBuf::from(path);
-    if !dir.is_absolute() {
-        return Err("That folder could not be opened.".into());
-    }
-    let read =
-        std::fs::read_dir(&dir).map_err(|_| "That folder could not be opened. Is the USB stick still plugged in?")?;
-    let wanted: &[&str] = match want {
-        BrowseWant::Picture => &PICTURE_TYPES,
-        BrowseWant::Program => &PROGRAM_TYPES,
-    };
-    let mut folders = Vec::new();
-    let mut files = Vec::new();
-    for entry in read.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || name.starts_with('$') {
-            continue;
-        }
-        let Ok(kind) = entry.file_type() else { continue };
-        let full = entry.path().to_string_lossy().into_owned();
-        if kind.is_dir() {
-            folders.push(FolderEntry { name, path: full, kind: EntryKind::Folder });
-        } else {
-            let ext = Path::new(&name).extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-            if wanted.contains(&ext.as_str()) {
-                let kind = if want == BrowseWant::Picture { EntryKind::Picture } else { EntryKind::Program };
-                files.push(FolderEntry { name, path: full, kind });
-            }
-        }
-    }
-    let by_name = |a: &FolderEntry, b: &FolderEntry| a.name.to_lowercase().cmp(&b.name.to_lowercase());
-    folders.sort_by(by_name);
-    files.sort_by(by_name);
-    let mut entries = folders;
-    entries.extend(files);
-    let more = entries.len() > MAX_ENTRIES;
-    entries.truncate(MAX_ENTRIES);
-    let parent = Some(dir.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default());
-    Ok(IconsReply::Folder { path: Some(dir.to_string_lossy().into_owned()), parent, entries, more })
+    crate::files::browse_within(path, want, None, crate::files::Limits::default())
 }
 
 /// Where programs and shortcuts usually are (Add an app's Browse, Saturday
@@ -378,58 +367,8 @@ pub fn program_places(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<F
         .into_iter()
         .filter_map(|(name, path)| Some((name, path?)))
         .filter(|(_, path)| path.is_dir() && seen.insert(path.clone()))
-        .map(|(name, path)| FolderEntry {
-            name: name.into(),
-            path: path.to_string_lossy().into_owned(),
-            kind: EntryKind::Folder,
-        })
+        .map(|(name, path)| FolderEntry::new(name, path.to_string_lossy(), EntryKind::Folder))
         .collect()
-}
-
-/// The places a browse starts from: for programs, `program_places` first;
-/// then the drives (USB sticks named as such); for pictures, the Pictures folder.
-fn places(want: BrowseWant) -> Vec<FolderEntry> {
-    let mut out = match want {
-        BrowseWant::Program => program_places(|name| std::env::var_os(name)),
-        BrowseWant::Picture => Vec::new(),
-    };
-    out.extend(drives_and_pictures(want));
-    out
-}
-
-/// Drives (USB sticks named as such) and, for pictures, the Pictures folder.
-fn drives_and_pictures(want: BrowseWant) -> Vec<FolderEntry> {
-    let mut out = Vec::new();
-    #[cfg(windows)]
-    {
-        use super::windows::{DriveKind, drive_kind};
-        // A: and B: are skipped: probing an empty floppy drive is slow.
-        for letter in 'C'..='Z' {
-            let root = format!("{letter}:\\");
-            let kind = drive_kind(Path::new(&root));
-            if matches!(kind, DriveKind::Other) || !Path::new(&root).exists() {
-                continue;
-            }
-            let (name, kind) = match kind {
-                DriveKind::Removable => (format!("USB stick ({letter}:)"), EntryKind::Usb),
-                DriveKind::Disc => (format!("Disc ({letter}:)"), EntryKind::Drive),
-                _ => (format!("This computer ({letter}:)"), EntryKind::Drive),
-            };
-            out.push(FolderEntry { name, path: root, kind });
-        }
-    }
-    #[cfg(not(windows))]
-    out.push(FolderEntry { name: "This computer".into(), path: "/".into(), kind: EntryKind::Drive });
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
-    let pictures = home.map(|h| Path::new(&h).join("Pictures")).filter(|p| want == BrowseWant::Picture && p.is_dir());
-    if let Some(pictures) = pictures {
-        out.push(FolderEntry {
-            name: "Pictures".into(),
-            path: pictures.to_string_lossy().into_owned(),
-            kind: EntryKind::Folder,
-        });
-    }
-    out
 }
 
 /// Standard base64 with padding (RFC 4648), for preview data addresses.

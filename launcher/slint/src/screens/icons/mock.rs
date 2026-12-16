@@ -6,15 +6,11 @@ use std::collections::{HashMap, HashSet};
 
 use launcher_core::apps::{BrowserChoice, IconSource, TileBackground};
 use launcher_core::icons::picture;
-use launcher_core::icons::requests::{
-    BrowseWant, Colors, EntryKind, FolderEntry, IconPick, IconsReply, IconsRequest, PREVIEW_SIZE, base64,
-};
+use launcher_core::icons::requests::{Colors, IconPick, IconsReply, IconsRequest, PREVIEW_SIZE, base64};
 use launcher_core::skin::HexColor;
 
 use super::BUNDLED;
 
-const USB: &str = "E:\\";
-const HOLIDAY: &str = "E:\\Holiday";
 /// A picture in the made-up USB stick (the crop view's screenshot).
 pub const SAMPLE_PICTURE: &str = "E:\\garden.jpg";
 
@@ -28,26 +24,6 @@ pub struct AutoColors {
 pub struct Mock {
     backgrounds: HashMap<String, TileBackground>,
     custom: HashSet<String>,
-}
-
-fn entry(name: &str, path: &str, kind: EntryKind) -> FolderEntry {
-    FolderEntry { name: name.into(), path: path.into(), kind }
-}
-
-fn folder(path: &str) -> Vec<FolderEntry> {
-    match path {
-        USB => vec![
-            entry("Holiday", HOLIDAY, EntryKind::Folder),
-            entry("garden.jpg", SAMPLE_PICTURE, EntryKind::Picture),
-            entry("family.png", "E:\\family.png", EntryKind::Picture),
-        ],
-        HOLIDAY => vec![entry("beach.jpg", "E:\\Holiday\\beach.jpg", EntryKind::Picture)],
-        "C:\\Program Files" => vec![
-            entry("Solitaire", "C:\\Program Files\\Solitaire", EntryKind::Folder),
-            entry("chess.exe", "C:\\Program Files\\chess.exe", EntryKind::Program),
-        ],
-        _ => Vec::new(),
-    }
 }
 
 /// A bundled picture as a `data:image/png;base64,...` address, as the daemon sends.
@@ -76,25 +52,10 @@ impl Mock {
                 // The Roku Channel refuses ad blockers (Tenfoot's list).
                 block_ads: ["stremio", "roku", "youtube"].contains(&app_id.as_str()).then_some(app_id != "roku"),
             },
-            IconsRequest::Browse { path: None, want } => IconsReply::Folder {
-                path: None,
-                parent: None,
-                more: false,
-                entries: vec![
-                    entry(
-                        "This computer (C:)",
-                        if *want == BrowseWant::Program { "C:\\Program Files" } else { "C:\\" },
-                        EntryKind::Drive,
-                    ),
-                    entry("USB stick (E:)", USB, EntryKind::Usb),
-                ],
-            },
-            IconsRequest::Browse { path: Some(path), .. } => IconsReply::Folder {
-                path: Some(path.clone()),
-                parent: Some(if path == HOLIDAY { USB.into() } else { String::new() }),
-                more: false,
-                entries: folder(path),
-            },
+            // The file picker asks the offline link (`core::browser::sample_folder`).
+            IconsRequest::Browse { path, .. } => {
+                IconsReply::Folder { path: path.clone(), parent: None, entries: Vec::new(), more: false }
+            }
             IconsRequest::Preview { app_id, pick, .. } => {
                 let name = match pick {
                     IconPick::Bundled { name } => name.as_str(),

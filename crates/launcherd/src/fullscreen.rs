@@ -71,7 +71,7 @@ impl AppKind {
             // may already run and take it over (a window outside the tree).
             Launch::Website { profile: ProfileMode::UserProfile(_), .. } => AppKind::OutsideTree,
             Launch::Website { .. } => AppKind::Browser,
-            Launch::Program { .. } => AppKind::Program,
+            Launch::Program { .. } | Launch::BuiltIn { .. } => AppKind::Program,
             Launch::Shortcut { .. } | Launch::StoreApp { .. } => AppKind::OutsideTree,
         }
     }

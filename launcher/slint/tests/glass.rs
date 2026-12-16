@@ -101,7 +101,7 @@ fn all_by_remote(app: &AppRc, screen: &str, view: &str) -> HashSet<String> {
             keys.push(Action::Ok);
         }
         for key in keys {
-            assert!(of.is_empty() || common::focus(app, &of), "{screen} {view}: {of} can have the focus");
+            assert!(of.is_empty() || common::focus_group(app, &of), "{screen} {view}: {of} can have the focus");
             assert!(common::focus(app, &from), "{screen} {view}: {from} can have the focus");
             if key == Action::Ok {
                 // Closed by Back if it was left open.
@@ -397,7 +397,7 @@ fn text_keeps_its_contrast_in_every_colour_set() {
                 .max_by(|a, b| common::appearance::luminance(*a).total_cmp(&common::appearance::luminance(*b)))
                 .expect("pixels")
         };
-        let plate = brightest(600..1690, 215..800);
+        let plate = brightest(600..1690, 300..800);
         let column = brightest(160..220, 190..350);
         let a = app.borrow();
         let g = a.ui().global::<tenfoot_ui::GlassTokens>();
