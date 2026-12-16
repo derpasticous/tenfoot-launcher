@@ -18,6 +18,14 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
+   **Owner, 16 December:** Cinematic Dusk and Nebula are good to go (Dusk first); Ambient Cinema is out. Guide
+   "looks weird": it goes back to the owner's own design (`owner-images/12.webp`) or channel numbers, the
+   owner picks. Discover Rail has too much blank space in and above its cards. Split Horizon and Minimal look
+   like the same thing: make them one with a switch for the pictures (proposed). New: the **Media Center**
+   family (words on blue glass with reflections, a light one with a green focus) and a side menu with a big
+   picture as the answer to What's On The Box; pictures in `tenfoot-design/owner-media-center-16dec/`. No
+   Windows logo, no "Media Center" name in the product. Never decided: Night Signal, Cinema (black and
+   white), Tonight, Tenfoot Central, the colored-tile sidebar and rows.
 2. **The Kodi-style home screens** (owner, 14 December: "for sure", "1:1 with Kodi"): two, after Kodi's
    classic skins. **Confluence: 1:1 (built 15 December as Blue Bar; needs device test; left: a
    real shut-down menu behind the power button; icons in the theme's colour on the other home screens)**
