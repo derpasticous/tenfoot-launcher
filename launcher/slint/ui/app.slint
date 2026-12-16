@@ -26,6 +26,7 @@ import "fonts/roboto-700.ttf";
 import "fonts/instrument-sans-400.ttf";
 import "fonts/instrument-sans-500.ttf";
 import "fonts/mulish-700.ttf";
+import "fonts/alata-400.ttf";
 import "fonts/plus-jakarta-sans-400.ttf";
 import "fonts/plus-jakarta-sans-600.ttf";
 import "fonts/plus-jakarta-sans-700.ttf";
@@ -53,6 +54,8 @@ import { PopStickerScreen } from "screens/pop-sticker/screen.slint";
 import { RainyWindowScreen } from "screens/rainy-window/screen.slint";
 import { SplitHorizonScreen } from "screens/split-horizon/screen.slint";
 import { DiscoverRailScreen } from "screens/discover-rail/screen.slint";
+import { CinematicDuskScreen } from "screens/cinematic-dusk/screen.slint";
+import { NebulaScreen } from "screens/nebula/screen.slint";
 import { BlueBarScreen } from "screens/blue-bar/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
@@ -80,6 +83,8 @@ export { PopStickerState, PopStickerTokens } from "screens/pop-sticker/screen.sl
 export { RainyWindowState, RainyWindowTokens } from "screens/rainy-window/screen.slint";
 export { SplitHorizonState, SplitHorizonTokens } from "screens/split-horizon/screen.slint";
 export { DiscoverRailState, DiscoverRailTokens, DiscoverEntry, DiscoverCard } from "screens/discover-rail/screen.slint";
+export { CinematicDuskState, CinematicDuskTokens, DuskCard } from "screens/cinematic-dusk/screen.slint";
+export { NebulaState, NebulaTokens, NebulaEntry, NebulaTile } from "screens/nebula/screen.slint";
 export { BlueBarState, BlueBarTokens, BlueBarWord, BlueBarCard, BlueBarButton } from "screens/blue-bar/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState, ComputerState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
@@ -197,6 +202,14 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "discover-rail": DiscoverRailScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "cinematic-dusk": CinematicDuskScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+        if Nav.screen == "nebula": NebulaScreen {
             width: parent.width;
             height: parent.height;
         }

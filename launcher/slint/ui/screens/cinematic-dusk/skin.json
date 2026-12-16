@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Cinematic Dusk",
+  "shell": "cinematic-dusk",
+  "colors": {
+    "background": "#0f1624",
+    "surface": "#17243a",
+    "surfaceStrong": "#1d3250",
+    "text": "#fdfcfa",
+    "textMuted": "#cbd5e1",
+    "accent": "#f2b070",
+    "onAccent": "#2b1b12",
+    "focus": "#fce4b8",
+    "focusInner": "#0f1624",
+    "scrim": "#080d18cc",
+    "warning": "#fecaca",
+    "selected": "#f2b070",
+    "onSelected": "#2b1b12"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0.8, "card": 0.8, "dock": 0.9 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}

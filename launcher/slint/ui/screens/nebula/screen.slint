@@ -1,0 +1,664 @@
+// Nebula: the owner's Nebula design (round-3-13dec/nebula), built as the
+// picture shows it: northern lights over the whole screen; a glass menu on
+// the left; the clock over the date, a thin line and the weather at the top;
+// one row of glass tiles along the bottom, six across, the focused one a
+// little larger in a cyan frame.
+//
+// The menu is the person's rows, with Settings at its foot; the tiles are
+// the chosen row's apps with their own pictures. While something plays, its
+// title and artist stand in the header after the weather, behind a line of
+// their own.
+//
+// The glass is faux: a blurred copy of the picture in the same place, under
+// a tint (nothing blurs at run time).
+//
+// Widgets in slots (src/core/widgets.rs): "clock" (big), "under" (the line
+// under it: the date) and "side" (beside it: the weather).
+//
+// Focus ids: "tile-<row>-<n>" (the chosen row's apps), "nebula-row-<row>"
+// (the menu), "nebula-settings" and "nebula-network" (when the network
+// status is placed in a slot).
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
+import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { NebulaTokens } from "tokens.slint";
+
+export { NebulaTokens }
+
+// One entry of the menu: a row of apps.
+export struct NebulaEntry {
+    fid: string,
+    title: string,
+    // Its symbol (NebulaTokens.icons).
+    icon: int,
+}
+
+// One app of the chosen row.
+export struct NebulaTile {
+    fid: string,
+    // What a screen reader says.
+    label: string,
+    data: TileData,
+}
+
+export global NebulaState {
+    in property <[NebulaEntry]> menu;
+    // The row the tiles belong to.
+    in property <int> chosen;
+    in property <[NebulaTile]> tiles;
+    // The focused tile; -1 while the focus is elsewhere.
+    in property <int> active: 0;
+    // The widget in each slot ("" = empty).
+    in property <string> slot-clock: "clock";
+    in property <string> slot-under: "date";
+    in property <string> slot-side: "weather";
+    // The weather in words ("Clear skies"), its unit ("F") and for screen readers.
+    in property <string> weather-words;
+    in property <string> weather-unit;
+    in property <string> weather-label: "Weather";
+}
+
+component Words inherits Text {
+    font-family: NebulaTokens.font;
+    font-weight: NebulaTokens.weight-regular;
+    color: Tokens.color-text;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// A glass panel: the blurred picture where it lies on the screen, a tint
+// and a thin line.
+component Glass inherits Rectangle {
+    // The panel's place on the screen, and the screen's size.
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <length> screen-w;
+    in property <length> screen-h;
+    in property <length> radius;
+    in property <color> tint: Tokens.color-background.with-alpha(NebulaTokens.glass);
+    in property <bool> line: true;
+    Rectangle {
+        border-radius: root.radius;
+        clip: true;
+        background: Tokens.color-background;
+        Image {
+            x: -root.at-x;
+            y: -root.at-y;
+            width: root.screen-w;
+            height: root.screen-h;
+            source: NebulaTokens.backdrop-blur;
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            background: root.tint;
+        }
+
+        Rectangle {
+            x: root.radius;
+            y: Tokens.hairline;
+            width: parent.width - 2 * root.radius;
+            height: Tokens.hairline;
+            background: Tokens.color-text.with-alpha(NebulaTokens.glass-top);
+        }
+    }
+
+    if root.line: Rectangle {
+        border-radius: root.radius;
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-text.with-alpha(NebulaTokens.glass-line);
+    }
+}
+
+// A menu entry: its symbol and its name; the chosen row has a little of the
+// accent in it.
+component Entry inherits Focusable {
+    in property <string> title;
+    in property <image> icon;
+    in property <bool> chosen;
+    property <color> ink: root.chosen ? Tokens.color-accent.mix(Tokens.color-text, NebulaTokens.chosen-ink) : Tokens.color-text-muted;
+    radius: NebulaTokens.entry-radius;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.chosen ? Tokens.color-accent.with-alpha(NebulaTokens.chosen-fill) : transparent;
+        border-width: root.chosen ? Tokens.hairline : 0;
+        border-color: Tokens.color-accent.with-alpha(NebulaTokens.chosen-line);
+
+        Image {
+            x: NebulaTokens.entry-pad-x;
+            y: (parent.height - self.height) / 2;
+            width: NebulaTokens.entry-icon;
+            height: self.width;
+            source: root.icon;
+            colorize: root.ink;
+            accessible-role: none;
+        }
+
+        Label {
+            x: NebulaTokens.entry-pad-x + NebulaTokens.entry-icon + NebulaTokens.entry-icon-gap;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - self.x - NebulaTokens.entry-pad-x;
+            height: self.preferred-height;
+            text: root.title;
+            max-lines: 1;
+            full-text-elsewhere: true;
+            font-family: NebulaTokens.font;
+            font-size: NebulaTokens.entry-size;
+            font-weight: NebulaTokens.weight-medium;
+            color: root.ink;
+        }
+    }
+}
+
+// An app's picture: its monogram, the plus of "Add an app", its line symbol,
+// or its own picture (on its plate when it needs one).
+component TileIcon inherits Rectangle {
+    in property <TileData> data;
+    property <length> size: root.data.kind == 1 ? NebulaTokens.symbol : NebulaTokens.picture;
+    width: root.size;
+    height: root.size;
+
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: NebulaTokens.picture-radius;
+        letters-size: root.size * NebulaTokens.monogram-scale;
+    }
+    if root.data.kind == 1 && Placeholder.is-add(root.data): PlusGlyph {
+        size: root.size * 0.8;
+        ink: Tokens.color-text;
+    }
+    if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+        width: root.size;
+        height: root.size;
+        source: root.data.icon;
+        colorize: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: AppPicture {
+        property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        width: root.size;
+        height: root.size;
+        data: root.data;
+        plate: self.needs-plate;
+        inset: self.needs-plate ? NebulaTokens.plate-pad : 0;
+        radius: NebulaTokens.picture-radius;
+    }
+}
+
+// One app's tile. The size changes at once; only the glow fades.
+component Tile inherits Focusable {
+    in property <NebulaTile> tile;
+    // The tile at rest, and where its place is on the screen now.
+    in property <length> rest-w;
+    in property <length> rest-h;
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <length> screen-w;
+    in property <length> screen-h;
+    property <bool> on: root.has-focus;
+    property <length> room: NebulaTokens.ring-room;
+    property <length> full-w: root.rest-w * (1 + NebulaTokens.focus-grow);
+    property <length> full-h: root.rest-h * (1 + NebulaTokens.focus-grow);
+    fid: root.tile.fid;
+    label: root.tile.label;
+    radius: root.on ? NebulaTokens.tile-radius - Tokens.focus-gap : NebulaTokens.tile-radius;
+    width: root.on ? root.full-w - 2 * root.room : root.rest-w;
+    height: root.on ? root.full-h - 2 * root.room : root.rest-h;
+    x: (root.rest-w - self.width) / 2;
+    y: (root.rest-h - self.height) / 2;
+
+    Rectangle {
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: root.full-w * (1 + 2 * NebulaTokens.glow-room-x);
+            height: root.full-h * (1 + 2 * NebulaTokens.glow-room-y);
+            source: NebulaTokens.tile-glow;
+            image-fit: fill;
+            colorize: Tokens.color-accent;
+            opacity: root.on ? Tokens.shadow-opacity-focused : 0;
+            accessible-role: none;
+            animate opacity {
+                duration: Tokens.motion-focus;
+                easing: MotionTokens.ease;
+            }
+        }
+
+        // Focused, the glass reaches under the gap to the frame.
+        Glass {
+            property <length> out: root.on && NebulaTokens.own-frame ? Tokens.focus-gap + Tokens.hairline : 0;
+            x: -self.out;
+            y: -self.out;
+            width: parent.width + 2 * self.out;
+            height: parent.height + 2 * self.out;
+            at-x: root.at-x + root.x - self.out;
+            at-y: root.at-y + root.y - self.out;
+            screen-w: root.screen-w;
+            screen-h: root.screen-h;
+            radius: root.radius + self.out;
+            line: !root.on;
+            tint: root.on ? Tokens.color-accent.with-alpha(NebulaTokens.focus-tint) : Tokens.color-background.with-alpha(NebulaTokens.glass);
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: root.tile.data.kind == 1 ? NebulaTokens.symbol-gap : NebulaTokens.symbol-gap - (NebulaTokens.picture - NebulaTokens.symbol) / 2;
+            HorizontalLayout {
+                alignment: center;
+                TileIcon {
+                    data: root.tile.data;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                Label {
+                    width: root.width - 2 * NebulaTokens.tile-pad;
+                    height: self.preferred-height;
+                    text: root.tile.data.name;
+                    horizontal-alignment: center;
+                    max-lines: 2;
+                    full-text-elsewhere: true;
+                    font-family: NebulaTokens.font;
+                    font-size: NebulaTokens.tile-size;
+                    font-weight: NebulaTokens.weight-medium;
+                    color: Tokens.color-text;
+                }
+            }
+        }
+    }
+}
+
+// The network status in a slot: its words, a button to the network screen.
+component NetworkWords inherits Focusable {
+    in property <length> font-size;
+    fid: "nebula-network";
+    label: HomeData.network-label;
+    radius: NebulaTokens.entry-radius;
+    HorizontalLayout {
+        padding-left: NebulaTokens.entry-pad-y;
+        padding-right: NebulaTokens.entry-pad-y;
+        Label {
+            text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+            wrap: no-wrap;
+            font-family: NebulaTokens.font;
+            font-size: root.font-size;
+            font-weight: NebulaTokens.weight-regular;
+            color: HomeData.network-warning ? Tokens.color-warning : Tokens.color-text;
+        }
+    }
+}
+
+// The big slot: the clock ("PM" small on its line), or another widget as big.
+component ClockSlot inherits Rectangle {
+    in property <string> widget;
+    width: root.widget == "network" ? net.width : words.width + (root.widget == "clock" && HomeData.period != "" ? NebulaTokens.period-gap + period.width : 0);
+    height: NebulaTokens.clock-size;
+    words := Text {
+        visible: root.widget == "clock" || root.widget == "date" || root.widget == "weather";
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        text: root.widget == "clock" ? HomeData.time : root.widget == "date" ? HomeData.date-short : HomeData.temperature;
+        font-family: NebulaTokens.font-clock;
+        font-size: NebulaTokens.clock-size;
+        font-weight: NebulaTokens.weight-regular;
+        letter-spacing: NebulaTokens.clock-tracking;
+        color: Tokens.color-text;
+        accessible-label: root.widget == "weather" ? NebulaState.weather-label + ": " + HomeData.temperature + ", " + NebulaState.weather-words : self.text + (root.widget == "clock" ? " " + HomeData.period : "");
+    }
+
+    if root.widget == "clock" && HomeData.period != "": Text {
+        x: words.width + NebulaTokens.period-gap;
+        y: words.y + words.font-metrics.ascent - self.font-metrics.ascent;
+        text: HomeData.period;
+        font-family: NebulaTokens.font-clock;
+        font-size: NebulaTokens.period-size;
+        font-weight: NebulaTokens.weight-regular;
+        color: Tokens.color-text;
+        accessible-role: none;
+    }
+    period := Text {
+        visible: false;
+        width: self.preferred-width;
+        text: HomeData.period;
+        font-family: NebulaTokens.font-clock;
+        font-size: NebulaTokens.period-size;
+        accessible-role: none;
+    }
+
+    net := Rectangle {
+        width: root.widget == "network" ? net-lay.preferred-width : 0;
+        height: net-lay.preferred-height;
+        y: (parent.height - self.height) / 2;
+        net-lay := HorizontalLayout {
+            if root.widget == "network": NetworkWords {
+                font-size: NebulaTokens.value-size;
+            }
+        }
+    }
+}
+
+// A block after a thin line: a symbol and a value over a quieter line.
+component Block inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> value;
+    in property <string> sub;
+    in property <string> spoken;
+    // The most room the words may take.
+    in property <length> most;
+    spacing: NebulaTokens.head-gap;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: Tokens.hairline;
+            height: NebulaTokens.rule-h;
+            background: Tokens.color-text-muted.with-alpha(NebulaTokens.rule-alpha);
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: NebulaTokens.sub-gap;
+        HorizontalLayout {
+            alignment: start;
+            spacing: NebulaTokens.weather-gap;
+            if root.icon.width > 0: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: NebulaTokens.weather-size;
+                    height: self.width;
+                    source: root.icon;
+                    colorize: Tokens.color-accent;
+                    accessible-role: none;
+                }
+            }
+            value-words := Words {
+                width: min(self.preferred-width, root.most - NebulaTokens.weather-size - NebulaTokens.weather-gap);
+                text: root.value;
+                font-size: NebulaTokens.value-size;
+                accessible-label: root.spoken;
+            }
+        }
+
+        if root.sub != "": HorizontalLayout {
+            alignment: start;
+            Words {
+                width: min(self.preferred-width, root.most);
+                text: root.sub;
+                font-size: NebulaTokens.sub-size;
+                color: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+export component NebulaScreen inherits Rectangle {
+    // Slots only once there is something to show.
+    property <string> clock-widget: NebulaState.slot-clock == "weather" && !HomeData.has-weather ? "" : NebulaState.slot-clock;
+    property <string> under-widget: NebulaState.slot-under == "weather" && !HomeData.has-weather ? "" : NebulaState.slot-under;
+    property <string> side-widget: NebulaState.slot-side == "weather" && !HomeData.has-weather ? "" : NebulaState.slot-side;
+
+    // ----- Across -----
+    property <length> menu-w: clamp(names.preferred-width + 2 * NebulaTokens.menu-pad + 2 * NebulaTokens.entry-pad-x + NebulaTokens.entry-icon + NebulaTokens.entry-icon-gap + 2 * Tokens.hairline, NebulaTokens.menu-w, max(NebulaTokens.menu-w, min(NebulaTokens.menu-most * max(1, Tokens.text-scale), root.width * 0.4)));
+    property <length> x0: root.menu-w + NebulaTokens.page-left;
+    property <length> view-w: root.width - root.x0 - NebulaTokens.page-right;
+    property <length> gap: NebulaTokens.tile-gap;
+    property <int> across: max(1, floor((root.view-w + root.gap) / (NebulaTokens.tile-least + root.gap)));
+    property <length> tile-w: (root.view-w - (root.across - 1) * root.gap) / root.across;
+    property <length> pitch: root.tile-w + root.gap;
+    property <int> n: NebulaState.tiles.length;
+    property <int> a: NebulaState.active;
+    property <int> shown-row: NebulaState.chosen;
+    property <length> slide: 0;
+
+    // ----- Down: the header at the top, the tiles at the bottom; with large
+    // text a tile is as tall as its picture and two lines need -----
+    property <length> head-h: max(words-left.preferred-height, NebulaTokens.rule-h, side-block.preferred-height);
+    property <length> tile-h: min(root.height - NebulaTokens.page-top - root.head-h - root.gap - NebulaTokens.page-bottom, max(NebulaTokens.tile-h, NebulaTokens.picture + NebulaTokens.symbol-gap + two-lines.preferred-height + 2 * NebulaTokens.tile-pad));
+    property <length> tile-y: root.height - NebulaTokens.page-bottom - root.tile-h;
+
+    background: Tokens.color-background;
+    clip: true;
+
+    // Tiles past the edge slide only as far as the focused one needs.
+    function fit() {
+        let most = max(0, root.n * root.pitch - root.gap - root.view-w);
+        if root.a >= 0 {
+            let left = root.a * root.pitch;
+            let right = left + root.tile-w;
+            if right - root.slide > root.view-w {
+                root.slide = right - root.view-w;
+            } else if left < root.slide {
+                root.slide = left;
+            }
+        }
+        root.slide = clamp(root.slide, 0, most);
+    }
+    changed a => {
+        fit();
+    }
+    changed n => {
+        fit();
+    }
+    changed pitch => {
+        fit();
+    }
+    // Another row starts at its beginning.
+    changed shown-row => {
+        root.slide = 0;
+        fit();
+    }
+    init => {
+        fit();
+    }
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: NebulaTokens.backdrop;
+        image-fit: cover;
+        accessible-role: none;
+    }
+
+    // The tiles come first in the tree, so Home lands on the first one. A
+    // tile slid to the left goes under the menu.
+    for t[i] in NebulaState.tiles: place := Glide {
+        to-x: root.x0 - root.slide + i * root.pitch;
+        to-y: root.tile-y;
+        width: root.tile-w;
+        height: root.tile-h;
+        Tile {
+            tile: t;
+            rest-w: root.tile-w;
+            rest-h: root.tile-h;
+            at-x: place.x;
+            at-y: place.y;
+            screen-w: root.width;
+            screen-h: root.height;
+        }
+    }
+
+    // ----- The header -----
+    property <length> head-mid: NebulaTokens.page-top + root.head-h / 2;
+    words-left := VerticalLayout {
+        x: root.x0;
+        y: root.head-mid - self.height / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        spacing: NebulaTokens.sub-gap;
+        if root.clock-widget != "": HorizontalLayout {
+            alignment: start;
+            ClockSlot {
+                widget: root.clock-widget;
+            }
+        }
+        if root.under-widget != "": HorizontalLayout {
+            alignment: start;
+            if root.under-widget == "network": NetworkWords {
+                font-size: NebulaTokens.sub-size;
+            }
+            if root.under-widget != "network": Words {
+                text: root.under-widget == "date" ? HomeData.date-short : root.under-widget == "clock" ? HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "") : HomeData.temperature + NebulaState.weather-unit + ", " + NebulaState.weather-words;
+                font-size: NebulaTokens.sub-size;
+                color: Tokens.color-text-muted;
+            }
+        }
+    }
+
+    property <length> side-x: root.x0 + words-left.width + NebulaTokens.head-gap;
+    property <length> side-room: root.width - NebulaTokens.page-right - root.side-x;
+    side-block := Rectangle {
+        x: root.side-x;
+        y: root.head-mid - self.height / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        preferred-width: side-lay.preferred-width;
+        preferred-height: side-lay.preferred-height;
+        side-lay := HorizontalLayout {
+            spacing: NebulaTokens.head-gap;
+            if root.side-widget == "weather": Block {
+                icon: HomeData.now-icon;
+                value: HomeData.temperature + NebulaState.weather-unit;
+                sub: NebulaState.weather-words;
+                spoken: NebulaState.weather-label + ": " + HomeData.temperature + ", " + NebulaState.weather-words;
+                most: root.side-room - NebulaTokens.head-gap - Tokens.hairline;
+            }
+            if root.side-widget == "clock" || root.side-widget == "date": Block {
+                value: root.side-widget == "date" ? HomeData.date-short : HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "");
+                spoken: self.value;
+                most: root.side-room - NebulaTokens.head-gap - Tokens.hairline;
+            }
+            if root.side-widget == "network": VerticalLayout {
+                alignment: center;
+                NetworkWords {
+                    font-size: NebulaTokens.value-size;
+                }
+            }
+        }
+    }
+
+    // What plays, when there is room for it.
+    property <length> playing-x: root.side-x + (root.side-widget != "" ? side-block.width + NebulaTokens.head-gap : 0);
+    property <length> playing-room: min(NebulaTokens.playing-most * max(1, Tokens.text-scale), root.width - NebulaTokens.page-right - root.playing-x - NebulaTokens.head-gap - Tokens.hairline);
+    if NowPlaying.shown && root.playing-room >= NebulaTokens.playing-least: Block {
+        property <string> what: NowPlaying.title != "" ? NowPlaying.title : NowPlaying.source;
+        x: root.playing-x;
+        y: root.head-mid - self.height / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        icon: NebulaTokens.note;
+        value: self.what;
+        sub: (NowPlaying.playing ? "Playing" : "Paused") + (NowPlaying.artist != "" ? " · " + NowPlaying.artist : NowPlaying.title != "" && NowPlaying.source != "" ? " · " + NowPlaying.source : "");
+        spoken: (NowPlaying.playing ? "Playing: " : "Paused: ") + NowPlaying.spoken;
+        most: root.playing-room;
+    }
+
+    // ----- The menu -----
+    property <length> item-h: 2 * NebulaTokens.entry-pad-y + max(NebulaTokens.entry-icon, name-probe.preferred-height);
+    property <length> item-pitch: root.item-h + NebulaTokens.entry-gap;
+    property <int> entries: NebulaState.menu.length;
+    // With large text on a short screen the list starts higher.
+    property <length> list-top: min(NebulaTokens.menu-top, root.height * 0.09);
+    property <length> list-h: settings.y - 2 * NebulaTokens.entry-gap - root.list-top;
+    // A menu longer than its room slides to keep the chosen row in view.
+    property <length> list-slide: clamp((NebulaState.chosen + 1) * root.item-pitch - root.list-h + root.item-pitch / 2, 0, max(0, root.entries * root.item-pitch - NebulaTokens.entry-gap - root.list-h));
+
+    Glass {
+        x: 0;
+        y: 0;
+        width: root.menu-w;
+        height: parent.height;
+        screen-w: root.width;
+        screen-h: root.height;
+        line: false;
+        Rectangle {
+            x: parent.width - self.width;
+            width: Tokens.hairline;
+            background: Tokens.color-text.with-alpha(NebulaTokens.glass-line);
+        }
+    }
+
+    // The list clips with room around it for the focus ring.
+    property <length> ring-room: NebulaTokens.ring-room;
+    Rectangle {
+        x: 0;
+        y: root.list-top - root.ring-room;
+        width: root.menu-w;
+        height: root.list-h + 2 * root.ring-room;
+        clip: true;
+        Glide {
+            to-x: 0;
+            to-y: root.ring-room - root.list-slide;
+            width: parent.width;
+            height: root.entries * root.item-pitch;
+            for e[i] in NebulaState.menu: Entry {
+                x: NebulaTokens.menu-pad;
+                y: i * root.item-pitch;
+                width: parent.width - 2 * NebulaTokens.menu-pad;
+                height: root.item-h;
+                fid: e.fid;
+                label: e.title;
+                title: e.title;
+                icon: NebulaTokens.icons[mod(e.icon, NebulaTokens.icons.length)];
+                chosen: i == NebulaState.chosen;
+            }
+        }
+    }
+
+    settings := Entry {
+        x: NebulaTokens.menu-pad;
+        y: root.height - min(NebulaTokens.menu-bottom, root.height * 0.052) - self.height;
+        width: root.menu-w - 2 * NebulaTokens.menu-pad;
+        height: root.item-h;
+        fid: "nebula-settings";
+        label: "Settings";
+        title: "Settings";
+        icon: HomeData.gear-icon;
+    }
+
+    // ----- Probes: how wide the names and how tall the lines are -----
+    names := VerticalLayout {
+        visible: false;
+        width: 0;
+        height: 0;
+        for e in NebulaState.menu: name-words := Text {
+            text: e.title;
+            font-family: NebulaTokens.font;
+            font-size: NebulaTokens.entry-size;
+            font-weight: NebulaTokens.weight-medium;
+            accessible-role: none;
+        }
+        settings-words := Text {
+            text: "Settings";
+            font-family: NebulaTokens.font;
+            font-size: NebulaTokens.entry-size;
+            font-weight: NebulaTokens.weight-medium;
+            accessible-role: none;
+        }
+    }
+    name-probe := Text {
+        visible: false;
+        text: "Mg";
+        font-family: NebulaTokens.font;
+        font-size: NebulaTokens.entry-size;
+        font-weight: NebulaTokens.weight-medium;
+        accessible-role: none;
+    }
+    two-lines := Text {
+        visible: false;
+        text: "Mg\nMg";
+        font-family: NebulaTokens.font;
+        font-size: NebulaTokens.tile-size;
+        font-weight: NebulaTokens.weight-medium;
+        accessible-role: none;
+    }
+}

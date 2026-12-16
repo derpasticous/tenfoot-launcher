@@ -28,6 +28,8 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn arches, rings, steps, dunes and orbits with a warm glow on one, and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
 - Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.
 - Settings now shows a QR code to support Tenfoot on Ko-fi, next to the licence. Nothing is locked and nothing pops up. The licence note, which sat where the remote could not reach, is now on screen too.
+- A new home screen, Cinematic Dusk: a painted lake at sunset with your rows as four big painted cards; OK opens a row's apps in the same place and Back returns. Choose it in Settings, Look and colors.
+- A new home screen, Nebula: northern lights over the whole screen, your rows in a glass menu on the left and the chosen row's apps as glass tiles along the bottom. Choose it in Settings, Look and colors.
 - A new home screen, Rainy Window: a painted town at dusk behind a dock of your apps, with falling rain if you turn it on in Themes. Choose it in Settings, Look and colors.
 - A new home screen, Pop Sticker: bright sticker tiles on dotted yellow paper. Choose it in Settings, Look and colors.
 - Tenfoot now recognises LibreWolf and Waterfox: a website tile can open in either, each with its own sign-in.

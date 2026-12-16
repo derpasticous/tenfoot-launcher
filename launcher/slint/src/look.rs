@@ -31,6 +31,8 @@ const LOOKS: &[(&str, SystemLook)] = &[
     ("split-horizon", SystemLook::Horizon),
     ("horizon-minimal", SystemLook::HorizonMinimal),
     ("discover-rail", SystemLook::DiscoverRail),
+    ("cinematic-dusk", SystemLook::CinematicDusk),
+    ("nebula", SystemLook::Nebula),
     ("rainy-window", SystemLook::RainyWindow),
     ("pop-sticker", SystemLook::PopSticker),
 ];
@@ -87,6 +89,11 @@ pub fn palette(skin: &SkinV1, look: SystemLook) -> Palette {
         }
         SystemLook::PopSticker if HexColor::parse(SKY).is_some_and(|sky| on_lit_text(&sky)) => {
             (HexColor::parse(SKY).expect("a literal color"), c.text.clone())
+        }
+        // The focused tile's glass: the accent laid thinly over a chip.
+        SystemLook::Nebula => {
+            let tinted = strongest(&c.accent, &surface_strong, (0..=32).rev().step_by(4), on_lit_text);
+            (tinted.unwrap_or_else(|| surface_strong.clone()), c.text.clone())
         }
         // Lifted towards the light, as a focused tile is.
         _ => {

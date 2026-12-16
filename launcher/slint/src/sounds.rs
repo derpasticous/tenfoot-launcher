@@ -76,9 +76,9 @@ pub fn pack_of(home: &str) -> Option<&'static Pack> {
     Some(match home {
         "blue-bar" => &CLASSIC,
         "living-room" | "one-row" => &WARM,
-        "lavender" => &SOFT,
+        "lavender" | "cinematic-dusk" => &SOFT,
         "guide" => &REMOTE,
-        "split" | "split-horizon" | "horizon-minimal" | "discover-rail" => &GLASS,
+        "split" | "split-horizon" | "horizon-minimal" | "discover-rail" | "nebula" => &GLASS,
         "rainy-window" => &DROPS,
         "pop-sticker" => &POP,
         _ => return None,
