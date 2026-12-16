@@ -96,7 +96,8 @@ export component Label {
 // clipped to its top band, so only the top edge and the start of the corners
 // show. Drawn only; it never takes room in a layout.
 export component TopEdge inherits Rectangle {
-    in property <length> radius: Tokens.radius-card;
+    // In a flat look the line lies on the page: straight to both ends.
+    in property <length> radius: Tokens.own-look && Tokens.style.flat ? 0 : Tokens.radius-card;
     height: max(root.radius, Tokens.hairline);
     clip: true;
     accessible-role: none;
