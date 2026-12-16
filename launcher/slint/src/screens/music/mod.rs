@@ -469,9 +469,13 @@ impl Screen for Music {
                 initial: self.query.clone(),
                 max_len: Some(LONGEST_SEARCH),
             }),
-            "music-folder" => ctx.notice("This is not built yet."),
-            _ if item.starts_with(TRACK) => ctx.notice("This is not built yet."),
-            _ => {}
+            "music-folder" => ctx.notice("Choosing a music folder is not built yet."),
+            _ => {
+                let i = item.strip_prefix(TRACK).and_then(|i| i.parse::<usize>().ok());
+                if let Some(track) = i.and_then(|i| self.tracks.get(i)) {
+                    ctx.notice(&format!("{} can't play yet: that is not built.", track.title));
+                }
+            }
         }
     }
 
