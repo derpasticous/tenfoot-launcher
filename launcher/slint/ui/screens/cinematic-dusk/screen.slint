@@ -127,6 +127,7 @@ component Card inherits Focusable {
     fid: root.card.fid;
     label: root.card.label;
     radius: root.on ? CinematicDuskTokens.radius - CinematicDuskTokens.frame : CinematicDuskTokens.radius;
+    own-mark: true;
     width: root.on ? root.full-w - 2 * root.room : root.rest-w;
     height: root.on ? root.full-h - 2 * root.room : root.rest-h;
     x: (root.rest-w - self.width) / 2;
@@ -170,15 +171,15 @@ component Card inherits Focusable {
             }
         }
 
-        // The focused frame under the core's ring: no gap, a light line around.
+        // The focused card's line of light (solid and thick in Lite mode).
         if root.on && CinematicDuskTokens.own-frame: Rectangle {
             x: -root.room;
             y: -root.room;
             width: parent.width + 2 * root.room;
             height: parent.height + 2 * root.room;
             border-radius: root.radius + root.room;
-            background: Tokens.color-focus;
-            Rectangle {
+            background: CinematicDuskTokens.halo ? Tokens.color-focus.mix(Tokens.color-accent, CinematicDuskTokens.halo-line-light) : Tokens.color-focus;
+            if !CinematicDuskTokens.halo: Rectangle {
                 x: CinematicDuskTokens.light-line;
                 y: CinematicDuskTokens.light-line;
                 width: parent.width - 2 * CinematicDuskTokens.light-line;
@@ -195,9 +196,9 @@ component Card inherits Focusable {
             border-color: Tokens.color-text.with-alpha(CinematicDuskTokens.frame-edge-alpha);
         }
 
-        // Focused, the painting reaches under the ring's gap to the frame.
+        // Focused, the painting reaches to the line of light.
         Rectangle {
-            property <length> inset: root.on && CinematicDuskTokens.own-frame ? -Tokens.focus-gap : root.edge;
+            property <length> inset: root.on && CinematicDuskTokens.own-frame ? CinematicDuskTokens.halo-line - root.room : root.edge;
             x: self.inset;
             y: self.inset;
             width: parent.width - 2 * self.inset;
@@ -228,7 +229,7 @@ component Card inherits Focusable {
 
             name := Label {
                 x: (parent.width - self.width) / 2;
-                y: max(0, parent.height - self.height - (root.on ? CinematicDuskTokens.name-bottom-focused : CinematicDuskTokens.name-bottom));
+                y: max(0, parent.height - self.height - (root.on ? CinematicDuskTokens.name-bottom-focused + (CinematicDuskTokens.own-frame ? root.room - CinematicDuskTokens.halo-line - Tokens.focus-gap : 0) : CinematicDuskTokens.name-bottom));
                 width: root.name-w;
                 height: min(self.preferred-height, parent.height);
                 text: root.card.name;
@@ -241,6 +242,18 @@ component Card inherits Focusable {
                 font-weight: CinematicDuskTokens.weight-semibold;
                 color: Tokens.color-text;
             }
+        }
+
+        // The light on the line, brightest in the middle of each side.
+        if root.on && CinematicDuskTokens.halo: Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: root.full-w * (1 + 2 * CinematicDuskTokens.glow-room-x);
+            height: root.full-h * (1 + 2 * CinematicDuskTokens.glow-room-y);
+            source: CinematicDuskTokens.focus-light;
+            image-fit: fill;
+            colorize: Tokens.color-focus;
+            accessible-role: none;
         }
     }
 }

@@ -71,6 +71,9 @@ pub fn describe(code: u8) -> (WeatherKind, &'static str) {
 pub struct Forecast {
     pub temperature: f64,
     pub code: u8,
+    /// The sun is down there now.
+    #[serde(default)]
+    pub night: bool,
     pub days: Vec<ForecastDay>,
 }
 
@@ -120,6 +123,9 @@ pub struct UiNow {
     pub temperature: i32,
     pub kind: WeatherKind,
     pub description: String,
+    /// The sun is down there now: a moon instead of a sun (16 December 2026).
+    #[serde(default)]
+    pub night: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -302,7 +308,7 @@ pub fn forecast_url(place: &WeatherPlace, unit: TemperatureUnit) -> String {
     };
     format!(
         "https://api.open-meteo.com/v1/forecast?latitude={:.4}&longitude={:.4}\
-         &current=temperature_2m,weather_code\
+         &current=temperature_2m,weather_code,is_day\
          &daily=weather_code,temperature_2m_max,temperature_2m_min\
          &forecast_days={FORECAST_DAYS}&timezone=auto&temperature_unit={unit}",
         place.latitude, place.longitude
@@ -347,6 +353,7 @@ struct RawForecast {
 struct RawCurrent {
     temperature_2m: Option<f64>,
     weather_code: Option<u8>,
+    is_day: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -378,7 +385,8 @@ pub fn parse_forecast(json: &str) -> Result<Forecast, String> {
     if days.is_empty() {
         return Err("the weather answer has no forecast days".into());
     }
-    Ok(Forecast { temperature, code: raw.current.weather_code.unwrap_or(3), days })
+    let night = raw.current.is_day == Some(0);
+    Ok(Forecast { temperature, code: raw.current.weather_code.unwrap_or(3), night, days })
 }
 
 #[derive(Deserialize)]
@@ -471,7 +479,12 @@ pub fn to_ui(cache: &WeatherCache, now: u64) -> Option<UiWeather> {
             TemperatureUnit::Fahrenheit => "F",
         }
         .into(),
-        now: UiNow { temperature: round(forecast.temperature), kind, description: description.into() },
+        now: UiNow {
+            temperature: round(forecast.temperature),
+            kind,
+            description: description.into(),
+            night: forecast.night,
+        },
         days: forecast
             .days
             .iter()
@@ -610,7 +623,7 @@ mod tests {
     const FORECAST: &str = r#"{
         "latitude": 52.52, "longitude": 13.42, "timezone": "Europe/Berlin",
         "current_units": {"temperature_2m": "°C", "weather_code": "wmo code"},
-        "current": {"time": "2026-12-06T17:15", "interval": 900, "temperature_2m": 3.6, "weather_code": 61},
+        "current": {"time": "2026-12-06T17:15", "interval": 900, "temperature_2m": 3.6, "weather_code": 61, "is_day": 0},
         "daily": {
             "time": ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"],
             "weather_code": [61, 3, 0, 71, 95],
@@ -631,6 +644,14 @@ mod tests {
 
     fn berlin() -> WeatherPlace {
         WeatherPlace { name: "Berlin, Germany".into(), latitude: 52.52, longitude: 13.41 }
+    }
+
+    #[test]
+    fn a_night_sky_is_told_apart() {
+        assert!(parse_forecast(FORECAST).unwrap().night);
+        assert!(!parse_forecast(&FORECAST.replace("\"is_day\": 0", "\"is_day\": 1")).unwrap().night);
+        let unknown = FORECAST.replace(", \"is_day\": 0", "");
+        assert!(!parse_forecast(&unknown).unwrap().night, "no answer is day, as before");
     }
 
     /// The brother typed "Columbus Ohio" and found nothing: the town alone is

@@ -630,7 +630,12 @@ pub fn sample_weather() -> UiWeather {
     UiWeather {
         place: "Sample town".into(),
         unit: "F".into(),
-        now: UiNow { temperature: 34, kind: WeatherKind::PartlyCloudy, description: "Partly cloudy".into() },
+        now: UiNow {
+            temperature: 34,
+            kind: WeatherKind::PartlyCloudy,
+            description: "Partly cloudy".into(),
+            night: false,
+        },
         days: days
             .iter()
             .enumerate()
@@ -711,7 +716,7 @@ pub fn show_weather(ui: &AppWindow, weather: Option<&UiWeather>, ink: &WeatherIn
         })
         .collect();
     let summary = forecast_summary(w, today);
-    home.set_now_icon(icons::image(&icons::weather(w.now.kind, ink)));
+    home.set_now_icon(icons::image(&icons::weather_at(w.now.kind, w.now.night, ink)));
     home.set_temperature(format!("{}°{}", w.now.temperature, w.unit).into());
     home.set_summary(summary.into());
     home.set_condition(w.now.description.to_lowercase().into());

@@ -380,8 +380,9 @@ fn owners_page(app: &AppRc) {
     let home = ui.global::<HomeData>();
     home.set_has_weather(true);
     let ink = tenfoot_ui::icons::WeatherInk { text: "#ffffff", sun: "#ffffff", rain: "#ffffff" };
-    home.set_now_icon(tenfoot_ui::icons::image(&tenfoot_ui::icons::weather(
+    home.set_now_icon(tenfoot_ui::icons::image(&tenfoot_ui::icons::weather_at(
         launcher_core::weather::WeatherKind::Clear,
+        true,
         &ink,
     )));
     home.set_temperature("68°".into());

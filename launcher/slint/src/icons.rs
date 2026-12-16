@@ -35,6 +35,27 @@ fn rays(cx: f64, cy: f64, inner: f64, outer: f64, count: u32) -> String {
         .collect()
 }
 
+/// A crescent moon around (cx, cy).
+fn moon(cx: f64, cy: f64, r: f64) -> String {
+    let (x, y) = (cx + r * 0.95, cy + r * 0.31);
+    let (x2, y2) = (cx - r * 0.31, cy - r * 0.95);
+    format!("M{x:.2} {y:.2}A{r:.2} {r:.2} 0 1 1 {x2:.2} {y2:.2}A{q:.2} {q:.2} 0 0 0 {x:.2} {y:.2}z", q = r * 0.78)
+}
+
+/// The weather now: after sunset a clear sky has a moon.
+pub fn weather_at(kind: WeatherKind, night: bool, ink: &WeatherInk) -> String {
+    let (t, sun) = (ink.text, ink.sun);
+    match kind {
+        WeatherKind::Clear if night => svg(&format!(r#"<path stroke="{sun}" d="{}"/>"#, moon(12.0, 12.0, 8.0))),
+        WeatherKind::PartlyCloudy if night => svg(&format!(
+            r#"<path stroke="{sun}" d="{}"/><path stroke="{t}" d="{}"/>"#,
+            moon(8.2, 7.0, 4.4),
+            cloud(20.0)
+        )),
+        _ => weather(kind, ink),
+    }
+}
+
 pub fn weather(kind: WeatherKind, ink: &WeatherInk) -> String {
     let (t, sun, rain) = (ink.text, ink.sun, ink.rain);
     let cloud_at = |base: f64| format!(r#"<path stroke="{t}" d="{}"/>"#, cloud(base));

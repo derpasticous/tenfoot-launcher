@@ -78,16 +78,21 @@ export global CinematicDuskTokens {
     out property <float> frame-lift: 0.15;
     out property <color> frame-color: Tokens.color-surface-strong.mix(Tokens.color-text, 1 - root.frame-lift);
     out property <float> frame-edge-alpha: 0.2;
-    // The focused frame, in the default focus style: the core's ring in the
-    // accent, the gap inside it filled in, a fine light line around it.
+    // The focused card, in the default focus style: no ring but a line of
+    // light with a halo (the owner, 16 December: "more of a halo than a hard
+    // box"). Lite mode has no halo, so its frame stays thick and solid.
     out property <bool> own-frame: Tokens.focus-style == FocusStyle.accent;
     out property <length> light-line: root.own-frame ? 0.1 * Tokens.rem : 0;
+    out property <bool> halo: root.own-frame && Tokens.shadow-opacity-focused > 0;
+    out property <length> halo-line: root.halo ? 0.15 * Tokens.rem : root.ring-room - Tokens.focus-gap;
+    // The line between its bright middles: this much of the light colour.
+    out property <float> halo-line-light: 0.45;
     out property <length> ring-room: Tokens.focus-gap + Tokens.focus-width + root.light-line;
-    // Two prepared pictures (nothing blurs at run time): the glow around the
+    // Prepared pictures (nothing blurs at run time): the glow around the
     // focused card and the shadow under the others, with this much room
     // around a card, as a share of it.
-    out property <float> glow-room-x: 60 / 405;
-    out property <float> glow-room-y: 60 / 278;
+    out property <float> glow-room-x: 90 / 405;
+    out property <float> glow-room-y: 90 / 278;
     out property <float> shadow-room-x: 30 / 395;
     out property <float> shadow-room-y: 30 / 219;
 
@@ -127,6 +132,7 @@ export global CinematicDuskTokens {
         @image-url("card-browse.jpg"),
     ];
     out property <image> focus-glow: @image-url("focus-glow.png");
+    out property <image> focus-light: @image-url("focus-light.png");
     out property <image> card-shadow: @image-url("card-shadow.png");
     out property <image> arrow-left: @image-url("arrow-left.svg");
     out property <image> arrow-right: @image-url("arrow-right.svg");
