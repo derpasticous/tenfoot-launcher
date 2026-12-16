@@ -101,7 +101,8 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 
 | File | What | Origin and licence |
 |---|---|---|
-| `classic/move.wav`, `classic/ok.wav`, `classic/back.wav`, `classic/notice.wav` | Blue Bar's sounds: move, OK, Back and a notice | By Team Kodi (https://kodi.tv), from `addons/resource.uisounds.kodi` of https://github.com/xbmc/xbmc, where they are `cursor`, `click`, `back` and `notify`. GPL-2.0-or-later, passed on here under GPL-3.0-or-later (`LICENSE`). Only renamed. Tenfoot is not made or endorsed by Team Kodi |
+| `classic/move.wav`, `classic/ok.wav`, `classic/back.wav`, `classic/notice.wav` | Blue Bar's sounds: move, OK, Back and a notice | By Team Kodi (https://kodi.tv), from `addons/resource.uisounds.kodi` of https://github.com/xbmc/xbmc, where they are `cursor`, `click`, `back` and `notify`. GPL-2.0-or-later, passed on here under GPL-3.0-or-later (`LICENSE`). Renamed, and set to an equal loudness on 16 December 2026. Tenfoot is not made or endorsed by Team Kodi |
+| `warm/`, `soft/`, `remote/`, `glass/`, `drops/`, `pop/` (four files each) | The other home screens' sounds | "Interface Sounds (1.0)" by Kenney (www.kenney.nl), CC0 1.0, taken 16 December 2026 from https://opengameart.org/content/interface-sounds. Mixed to mono, shortened and made quieter; which file is which: `launcher/slint/sounds/README.md` |
 
 ## The Discover Rail home screen (`launcher/slint/ui/screens/discover-rail/`, `launcher/slint/ui/fonts/`)
 

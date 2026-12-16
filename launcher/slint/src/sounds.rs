@@ -47,17 +47,42 @@ impl Pack {
     }
 }
 
-/// By Team Kodi, GPL-2.0-or-later (themes/default/LICENSES.md).
-static CLASSIC: Pack = Pack {
-    move_: include_bytes!("../sounds/classic/move.wav"),
-    ok: include_bytes!("../sounds/classic/ok.wav"),
-    back: include_bytes!("../sounds/classic/back.wav"),
-    notice: include_bytes!("../sounds/classic/notice.wav"),
-};
+/// One pack's four files, by its folder in `sounds/`.
+macro_rules! pack {
+    ($folder:literal) => {
+        Pack {
+            move_: include_bytes!(concat!("../sounds/", $folder, "/move.wav")),
+            ok: include_bytes!(concat!("../sounds/", $folder, "/ok.wav")),
+            back: include_bytes!(concat!("../sounds/", $folder, "/back.wav")),
+            notice: include_bytes!(concat!("../sounds/", $folder, "/notice.wav")),
+        }
+    };
+}
 
-/// The pack of a home screen; the screens opened from it use it too.
+/// By Team Kodi, GPL-2.0-or-later (themes/default/LICENSES.md).
+static CLASSIC: Pack = pack!("classic");
+// From Kenney's "Interface Sounds", CC0 (sounds/README.md). Placeholders,
+// until the owner has chosen.
+static WARM: Pack = pack!("warm");
+static SOFT: Pack = pack!("soft");
+static REMOTE: Pack = pack!("remote");
+static GLASS: Pack = pack!("glass");
+static DROPS: Pack = pack!("drops");
+static POP: Pack = pack!("pop");
+
+/// The pack of a home screen; the screens opened from it use it too. A shell
+/// pack has none: it is silent.
 pub fn pack_of(home: &str) -> Option<&'static Pack> {
-    (home == "blue-bar").then_some(&CLASSIC)
+    Some(match home {
+        "blue-bar" => &CLASSIC,
+        "living-room" | "one-row" => &WARM,
+        "lavender" => &SOFT,
+        "guide" => &REMOTE,
+        "split" | "split-horizon" | "horizon-minimal" | "discover-rail" => &GLASS,
+        "rainy-window" => &DROPS,
+        "pop-sticker" => &POP,
+        _ => return None,
+    })
 }
 
 /// Plays on a thread of its own: opening the sound device can take a moment,
@@ -114,11 +139,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_sound_is_a_short_wav() {
-        for sound in [Sound::Move, Sound::Ok, Sound::Back, Sound::Notice] {
-            let wav = CLASSIC.wav(sound);
-            assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]), "{sound:?}");
-            assert!(wav.len() < 64 * 1024, "{sound:?} is small");
+    fn every_home_screen_has_short_wavs() {
+        for home in crate::screens::REGISTRY.iter().filter(|d| d.home && d.id != "pack") {
+            let pack = pack_of(home.id).unwrap_or_else(|| panic!("{} has sounds", home.id));
+            for sound in [Sound::Move, Sound::Ok, Sound::Back, Sound::Notice] {
+                let wav = pack.wav(sound);
+                assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]), "{} {sound:?}", home.id);
+                assert!(wav.len() < 64 * 1024, "{} {sound:?} is small", home.id);
+            }
         }
     }
 

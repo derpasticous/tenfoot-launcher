@@ -29,7 +29,8 @@ read it before saying what is left.
    library. No Kodi name or logo; its sounds may ship with credit (GPL, the owner, 15 December).
 3. **UI sounds for every theme** (owner, 14 December): off by default, a choice of sound packs and a
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
-   **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume, packs for the other homes.
+   **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume. The other homes have placeholder sets (Kenney, CC0)
+   since 16 December: the owner still has to choose.
 
 ## Not built
 

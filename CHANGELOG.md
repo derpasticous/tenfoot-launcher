@@ -15,7 +15,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 - Home pressed in Settings or another screen now starts Blue Bar at its first row again; it stayed on System.
 - Blue Bar shows a new row at once, with a card that adds its first app. Press Menu on a row's word to rename, move or remove the row.
 - With a settings code on, closing a tile's menu or Add a row brings you back to where you were on the home screen, not to its start.
-- Sounds on the Blue Bar home screen when you move, choose or go back. Turn them on in Settings, General.
+- Sounds when you move, choose or go back, with their own set on each home screen. Turn "Tenfoot sounds" on in Settings, General.
 - A new home screen, Discover Rail: your rows in a rail on the left, the chosen row as big cards of drawn shapes and the next one under it, on deep teal. Choose it in Settings, Look and colors.
 - Two new home screens, Split Horizon and Split Horizon Minimal: a large clock over a row of tall tiles, drawn arches, rings, steps, dunes and orbits with a warm glow on one, and plain tiles with nothing else on the other. Choose them in Settings, Look and colors.
 - Small app icons, like Netflix's, are no longer stretched and blurry: they show at a size they hold, in the middle of their own background colour.

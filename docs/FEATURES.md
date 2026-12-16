@@ -16,7 +16,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Own picture as the background | `launcher/slint/src/screens/themes` | `launcher/slint/tests/themes_picture.rs` |
 | Icons in the theme's color (Blue Bar) | `crates/core/src/icons/tint.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Settings in the look of the home screen in use (Blue Bar: dark glass, groups on the left; plain on the others) | `launcher/slint/src/skin.rs` (`system_look`), `launcher/slint/ui/core/glass`, `launcher/slint/src/app/glass.rs` | `launcher/slint/tests/glass.rs` |
-| Sounds (Blue Bar) | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
+| Tenfoot sounds, on or off in Settings, General; each home screen has its own set | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Internet radio, daemon only (no screen yet): search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |

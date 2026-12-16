@@ -18,6 +18,8 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   once, with an "Add an app" card; "Add an app" and Search add to the chosen row; Menu on a word opens that row's
   menu, and Back returns to the word even when the row moved. The settings code now gives its place to the next
   page (`Ctx::swap`), so every home screen keeps its place. Test: `tests/blue_bar.rs`. **Needs device test.**
+- **Sounds on every home screen (16 December 2026):** six small placeholder sets from Kenney's CC0 pack (`launcher/slint/sounds/README.md`),
+  one switch, "Tenfoot sounds". All 28 sounds are equally loud (A-weighted, `scripts/level_sounds.py`). Nobody has listened to them on a TV yet: needs device test, and the owner's choice.
 - **Interface sounds, Blue Bar first (the owner, 15 December).** Off until turned on in Settings, General
   ("Sounds", config.json `uiSounds`). `src/sounds.rs` picks the sound of a press and plays it on its own
   thread (Windows' PlaySound); a home screen names its pack, others are silent. Nothing plays while voice

@@ -1,7 +1,8 @@
 # Classic sounds
 
 `move.wav`, `ok.wav`, `back.wav` and `notice.wav` are `cursor.wav`, `click.wav`, `back.wav` and `notify.wav`
-of Kodi's interface sounds, unchanged except for their names.
+of Kodi's interface sounds, renamed, and
+set to the same loudness as Tenfoot's other sounds (16 December 2026, `scripts/level_sounds.py`).
 
 - By: Team Kodi, https://kodi.tv
 - From: https://github.com/xbmc/xbmc, `addons/resource.uisounds.kodi/resources` (taken 15 December 2026)
