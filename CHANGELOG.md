@@ -7,6 +7,8 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Music has its own screen: what's playing, internet radio by kind or by name, your favorite stations, and a place for your own music. Open it in Settings, or under a row called Music on Blue Bar.
+- A visualizer turns your music into a moving picture over the whole screen: Lights, Bars or Rings, in your theme's colors. Open it from what's playing; Left and Right change the picture. Each home screen has its own, and can turn it off in Look and colors.
 - A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
 - On Blue Bar, Settings and the pages around it now look like the home screen: dark glass, groups on the left, one line per setting, and the chosen one explained at the bottom. They take the color set too.
 - On Blue Bar, the buttons to add apps and rows and change the look are now under System only. Menu on a row or an app still opens its own choices.

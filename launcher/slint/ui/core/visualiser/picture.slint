@@ -1,0 +1,309 @@
+// The visualizer's picture: a scene (src/screens/visualiser/scene.rs), a
+// style and colors in, nothing else. It fills the size it is given and reads
+// no state of the launcher, so a home screen could show it small one day.
+//
+// Cheap on purpose: prepared pictures (scripts/make_visualiser_art.py) and
+// plain rectangles that move, grow and fade; nothing is blurred live. `lite`
+// leaves out the gloss, the reflection's light and the second layers.
+
+import { VisualColors, VisualTokens } from "tokens.slint";
+export { VisualColors, VisualTokens }
+
+// A circle of light: its middle as shares of the picture, its size as a
+// share of the height, how strong it is (0 to 1), where it is between the two
+// colors, and whether it is out of focus.
+export struct VisualLight {
+    x: float,
+    y: float,
+    size: float,
+    strength: float,
+    tone: float,
+    soft: bool,
+}
+
+// One moment of the picture.
+export struct VisualScene {
+    bands: [float],
+    caps: [float],
+    lights: [VisualLight],
+    waves: [VisualLight],
+    // Paths in a box of 1000 x 1000: the ring's spokes, their ends and caps.
+    spokes: string,
+    tips: string,
+    dots: string,
+    bass: float,
+    mid: float,
+    high: float,
+    beat: float,
+}
+
+component Circle inherits Image {
+    in property <VisualLight> light;
+    in property <VisualColors> colors;
+    in property <length> high;
+    in property <length> wide;
+    width: root.light.size * root.high;
+    height: self.width;
+    x: root.light.x * root.wide - self.width / 2;
+    y: root.light.y * root.high - self.height / 2;
+    opacity: root.light.strength;
+    colorize: root.colors.second.mix(root.colors.main, root.light.tone);
+    image-fit: fill;
+    accessible-role: none;
+}
+
+// The ground of every style: the theme's dark, lit from above.
+component Ground inherits Rectangle {
+    in property <VisualColors> colors;
+    in property <float> lit;
+    background: root.colors.night;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("beam.png");
+        colorize: root.colors.dusk;
+        image-fit: fill;
+        opacity: root.lit;
+        accessible-role: none;
+    }
+}
+
+component Lights inherits Rectangle {
+    in property <VisualScene> scene;
+    in property <VisualColors> colors;
+    in property <bool> lite;
+    Ground {
+        colors: root.colors;
+        lit: 0.72 + 0.28 * root.scene.bass;
+    }
+
+    // The bass lights the room.
+    if !root.lite: Circle {
+        source: @image-url("glow.png");
+        light: { x: 0.36, y: 0.42, size: 1.7, strength: VisualTokens.flare * root.scene.bass * root.scene.bass, tone: 1 };
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    for l in root.scene.lights: Circle {
+        source: l.soft ? @image-url("soft.png") : @image-url("disc.png");
+        light: l;
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("dark.png");
+        image-fit: fill;
+        accessible-role: none;
+    }
+}
+
+component Bars inherits Rectangle {
+    in property <VisualScene> scene;
+    in property <VisualColors> colors;
+    in property <bool> lite;
+    property <int> n: root.scene.bands.length;
+    property <length> step: root.width * VisualTokens.bars-wide / (2 * root.n);
+    property <length> bar: round(root.step * VisualTokens.bar-share / VisualTokens.dot) * VisualTokens.dot;
+    property <length> left: root.width * (1 - VisualTokens.bars-wide) / 2 + (root.step - root.bar) / 2;
+    property <length> floor: round(root.height * VisualTokens.bars-floor / VisualTokens.dot) * VisualTokens.dot;
+    property <length> high: root.height * VisualTokens.bars-high;
+    property <length> mirror: root.high * VisualTokens.mirror-share;
+    property <color> low: root.colors.main.mix(root.colors.night, 0.55);
+    Ground {
+        colors: root.colors;
+        lit: 0.42 + 0.3 * root.scene.bass;
+    }
+
+    if !root.lite: Circle {
+        source: @image-url("glow.png");
+        light: { x: 0.5, y: VisualTokens.bars-floor, size: 2.1, strength: 0.16 + 0.5 * root.scene.bass * root.scene.bass, tone: 1 };
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    // Under the floor it is darker.
+    Rectangle {
+        y: root.floor;
+        height: parent.height - self.y;
+        background: root.colors.night.with-alpha(0.62);
+    }
+
+    // The bass in the middle, the highs at both sides.
+    for i in 2 * root.n: Rectangle {
+        property <int> band: i < root.n ? root.n - 1 - i : i - root.n;
+        property <float> level: root.scene.bands[self.band];
+        property <float> side: self.band / root.n;
+        property <color> tint: root.colors.main.mix(root.colors.second, 1 - 0.9 * self.side);
+        x: root.left + i * root.step;
+        y: 0;
+        width: root.bar;
+        height: root.height;
+        Rectangle {
+            height: max(2 * VisualTokens.dot, round(parent.level * root.high / VisualTokens.dot) * VisualTokens.dot);
+            y: root.floor - self.height;
+            clip: true;
+            Rectangle {
+                y: parent.height - self.height;
+                height: root.high;
+                background: @linear-gradient(0deg, parent.parent.tint.mix(root.colors.night, 0.5) 0%, parent.parent.tint 42%, parent.parent.tint.mix(root.colors.bright, 0.35) 100%);
+            }
+            // Light from the left, as on glass.
+            if !root.lite: Rectangle {
+                x: 0;
+                width: round(root.bar * 0.4 / VisualTokens.dot) * VisualTokens.dot;
+                background: root.colors.bright.with-alpha(VisualTokens.gloss);
+            }
+            if !root.lite: Rectangle {
+                y: 0;
+                height: 2 * VisualTokens.dot;
+                background: root.colors.bright.with-alpha(0.75);
+            }
+        }
+        Rectangle {
+            y: root.floor - root.scene.caps[parent.band] * root.high - (VisualTokens.cap-high + VisualTokens.cap-gap) * root.height;
+            height: max(2 * VisualTokens.dot, round(VisualTokens.cap-high * root.height / VisualTokens.dot) * VisualTokens.dot);
+            background: root.colors.bright;
+        }
+        // The same in the polished floor, fading with the depth.
+        Rectangle {
+            y: root.floor + 3 * VisualTokens.dot;
+            height: max(VisualTokens.dot, round(parent.level * root.mirror / VisualTokens.dot) * VisualTokens.dot);
+            clip: true;
+            Rectangle {
+                y: 0;
+                height: root.mirror;
+                background: root.lite ? parent.parent.tint.with-alpha(VisualTokens.mirror-alpha * 0.4) : @linear-gradient(180deg, parent.parent.tint.with-alpha(VisualTokens.mirror-alpha) 0%, parent.parent.tint.with-alpha(VisualTokens.mirror-alpha * 0.35) 45%, parent.parent.tint.with-alpha(0) 100%);
+            }
+        }
+    }
+
+    Rectangle {
+        y: root.floor;
+        height: max(VisualTokens.dot, VisualTokens.floor-line * root.height);
+        background: @linear-gradient(90deg, root.colors.bright.with-alpha(0) 0%, root.colors.main.with-alpha(0.5) 18%, root.colors.bright.with-alpha(0.95) 50%, root.colors.main.with-alpha(0.5) 82%, root.colors.bright.with-alpha(0) 100%);
+    }
+}
+
+component Rings inherits Rectangle {
+    in property <VisualScene> scene;
+    in property <VisualColors> colors;
+    in property <bool> lite;
+    in property <bool> has-cover;
+    in property <image> cover;
+    property <length> size: root.height * VisualTokens.ring-size;
+    property <length> middle: root.height * VisualTokens.ring-cover * (1 + 0.035 * root.scene.beat);
+    Ground {
+        colors: root.colors;
+        lit: 0.55 + 0.35 * root.scene.bass;
+    }
+
+    if !root.lite: Circle {
+        source: @image-url("glow.png");
+        light: { x: 0.5, y: 0.5, size: 1.9, strength: 0.3 + 0.6 * root.scene.bass * root.scene.bass, tone: 1 };
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    for w in root.scene.waves: Circle {
+        visible: w.strength > 0;
+        source: @image-url("ring.png");
+        light: w;
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("dark.png");
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    for part in root.lite ? 1 : 3: Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size;
+        height: root.size;
+        viewbox-width: 1000;
+        viewbox-height: 1000;
+        clip: false;
+        commands: part == 0 ? root.scene.spokes : part == 1 ? root.scene.tips : root.scene.dots;
+        stroke: part == 0 ? root.colors.main.mix(root.colors.second, 0.75) : root.colors.bright;
+        stroke-width: root.size * (part == 2 ? VisualTokens.ring-dot : part == 1 ? VisualTokens.ring-tip : VisualTokens.ring-line) / 1000;
+        stroke-line-cap: round;
+        opacity: part == 1 ? 0.72 : 1;
+        accessible-role: none;
+    }
+    // The cover in the middle, cut round beforehand (src/screens/visualiser).
+    Rectangle {
+        width: root.middle + 2 * VisualTokens.cover-edge;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.colors.night;
+        border-width: max(2 * VisualTokens.dot, root.middle * 0.014);
+        border-color: root.colors.bright.with-alpha(0.55 + 0.45 * root.scene.beat);
+    }
+    if root.has-cover: Image {
+        width: root.middle * 0.965;
+        height: self.width;
+        source: root.cover;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    if !root.has-cover: Circle {
+        source: @image-url("glow.png");
+        light: { x: 0.5, y: 0.5, size: VisualTokens.ring-cover, strength: 0.35 + 0.5 * root.scene.bass, tone: 1 };
+        colors: root.colors;
+        high: root.height;
+        wide: root.width;
+    }
+    if !root.has-cover: Image {
+        width: root.middle * 0.36;
+        height: self.width;
+        source: @image-url("note.svg");
+        colorize: root.colors.bright;
+        accessible-role: none;
+    }
+}
+
+export component VisualiserPicture inherits Rectangle {
+    // "lights", "bars" or "rings".
+    in property <string> style;
+    in property <VisualScene> scene;
+    in property <VisualColors> colors: VisualTokens.colors;
+    in property <bool> lite;
+    // The cover, already round; only Rings shows it.
+    in property <bool> has-cover;
+    in property <image> cover;
+    clip: true;
+    background: root.colors.night;
+    accessible-role: none;
+    if root.style == "lights": Lights {
+        width: root.width;
+        height: root.height;
+        scene: root.scene;
+        colors: root.colors;
+        lite: root.lite;
+    }
+    if root.style == "bars": Bars {
+        width: root.width;
+        height: root.height;
+        scene: root.scene;
+        colors: root.colors;
+        lite: root.lite;
+    }
+    if root.style == "rings": Rings {
+        width: root.width;
+        height: root.height;
+        scene: root.scene;
+        colors: root.colors;
+        lite: root.lite;
+        has-cover: root.has-cover;
+        cover: root.cover;
+    }
+}

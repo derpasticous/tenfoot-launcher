@@ -110,8 +110,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   only. First version opens and picks; it never deletes, moves or renames. Later: network folders (NAS).
 
 **Other ideas the owner or lead raised (never scheduled)**
-- Internet radio: the screen (the daemon's half is built). Music visualiser, HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
-  and close apps after a long idle time at night (visualiser and CEC answer "not built yet").
+- Music: the person's own songs (the list and the folder choice). The visualizer as a small home-screen widget. HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
+  and close apps after a long idle time at night (CEC answers "not built yet").
 - A Disconnect button on the Network screen (the daemon supports it).
 - Aero Glass and Cinema shells.
 

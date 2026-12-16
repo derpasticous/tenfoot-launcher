@@ -1,0 +1,445 @@
+// The Music screen: what plays, internet radio, the favorite stations and
+// the person's own music. Rust (src/screens/music) holds the state; this
+// file only draws it, with the core's frame and rows in both looks.
+//
+// In the glass look the sections are the page's groups at the left; in the
+// plain look a row of choices over the list picks one (MusicState.section).
+//
+// Focus ids: "music-back"; "group-<now|radio|favorites|library>" (glass) or
+// "music-section-<...>" (plain);
+//   now:       "music-visualiser", "music-pause", "music-next", "music-previous",
+//              "music-stop", "music-favorite", "music-find"
+//   radio:     "music-search", "music-kind-<kind>" (and "choice-music-kind"),
+//              "music-station-<i>"
+//   favorites: "music-saved-<i>", "music-find-stations"
+//   library:   "music-folder", "music-track-<i>"
+
+import { Tokens } from "../../tokens.slint";
+import { Focusable } from "../../core/focus.slint";
+import { Label, TopEdge } from "../../core/widgets.slint";
+import { NowPlaying } from "../../core/data.slint";
+import { NoArt } from "../../core/now-playing/card.slint";
+import { ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, GlassMark, GlassNav, GlassTokens, NoteRow, PushRow, Section, SideItem, StatusLine } from "../../core/controls.slint";
+import { MusicTokens } from "tokens.slint";
+
+// A station or a song in a list.
+export struct MusicRow {
+    name: string,
+    detail: string,
+    // It is what plays now.
+    playing: bool,
+    favorite: bool,
+    // What OK and Menu do, at the bottom of the page.
+    hint: string,
+    // What a screen reader says.
+    label: string,
+}
+
+export global MusicState {
+    // The plain look's section: "now", "radio", "favorites" or "library".
+    in property <string> section: "now";
+
+    // ----- Now playing -----
+    in property <bool> has-song;
+    in property <string> title;
+    in property <string> artist;
+    // Where it comes from ("Internet radio", "Spotify").
+    in property <string> source;
+    in property <string> spoken;
+    in property <bool> playing;
+    in property <bool> has-cover;
+    in property <image> cover;
+    in property <bool> timed;
+    in property <bool> can-pause;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+    in property <bool> can-stop;
+    // A radio station plays, so it can be a favorite.
+    in property <bool> station;
+    in property <bool> station-saved;
+    in property <bool> visualiser;
+
+    // ----- Radio -----
+    in property <string> kind: "popular";
+    in property <[ChoiceData]> kinds;
+    // The words searched for, "" for a kind.
+    in property <string> query;
+    in property <[MusicRow]> stations;
+    in property <[MusicRow]> saved;
+    // "Connecting to ...", "Looking for stations...", or what went wrong.
+    in property <string> status;
+    in property <bool> waiting;
+    in property <bool> warning;
+    // The favorites were read.
+    in property <bool> saved-known;
+
+    // ----- My music -----
+    in property <[MusicRow]> tracks;
+}
+
+component Star inherits Path {
+    in property <color> ink;
+    width: MusicTokens.mark;
+    height: MusicTokens.mark;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 12 2.5 L 14.9 8.7 L 21.6 9.5 L 16.6 14.1 L 18 20.8 L 12 17.4 L 6 20.8 L 7.4 14.1 L 2.4 9.5 L 9.1 8.7 Z";
+    fill: root.ink;
+    accessible-role: none;
+}
+
+// Three bars of sound: this one plays.
+component PlaysMark inherits Path {
+    width: MusicTokens.mark;
+    height: MusicTokens.mark;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 3 11 L 7.5 11 L 7.5 21 L 3 21 Z M 9.75 3 L 14.25 3 L 14.25 21 L 9.75 21 Z M 16.5 8 L 21 8 L 21 21 L 16.5 21 Z";
+    fill: MusicTokens.track-on;
+    accessible-role: none;
+}
+
+// One line: the name at the left, the detail at the right (under the name
+// when the text is large).
+component MusicLine inherits Focusable {
+    in property <MusicRow> row;
+    property <bool> lit: root.has-focus || root.row.playing;
+    property <color> ink: root.lit ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+    property <bool> stacked: Tokens.glass ? GlassTokens.stacked : ControlTokens.stacked;
+    label: root.row.label;
+    description: root.row.hint;
+    own-mark: Tokens.glass;
+    radius: Tokens.glass ? 0 : Tokens.radius-card;
+    Rectangle {
+        min-height: max(Tokens.glass ? GlassTokens.row-h : 0, line.min-height);
+        border-radius: root.radius;
+        background: Tokens.glass ? transparent : Tokens.color-row;
+        if Tokens.glass: GlassMark {
+            width: parent.width;
+            height: parent.height;
+            lit: root.has-focus;
+        }
+        line := HorizontalLayout {
+            padding-left: Tokens.glass ? GlassTokens.row-pad-left : ControlTokens.pad-x;
+            padding-right: Tokens.glass ? GlassTokens.row-pad-right : ControlTokens.pad-x;
+            padding-top: Tokens.glass ? GlassTokens.row-pad-y : ControlTokens.row-pad-y;
+            padding-bottom: self.padding-top;
+            spacing: Tokens.space-m;
+            if root.row.playing: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                PlaysMark { }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Label {
+                    text: root.row.name;
+                    font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
+                    font-weight: Tokens.glass ? GlassTokens.regular : Tokens.font-weight-strong;
+                    color: root.ink;
+                    max-lines: root.stacked ? 2 : 1;
+                    full-text-elsewhere: true;
+                }
+
+                if root.stacked && root.row.detail != "": Label {
+                    text: root.row.detail;
+                    font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+                    color: root.ink;
+                    max-lines: 2;
+                    full-text-elsewhere: true;
+                }
+            }
+
+            if root.row.favorite: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Star {
+                    ink: root.ink;
+                }
+            }
+            if !root.stacked: Label {
+                width: root.width * MusicTokens.detail-share;
+                text: root.row.detail;
+                font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-body;
+                color: root.ink;
+                max-lines: 1;
+                full-text-elsewhere: true;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+
+        if !Tokens.glass: TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
+        }
+    }
+}
+
+// What plays: the cover, the words and how far it is.
+component Playing inherits Rectangle {
+    pure function minutes(seconds: float) -> string {
+        floor(seconds / 60) + (floor(mod(seconds, 60)) < 10 ? ":0" : ":") + floor(mod(seconds, 60))
+    }
+    border-radius: Tokens.radius-card;
+    background: Tokens.glass ? transparent : Tokens.color-row;
+    accessible-role: text;
+    accessible-label: (MusicState.playing ? "Now playing: " : "Paused: ") + MusicState.spoken + ". " + MusicState.source;
+    HorizontalLayout {
+        padding: MusicTokens.pad;
+        spacing: MusicTokens.gap;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: MusicTokens.cover;
+                height: MusicTokens.cover;
+                background: Tokens.color-surface-strong;
+                if MusicState.has-cover: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: MusicState.cover;
+                    image-fit: cover;
+                    accessible-role: none;
+                }
+                if !MusicState.has-cover: NoArt {
+                    width: parent.width;
+                    height: parent.height;
+                }
+                Rectangle {
+                    border-width: MusicTokens.cover-line;
+                    border-color: MusicTokens.track-back;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: MusicTokens.gap / 3;
+            Text {
+                text: MusicState.source;
+                font-family: Tokens.font-body;
+                font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+                color: Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+
+            Text {
+                text: MusicState.title;
+                font-family: Tokens.font-display;
+                font-size: MusicTokens.title;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+                wrap: word-wrap;
+                max-lines: 3;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            if MusicState.artist != "": Text {
+                text: MusicState.artist;
+                font-family: Tokens.font-body;
+                font-size: MusicTokens.line;
+                color: Tokens.color-text;
+                wrap: word-wrap;
+                max-lines: 2;
+                overflow: elide;
+                accessible-role: none;
+            }
+            if MusicState.timed: HorizontalLayout {
+                spacing: Tokens.space-m;
+                padding-top: MusicTokens.gap / 3;
+                Text {
+                    text: root.minutes(NowPlaying.progress * NowPlaying.duration-ms / MusicTokens.second-ms);
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+                    color: Tokens.color-text;
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        height: MusicTokens.track;
+                        border-radius: self.height / 2;
+                        background: MusicTokens.track-back;
+                        Rectangle {
+                            x: 0;
+                            width: max(parent.height, parent.width * NowPlaying.progress);
+                            height: parent.height;
+                            border-radius: self.height / 2;
+                            background: MusicTokens.track-on;
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.minutes(NowPlaying.duration-ms / MusicTokens.second-ms);
+                    font-family: Tokens.font-body;
+                    font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+                    color: Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: MusicTokens.second-long;
+        running: MusicState.playing && MusicState.timed && NowPlaying.progress < 1;
+        triggered => {
+            NowPlaying.since-ms += MusicTokens.second-ms;
+        }
+    }
+}
+
+export component MusicScreen inherits Rectangle {
+    property <[SideItem]> groups: [
+        { fid: "group-now", text: "Now playing", hint: "What plays now, and the visualizer." },
+        { fid: "group-radio", text: "Radio", hint: "Radio stations from all over the world, over the internet." },
+        { fid: "group-favorites", text: "Favorites", hint: "The stations you keep. Press Menu on a station to keep it." },
+        { fid: "group-library", text: "My music", hint: "The music on this PC." },
+    ];
+    pure function shows(id: string) -> bool {
+        Tokens.glass ? GlassNav.shows(id) : MusicState.section == id
+    }
+    background: Tokens.color-background;
+    ConsoleFrame {
+        width: root.width;
+        height: root.height;
+        title: "Music";
+        back-fid: "music-back";
+        side: root.groups;
+
+        if !Tokens.glass: ChoiceRow {
+            name: "Music";
+            bare: true;
+            fid-prefix: "music-section";
+            value: MusicState.section;
+            choices: [
+                { value: "now", label: "Now playing" },
+                { value: "radio", label: "Radio" },
+                { value: "favorites", label: "Favorites" },
+                { value: "library", label: "My music" },
+            ];
+        }
+
+        // ----- Now playing -----
+        if root.shows("now"): Section {
+            if MusicState.has-song: Playing { }
+            if MusicState.status != "": StatusLine {
+                text: MusicState.status;
+                waiting: MusicState.waiting;
+                warning: MusicState.warning;
+            }
+            if !MusicState.has-song && MusicState.status == "": NoteRow {
+                text: "Nothing is playing. Choose a radio station, or play something in an app: it shows here.";
+            }
+            if MusicState.has-song && MusicState.visualiser: PushRow {
+                fid: "music-visualiser";
+                text: "Visualizer";
+                hint: "The music as a moving picture over the whole screen.";
+            }
+            if MusicState.has-song && MusicState.can-pause: PushRow {
+                fid: "music-pause";
+                text: MusicState.playing ? "Pause" : "Play";
+                push: false;
+            }
+            if MusicState.has-song && MusicState.can-next: PushRow {
+                fid: "music-next";
+                text: "Next";
+                push: false;
+            }
+            if MusicState.has-song && MusicState.can-previous: PushRow {
+                fid: "music-previous";
+                text: "Previous";
+                push: false;
+            }
+            if MusicState.has-song && MusicState.can-stop: PushRow {
+                fid: "music-stop";
+                text: "Stop";
+                push: false;
+            }
+            if MusicState.has-song && MusicState.station: PushRow {
+                fid: "music-favorite";
+                text: MusicState.station-saved ? "Remove from Favorites" : "Add to Favorites";
+                push: false;
+            }
+            if !MusicState.has-song: PushRow {
+                fid: "music-find";
+                text: "Find a radio station";
+                hint: "Radio stations from all over the world, over the internet.";
+            }
+        }
+
+        // ----- Radio -----
+        if root.shows("radio"): Section {
+            PushRow {
+                fid: "music-search";
+                text: "Search for a station";
+                value: MusicState.query;
+                hint: "By its name, such as a city or a station you know.";
+            }
+
+            ChoiceRow {
+                text: "Kind of music";
+                hint: Tokens.glass ? "Press OK to choose what kind of stations to list." : "";
+                fid-prefix: "music-kind";
+                choices: MusicState.kinds;
+                value: MusicState.kind;
+            }
+
+            if MusicState.status != "": StatusLine {
+                text: MusicState.status;
+                waiting: MusicState.waiting;
+                warning: MusicState.warning;
+            }
+            for row[i] in MusicState.stations: MusicLine {
+                fid: "music-station-" + i;
+                row: row;
+            }
+        }
+
+        // ----- Favorites -----
+        if root.shows("favorites"): Section {
+            if MusicState.status != "": StatusLine {
+                text: MusicState.status;
+                waiting: MusicState.waiting;
+                warning: MusicState.warning;
+            }
+            if MusicState.saved-known && MusicState.saved.length == 0: NoteRow {
+                text: "No favorites yet. In Radio, press Menu on a station to keep it here.";
+            }
+            for row[i] in MusicState.saved: MusicLine {
+                fid: "music-saved-" + i;
+                row: row;
+            }
+            PushRow {
+                fid: "music-find-stations";
+                text: "Find more stations";
+                hint: "Opens Radio.";
+            }
+        }
+
+        // ----- My music -----
+        if root.shows("library"): Section {
+            if MusicState.tracks.length == 0: NoteRow {
+                text: "The songs in a folder of this PC show here.";
+            }
+            for row[i] in MusicState.tracks: MusicLine {
+                fid: "music-track-" + i;
+                row: row;
+            }
+            PushRow {
+                fid: "music-folder";
+                text: MusicState.tracks.length == 0 ? "Choose a music folder" : "Choose another music folder";
+                hint: "Where your music is on this PC.";
+            }
+        }
+    }
+}

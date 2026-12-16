@@ -133,6 +133,8 @@ export global NowPlaying {
     in property <bool> can-previous;
     in property <bool> can-stop;
     in property <bool> can-seek;
+    // What plays offers the visualizer (the home screen in use has it on).
+    in property <bool> visualiser;
     // The song's position (11 December 2026): where it is (ms) when the
     // daemon last said, counted on to now, and its length; length 0: the
     // position is not known.

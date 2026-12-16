@@ -143,6 +143,7 @@ impl App {
                 } else {
                     self.shared.shell_options = options.clone();
                     self.shared.shell_skins = skins.clone();
+                    self.show_visualiser_button();
                     rebuild = true;
                 }
             }
@@ -167,6 +168,11 @@ impl App {
                 } else {
                     rebuild = true;
                 }
+            }
+            // 30 a second, and nothing on the screen is added or taken away.
+            DaemonMessage::Visualiser { .. } => look_again = false,
+            DaemonMessage::Radio { reply: launcher_core::protocol::RadioReply::State { station, playing } } => {
+                self.shared.station = station.clone().filter(|_| *playing);
             }
             DaemonMessage::VoiceStatus { status } => self.shared.voice = Some(status.clone()),
             DaemonMessage::UpdateStatus { status } => {

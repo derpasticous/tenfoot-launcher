@@ -38,6 +38,10 @@ pub const STOP: &str = "now-playing-stop";
 pub const FORWARD: &str = "now-playing-forward";
 /// Brings the app that plays to the front (the original's Fullscreen).
 pub const PLAYER: &str = "now-playing-open";
+/// What plays, at the left over the bar: opens the visualizer.
+pub const SONG: &str = now_playing::VISUALISER;
+/// A row with this name has the parts of the Music screen under it.
+const MUSIC_ROW: &str = "music";
 /// How far Rewind and Forward jump.
 const JUMP_MS: f32 = 10_000.0;
 pub const NETWORK: &str = "blue-bar-network";
@@ -165,6 +169,8 @@ enum Job {
     Themes,
     Network,
     Widgets,
+    /// The Music screen, at one of its views.
+    Music(&'static str),
 }
 
 /// The rows on the bar: as the other home screens show them, and the person's
@@ -187,8 +193,8 @@ fn bar_rows(rows: &[Row]) -> Vec<Row> {
         .collect()
 }
 
-/// The buttons under SYSTEM; a row's word has none, its editing is on its
-/// menu (the Menu button). Buttons is in Settings: a seventh button would run
+/// The buttons under SYSTEM; a row's word has none but Music's, its editing is
+/// on its menu (the Menu button). Buttons is in Settings: a seventh button would run
 /// off the sides of the bar.
 const SYSTEM_JOBS: &[(&str, Job)] = &[
     ("Add an app", Job::AddApp),
@@ -197,6 +203,14 @@ const SYSTEM_JOBS: &[(&str, Job)] = &[
     ("Themes", Job::Themes),
     ("Widgets", Job::Widgets),
     ("Network", Job::Network),
+];
+
+/// The buttons under a row called Music, as the original had its music parts.
+const MUSIC_JOBS: &[(&str, Job)] = &[
+    ("Now playing", Job::Music("")),
+    ("Radio", Job::Music("radio")),
+    ("Favorites", Job::Music("favorites")),
+    ("My music", Job::Music("library")),
 ];
 
 /// The place on the endless bar of word `i` of `n` nearest to `turn`.
@@ -250,7 +264,11 @@ impl BlueBar {
     }
 
     fn jobs(&self) -> &'static [(&'static str, Job)] {
-        if self.word < self.rows.len() { &[] } else { SYSTEM_JOBS }
+        match self.rows.get(self.word) {
+            None => SYSTEM_JOBS,
+            Some(row) if row.title.trim().eq_ignore_ascii_case(MUSIC_ROW) => MUSIC_JOBS,
+            Some(_) => &[],
+        }
     }
 
     /// The open tile of the app that plays, by its name.
@@ -266,7 +284,9 @@ impl BlueBar {
     fn tools(&self, ctx: &Ctx) -> Vec<&'static str> {
         let p = ctx.ui.global::<NowPlaying>();
         let shown = p.get_shown();
+        let picture = shown && p.get_visualiser();
         [
+            (SONG, picture),
             (SEARCH, true),
             (now_playing::PREVIOUS, shown && p.get_can_previous()),
             (REWIND, shown && p.get_can_seek()),
@@ -274,7 +294,7 @@ impl BlueBar {
             (STOP, shown && p.get_can_stop()),
             (FORWARD, shown && p.get_can_seek()),
             (now_playing::NEXT, shown && p.get_can_next()),
-            (PLAYER, shown && self.player(ctx).is_some()),
+            (PLAYER, picture || (shown && self.player(ctx).is_some())),
         ]
         .into_iter()
         .filter_map(|(id, can)| can.then_some(id))
@@ -476,6 +496,7 @@ impl BlueBar {
             Job::Themes => screen(ctx, "themes"),
             Job::Network => ctx.open("network", ""),
             Job::Widgets => settings(ctx, "widgets"),
+            Job::Music(view) => ctx.open("music", view),
         }
     }
 }
@@ -655,9 +676,13 @@ impl Screen for BlueBar {
                 settings(ctx, "exit");
             }
             Target::Player if item == PLAYER => {
-                let Some(tile) = self.player(ctx).cloned() else { return };
-                ctx.open_tile(&tile);
+                // The app that plays, when it is open; else the music as a picture.
+                match self.player(ctx).cloned() {
+                    Some(tile) => ctx.open_tile(&tile),
+                    None => ctx.open("visualiser", ""),
+                }
             }
+            Target::Player if item == SONG => ctx.open("visualiser", ""),
             Target::Player => return self.control(ctx, item),
             Target::Network => ctx.open("network", ""),
             Target::Other => return,

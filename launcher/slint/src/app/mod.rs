@@ -330,6 +330,8 @@ impl App {
         focus.on_wheel(move |dy| w(&|app| app.wheel(dy)));
         let w = with.clone();
         focus.on_home(move || w(&|app| app.action(Action::Home)));
+        let w = with.clone();
+        screens::visualiser::wire(&ui, move |action| w(&|app| app.action(action)));
         let input = ui.global::<CoreInput>();
         let w = with.clone();
         input.on_pointer_moved(move || w(&|app| app.pointer_moved()));
@@ -509,6 +511,13 @@ impl App {
         let session = self.shared.now_playing.as_ref().filter(|_| self.shared.show_now_playing);
         let art_dir = self.paths.as_ref().map(ConfigPaths::now_playing_dir);
         data::show_now_playing(&self.ui, session, art_dir.as_deref());
+        self.show_visualiser_button();
+    }
+
+    /// The way to the visualizer on what plays, unless this home screen has it off.
+    pub(crate) fn show_visualiser_button(&self) {
+        let on = screens::visualiser::is_on(&self.shared);
+        self.ui.global::<crate::NowPlaying>().set_visualiser(on);
     }
 
     fn set_look(&mut self, look: Look) {
@@ -1203,6 +1212,7 @@ impl App {
     /// (review of 12 December, #1 and #7).
     pub fn link_lost(&mut self) {
         self.unanswered_launch_lost();
+        self.shared.station = None;
         self.for_all_screens(|s, ctx| s.link_lost(ctx));
         let mut rebuild = false;
         if self.now_playing_said.is_some() || self.shared.now_playing.is_some() {

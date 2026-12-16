@@ -182,6 +182,7 @@ pub fn run_with_desktop<D: Desktop>(desk: D, opts: Options, hooks: Hooks) -> i32
             std::env::var_os("TV_LAUNCHER_LAPTOP_TEST").is_some(),
         ),
         sounds: hooks.sounds.unwrap_or_else(|| Arc::new(NoSounds)),
+        played: hooks.played.unwrap_or_else(|| Arc::new(crate::visualiser::NoPlayedSound)),
     });
     // `incoming_tx` stays alive here, so the loop ends only on `exitToDesktop`.
     run_loop(&mut daemon, &incoming_rx, &clock);

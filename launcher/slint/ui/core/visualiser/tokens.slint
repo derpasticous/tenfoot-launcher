@@ -1,0 +1,96 @@
+// The visualizer's tokens. Its colors come from the theme in use, whichever
+// home screen it was opened from: `VisualTokens.colors` (the picture itself
+// takes them as a property, so a widget could show it in other colors).
+
+import { Tokens } from "../../tokens.slint";
+
+// The colors of a picture.
+export struct VisualColors {
+    // The light: the theme's color at full strength, a neighbor of it, and
+    // nearly white.
+    main: color,
+    second: color,
+    bright: color,
+    // Behind it: dark, and the color that lights the dark.
+    night: color,
+    dusk: color,
+}
+
+export global VisualTokens {
+    property <color> accent: Tokens.skin-color-accent;
+    property <color> ground: Tokens.skin-color-background;
+    // A dark accent (Pop Sticker's ink) gives no light: its paper does.
+    property <color> source: root.accent.to-hsv().value > 0.5 ? root.accent : root.ground;
+    property <float> hue: root.source.to-hsv().hue;
+    property <float> saturation: min(0.96, root.source.to-hsv().saturation * 1.75);
+    property <float> ground-hue: root.ground.to-hsv().hue;
+    property <float> apart: abs(root.ground-hue - root.hue);
+    property <bool> colored-ground: root.ground.to-hsv().saturation > 0.2;
+    // The second color: the background's where it is another one (gold over
+    // navy), else a step to the cooler side.
+    property <bool> two: root.colored-ground && root.source != root.ground && min(root.apart, 360 - root.apart) > 40;
+    out property <VisualColors> colors: {
+        main: hsv(root.hue, root.saturation, 1),
+        second: root.two ? hsv(root.ground-hue, 0.72, 0.95) : hsv(mod(root.hue + 338, 360), root.saturation * 0.95, 1),
+        bright: hsv(root.hue, root.saturation * 0.28, 1),
+        night: root.colored-ground ? hsv(root.ground-hue, 0.85, 0.07) : hsv(root.hue, root.saturation * 0.6, 0.05),
+        dusk: root.colored-ground ? hsv(root.ground-hue, 0.92, 0.62) : hsv(root.hue, root.saturation * 0.8, 0.4),
+    };
+
+    // One pixel of the screen: bars are whole pixels, so their edges are sharp.
+    out property <length> dot: 1phx;
+
+    // ----- Lights -----
+    out property <float> flare: 0.55;
+
+    // ----- Bars: shares of the picture -----
+    out property <float> bars-wide: 0.94;
+    out property <float> bars-floor: 0.685;
+    out property <float> bars-high: 0.56;
+    out property <float> bar-share: 0.74;
+    out property <float> cap-high: 0.0065;
+    out property <float> cap-gap: 0.006;
+    out property <float> mirror-share: 0.42;
+    out property <float> mirror-alpha: 0.42;
+    out property <float> gloss: 0.20;
+    out property <float> floor-line: 0.0022;
+
+    // ----- Rings -----
+    out property <float> ring-size: 0.94;
+    out property <float> ring-cover: 0.352;
+    out property <float> ring-line: 9;
+    out property <float> ring-tip: 9;
+    out property <float> ring-dot: 4;
+
+    // ----- The song over it -----
+    out property <color> shade: #000000;
+    out property <brush> scrim: @linear-gradient(180deg, #00000000 0%, #0000002e 16%, #0000007a 36%, #000000b8 58%, #000000dc 80%, #000000ec 100%);
+    out property <brush> scrim-top: @linear-gradient(0deg, #00000000 0%, #0000004a 40%, #000000a8 100%);
+    out property <color> text: #ffffff;
+    out property <color> quiet: #d4d8de;
+    out property <length> edge: 3 * Tokens.rem;
+    out property <float> ts: min(Tokens.text-scale, 2);
+    out property <length> title: max(Tokens.font-size-label-floor, 2.5 * Tokens.rem * min(root.ts, 1.7));
+    out property <length> line: max(Tokens.font-size-label-floor, 1.55 * Tokens.rem * root.ts);
+    out property <length> small: max(Tokens.font-size-floor, 1.25 * Tokens.rem * root.ts);
+    out property <length> cover: 13 * Tokens.rem;
+    out property <length> cover-edge: max(1px, 0.1 * Tokens.rem);
+    out property <color> cover-line: #ffffff40;
+    out property <length> cover-radius: min(Tokens.skin-radius-tile, 1.4) * Tokens.rem;
+    out property <length> key: 4.2 * Tokens.rem;
+    out property <length> track: max(4px, 0.35 * Tokens.rem);
+    out property <color> track-back: #ffffff38;
+    out property <length> chevron: 1.5 * Tokens.rem;
+    out property <length> gap: 1.5 * Tokens.rem;
+    out property <length> shadow: 0.1 * Tokens.rem;
+    // The song line leaves this many seconds after the last button.
+    out property <int> stays: 6;
+    // What is left of it then: too little to see, enough to hold the focus.
+    out property <float> gone: 0.02;
+    out property <duration> fade: Tokens.reduce-motion ? Tokens.motion-none : 450ms;
+    out property <duration> second-long: 1s;
+    out property <int> second-ms: 1000;
+    // How often a new picture is drawn (a film sets its own, VisualiserState).
+    out property <duration> frame: 33ms;
+    out property <duration> milli: 1ms;
+}
