@@ -214,7 +214,7 @@ impl Picker {
             return file.map(|e| e.path.clone());
         }
         match self.browser.here() {
-            Some(folder) => Some(folder.to_owned()).filter(|_| self.message.is_empty()),
+            Some(folder) => self.message.is_empty().then(|| folder.to_owned()),
             None => entry.map(|e| e.path.clone()),
         }
     }
@@ -241,7 +241,7 @@ impl Picker {
     /// The drawing of the row, and its path when it is a picture.
     pub fn art(&self) -> (&'static str, Option<&str>) {
         match self.entry() {
-            Some(e) => (icon(e), Some(e.path.as_str()).filter(|_| e.kind == EntryKind::Picture)),
+            Some(e) => (icon(e), (e.kind == EntryKind::Picture).then_some(e.path.as_str())),
             None => (if self.up_rows() == 1 { "up" } else { "folder" }, None),
         }
     }

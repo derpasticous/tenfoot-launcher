@@ -716,9 +716,8 @@ impl Screen for AddApp {
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {
-        match key {
-            SUB => self.back_to_library(ctx),
-            _ => {}
+        if key == SUB {
+            self.back_to_library(ctx);
         }
     }
 

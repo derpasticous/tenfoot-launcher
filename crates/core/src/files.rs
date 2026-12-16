@@ -139,8 +139,7 @@ impl LocalMedia {
     /// ordinary file and is not a playlist under another name. Waits for the
     /// drive: not for the run loop.
     pub fn check(text: &str) -> Result<LocalMedia, String> {
-        let path = local_path(text).filter(|p| on_this_pc(p)).ok_or(NOT_LOCAL)?;
-        let kind = media_kind(&path).ok_or(NOT_MEDIA)?;
+        let (path, kind) = LocalMedia::by_name(text)?;
         if !std::fs::metadata(&path).map_err(|_| FILE_GONE)?.is_file() {
             return Err(NOT_MEDIA.into());
         }
@@ -151,6 +150,13 @@ impl LocalMedia {
             return Err(PLAYLIST.into());
         }
         Ok(LocalMedia { path, kind })
+    }
+
+    /// What its text alone says: refused at once, however slow a drive is.
+    pub fn by_name(text: &str) -> Result<(PathBuf, MediaKind), String> {
+        let path = local_path(text).filter(|p| on_this_pc(p)).ok_or(NOT_LOCAL)?;
+        let kind = media_kind(&path).ok_or(NOT_MEDIA)?;
+        Ok((path, kind))
     }
 
     pub fn path(&self) -> &Path {
@@ -417,7 +423,7 @@ impl Default for Limits {
 
 /// Threads that may wait for a drive at once; past this many the next request
 /// is refused instead of adding one that may never end.
-const MAX_WAITING: usize = 8;
+const MAX_WAITING: usize = 16;
 static WAITING: AtomicUsize = AtomicUsize::new(0);
 
 struct Waiting;

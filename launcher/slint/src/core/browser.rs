@@ -151,7 +151,7 @@ impl FileBrowser {
         self.want = want;
         self.folder = None;
         let request = self.ask(Some(place.path.clone()));
-        self.root = Some(place.path.clone()).filter(|_| place.place != Some(Place::Last));
+        self.root = (place.place != Some(Place::Last)).then(|| place.path.clone());
         request
     }
 
