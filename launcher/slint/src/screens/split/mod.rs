@@ -187,6 +187,8 @@ impl Screen for Split {
                 }
                 tile(last, (self.rows[last].tiles.len() - 1) / n * n)
             }
+            // It shows while Settings is chosen; the walk could pick a nearer app.
+            (Target::Settings, Action::Left) => Some(ADD_APP.to_string()),
             _ => None,
         }
     }

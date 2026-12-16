@@ -228,6 +228,8 @@ impl Screen for Guide {
             _ => {}
         }
         match (target(from), action) {
+            // It shows while Settings is chosen; the walk could pick a nearer app.
+            (Target::Settings, Action::Left) => Some(ADD_APP.to_string()),
             (Target::Tile(r, c), Action::Right) if self.player == Some((r, c)) => Some(PLAYER[0].to_string()),
             (Target::Tile(..), Action::Left | Action::Right) => Some(from.to_string()),
             (Target::Player(0), Action::Left) => Some(self.player.map_or_else(|| from.to_string(), tile)),

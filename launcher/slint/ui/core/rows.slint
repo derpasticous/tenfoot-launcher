@@ -168,8 +168,8 @@ export component ToggleRow inherits Focusable {
                 Rectangle {
                     border-radius: ControlTokens.pill-radius;
                     background: root.disabled ? transparent : root.on ? Tokens.color-selected : Tokens.color-surface-strong;
-                    border-width: root.disabled ? Tokens.hairline : 0;
-                    border-color: Tokens.color-hairline;
+                    border-width: root.disabled ? Tokens.hairline : Tokens.outline;
+                    border-color: root.disabled ? Tokens.color-hairline : Tokens.color-text;
                     HorizontalLayout {
                         padding-left: ControlTokens.pill-pad-x;
                         padding-right: ControlTokens.pill-pad-x;
