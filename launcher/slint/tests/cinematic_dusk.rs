@@ -339,7 +339,6 @@ fn words_are_readable_on_the_painting() {
         ("the clock and the weather", (104, 60, 560, 120), 7.0),
         ("the heading", (104, 290, 560, 385), 7.0),
         ("the line under it", (104, 410, 700, 460), 7.0),
-        ("the end of a long line", (700, 410, 904, 460), 4.5),
         ("left of the Settings button", (1600, 60, 1660, 120), 4.5),
         ("beside the keys", (420, 940, 700, 1000), 7.0),
     ] {

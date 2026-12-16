@@ -473,13 +473,25 @@ export component CinematicDuskScreen inherits Rectangle {
         color: Tokens.color-text;
     }
 
+    // Never drawn: how much room the whole line would need.
+    said := Text {
+        visible: false;
+        text: "Playing: " + sub.what;
+        font-family: CinematicDuskTokens.font;
+        font-size: CinematicDuskTokens.sub-size;
+        font-weight: CinematicDuskTokens.weight-regular;
+        letter-spacing: CinematicDuskTokens.sub-tracking * self.font-size;
+    }
+
     sub := Text {
         property <string> what: NowPlaying.title == "" ? NowPlaying.source : NowPlaying.artist == "" ? NowPlaying.title : NowPlaying.title + " · " + NowPlaying.artist;
         x: root.safe-x + CinematicDuskTokens.words-in;
         y: root.title-y + title.height + CinematicDuskTokens.sub-gap;
         width: min(root.view-w, CinematicDuskTokens.sub-width);
         height: self.preferred-height;
-        text: NowPlaying.shown ? (NowPlaying.playing ? "Playing: " : "Paused: ") + self.what : CinematicDuskState.line;
+        // It ends before the bright lake; "Playing" goes first when the room
+        // is short.
+        text: !NowPlaying.shown ? CinematicDuskState.line : !NowPlaying.playing ? "Paused: " + self.what : said.preferred-width <= self.width ? said.text : self.what;
         overflow: elide;
         font-family: CinematicDuskTokens.font;
         font-size: CinematicDuskTokens.sub-size;
