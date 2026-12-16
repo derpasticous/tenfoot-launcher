@@ -259,6 +259,13 @@ tests; tests never run an installer). The folder is found by `setup::find_script
 **One sound at a time (Wave 2b):** the daemon, not the UI, owns it: radio, the visualiser's audio and any
 app's media session are never heard together. Starting one pauses (media) or stops (radio) the other.
 
+*Built 16 December 2026 (radio, the daemon's half; lead-approved):* starting a station pauses every other media session, and an app or
+another program that starts to play stops the radio; nothing paused is resumed. Not built: an app that starts pausing other players.
+Platform traits `Sounds` (every session, since `MediaSessions` sees only the current one) and `HiddenProcess` (the one hidden mpv, in its own job
+object), and `host_name_of`; `JobDone.radio`; `Services::{radio, player, sounds}`; `Hooks::{sounds, hidden_process}`. Favourites are in
+`<config>/radio.json`. `radio` replies: an empty search gives the favourites, then the most played stations; `favourite` is answered with `state`
+or `failed`; `state.playing` means mpv was started, not that sound has arrived; a station that fails gives `state` with no station, then `failed`.
+
 **Run-loop seam** (`launcherd/src/ipc/mod.rs`): the pipe servers send `Incoming` (`UiConnected`, `Ui(msg)`,
 `UiDisconnected`, `Ctl {request, reply}`, `Input(Action)` from the input reader, *added on slint-rebuild:*
 `Voice(VoiceEvent)` from the listener, recognition and download threads (`launcherd/src/voice`), `AdminMenu` after the admin
