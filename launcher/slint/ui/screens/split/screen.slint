@@ -22,7 +22,7 @@
 // "split-network" (when the network status is placed on the top line).
 
 import { MotionTokens, Tokens } from "../../tokens.slint";
-import { Focusable, Glide } from "../../core/focus.slint";
+import { Focus, Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, NowPlaying, RowData, TileData } from "../../core/data.slint";
 import { SplitTokens } from "tokens.slint";
@@ -382,6 +382,9 @@ component Foot inherits VerticalLayout {
 }
 
 export component SplitScreen inherits Rectangle {
+    // "Add an app" is there while Settings is chosen (or itself), and while
+    // there is nothing else (owner, 16 December 2026).
+    property <bool> editing: SplitState.empty || Focus.focused == "split-settings" || Focus.focused == "split-add-app";
     property <length> safe-x: SplitTokens.safe-x;
     property <length> right: self.width - root.safe-x;
     property <length> guide-w: root.right - SplitTokens.guide-x;
@@ -478,7 +481,7 @@ export component SplitScreen inherits Rectangle {
         width: self.preferred-width;
         height: self.preferred-height;
         spacing: SplitTokens.footer-gap;
-        Item {
+        if root.editing: Item {
             fid: "split-add-app";
             text: "Add an app";
             icon: "plus";

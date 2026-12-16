@@ -25,7 +25,7 @@
 // "lavender-player-pause" and "lavender-player-next".
 
 import { MotionTokens, Tokens } from "../../tokens.slint";
-import { Focusable, Glide } from "../../core/focus.slint";
+import { Focus, Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, Nav, NowPlaying, RowData } from "../../core/data.slint";
 import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
@@ -553,6 +553,9 @@ component Banner inherits Rectangle {
 }
 
 export component LavenderScreen inherits Rectangle {
+    // "Add an app" is there while Settings is chosen (or itself), and while
+    // there is nothing else (owner, 16 December 2026).
+    property <bool> editing: LavenderState.empty || Focus.focused == "lavender-settings" || Focus.focused == "lavender-add-app";
     property <length> safe-x: LavenderTokens.safe-x;
     property <length> photo-x: self.width * LavenderTokens.photo-left;
     property <length> photo-w: self.width - self.photo-x;
@@ -687,7 +690,7 @@ export component LavenderScreen inherits Rectangle {
         width: self.preferred-width;
         height: self.preferred-height;
         spacing: LavenderTokens.footer-gap;
-        Word {
+        if root.editing: Word {
             fid: "lavender-add-app";
             text: "Add an app";
         }
