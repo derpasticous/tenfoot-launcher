@@ -88,6 +88,8 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
     frames before decoding them. With the video filter as well, 720p60 and 1080p30 lost 0.
   - 1080p60 stays unreliable: with the same settings mpv either keeps up perfectly or falls behind. What decides it is not known.
   - The video filter's colors have not been checked by a person since the color fault was found.
+  - Processor, memory, graphics chip and frames of all 81 measured runs: `spikes/0.11-local-playback/results-2026-12-15.csv` (15 have
+    no frame log). The mpv and VLC tests earlier that day recorded the processor only, the first browser clips no resources.
 - **Other players here (15 December 2026):** 720p60 was good in MPC-BE (59 a second), MPC-HC (59) and QMPlay2 with hardware decoding (59).
   1080p24 HEVC, which this chip can't decode, showed all 24 a second in mpv (0.2 % lost, `--vo=gpu`), MPC-HC and MPC-BE, with 57-63 % of
   the processor; mpv had failed on it earlier that day with other settings. QMPlay2 needs `Renderer=opengl` (its Vulkan does not start on this driver) and

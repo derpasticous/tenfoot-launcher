@@ -1740,6 +1740,46 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   Wi-Fi), time to start, time to jump, stalls and dropped frames. `stress.ps1` only takes folders so far.
 - **Stress test first:** `spikes/0.11-local-playback/README.md`, on both of the owner's old thin clients.
 
+## Video check for older PCs: find the problem before the viewer does (owner, 16 December 2026; not built)
+
+The owner asked that what went wrong on the test device is found and fixed automatically for anyone with old hardware, at first
+start or from Settings. This is the Windows side of the "First-boot video self-test" (Debian appliance section above); one
+design for both. Evidence: `docs/phase0-results.md` ("Known about this device") and `spikes/0.11-local-playback/results-2026-12-15.csv`.
+Decide from what is measured, never from a PC's or a graphics chip's name.
+
+**When it runs:** in Setup (can be skipped), from Settings > Video ("Check video again"), and offered again when the graphics driver or
+the adapter changes. The result is kept with the driver's version. It never runs while something plays.
+
+**What it checks, in this order:**
+
+| Check | How | If it fails |
+|---|---|---|
+| A real graphics driver | the adapter is not "Microsoft Basic Display Adapter" | say so, open the driver help Setup already has |
+| Formats the chip decodes | ask Windows for its decoder profiles (H.264, HEVC, VP9, AV1) | ask Jellyfin, YouTube and browsers for H.264 |
+| Colors | play a short real clip full screen with nothing on top and ask "Does this look right?" | change mpv's output: `gpu-next`, then `gpu` with `d3d11`, then decoding on the processor; ask again |
+| Speed | a 10-second clip at 720p60, 1080p30 and 1080p60, three times each; frames lost | the best quality where all three runs lose under 1 % becomes the limit |
+| Internet speed | measured before blaming the player | "Your internet is slow right now", and a lower quality |
+
+**Rules learned the hard way:**
+
+- **Screenshots and frame counts can't see wrong colors,** and the fault hides while any window is in front. Only a person can answer, so the
+  question comes after the clip, not over it. No answer keeps the safe output (`--vo=gpu --gpu-api=d3d11`).
+- **One good run proves nothing:** 1080p60 was perfect once and then failed five times. Three runs, and the worst one counts.
+- **People don't notice a low frame rate reliably.** Measure smoothness; ask only about colors and sound.
+- **The decoder can be the limit while the processor is idle** (95-100 % against about 20 %). A low processor figure does not mean there is room.
+- **Use real footage.** Abstract clips hid the color fault and were too easy to decode.
+- `--framedrop=decoder+vo` on weak graphics, always: a file that is too heavy then stutters instead of freezing.
+- Don't turn on `--vd-queue-enable`: mpv then copies every frame and loses more.
+
+**Other things old Windows PCs lack (each needs a plain message, never a crash):** Vulkan features (QMPlay2's output failed), an OpenGL
+context (Clapper crashed), WebView2, HEVC decoding, the Visual C++ runtime (ship its DLLs beside `mpv.exe`), and a `tar` that unpacks
+`.7z` (ship `.zip`). The first start of a new program can take 15-20 seconds while antivirus scans it: show "Starting", don't give up.
+
+**For bug reports:** Settings > Video shows, and copies as text, the adapter, driver version and date, screen size and rate, formats decoded, the
+output chosen, the quality limit and the last check's numbers. No names, paths or addresses.
+
+**Settings > Video:** Automatic (recommended), the highest quality, "Colors look wrong" (tries the next output), "Check video again".
+
 ## Where Tenfoot goes next (owner, 15 December 2026; intentions, no dates promised)
 
 - **Linux:** the owner hopes to start on the weekend of 19 December, then the Debian-based Tenfoot OS a weekend

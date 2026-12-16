@@ -66,6 +66,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 
 **Browsers and websites**
 - YouTube on older graphics chips: an Automatic H.264 choice and Settings > Video (after spike 0.4).
+- **Video check for older PCs** (owner, 16 December): finds wrong colors, missing formats and the highest smooth quality in Setup or from
+  Settings > Video, with a text to copy for bug reports. Goes with the video player; rules in `docs/plan-amendments.md`.
 - Netflix-type services preferring Edge (waits on the Wyse check).
 - Edge signing new profiles in and opening extension tabs (mostly avoided: Edge is last in Auto).
 - A site's rows showing one poster in its tile (needs a test with the owner; blocker suspect open).
