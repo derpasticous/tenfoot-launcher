@@ -4,6 +4,16 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Music and the visualizer (the owner, 16 December).** The Music screen (`src/screens/music`): now playing, radio,
+  favorites (Menu on a station), my music (made-up songs offline; "Choose a music folder" opens nothing yet). Opened from
+  Settings and, on Blue Bar, from the buttons under a row called Music. The visualizer (`src/screens/visualiser`) opens
+  from what plays: the cover and Fullscreen on Blue Bar, a button on the shared now-playing card, Music elsewhere. Three
+  styles drawn from theme colors and pictures made by `scripts/make_visualiser_art.py`; the first choice of the
+  `visualiser` option in each `shell.json` is that home screen's style. `launcher_core::levels` turns sound into numbers;
+  the daemon listens to the default output (WASAPI loopback through cpal) only while the picture is open. When it can't
+  hear anything the picture moves calmly by itself and has no beat. Tests: `tests/music.rs`,
+  `crates/launcherd/tests/visualiser.rs`, sine waves in `levels.rs`. **Needs device test:** the loopback with real music
+  (never run: the PC was to stay silent), its delay to the sound, and the speed on the Wyse at 1080p.
 - **Settings in Blue Bar's own look (the owner, 15 December; built 16 December).** The home screen in use chooses
   the look of Settings and the pages around it: `skin.rs system_look` (plain for all, glass for Blue Bar), read as
   `Tokens.glass` by the shared frames and rows; the parts are in `ui/core/glass/`, the groups, options and hints in

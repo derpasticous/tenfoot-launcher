@@ -22,7 +22,7 @@
 // and "blue-bar-network" (when the network status is placed in a slot).
 
 import { Tokens } from "../../tokens.slint";
-import { Fade, Focusable, Glide } from "../../core/focus.slint";
+import { Fade, Focus, Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
 import { Placeholder, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
@@ -808,7 +808,7 @@ export component BlueBarScreen inherits Rectangle {
             label: "Next";
             }
         }
-        if NowPlaying.shown && !BlueBarState.can-show-player: Rectangle {
+        if NowPlaying.shown && !BlueBarState.can-show-player && !NowPlaying.visualiser: Rectangle {
             x: 240 * root.u + parent.plate-w;
             width: parent.full-w;
             height: parent.height;
@@ -833,13 +833,13 @@ export component BlueBarScreen inherits Rectangle {
                 accessible-role: none;
             }
         }
-        if NowPlaying.shown && BlueBarState.can-show-player: BarButton {
+        if NowPlaying.shown && (BlueBarState.can-show-player || NowPlaying.visualiser): BarButton {
             x: 240 * root.u + parent.plate-w;
             y: 0;
             width: parent.full-w;
             height: parent.height;
             fid: "now-playing-open";
-            label: "Show " + NowPlaying.source;
+            label: BlueBarState.can-show-player ? "Show " + NowPlaying.source : "Show the visualizer";
             title: "Fullscreen";
             icon: BlueBarTokens.fullscreen;
             up: true;
@@ -909,7 +909,8 @@ export component BlueBarScreen inherits Rectangle {
     }
 
     // ----- What plays, at the left above the bar -----
-    if NowPlaying.shown: Rectangle {
+    if NowPlaying.shown: song := Rectangle {
+        property <bool> lit: Focus.focused == "now-playing-visualiser";
         property <length> words-x: (NowPlaying.has-art ? 170 : 20) * root.u;
         property <length> line-h: root.name-h + 5 * root.u;
         x: 0;
@@ -921,7 +922,9 @@ export component BlueBarScreen inherits Rectangle {
             y: parent.height - self.height;
             width: 130 * root.u;
             height: 130 * root.u;
-            background: BlueBarTokens.frame;
+            background: song.lit ? BlueBarTokens.frame-fill : BlueBarTokens.frame;
+            border-width: song.lit ? 2 * root.u : 0;
+            border-color: BlueBarTokens.frame-on;
             Image {
                 x: 5 * root.u;
                 y: 5 * root.u;
@@ -947,6 +950,7 @@ export component BlueBarScreen inherits Rectangle {
             text: NowPlaying.title;
             size: BlueBarTokens.title;
             weight: BlueBarTokens.bold;
+            ink: song.lit ? BlueBarTokens.blue : Tokens.color-text;
         }
         if NowPlaying.progress >= 0: Shadowed {
             x: parent.words-x;
@@ -964,6 +968,17 @@ export component BlueBarScreen inherits Rectangle {
                 color: BlueBarTokens.small-ink;
                 accessible-role: none;
             }
+        }
+        // The whole of it opens the visualizer.
+        if NowPlaying.visualiser: Focusable {
+            x: 14 * root.u;
+            y: parent.height - self.height;
+            width: min(parent.width - self.x, 440 * root.u);
+            height: NowPlaying.has-art ? 136 * root.u : 3 * parent.line-h;
+            fid: "now-playing-visualiser";
+            label: "Show the visualizer. Now playing: " + NowPlaying.spoken;
+            own-mark: true;
+            radius: 2 * root.u;
         }
         Timer {
             interval: BlueBarTokens.second;

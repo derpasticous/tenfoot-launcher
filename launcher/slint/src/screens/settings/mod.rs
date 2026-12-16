@@ -420,6 +420,7 @@ impl Screen for Settings {
             _ if item.starts_with("whatsnew-") => {}
             _ if item.starts_with("updates-") && updates::select(ctx, item) => {}
             "settings-network" => ctx.open("network", ""),
+            "settings-music" => ctx.open("music", ""),
             "settings-buttons" => ctx.open("buttons", ""),
             "settings-icons" => ctx.open("icons", ""),
             "settings-themes" => self.open_guarded(ctx, Guarded::Look, "themes"),

@@ -20,9 +20,9 @@ use launcher_core::catalog::{self, Catalog};
 use launcher_core::config::{HomeWidgets, OnScreenKeyboard, ShellOptions, clean_home_widgets, clean_shell_options};
 use launcher_core::protocol::{
     ButtonsRequest, CatalogKind, CatalogReply, CatalogRequest, ConfigFile, ConnectionKind, DaemonMessage, InstalledApp,
-    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, SessionState, ThemeRequest,
-    UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState, VoiceStatus, WifiNetwork,
-    WifiRequest,
+    InstalledKind, MicrophoneInfo, ModelState, NetworkStatus, Package, PackageSource, RadioReply, RadioRequest,
+    SessionState, Station, ThemeRequest, UiMessage, UpdateRequest, UpdateState, UpdateStatus, VoiceRequest, VoiceState,
+    VoiceStatus, WifiNetwork, WifiRequest,
 };
 use launcher_core::sentences;
 use launcher_core::skin::SkinV1;
@@ -93,6 +93,38 @@ pub struct OfflineLink {
     voice: VoiceStatus,
     /// The updater as the sample daemon has it (nothing is downloaded or run).
     update: UpdateStatus,
+    /// Made-up radio stations (nothing is asked of the internet, nothing plays).
+    radio: Vec<Station>,
+}
+
+/// Radio in offline mode: made-up stations, two of them favorites.
+pub fn sample_stations() -> Vec<Station> {
+    let station = |(name, tags, country, favourite): &(&str, &str, &str, bool)| Station {
+        station_uuid: name.to_lowercase().replace(' ', "-"),
+        name: (*name).into(),
+        url_resolved: String::new(),
+        favicon: String::new(),
+        country: (*country).into(),
+        tags: (*tags).into(),
+        favourite: *favourite,
+    };
+    [
+        ("Harbour Jazz", "jazz,smooth jazz", "The Netherlands", true),
+        ("Night Drive FM", "dance,electronic", "Germany", true),
+        ("City Pop 101", "pop,hits", "The United States Of America", false),
+        ("Golden Years Radio", "oldies,60s", "The United Kingdom Of Great Britain And Northern Ireland", false),
+        ("Rock Garage", "rock,classic rock", "Canada", false),
+        ("Quiet Room", "chillout,ambient", "Switzerland", false),
+        ("Concert Hall Classical", "classical,opera", "Austria", false),
+        ("Blue Ridge Country", "country,folk", "The United States Of America", false),
+        ("Radio Retro 80s", "80s,pop", "France", false),
+        ("Sunset Soul", "soul,funk", "Brazil", false),
+        ("World News Live", "news,talk", "Ireland", false),
+        ("Block Party Radio", "hip hop,rap", "The United States Of America", false),
+    ]
+    .iter()
+    .map(station)
+    .collect()
 }
 
 /// The updater in offline mode: a sample version with one kept before it,
@@ -224,6 +256,7 @@ impl OfflineLink {
             code_files: sample_code_files(),
             voice: sample_voice(),
             update: sample_update(),
+            radio: sample_stations(),
         }
     }
 
@@ -422,6 +455,39 @@ impl OfflineLink {
     /// `wifi {...}` as the daemon answers it (launcherd network.rs `handle`),
     /// on sample networks: a change sends the result, the new `network`
     /// status and the list; a refused join sends the result and the status.
+    fn radio(&mut self, request: &RadioRequest) {
+        let has = |text: &str, part: &str| text.to_lowercase().contains(&part.to_lowercase());
+        let reply = match request {
+            RadioRequest::Search { query, tag, .. } => {
+                let mut stations: Vec<Station> = self
+                    .radio
+                    .iter()
+                    .filter(|s| query.as_ref().is_none_or(|q| has(&s.name, q)))
+                    .filter(|s| tag.as_ref().is_none_or(|t| has(&s.tags, t)))
+                    .cloned()
+                    .collect();
+                if query.is_none() && tag.is_none() {
+                    stations.sort_by_key(|s| !s.favourite);
+                }
+                RadioReply::Results { stations }
+            }
+            RadioRequest::Play { station_uuid } => match self.radio.iter().find(|s| s.station_uuid == *station_uuid) {
+                Some(station) => RadioReply::State { station: Some(station.clone()), playing: true },
+                None => RadioReply::Failed {
+                    message: "This station is not in the list any more. Choose another one.".into(),
+                },
+            },
+            RadioRequest::Stop => RadioReply::State { station: None, playing: false },
+            RadioRequest::Favourite { station_uuid, on } => {
+                for s in self.radio.iter_mut().filter(|s| s.station_uuid == *station_uuid) {
+                    s.favourite = *on;
+                }
+                return;
+            }
+        };
+        self.answer(DaemonMessage::Radio { reply });
+    }
+
     fn wifi(&mut self, request: &WifiRequest) {
         let result = |ok, message: String| DaemonMessage::WifiResult { ok, message };
         match request {
@@ -776,6 +842,7 @@ impl DaemonLink for OfflineLink {
             | UiMessage::RecentRow { .. } => self.config_changed(ConfigFile::Rows),
             UiMessage::Theme(request) => self.theme(request),
             UiMessage::Wifi(request) => self.wifi(request),
+            UiMessage::Radio(request) => self.radio(request),
             UiMessage::Buttons(request) => self.buttons(request),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {

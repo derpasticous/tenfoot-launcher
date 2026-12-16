@@ -191,6 +191,8 @@ pub enum UiMessage {
         on: bool,
     },
     Radio(RadioRequest),
+    /// Added 16 December 2026 (the visualizer).
+    Visualiser(VisualiserRequest),
     /// The app finder.
     Catalog(CatalogRequest),
     /// "Call for help": opens an issue in the maintainer's repository.
@@ -481,6 +483,10 @@ pub enum DaemonMessage {
     },
     Radio {
         reply: RadioReply,
+    },
+    /// Added 16 December 2026 (the visualizer).
+    Visualiser {
+        reply: VisualiserReply,
     },
     Catalog {
         reply: CatalogReply,
@@ -1295,6 +1301,36 @@ pub enum RadioReply {
     },
 }
 
+/// The visualizer (16 December 2026): the daemon listens to what the PC plays
+/// only between `listen {on: true}` and `{on: false}`, and keeps none of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum VisualiserRequest {
+    Listen { on: bool },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum VisualiserReply {
+    /// About 30 a second while listening.
+    Levels { levels: MusicLevels },
+    /// The sound cannot be heard: the picture moves by itself.
+    Failed { message: String },
+}
+
+/// `launcher_core::levels::Levels` on the wire: each from 0 to 255.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MusicLevels {
+    /// From bass to treble.
+    pub bands: [u8; 32],
+    pub bass: u8,
+    pub mid: u8,
+    pub high: u8,
+    /// 255 on a beat, then fading.
+    pub beat: u8,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum CatalogRequest {
@@ -1963,6 +1999,10 @@ mod tests {
                 r#"{"type":"radio","action":"favourite","stationUuid":"u","on":true}"#,
             ),
             (
+                UiMessage::Visualiser(VisualiserRequest::Listen { on: true }),
+                r#"{"type":"visualiser","action":"listen","on":true}"#,
+            ),
+            (
                 UiMessage::Catalog(CatalogRequest::Add { entry_id: "e".into(), row_id: "watch".into() }),
                 r#"{"type":"catalog","action":"add","entryId":"e","rowId":"watch"}"#,
             ),
@@ -2038,6 +2078,10 @@ mod tests {
             (
                 DaemonMessage::Radio { reply: RadioReply::State { station: None, playing: false } },
                 r#"{"type":"radio","reply":{"kind":"state","station":null,"playing":false}}"#,
+            ),
+            (
+                DaemonMessage::Visualiser { reply: VisualiserReply::Failed { message: "No.".into() } },
+                r#"{"type":"visualiser","reply":{"kind":"failed","message":"No."}}"#,
             ),
             (
                 DaemonMessage::Catalog { reply: CatalogReply::Failed { entry_id: None, message: "No.".into() } },

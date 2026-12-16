@@ -19,7 +19,10 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Tenfoot sounds, on or off in Settings, General; each home screen has its own set | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
-| Internet radio, daemon only (no screen yet): search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |
+| Internet radio, the daemon's half: search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |
+| Music screen: now playing, radio (popular, kinds, search), favorites, my music (a list another part fills) | `launcher/slint/src/screens/music/mod.rs`, `launcher/slint/ui/screens/music/` | `launcher/slint/tests/music.rs` |
+| Visualizer: music as a full-screen picture (Lights, Bars, Rings), each home screen its own style or off | `launcher/slint/src/screens/visualiser/`, `launcher/slint/ui/core/visualiser/`, `launcher/slint/ui/screens/visualiser/`, `scripts/make_visualiser_art.py` | `launcher/slint/tests/music.rs` |
+| Sound levels for it: 32 bands, bass, middle, highs and beats; the daemon listens to what the PC plays | `crates/core/src/levels.rs`, `crates/launcherd/src/visualiser.rs`, `crates/launcherd/src/supervisor/visualiser.rs` | `crates/launcherd/tests/visualiser.rs` |
 
 ## Rows and apps
 

@@ -9,7 +9,7 @@
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
-//            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
+//            "settings-network", "settings-music", "settings-buttons", "settings-icons", "settings-themes",
 //            "settings-widgets", "settings-voice", "settings-updates", "settings-computer",
 //            "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-now-playing", "widgets-on-<widget>",
@@ -253,6 +253,7 @@ export component SettingsScreen inherits Rectangle {
     property <[SideItem]> sections: [
         { fid: "settings-general", text: "General", hint: "Starting up, the screen, sounds, the weather, how apps fill the screen.", value: "Text size " + SettingsState.text-scale-short },
         { fid: "settings-network", text: "Network", hint: "Cable or Wi-Fi. Join a Wi-Fi network." },
+        { fid: "settings-music", text: "Music", hint: "Radio, your favorite stations, your own music, and the visualizer." },
         { fid: "settings-buttons", text: "Buttons", hint: "What each remote, keyboard and controller button does, and the voice button." },
         { fid: "settings-icons", text: "Tiles", hint: "Rename a tile or its row, change its picture, or remove it from home." },
         { fid: "settings-themes", text: "Look and colors", hint: "Colors, pictures and layouts for the home screen.", value: SettingsState.look-name },
@@ -363,6 +364,12 @@ export component SettingsScreen inherits Rectangle {
                 fid: "settings-network";
                 text: "Network";
                 hint: "Cable or Wi-Fi, join a Wi-Fi network";
+            }
+
+            PushRow {
+                fid: "settings-music";
+                text: "Music";
+                hint: "Radio, your favorite stations, your own music, and the visualizer";
             }
 
             PushRow {

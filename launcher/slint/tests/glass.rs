@@ -137,8 +137,11 @@ fn every_setting_of_the_plain_look_is_there_with_the_remote() {
         show(&app, screen, view, 1.0);
         let plain = ids(&app);
         common::set_under(SHELL);
-        let mut missing: Vec<String> =
-            plain.difference(&all_by_remote(&app, screen, view).into_iter().collect()).cloned().collect();
+        let reached: BTreeSet<String> = all_by_remote(&app, screen, view).into_iter().collect();
+        let mut missing: Vec<String> = plain.difference(&reached).cloned().collect();
+        // Music's sections are the groups at the left here.
+        missing
+            .retain(|id| !id.strip_prefix("music-section-").is_some_and(|s| reached.contains(&format!("group-{s}"))));
         // The remote's own Back leaves a page with groups, and Settings' list
         // keeps the keyboard choice in General.
         missing.retain(|id| !(id.ends_with("-back") && !group(&app).is_empty()));
@@ -220,9 +223,9 @@ fn the_list_explains_the_section_and_keeps_the_rest() {
         seen.push(focused(app));
     }
     assert_eq!(
-        seen[10..],
+        seen[11..],
         ["settings-setup", "settings-about", "settings-close"],
-        "after the ten sections: what else the list offers"
+        "after the eleven sections: what else the list offers"
     );
     act(app, Action::Up);
     let about = |app: &AppRc| app.borrow().ui().global::<tenfoot_ui::SettingsState>().get_about();

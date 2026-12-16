@@ -29,6 +29,7 @@ mod desktop;
 mod radio;
 mod requests;
 mod update;
+mod visualiser;
 mod voice;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -210,6 +211,8 @@ pub struct Services {
     pub radio: Arc<crate::radio::Directory>,
     pub player: crate::player::Player,
     pub sounds: Arc<dyn Sounds>,
+    /// What the PC plays, for the visualizer (16 December 2026).
+    pub played: Arc<dyn crate::visualiser::PlayedSound>,
 }
 
 fn no_http(_: &str) -> Result<String, String> {
@@ -236,6 +239,7 @@ impl Default for Services {
             radio: Arc::new(crate::radio::Directory::new(Box::new(crate::radio::NoNetwork))),
             player: crate::player::Player::default(),
             sounds: Arc::new(NoSounds),
+            played: Arc::new(crate::visualiser::NoPlayedSound),
         }
     }
 }
@@ -315,6 +319,8 @@ pub struct Daemon<D: Desktop> {
     package_install: Option<String>,
     /// Internet radio: the last search, what plays (`radio.rs`).
     radio: crate::radio::RadioRun,
+    /// The visualizer listens while this is held (`visualiser.rs`).
+    visualiser: Option<Sender<()>>,
 }
 
 /// The browser profile an app shares with other apps, if it does: a named
@@ -384,6 +390,7 @@ impl<D: Desktop> Daemon<D> {
             aside_seen: None,
             package_install: None,
             radio: crate::radio::RadioRun::default(),
+            visualiser: None,
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -773,6 +780,7 @@ impl<D: Desktop> Daemon<D> {
         let app = self.apps.get(id).cloned().ok_or_else(|| format!("There is no app called {id}."))?;
         let (program, args, dir) = self.command_for(&app)?;
         self.radio_make_way();
+        self.visualiser_end();
         let before = self.desk.windows();
         self.exit_reported.remove(id);
         self.desk.spawn(id, &program, &args, dir.as_deref()).map_err(|e| format!("The app could not start: {e}"))?;
@@ -1033,7 +1041,10 @@ impl<D: Desktop> Daemon<D> {
                 let state = self.session.public_state();
                 self.send(DaemonMessage::State { state });
             }
-            Incoming::UiDisconnected => self.log("the launcher screen disconnected"),
+            Incoming::UiDisconnected => {
+                self.visualiser_end();
+                self.log("the launcher screen disconnected");
+            }
             Incoming::Ui(message) => self.handle_ui(message, now),
             Incoming::Ctl { request, reply } => {
                 let response = self.handle_ctl(request, now);
@@ -1198,6 +1209,7 @@ impl<D: Desktop> Daemon<D> {
                 }
             }
             UiMessage::Radio(request) => self.radio_request(request),
+            UiMessage::Visualiser(request) => self.visualiser_request(request),
             UiMessage::Catalog(request) => self.catalog(request),
             UiMessage::InstalledApps => {
                 let scan = self.services.apps.clone();
@@ -1699,6 +1711,7 @@ impl<D: Desktop> Daemon<D> {
     /// Leaves TV mode: ends the apps and the UI and shows the taskbar.
     pub fn shutdown(&mut self) {
         self.radio_end();
+        self.visualiser_end();
         for app in self.desk.running() {
             self.desk.kill_tree(&app);
         }
@@ -1799,6 +1812,8 @@ pub struct Hooks {
     pub sounds: Option<Arc<dyn Sounds>>,
     /// Runs the hidden mpv (16 December 2026).
     pub hidden_process: Option<Arc<dyn HiddenProcess>>,
+    /// What the PC plays, for the visualizer (16 December 2026).
+    pub played: Option<Arc<dyn crate::visualiser::PlayedSound>>,
 }
 
 /// The network status in a log line (no network names: the log may be shared).

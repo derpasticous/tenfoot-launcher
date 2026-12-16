@@ -16,6 +16,7 @@ pub mod icons;
 pub mod lavender;
 pub mod living_room;
 pub mod lock;
+pub mod music;
 pub mod network;
 pub mod now_playing;
 pub mod one_row;
@@ -28,6 +29,7 @@ pub mod setup;
 pub mod split;
 pub mod split_horizon;
 pub mod themes;
+pub mod visualiser;
 
 pub use launcher_core::admin::Guarded;
 use launcher_core::admin::{CodeAsks, Gate};
@@ -71,6 +73,8 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "network", home: false, views: network::VIEWS, make: network::make },
     ScreenDef { id: "add-app", home: false, views: add_app::VIEWS, make: add_app::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
+    ScreenDef { id: "music", home: false, views: music::VIEWS, make: music::make },
+    ScreenDef { id: visualiser::ID, home: false, views: visualiser::VIEWS, make: visualiser::make },
     ScreenDef { id: "lock", home: false, views: &[""], make: lock::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
     // through the pack self-check (src/packs/check.rs, tests/packs.rs).
@@ -159,6 +163,8 @@ pub struct Shared {
     pub screen_mode: Option<launcher_core::config::ScreenMode>,
     /// The daemon's last `nowPlaying` (`None`: nothing plays).
     pub now_playing: Option<launcher_core::protocol::NowPlaying>,
+    /// The radio station that plays (the daemon's last radio `state`).
+    pub station: Option<launcher_core::protocol::Station>,
     /// The daemon's last `running` list: the apps "Still open" is shown on.
     /// Kept here, not only on the tiles, so a tile that comes back with a
     /// reload of the rows gets its flag again.

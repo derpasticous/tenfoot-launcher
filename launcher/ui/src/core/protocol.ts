@@ -70,6 +70,7 @@ export type UiMessage =
   | ({ type: "media" } & MediaRequest)
   | { type: "audioLevels"; on: boolean }
   | ({ type: "radio" } & RadioRequest)
+  | { type: "visualiser"; action: "listen"; on: boolean }
   | ({ type: "catalog" } & CatalogRequest)
   | { type: "callForHelp"; note?: string };
 
@@ -136,6 +137,7 @@ export type DaemonMessage =
   /** Sixteen bands 0–255, at most 30 a second, only after `audioLevels {on: true}`. */
   | { type: "audioLevels"; bands: number[] }
   | { type: "radio"; reply: RadioReply }
+  | { type: "visualiser"; reply: VisualiserReply }
   | { type: "catalog"; reply: CatalogReply }
   | { type: "helpSent"; url: string }
   | { type: "helpFailed"; message: string };
@@ -296,6 +298,11 @@ export type SetupEvent =
   | { kind: "devicesChanged"; devices: InputDevice[] };
 
 // ---- Wave 2b: media, radio, app finder ----
+
+/** The visualizer (16 December 2026): each number 0–255, about 30 a second while listening. */
+export type VisualiserReply =
+  | { kind: "levels"; levels: { bands: number[]; bass: number; mid: number; high: number; beat: number } }
+  | { kind: "failed"; message: string };
 
 export type MediaRequest =
   | { action: "playPause" | "play" | "pause" | "next" | "previous" | "stop" }

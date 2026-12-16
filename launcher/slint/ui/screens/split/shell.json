@@ -2,5 +2,12 @@
   "id": "split",
   "name": "Split",
   "tokens": [],
-  "options": []
+  "options": [
+    {
+      "id": "visualiser",
+      "name": "Visualizer",
+      "hint": "The moving picture for music. Off takes its button away.",
+      "choices": [["rings", "Rings"], ["lights", "Lights"], ["bars", "Bars"], ["off", "Off"]]
+    }
+  ]
 }

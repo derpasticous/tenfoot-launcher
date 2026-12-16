@@ -267,6 +267,29 @@ fn song() -> protocol::NowPlaying {
     }
 }
 
+#[test]
+fn a_row_called_music_has_the_parts_of_music_under_it() {
+    common::init();
+    let rig = random::Rig::named(ROWS, Options::default());
+    let app = &rig.app;
+    on_blue_bar(app, 1.0, false);
+    act(app, Action::Right);
+    act(app, Action::Right);
+    for (i, group) in ["group-now", "group-radio", "group-favorites", "group-library"].into_iter().enumerate() {
+        act(app, Action::Down);
+        for _ in 0..i {
+            act(app, Action::Right);
+        }
+        assert_eq!(focused(app), sub(i));
+        act(app, Action::Ok);
+        assert_eq!((app.borrow().current_screen(), focused(app).as_str()), ("music", group));
+        act(app, Action::Back);
+        assert_eq!(focused(app), sub(i), "back on its button");
+        act(app, Action::Up);
+        assert_eq!(focused(app), word(2));
+    }
+}
+
 /// `ui_settings` as the daemon says it, with what plays shown.
 fn settings(app: &AppRc, sounds: bool) {
     app.borrow_mut().receive(DaemonMessage::UiSettings {
@@ -302,7 +325,8 @@ fn the_player_slides_in_beside_search() {
         at_place(app, key, [925.0 + 30.0 * i as f32, 372.5, 30.0, 30.0]);
     }
 
-    // Up to Search, then round: the player that is not open has no Fullscreen.
+    // Up to Search, then round. Fullscreen (the player is not open on a tile)
+    // and the song at the left both open the visualizer.
     let media = || {
         let model = rig.model.borrow();
         model.sent.iter().filter_map(|m| if let UiMessage::Media(r) = m { Some(*r) } else { None }).collect::<Vec<_>>()
@@ -313,8 +337,24 @@ fn the_player_slides_in_beside_search() {
         act(app, Action::Right);
         assert_eq!(&focused(app), key);
     }
-    act(app, Action::Right);
-    assert_eq!(focused(app), SEARCH);
+    let (right, left) = (Action::Right, Action::Left);
+    for (action, to) in [
+        (right, "now-playing-open"),
+        (right, "now-playing-visualiser"),
+        (right, SEARCH),
+        (left, "now-playing-visualiser"),
+        (left, "now-playing-open"),
+    ] {
+        act(app, action);
+        assert_eq!(focused(app), to);
+    }
+    for opens in ["now-playing-open", "now-playing-visualiser", "now-playing-open"] {
+        assert!(common::focus(app, opens));
+        act(app, Action::Ok);
+        assert_eq!(app.borrow().current_screen(), "visualiser", "{opens}");
+        act(app, Action::Back);
+        assert_eq!(focused(app), opens);
+    }
     act(app, Action::Left);
     act(app, Action::Ok);
     assert_eq!(media(), [MediaRequest::Next]);
@@ -334,6 +374,7 @@ fn the_player_slides_in_beside_search() {
     app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec!["app-2-0".into()], background: vec![] });
     common::settle();
     act(app, Action::Up);
+    act(app, Action::Left);
     act(app, Action::Left);
     assert_eq!(focused(app), "now-playing-open");
     at_place(app, "now-playing-open", [1120.0, 370.0, 160.0, 35.0]);

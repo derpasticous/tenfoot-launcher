@@ -1,4 +1,5 @@
-//! The microphones on Windows (WASAPI, through cpal). A capture runs on its
+//! The microphones on Windows (WASAPI, through cpal), and what the PC plays
+//! (the same, opened on the output: WASAPI's loopback). A capture runs on its
 //! own thread, which owns the stream; dropping the [`Capture`] ends the thread
 //! and with it the stream, so the device is closed. No `unsafe` here.
 
@@ -37,26 +38,59 @@ impl Microphones for CpalMicrophones {
 
     fn open(&self, id: &str) -> Result<Box<dyn Capture>, String> {
         let id = id.to_string();
-        let buffer = Arc::new(Mutex::new(Recording::default()));
-        let (opened_tx, opened_rx) = channel::<Result<(), String>>();
-        let (stop_tx, stop_rx) = channel::<()>();
-        let shared = buffer.clone();
-        std::thread::Builder::new()
-            .name("voice-microphone".into())
-            .spawn(move || run_stream(&id, shared, &opened_tx, &stop_rx))
-            .map_err(|e| format!("Tenfoot could not listen ({e})."))?;
-        match opened_rx.recv_timeout(Duration::from_secs(5)) {
-            Ok(Ok(())) => Ok(Box::new(CpalCapture { buffer, _stop: stop_tx })),
-            Ok(Err(e)) => Err(e),
-            Err(_) => Err("The microphone did not answer.".into()),
-        }
+        capture("voice-microphone", move || {
+            let device = cpal::default_host()
+                .input_devices()
+                .map_err(|_| NO_MICROPHONE.to_string())?
+                .find(|d| info(d).is_some_and(|m| m.id == id))
+                .ok_or_else(|| NO_MICROPHONE.to_string())?;
+            let config = device.default_input_config().map_err(|e| format!("The microphone cannot be used ({e})."))?;
+            Ok((device, config))
+        })
+    }
+}
+
+/// What the PC plays now, whichever program plays it (the visualizer).
+pub struct CpalPlayedSound;
+
+impl crate::visualiser::PlayedSound for CpalPlayedSound {
+    fn open(&self) -> Result<Box<dyn Capture>, String> {
+        capture("visualizer-sound", || {
+            let device = cpal::default_host().default_output_device().ok_or("there is no sound output")?;
+            let config = device.default_output_config().map_err(|e| format!("the sound output: {e}"))?;
+            Ok((device, config))
+        })
+    }
+}
+
+type Found = Result<(cpal::Device, cpal::SupportedStreamConfig), String>;
+
+/// Opens what `find` finds, on a thread of its own.
+fn capture(thread: &str, find: impl FnOnce() -> Found + Send + 'static) -> Result<Box<dyn Capture>, String> {
+    let buffer = Arc::new(Mutex::new(Recording::default()));
+    let (opened_tx, opened_rx) = channel::<Result<(), String>>();
+    let (stop_tx, stop_rx) = channel::<()>();
+    let shared = buffer.clone();
+    std::thread::Builder::new()
+        .name(thread.into())
+        .spawn(move || run_stream(find, shared, &opened_tx, &stop_rx))
+        .map_err(|e| format!("Tenfoot could not listen ({e})."))?;
+    match opened_rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(Ok(())) => Ok(Box::new(CpalCapture { buffer, _stop: stop_tx })),
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err("The microphone did not answer.".into()),
     }
 }
 
 /// Opens the stream, says whether it worked, and keeps it until told to stop
 /// (or the capture is dropped, which closes the channel).
-fn run_stream(id: &str, buffer: Arc<Mutex<Recording>>, opened: &Sender<Result<(), String>>, stop: &Receiver<()>) {
-    let stream = match open_stream(id, buffer) {
+fn run_stream(
+    find: impl FnOnce() -> Found,
+    buffer: Arc<Mutex<Recording>>,
+    opened: &Sender<Result<(), String>>,
+    stop: &Receiver<()>,
+) {
+    let stream = match find().and_then(|(device, config)| open_stream(&device, &config, buffer)) {
         Ok(stream) => stream,
         Err(e) => {
             let _ = opened.send(Err(e));
@@ -70,21 +104,18 @@ fn run_stream(id: &str, buffer: Arc<Mutex<Recording>>, opened: &Sender<Result<()
     drop(stream);
 }
 
-fn open_stream(id: &str, buffer: Arc<Mutex<Recording>>) -> Result<cpal::Stream, String> {
-    let host = cpal::default_host();
-    let device = host
-        .input_devices()
-        .map_err(|_| NO_MICROPHONE.to_string())?
-        .find(|d| info(d).is_some_and(|m| m.id == id))
-        .ok_or_else(|| NO_MICROPHONE.to_string())?;
-    let supported = device.default_input_config().map_err(|e| format!("The microphone cannot be used ({e})."))?;
+fn open_stream(
+    device: &cpal::Device,
+    supported: &cpal::SupportedStreamConfig,
+    buffer: Arc<Mutex<Recording>>,
+) -> Result<cpal::Stream, String> {
     let channels = usize::from(supported.channels()).max(1);
     let rate = supported.sample_rate();
     if let Ok(mut b) = buffer.lock() {
         b.rate = rate;
     }
     let config: cpal::StreamConfig = supported.config();
-    let on_error = |e: cpal::Error| eprintln!("launcherd: microphone: {e}");
+    let on_error = |e: cpal::Error| eprintln!("launcherd: sound capture: {e}");
     let push = move |mono: Vec<f32>| {
         if let Ok(mut b) = buffer.lock() {
             b.samples.extend_from_slice(&mono);

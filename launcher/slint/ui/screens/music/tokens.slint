@@ -1,0 +1,26 @@
+// The Music screen's sizes, derived from the shared tokens.
+
+import { Tokens } from "../../tokens.slint";
+import { GlassTokens } from "../../core/glass/tokens.slint";
+import { VisualTokens } from "../../core/visualiser/tokens.slint";
+
+export global MusicTokens {
+    property <float> ts: min(1.5, max(1, Tokens.text-scale));
+    // The cover on Now playing.
+    out property <length> cover: Tokens.glass ? 300 * GlassTokens.p : 14 * Tokens.rem;
+    out property <length> cover-line: max(1px, 0.1 * Tokens.rem);
+    out property <length> gap: Tokens.glass ? 34 * GlassTokens.p : Tokens.space-l;
+    out property <length> pad: Tokens.glass ? 18 * GlassTokens.p : Tokens.space-l;
+    out property <length> title: Tokens.glass ? 1.35 * GlassTokens.row-font : Tokens.font-size-display;
+    out property <length> line: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-title;
+    out property <length> track: max(4px, 0.35 * Tokens.rem);
+    // Light on the words behind it, in the theme's color.
+    out property <color> track-on: VisualTokens.colors.main;
+    out property <color> track-back: Tokens.color-text.with-alpha(0.22);
+    // The mark of what plays, and a favorite's star.
+    out property <length> mark: 1.5 * Tokens.rem * root.ts;
+    // The most the detail may take of its line.
+    out property <length> detail-w: Tokens.glass ? 0.45 * GlassTokens.rows-w : 26 * Tokens.rem;
+    out property <duration> second-long: 1s;
+    out property <int> second-ms: 1000;
+}

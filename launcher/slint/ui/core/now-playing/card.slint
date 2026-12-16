@@ -140,6 +140,13 @@ export component NowPlayingCard inherits Rectangle {
                     label: "Next track";
                     commands: "M 3 3 L 15 12 L 3 21 Z M 17 3 L 20 3 L 20 21 L 17 21 Z";
                 }
+
+                // Four bars: the music as a picture.
+                if NowPlaying.visualiser: PlayerButton {
+                    fid: "now-playing-visualiser";
+                    label: "Show the visualizer";
+                    commands: "M 2 12 L 6 12 L 6 21 L 2 21 Z M 7.5 4 L 11.5 4 L 11.5 21 L 7.5 21 Z M 13 9 L 17 9 L 17 21 L 13 21 Z M 18.5 15 L 22.5 15 L 22.5 21 L 18.5 21 Z";
+                }
             }
         }
     }

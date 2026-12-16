@@ -1,0 +1,307 @@
+// The visualizer: the picture over the whole screen
+// (core/visualiser/picture.slint) and the song over its lower edge, which
+// leaves after a while and comes back with any button. Rust
+// (src/screens/visualiser) holds the state and moves the picture.
+//
+// It is drawn in the theme of the home screen it was opened from: its colors
+// (VisualTokens), its font and its corners.
+//
+// Keys: Left and Right change the style, OK pauses and plays, Back leaves.
+// Focus id: "visualiser-play", the one item; its light is its own mark.
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focus, Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, NowPlaying } from "../../core/data.slint";
+import { VisualiserPicture, VisualScene, VisualTokens } from "../../core/visualiser/picture.slint";
+
+export global VisualiserState {
+    // "lights", "bars" or "rings", and its name.
+    in property <string> style: "lights";
+    in property <string> style-name;
+    in property <VisualScene> scene;
+    in property <string> title;
+    in property <string> artist;
+    // Said by the play button: the title and the artist.
+    in property <string> spoken;
+    in property <bool> playing;
+    // A song or a station is there to pause and play.
+    in property <bool> can-play;
+    // The song's place is known (NowPlaying.progress); a station has none.
+    in property <bool> timed;
+    in property <bool> has-cover;
+    // The cover with the theme's corners, and cut round for Rings.
+    in property <image> cover;
+    in property <image> cover-round;
+    // The picture moves ("No movement" shows one still picture).
+    in property <bool> moves: true;
+    // How often a new picture is drawn; 0 = the token's. A film sets 16.
+    in property <int> frame-ms: 0;
+    // The song line is on screen; the seconds since the last button.
+    in-out property <bool> line: true;
+    in-out property <int> idle;
+    // Draw the moment `time` (the animation clock).
+    callback tick(duration);
+    // A click beside the style's name: -1 or 1.
+    callback turn(int);
+}
+
+component Chevron inherits Rectangle {
+    in property <bool> right;
+    width: 2 * VisualTokens.chevron;
+    height: 2 * VisualTokens.chevron;
+    Path {
+        width: VisualTokens.chevron;
+        height: VisualTokens.chevron;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.right ? "M 8 3 L 17 12 L 8 21" : "M 16 3 L 7 12 L 16 21";
+        stroke: VisualTokens.text;
+        stroke-width: VisualTokens.chevron * 0.12;
+        stroke-line-cap: round;
+        fill: transparent;
+        accessible-role: none;
+    }
+
+    TouchArea {
+        clicked => {
+            VisualiserState.turn(root.right ? 1 : -1);
+        }
+    }
+}
+
+// The song, over the picture.
+component SongLine inherits Rectangle {
+    // The theme's, or that of Blue Bar's own look.
+    property <string> font: Tokens.font-display;
+    // Rings has the cover in its middle.
+    property <bool> has-cover: VisualiserState.has-cover && VisualiserState.style != "rings";
+    out property <Point> key-at: key.absolute-position;
+    // Room for the cover's height even when the words need more.
+    property <length> block-h: max(VisualTokens.cover, words.preferred-height);
+    property <bool> small-window: root.width < 70 * Tokens.rem || Tokens.large-text;
+    pure function minutes(seconds: float) -> string {
+        floor(seconds / 60) + (floor(mod(seconds, 60)) < 10 ? ":0" : ":") + floor(mod(seconds, 60))
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: root.block-h * 1.75 + VisualTokens.edge;
+        background: VisualTokens.scrim;
+    }
+
+    Rectangle {
+        y: 0;
+        height: 4 * VisualTokens.edge;
+        background: VisualTokens.scrim-top;
+    }
+
+    Text {
+        x: parent.width - self.width - VisualTokens.edge;
+        y: VisualTokens.edge * 0.6;
+        text: HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "");
+        font-family: root.font;
+        font-size: VisualTokens.title;
+        font-weight: Tokens.font-weight-strong;
+        color: VisualTokens.text;
+        accessible-role: none;
+    }
+
+    if root.has-cover: Image {
+        x: VisualTokens.edge;
+        y: parent.height - VisualTokens.edge - self.height;
+        width: VisualTokens.cover;
+        height: VisualTokens.cover;
+        source: VisualiserState.cover;
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    words := VerticalLayout {
+        x: VisualTokens.edge + (root.has-cover ? VisualTokens.cover + 1.2 * VisualTokens.gap : 0);
+        y: parent.height - VisualTokens.edge - root.block-h;
+        width: parent.width - self.x - VisualTokens.edge;
+        height: root.block-h;
+        alignment: center;
+        spacing: VisualTokens.gap * 0.45;
+        Label {
+            text: VisualiserState.title;
+            font-family: root.font;
+            font-size: VisualTokens.title;
+            font-weight: Tokens.font-weight-strong;
+            color: VisualTokens.text;
+            wrap: no-wrap;
+            max-lines: 1;
+            full-text-elsewhere: true;
+        }
+
+        if VisualiserState.artist != "": Label {
+            text: VisualiserState.artist;
+            font-family: root.font;
+            font-size: VisualTokens.line;
+            color: VisualTokens.quiet;
+            wrap: no-wrap;
+            max-lines: 1;
+            full-text-elsewhere: true;
+        }
+        HorizontalLayout {
+            spacing: VisualTokens.gap;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                key := Rectangle {
+                    width: VisualTokens.key;
+                    height: VisualTokens.key;
+                    Rectangle {
+                        border-radius: self.width / 2;
+                        background: VisualTokens.colors.main;
+                        Path {
+                            width: parent.width * 0.44;
+                            height: parent.height * 0.44;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: VisualiserState.playing ? "M 5 3 L 10 3 L 10 21 L 5 21 Z M 14 3 L 19 3 L 19 21 L 14 21 Z" : "M 7 3 L 21 12 L 7 21 Z";
+                            fill: VisualTokens.colors.night;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+
+            if VisualiserState.timed: Text {
+                text: root.minutes(NowPlaying.progress * NowPlaying.duration-ms / VisualTokens.second-ms);
+                font-family: root.font;
+                font-size: VisualTokens.line;
+                color: VisualTokens.text;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if VisualiserState.timed: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                track := Rectangle {
+                    height: VisualTokens.track;
+                    border-radius: self.height / 2;
+                    background: VisualTokens.track-back;
+                    Rectangle {
+                        x: 0;
+                        width: max(parent.height, parent.width * NowPlaying.progress);
+                        height: parent.height;
+                        border-radius: self.height / 2;
+                        background: VisualTokens.colors.main;
+                    }
+                }
+            }
+            if VisualiserState.timed: Text {
+                text: root.minutes(NowPlaying.duration-ms / VisualTokens.second-ms);
+                font-family: root.font;
+                font-size: VisualTokens.line;
+                color: VisualTokens.quiet;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if !VisualiserState.timed: Rectangle {
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Chevron { }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Text {
+                    min-width: 5 * VisualTokens.chevron;
+                    text: VisualiserState.style-name;
+                    font-family: root.font;
+                    font-size: VisualTokens.line;
+                    color: VisualTokens.text;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Chevron {
+                    right: true;
+                }
+            }
+        }
+    }
+}
+
+export component VisualiserScreen inherits Rectangle {
+    // A mouse in use keeps the line on screen, and so does a pause.
+    property <bool> line: VisualiserState.line || Focus.pointer || !VisualiserState.playing;
+    background: VisualTokens.shade;
+    VisualiserPicture {
+        width: parent.width;
+        height: parent.height;
+        style: VisualiserState.style;
+        scene: VisualiserState.scene;
+        lite: Tokens.lite;
+        has-cover: VisualiserState.has-cover;
+        cover: VisualiserState.cover-round;
+    }
+
+    Timer {
+        interval: VisualiserState.frame-ms > 0 ? VisualiserState.frame-ms * VisualTokens.milli : VisualTokens.frame;
+        running: VisualiserState.moves;
+        triggered => {
+            VisualiserState.tick(animation-tick());
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            VisualiserState.idle = 0;
+            VisualiserState.line = true;
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+    }
+
+    song := SongLine {
+        width: parent.width;
+        height: parent.height;
+        opacity: root.line ? 1 : 0;
+        animate opacity {
+            duration: VisualTokens.fade;
+            easing: MotionTokens.ease;
+        }
+    }
+
+    // The one item, over the button of the line: it stays, and keeps the
+    // focus, when the line has left. The button is its own mark.
+    Focusable {
+        x: song.key-at.x - root.absolute-position.x;
+        y: song.key-at.y - root.absolute-position.y;
+        fid: "visualiser-play";
+        label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name;
+        description: "Left and Right change the picture.";
+        own-mark: true;
+        radius: VisualTokens.key / 2;
+        width: VisualTokens.key;
+        height: VisualTokens.key;
+    }
+
+    Timer {
+        interval: VisualTokens.second-long;
+        running: VisualiserState.playing;
+        triggered => {
+            if VisualiserState.timed {
+                NowPlaying.since-ms += VisualTokens.second-ms;
+            }
+            VisualiserState.idle += 1;
+            if VisualiserState.idle >= VisualTokens.stays {
+                VisualiserState.line = false;
+            }
+        }
+    }
+}

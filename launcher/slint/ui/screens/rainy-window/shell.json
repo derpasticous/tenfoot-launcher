@@ -8,6 +8,12 @@
       "name": "Falling rain",
       "hint": "Rain runs down the picture and the windows flicker. Off in Lite mode; it stops after five minutes without a key.",
       "choices": [["off", "Off"], ["on", "On"]]
+    },
+    {
+      "id": "visualiser",
+      "name": "Visualizer",
+      "hint": "The moving picture for music. Off takes its button away.",
+      "choices": [["lights", "Lights"], ["bars", "Bars"], ["rings", "Rings"], ["off", "Off"]]
     }
   ]
 }

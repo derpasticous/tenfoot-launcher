@@ -9,6 +9,8 @@
 //! a code's Delete or Clear with nothing typed rightly does nothing.
 //!
 //!   cargo test -p tenfoot-ui --test a11y_buttons
+//!
+//! All of it takes a quarter of an hour; TENFOOT_ONLY=music walks one screen.
 
 mod common;
 
@@ -27,7 +29,8 @@ fn a11y_buttons() {
     let app = common::app();
     let mut failures = Vec::new();
     let mut checked = 0;
-    for (screen, view) in common::views() {
+    let only = std::env::var("TENFOOT_ONLY").unwrap_or_default();
+    for (screen, view) in common::views().into_iter().filter(|(s, _)| only.is_empty() || *s == only) {
         let name = common::label(screen, view);
         show(&app, screen, view);
         for id in buttons(&app) {
@@ -46,7 +49,10 @@ fn a11y_buttons() {
             }
         }
     }
-    assert!(checked > 100, "only {checked} buttons were chosen: the walk lost its way");
+    assert!(
+        checked > 100 || !only.is_empty() && checked > 0,
+        "only {checked} buttons were chosen: the walk lost its way"
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

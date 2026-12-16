@@ -167,6 +167,8 @@ pub struct App {
     launched: Option<Launched>,
     /// A screen listens for raw presses (`Ctx::capture_input`): only Home acts.
     captured: Option<&'static str>,
+    /// The item the visualizer was opened from: Back goes to it again.
+    before_picture: Option<String>,
     /// A screen's `focus_item` took effect (so `open` keeps it).
     focus_asked: bool,
     /// Tenfoot's on-screen keyboard (`Ctx::request_text`), the screen that
@@ -288,6 +290,7 @@ impl App {
             visible: true,
             launched: None,
             captured: None,
+            before_picture: None,
             focus_asked: false,
             keyboard: Keyboard::default(),
             keyboard_owner: None,
@@ -330,6 +333,8 @@ impl App {
         focus.on_wheel(move |dy| w(&|app| app.wheel(dy)));
         let w = with.clone();
         focus.on_home(move || w(&|app| app.action(Action::Home)));
+        let w = with.clone();
+        screens::visualiser::wire(&ui, move |action| w(&|app| app.action(action)));
         let input = ui.global::<CoreInput>();
         let w = with.clone();
         input.on_pointer_moved(move || w(&|app| app.pointer_moved()));
@@ -509,6 +514,13 @@ impl App {
         let session = self.shared.now_playing.as_ref().filter(|_| self.shared.show_now_playing);
         let art_dir = self.paths.as_ref().map(ConfigPaths::now_playing_dir);
         data::show_now_playing(&self.ui, session, art_dir.as_deref());
+        self.show_visualiser_button();
+    }
+
+    /// The way to the visualizer on what plays, unless this home screen has it off.
+    pub(crate) fn show_visualiser_button(&self) {
+        let on = screens::visualiser::is_on(&self.shared);
+        self.ui.global::<crate::NowPlaying>().set_visualiser(on);
     }
 
     fn set_look(&mut self, look: Look) {
@@ -1032,6 +1044,9 @@ impl App {
             return;
         }
         if self.top() != def.id {
+            if def.id == screens::visualiser::ID {
+                self.before_picture = self.core.focused().map(Into::into);
+            }
             self.stack.push(def.id);
         }
         self.reset_scroll();
@@ -1051,9 +1066,7 @@ impl App {
         }
         self.close_keyboard(None);
         self.end_typing(false);
-        if self.pop_screen().is_none() {
-            return;
-        }
+        let Some(left) = self.pop_screen() else { return };
         if self.stack.len() == 1 {
             // Back on the home screen: the next visit asks for the code again.
             self.shared.visit_ok = false;
@@ -1062,7 +1075,9 @@ impl App {
         self.reset_scroll();
         self.show_screen(top);
         // A home screen may ask for the item it had (`Screen::return_focus`).
+        let picture = self.before_picture.take().filter(|_| left == screens::visualiser::ID);
         let back_to = self.return_focus(top);
+        let back_to = picture.or(back_to);
         if back_to.is_some() {
             self.land_on(back_to);
         } else {
@@ -1203,6 +1218,7 @@ impl App {
     /// (review of 12 December, #1 and #7).
     pub fn link_lost(&mut self) {
         self.unanswered_launch_lost();
+        self.shared.station = None;
         self.for_all_screens(|s, ctx| s.link_lost(ctx));
         let mut rebuild = false;
         if self.now_playing_said.is_some() || self.shared.now_playing.is_some() {

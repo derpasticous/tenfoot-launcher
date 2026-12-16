@@ -14,6 +14,8 @@ use super::Ctx;
 pub const PREVIOUS: &str = "now-playing-previous";
 pub const PLAY_PAUSE: &str = "now-playing-play-pause";
 pub const NEXT: &str = "now-playing-next";
+/// Opens the visualizer.
+pub const VISUALISER: &str = "now-playing-visualiser";
 
 /// The home views that show the card with sample data (offline only).
 pub const VIEWS: [&str; 2] = ["now-playing", "now-playing-long"];
@@ -30,11 +32,15 @@ pub fn request(item: &str) -> Option<MediaRequest> {
 
 /// True for the card's buttons (the header, for the screens that slide rows).
 pub fn is_button(item: &str) -> bool {
-    request(item).is_some()
+    request(item).is_some() || item == VISUALISER
 }
 
 /// Sends the button's request; false when `item` is not a card button.
 pub fn select(ctx: &mut Ctx, item: &str) -> bool {
+    if item == VISUALISER {
+        ctx.open("visualiser", "");
+        return true;
+    }
     match request(item) {
         Some(action) => {
             ctx.send(UiMessage::Media(action));
