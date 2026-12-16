@@ -58,6 +58,7 @@ impl App {
                 self.set_look(look);
                 if shell_changed {
                     self.shared.home = shell.clone();
+                    self.show_visualiser_button();
                     let on_home = self.stack.len() == 1;
                     if on_home {
                         self.stack.clear();
