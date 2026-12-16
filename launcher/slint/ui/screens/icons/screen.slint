@@ -155,7 +155,7 @@ component GridChoice inherits Focusable {
         border-width: IconsTokens.choice-border;
         // Chosen: an edge in the chosen colour (never the accent: that is the ring).
         border-color: root.pressed ? Tokens.color-selected : transparent;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         VerticalLayout {
             padding: IconsTokens.choice-pad;
             spacing: SettingsTokens.gap-s;
@@ -201,7 +201,7 @@ component Action inherits Focusable {
         min-height: IconsTokens.action-min-height;
         border-radius: Tokens.radius-card;
         // Chosen: the chosen fill; the main action looks like the others.
-        background: root.pressed ? Tokens.color-selected : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
+        background: root.filled-in ? Tokens.color-lit : root.pressed ? Tokens.color-selected : root.quiet ? Tokens.color-surface : Tokens.color-surface-strong;
         HorizontalLayout {
             padding-left: SettingsTokens.pad-x;
             padding-right: SettingsTokens.pad-x;
@@ -211,7 +211,7 @@ component Action inherits Focusable {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.pressed ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.pressed && !root.filled-in ? Tokens.color-on-selected : root.name-ink;
                 vertical-alignment: center;
             }
         }
@@ -285,7 +285,7 @@ export component IconsScreen inherits SettingsFrame {
             // empty slots.
             for row in IconsState.tiles: HorizontalLayout {
                 spacing: SettingsTokens.gap-l;
-                for t in row.items: GridChoice {
+                for t in row.items: tile-cell := GridChoice {
                     fid: "icons-tile-" + t.id;
                     label: t.name;
                     preferred-width: IconsTokens.choice-min;
@@ -298,6 +298,7 @@ export component IconsScreen inherits SettingsFrame {
 
                     ChoiceLabel {
                         text: t.name;
+                        color: tile-cell.filled-in ? tile-cell.name-ink : Tokens.color-text;
                         max-lines: 2;
                         full-text-elsewhere: true;
                     }
@@ -598,7 +599,7 @@ export component IconsScreen inherits SettingsFrame {
                 for row in IconsState.bundled: HorizontalLayout {
                     spacing: SettingsTokens.gap-l;
                     alignment: start;
-                    for p in row.items: GridChoice {
+                    for p in row.items: picture-cell := GridChoice {
                         fid: "icons-bundled-" + p.name;
                         label: p.label;
                         Centre {
@@ -617,6 +618,7 @@ export component IconsScreen inherits SettingsFrame {
 
                         ChoiceLabel {
                             text: p.label;
+                            color: picture-cell.filled-in ? picture-cell.name-ink : Tokens.color-text;
                         }
                     }
                 }
@@ -752,7 +754,7 @@ export component IconsScreen inherits SettingsFrame {
                 for row in IconsState.swatches: HorizontalLayout {
                     spacing: SettingsTokens.gap-l;
                     alignment: start;
-                    for s in row.items: GridChoice {
+                    for s in row.items: colour-cell := GridChoice {
                         fid: "icons-colour-" + s.token;
                         width: IconsTokens.colour-card;
                         label: s.label + ", " + s.note;
@@ -781,12 +783,13 @@ export component IconsScreen inherits SettingsFrame {
 
                         ChoiceLabel {
                             text: s.label;
+                            color: colour-cell.filled-in ? colour-cell.name-ink : Tokens.color-text;
                         }
 
                         Label {
                             text: s.note;
                             font-size: Tokens.font-size-body;
-                            color: Tokens.color-text-muted;
+                            color: colour-cell.word-ink;
                             horizontal-alignment: center;
                         }
 

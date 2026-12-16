@@ -166,7 +166,7 @@ impl Screen for Split {
                 } else if r + 1 < self.rows.len() {
                     tile(r + 1, (c % n).min(self.rows[r + 1].tiles.len() - 1))
                 } else {
-                    Some(if c % n == 0 { ADD_APP } else { SETTINGS }.to_string())
+                    Some(SETTINGS.to_string())
                 }
             }
             (Target::Tile(r, c), Action::Up) => {

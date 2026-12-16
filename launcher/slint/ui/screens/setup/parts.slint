@@ -67,7 +67,7 @@ export component SetupButton inherits Focusable {
         min-width: root.min-w;
         min-height: root.min-h;
         border-radius: Tokens.radius-control;
-        background: root.pressed ? Tokens.color-selected : Tokens.color-surface-strong;
+        background: root.pressed && !root.filled-in ? Tokens.color-selected : root.chip-face;
         HorizontalLayout {
             padding-left: root.centered ? SetupTokens.button-pad-y : SetupTokens.button-pad-x;
             padding-right: self.padding-left;
@@ -77,13 +77,15 @@ export component SetupButton inherits Focusable {
             alignment: root.centered ? center : start;
             if root.pressed: VerticalLayout {
                 alignment: center;
-                CheckMark { }
+                CheckMark {
+                    ink: root.filled-in ? Tokens.color-on-lit : Tokens.color-on-selected;
+                }
             }
             Label {
                 text: root.text;
                 font-size: Tokens.font-size-label;
                 font-weight: Tokens.font-weight-strong;
-                color: root.pressed ? Tokens.color-on-selected : root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
+                color: root.pressed && !root.filled-in ? Tokens.color-on-selected : root.name-ink;
                 horizontal-alignment: root.centered ? center : left;
                 vertical-alignment: center;
             }
@@ -130,7 +132,7 @@ export component ChoiceCard inherits Focusable {
     Rectangle {
         min-height: SetupTokens.button-min-height;
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface-strong;
+        background: root.chip-face;
         // With 2x text a look's preview stands beside its words, so the
         // card stays short enough to show under the step's introduction.
         HorizontalLayout {
@@ -158,18 +160,18 @@ export component ChoiceCard inherits Focusable {
                     text: root.choice.name;
                     font-size: Tokens.font-size-label;
                     font-weight: Tokens.font-weight-strong;
-                    color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+                    color: root.name-ink;
                 }
 
                 if root.choice.detail != "": Label {
                     text: root.choice.detail;
                     font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
+                    color: root.word-ink;
                 }
                 if root.choice.warning != "": Label {
                     text: root.choice.warning;
                     font-size: Tokens.font-size-body;
-                    color: Tokens.color-warning;
+                    color: root.filled-in ? Tokens.color-on-lit : Tokens.color-warning;
                 }
                 // Chosen: a chip in the chosen grammar (fill, check, words).
                 // Not chosen draws nothing (absence says it; redesign §3.6);

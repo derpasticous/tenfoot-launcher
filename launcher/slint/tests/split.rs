@@ -115,8 +115,9 @@ fn split_with_the_remote() {
         assert_eq!(focused(app), "tile-2-0", "{what}: Down into Play");
         act(app, Action::Down);
         let bottom = focused(app);
-        assert!(bottom == "split-add-app" || bottom == "split-settings", "{what}: Down from Steam: {bottom}");
-        assert!(common::focus(app, "split-add-app"));
+        assert_eq!(bottom, "split-settings", "{what}: Down from Steam: Add an app waits behind Settings");
+        act(app, Action::Left);
+        assert_eq!(focused(app), "split-add-app", "{what}");
         act(app, Action::Right);
         assert_eq!(focused(app), "split-settings", "{what}");
         act(app, Action::Left);

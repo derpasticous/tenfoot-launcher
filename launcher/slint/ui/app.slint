@@ -39,6 +39,7 @@ import { Nav, HomeData, NowPlaying } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
+import { LookBackdrop } from "core/look/backdrop.slint";
 import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
@@ -149,6 +150,12 @@ export component AppWindow inherits Window {
             changed mouse-y => {
                 CoreInput.pointer-moved();
             }
+        }
+
+        // Behind a system screen, in its home screen's own look.
+        if Tokens.own-look: LookBackdrop {
+            width: parent.width;
+            height: parent.height;
         }
 
         if Nav.screen == "living-room": LivingRoomScreen {

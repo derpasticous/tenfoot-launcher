@@ -118,11 +118,7 @@ fn lavender_with_the_remote() {
         assert_eq!(focused(app), "tile-2-0", "{what}");
         act(app, Action::Down);
         let footer = focused(app);
-        assert!(
-            footer == "lavender-add-app" || footer == "lavender-settings",
-            "{what}: Down from the last row: {footer}"
-        );
-        act(app, Action::Right);
+        assert_eq!(footer, "lavender-settings", "{what}: Down from the last row");
         assert_eq!(focused(app), "lavender-settings", "{what}");
         assert_eq!(state(), "Settings", "{what}");
         act(app, Action::Left);

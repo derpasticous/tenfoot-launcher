@@ -16,6 +16,7 @@ pub mod data;
 pub mod fonts;
 pub mod icons;
 pub mod link;
+pub mod look;
 #[cfg(feature = "shell-packs")]
 pub mod packs;
 pub mod platform;

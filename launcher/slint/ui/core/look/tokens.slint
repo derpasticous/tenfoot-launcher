@@ -1,0 +1,108 @@
+// The looks of the system screens (Settings and all it opens): one per home
+// screen, as a small set of values the shared frames and rows
+// (ui/core/frames.slint, rows.slint, basics.slint, focus.slint) read through
+// `Tokens`. The layout is the plain look's in all of them. What is not here
+// comes from the skin in use, so a colour set changes settings too: the
+// colours (src/look.rs makes a readable palette from the skin) and the corner
+// radii. What lies behind a page is backdrop.slint's.
+//
+// No imports: ui/tokens.slint reads this file. Sizes are in rem, without a unit.
+
+// How the system screens look. The home screen in use chooses it (src/look.rs
+// `system_look`).
+//   plain:  the Neutral palette, a rail and cards; a home screen without a
+//           look of its own (a shell pack)
+//   glass:  Blue Bar's: a dark glass panel over its backdrop, one-line rows
+//           lit from their edges (ui/core/glass)
+//   the rest: the plain layout in that home screen's own colours, font,
+//           shapes and background (`own-look`)
+export enum SystemLook { plain, glass, living-room, lavender, guide, split, pop-sticker, rainy-window, horizon, horizon-minimal, discover-rail }
+
+export struct LookStyle {
+    // The font pair; "" = the skin's own.
+    body: string,
+    display: string,
+    // Weights: words, names and what is chosen, a page's title.
+    regular: int,
+    strong: int,
+    title: int,
+    // A condensed face is drawn this much larger.
+    grow: float,
+    // A row lies on the page with a thin line over it, not on a card.
+    flat: bool,
+    // How strong the thin lines are (the text colour at this strength).
+    line: float,
+    // An ink outline around every item, and its hard shadow down and right.
+    outline: float,
+    shadow: float,
+    // The rail (where you are): how solid, and how much darker than the page.
+    rail: float,
+    rail-darker: float,
+    // How much of the page's colour covers a picture behind it.
+    veil: float,
+}
+
+export global Looks {
+    out property <LookStyle> plain: {
+        body: "", display: "", regular: 450, strong: 650, title: 650, grow: 1,
+        flat: false, line: 0.14, outline: 0, shadow: 0, rail: 1, rail-darker: 0, veil: 1,
+    };
+    // The wallpaper in use, far back; the dock's cards.
+    out property <LookStyle> living-room: {
+        body: "", display: "", regular: 450, strong: 650, title: 650, grow: 1,
+        flat: false, line: 0.14, outline: 0, shadow: 0, rail: 0.5, rail-darker: 0.3, veil: 0.72,
+    };
+    // Plain words on purple; the pale fill on the focused line.
+    out property <LookStyle> lavender: {
+        body: "Inter Tight", display: "Inter Tight", regular: 450, strong: 700, title: 700, grow: 1.04,
+        flat: true, line: 0.2, outline: 0, shadow: 0, rail: 0, rail-darker: 0, veil: 0.6,
+    };
+    // The TV guide: square cells, the white bar, condensed words.
+    out property <LookStyle> guide: {
+        body: "Barlow Semi Condensed", display: "Barlow Semi Condensed", regular: 500, strong: 600, title: 700, grow: 1.12,
+        flat: false, line: 0.16, outline: 0, shadow: 0, rail: 1, rail-darker: 0, veil: 1,
+    };
+    // Teal with thin lines; the road behind the rail.
+    out property <LookStyle> split: {
+        body: "Figtree", display: "Figtree", regular: 500, strong: 600, title: 700, grow: 1,
+        flat: true, line: 0.24, outline: 0, shadow: 0, rail: 0.72, rail-darker: 0.45, veil: 1,
+    };
+    // Cream stickers with ink outlines and hard shadows on dotted paper.
+    out property <LookStyle> pop-sticker: {
+        body: "Plus Jakarta Sans", display: "Space Grotesk", regular: 600, strong: 700, title: 700, grow: 1,
+        flat: false, line: 0.3, outline: 0.15, shadow: 0.25, rail: 1, rail-darker: 0, veil: 1,
+    };
+    // The city behind wet glass; warm glass rows, the amber light.
+    out property <LookStyle> rainy-window: {
+        body: "Plus Jakarta Sans", display: "Plus Jakarta Sans", regular: 400, strong: 600, title: 600, grow: 1,
+        flat: false, line: 0.15, outline: 0, shadow: 0, rail: 0.6, rail-darker: 0.3, veil: 0.62,
+    };
+    // Navy, thin large titles; the drawn hills far back.
+    out property <LookStyle> horizon: {
+        body: "Inter", display: "Inter", regular: 400, strong: 700, title: 300, grow: 1,
+        flat: false, line: 0.12, outline: 0, shadow: 0, rail: 0.6, rail-darker: 0.2, veil: 0.86,
+    };
+    // The same without the drawing.
+    out property <LookStyle> horizon-minimal: {
+        body: "Inter", display: "Inter", regular: 400, strong: 700, title: 300, grow: 1,
+        flat: true, line: 0.16, outline: 0, shadow: 0, rail: 0, rail-darker: 0, veil: 1,
+    };
+    // Deep teal with light high on the right; its darker rail.
+    out property <LookStyle> discover-rail: {
+        body: "Instrument Sans", display: "Mulish", regular: 400, strong: 500, title: 700, grow: 1.04,
+        flat: false, line: 0.13, outline: 0, shadow: 0, rail: 0.9, rail-darker: 0.15, veil: 1,
+    };
+
+    public pure function of(look: SystemLook) -> LookStyle {
+        look == SystemLook.living-room ? root.living-room
+            : look == SystemLook.lavender ? root.lavender
+            : look == SystemLook.guide ? root.guide
+            : look == SystemLook.split ? root.split
+            : look == SystemLook.pop-sticker ? root.pop-sticker
+            : look == SystemLook.rainy-window ? root.rainy-window
+            : look == SystemLook.horizon ? root.horizon
+            : look == SystemLook.horizon-minimal ? root.horizon-minimal
+            : look == SystemLook.discover-rail ? root.discover-rail
+            : root.plain
+    }
+}

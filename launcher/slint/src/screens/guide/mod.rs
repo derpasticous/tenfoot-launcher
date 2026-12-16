@@ -204,7 +204,7 @@ impl Screen for Guide {
     }
 
     /// Up and Down go one app at a time, across the sections, the bottom
-    /// line after the last (the core's walk could pick "Add an app" over an
+    /// line after the last (the core's walk could pick "Settings" over an
     /// app scrolled out of the window). Left and Right stay on a line: Right
     /// from the playing app's name goes to its buttons, along them, and Left
     /// back to the name.
@@ -219,7 +219,7 @@ impl Screen for Guide {
         };
         match (target(from), action) {
             (Target::Tile(..) | Target::Player(_), Action::Down) => {
-                return Some(at.and_then(|i| apps.get(i + 1)).map_or_else(|| ADD_APP.to_string(), |a| tile(*a)));
+                return Some(at.and_then(|i| apps.get(i + 1)).map_or_else(|| SETTINGS.to_string(), |a| tile(*a)));
             }
             (Target::Tile(..) | Target::Player(_), Action::Up) => {
                 return at.and_then(|i| i.checked_sub(1)).map(|i| tile(apps[i]));

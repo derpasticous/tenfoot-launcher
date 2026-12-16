@@ -139,8 +139,9 @@ fn guide_with_the_remote() {
         // Down from the last line reaches the bottom line.
         act(app, Action::Down);
         let footer = focused(app);
-        assert!(footer == "guide-add-app" || footer == "guide-settings", "{what}: Down from Steam: {footer}");
-        assert!(common::focus(app, "guide-add-app"));
+        assert_eq!(footer, "guide-settings", "{what}: Down from Steam: Add an app waits behind Settings");
+        act(app, Action::Left);
+        assert_eq!(focused(app), "guide-add-app", "{what}");
         act(app, Action::Right);
         assert_eq!(focused(app), "guide-settings", "{what}");
         assert!(focused_in_view(app), "{what}: Settings in view");

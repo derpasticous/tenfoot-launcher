@@ -287,6 +287,8 @@ export component NoteRow inherits Rectangle {
     in property <string> glyph: "info";
     border-radius: Tokens.radius-card;
     background: Tokens.color-row;
+    border-width: Tokens.outline;
+    border-color: Tokens.color-text;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     HorizontalLayout {
@@ -322,6 +324,8 @@ export component StatusRow inherits Rectangle {
     in property <string> text;
     border-radius: Tokens.radius-card;
     background: Tokens.color-row;
+    border-width: Tokens.outline;
+    border-color: Tokens.color-text;
     VerticalLayout {
         padding-left: ControlTokens.pad-x;
         padding-right: ControlTokens.pad-x;
@@ -358,7 +362,7 @@ export component PlainButton inherits Focusable {
     own-mark: Tokens.glass;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: root.disabled || Tokens.glass ? transparent : Tokens.color-surface-strong;
+        background: root.disabled || Tokens.glass ? transparent : root.chip-face;
         border-width: root.disabled && !Tokens.glass ? Tokens.hairline : 0;
         border-color: Tokens.color-hairline;
         if Tokens.glass: GlassMark {
@@ -376,7 +380,7 @@ export component PlainButton inherits Focusable {
                 wrap: no-wrap;
                 font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
                 font-weight: Tokens.glass ? GlassTokens.regular : Tokens.font-weight-strong;
-                color: root.has-focus && !root.disabled ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+                color: Tokens.glass && !(root.has-focus && !root.disabled) ? GlassTokens.grey : root.name-ink;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

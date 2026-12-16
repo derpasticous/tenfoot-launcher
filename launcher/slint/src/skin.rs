@@ -15,6 +15,7 @@ use launcher_core::theme::system::{accent_ring, system_palette};
 use launcher_core::theme::{safe_skin, share, validate_skin};
 use slint::{Color, ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
+use crate::look::{palette, system_look};
 use crate::{AppWindow, FocusStyle, GlassNav, PackStyle, SystemLook, Tokens, style};
 
 /// The bundled font families (ui/fonts, embedded in tenfoot.exe).
@@ -103,16 +104,6 @@ fn wallpaper(skin: &SkinV1, folder: Option<&Path>, assets: Option<&Path>) -> Res
     Image::load_from_path(&path).map(Some).map_err(|_| format!("{} cannot be read", path.display()))
 }
 
-/// The look of the system screens (Settings and all it opens) over a home
-/// screen: each home screen may choose one; plain is the default. The shared
-/// frames and rows (ui/core) draw it, so this is the only place to choose.
-pub fn system_look(shell: &str) -> SystemLook {
-    match shell {
-        crate::screens::blue_bar::ID => SystemLook::Glass,
-        _ => SystemLook::Plain,
-    }
-}
-
 /// The accent focus style's colour: the skin's accent where it keeps 3:1
 /// against the background and both surfaces laid over it (what lies around a
 /// focused item), otherwise the text colour (at least 7:1 by the skin rules).
@@ -173,20 +164,27 @@ pub fn apply(ui: &AppWindow, look: &Look, assets: Option<&Path>) -> Vec<String> 
     t.set_skin_color_warning(color(&c.warning));
     t.set_skin_color_selected(color(&c.selected));
     t.set_skin_color_on_selected(color(&c.on_selected));
-    // The system screens: the fixed Neutral palette with the skin's accent as
-    // their ring where it keeps 3:1 there (visual redesign D1). The glass
-    // look is drawn in the skin's own colours, which every skin must keep
-    // readable, so a colour set changes it too.
+    // The system screens, in the look the home screen chose (src/look.rs):
+    // their own palette made from the skin, which a colour set changes too;
+    // the plain look is the fixed Neutral palette with the skin's accent as
+    // its ring (visual redesign D1).
     let system = system_look(&skin.shell);
     t.set_system_look(system);
-    let n = if system == SystemLook::Glass {
-        let backdrop = crate::screens::blue_bar::backdrop(color(&c.accent));
-        let glass = ui.global::<GlassNav>();
-        glass.set_own_backdrop(backdrop.is_some());
-        glass.set_backdrop(backdrop.unwrap_or_default());
-        ColorRoles { accent: focus_soft(skin), ..c.clone() }
-    } else {
-        system_palette(&c.accent)
+    let n = match system {
+        SystemLook::Glass => {
+            let backdrop = crate::screens::blue_bar::backdrop(color(&c.accent));
+            let glass = ui.global::<GlassNav>();
+            glass.set_own_backdrop(backdrop.is_some());
+            glass.set_backdrop(backdrop.unwrap_or_default());
+            ColorRoles { accent: focus_soft(skin), ..c.clone() }
+        }
+        SystemLook::Plain => system_palette(&c.accent),
+        look => {
+            let own = palette(skin, look);
+            t.set_system_color_lit(color(&own.lit));
+            t.set_system_color_on_lit(color(&own.on_lit));
+            own.roles
+        }
     };
     t.set_system_color_background(color(&n.background));
     t.set_system_color_surface(color(&n.surface));
@@ -405,14 +403,6 @@ mod tests {
         assert_eq!(focus_soft(&skin), skin.colors.text);
         assert_eq!(parse_focus_style("a"), Some(FocusStyle::Soft));
         assert_eq!(parse_focus_style("x"), None);
-    }
-
-    #[test]
-    fn only_blue_bar_changes_the_system_screens() {
-        for shell in launcher_core::theme::shells() {
-            let glass = system_look(&shell.id) == SystemLook::Glass;
-            assert_eq!(glass, shell.id == "blue-bar", "{}", shell.id);
-        }
     }
 
     /// The system palette in ui/tokens.slint is the core's Neutral palette

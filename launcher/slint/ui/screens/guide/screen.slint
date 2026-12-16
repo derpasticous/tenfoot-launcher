@@ -380,6 +380,9 @@ component Banner inherits Rectangle {
 }
 
 export component GuideScreen inherits Rectangle {
+    // "Add an app" is there while Settings is chosen (or itself), and while
+    // there is nothing else (owner, 16 December 2026).
+    property <bool> editing: GuideState.empty || Focus.focused == "guide-settings" || Focus.focused == "guide-add-app";
     property <length> safe-x: GuideTokens.safe-x;
     property <bool> playing: NowPlaying.shown;
     property <length> spill: GuideTokens.spill;
@@ -696,7 +699,7 @@ export component GuideScreen inherits Rectangle {
 
     // The bottom line: "Add an app" left, "Settings" right (their words at
     // the safe area; the fill reaches a little past them).
-    Word {
+    if root.editing: Word {
         x: root.safe-x;
         y: root.footer-y;
         fid: "guide-add-app";

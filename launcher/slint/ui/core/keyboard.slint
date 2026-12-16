@@ -123,13 +123,13 @@ component Key inherits Focusable {
     radius: Tokens.radius-control;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: root.filled ? Tokens.color-selected : Tokens.color-surface-strong;
+        background: root.filled && !root.filled-in ? Tokens.color-selected : root.chip-face;
         Label {
             text: root.key.label;
             wrap: no-wrap;
             font-size: root.key.word ? Tokens.font-size-label : Tokens.font-size-title;
             font-weight: Tokens.font-weight-strong;
-            color: root.filled ? Tokens.color-on-selected : root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
+            color: root.filled && !root.filled-in ? Tokens.color-on-selected : root.name-ink;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
