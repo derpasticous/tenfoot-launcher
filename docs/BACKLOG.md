@@ -165,5 +165,5 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Games: RetroArch, Steam/GOG/Epic, Playnite/Heroic, a "Games" switch. **Owner, 16 December: wanted now, and
   in the video.** First step: the installed Steam games as tiles with Steam's own box art from the PC (no key,
   no account; parser from Sofa, MIT, notice kept), started through `steam://rungameid`. Then Epic and GOG's
-  installed games, then RetroArch. Behind the Games switch. Sources in `docs/plan-amendments.md`.
+  installed games, then RetroArch. Behind the Games switch. Where every store keeps its games: `docs/research/games-2026-12.md`.
 - The Debian appliance and everything under it.
