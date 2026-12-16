@@ -57,7 +57,10 @@ GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, c
   `--profile=fast --video-sync=display-resample`, the same with `--vo=gpu`, and lost 67 % of the frames with `--vo=direct3d`.
   **VLC 3.0.24 plays the same clip at full speed** (5 and 6 late pictures in two runs, 42 % processor; rated good).
   Decoding alone is fast enough in mpv (the 30 s clip in 19-22 s, off screen), and its MSVC and MinGW builds are equally
-  fast on this PC, so the time goes between decoding and the screen. Not tried yet: `--vd-queue-enable=yes`.
+  fast on this PC, so the time goes between decoding and the screen.
+  `--vd-queue-enable=yes` did not help (64 % lost).
+- Last round, at real speed with a moving bar and a seconds clock, rated by a viewer: 1080p30 H.264 (0 lost) and 720p60
+  H.264 (0.09 % lost) in mpv with `--profile=fast` alone: good. 1080p24 HEVC: VLC good (14 late), mpv a little jerky.
 - 1080p60 H.264 is too much for both players: VLC had 423 late pictures in 20 s and was rated bad (second run, after the
   antivirus had scanned it); mpv ran at 90 % speed; `--vo=direct3d --hwdec=d3d11va-copy` lost 84 %.
 - **`display-resample` hides slowness:** it plays in slow motion instead of dropping frames, and the viewer rated clips at
