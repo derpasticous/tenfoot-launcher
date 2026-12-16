@@ -7,7 +7,7 @@ use launcher_core::protocol::{FilesReply, FilesRequest, IconsRequest};
 use slint::{ModelRc, VecModel};
 
 use super::*;
-use crate::core::picker::{CANCEL, PickRequest, Picker, Step};
+use crate::core::picker::{CANCEL, OK, PickRequest, Picker, Step};
 use crate::core::pictures;
 use crate::{FilePickerRow, PickerState, PickerTokens};
 
@@ -49,14 +49,15 @@ impl App {
     fn ask_folder(&mut self, request: IconsRequest) {
         self.link.send(&UiMessage::Icons { request });
         self.publish_picker();
+        // The rows are gone until the answer: a second OK does nothing there.
+        self.focus_picker(OK);
     }
 
     fn focus_picker(&mut self, id: &str) {
         self.pick.picker.focused(id);
         self.publish_picker();
-        self.refresh_focus(false);
-        if self.core.focus(id) {
-            self.focus_moved();
+        if !self.put_focus(id) {
+            self.refresh_focus(false);
         }
     }
 
@@ -191,11 +192,8 @@ impl App {
         state.set_has_preview(false);
         state.set_preview(slint::Image::default());
         self.ui.global::<Focus>().set_scroll_y(run.scroll);
-        self.refresh_focus(false);
-        if let Some(id) = run.back_to
-            && self.core.focus(&id)
-        {
-            self.focus_moved();
+        if !run.back_to.is_some_and(|id| self.put_focus(&id)) {
+            self.refresh_focus(false);
         }
         if let (Some(owner), Some(path)) = (run.owner, picked) {
             self.run_screen(owner, |s, ctx| s.picked(ctx, &request.key, &path));

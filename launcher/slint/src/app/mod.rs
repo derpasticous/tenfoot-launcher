@@ -869,6 +869,26 @@ impl App {
         self.show_hint();
     }
 
+    /// The focus on `id` of a screen that has just changed. When the item it
+    /// was on is gone, it does not stop at the first one on its way: that
+    /// would open the first group of a page in the glass look. False when the
+    /// screen has no such item.
+    fn put_focus(&mut self, id: &str) -> bool {
+        let items = self.look();
+        if items.iter().any(|i| i.id == id) {
+            self.looks += 1;
+            self.core.set_items(items);
+            self.publish_order();
+        } else {
+            self.refresh_focus(false);
+        }
+        let found = self.focus_id(id);
+        if found {
+            self.focus_moved();
+        }
+        found
+    }
+
     /// The focusable items on screen: only the keyboard's keys while it is
     /// open, or the file picker's (the screen underneath cannot take the focus).
     fn look(&self) -> Vec<Item> {
@@ -1059,11 +1079,7 @@ impl App {
             }
         }
         if let Some(id) = focus {
-            self.refresh_focus(false);
-            if self.focus_id(&id) {
-                self.focus_moved();
-                self.focus_asked = true;
-            }
+            self.focus_asked |= self.put_focus(&id);
         }
         // Last, so a screen can focus its field and ask for its text at once:
         // the keyboard returns there, and typing in place types there.

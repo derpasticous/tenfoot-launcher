@@ -37,7 +37,7 @@ fn focused(app: &AppRc) -> String {
 
 fn entries(app: &AppRc) -> Vec<String> {
     let list = app.borrow().ui().global::<PickerState>().get_browser().entries;
-    list.iter().map(|e| format!("{} {}", e.action, e.name)).collect()
+    list.iter().map(|e| e.name.to_string()).collect()
 }
 
 fn wallpapers_sent(app: &AppRc) -> Vec<Option<String>> {
@@ -62,7 +62,7 @@ fn own_picture_chosen_with_the_remote() {
     // The places first: a folder and a USB stick.
     choose(&app, "themes-own-picture");
     assert!(app.borrow().picker_open());
-    assert_eq!(entries(&app), ["Open Pictures", "Open USB stick (E:)"]);
+    assert_eq!(entries(&app), ["Pictures", "USB stick (E:)"]);
     assert_eq!(focused(&app), "pick-entry-0");
 
     // Back leaves the picker, not the screen.
@@ -75,14 +75,14 @@ fn own_picture_chosen_with_the_remote() {
     choose(&app, "themes-own-picture");
     choose(&app, "pick-entry-1");
     assert_eq!(focused(&app), "pick-up");
-    assert_eq!(entries(&app), ["Open Holiday", "Use beach.jpg"]);
+    assert_eq!(entries(&app), ["Holiday", "beach.jpg"]);
     choose(&app, "pick-up");
     assert_eq!(entries(&app).len(), 2, "back at the places");
     choose(&app, "pick-entry-1");
 
     // The picture: sent to the daemon, and in use.
     choose(&app, "pick-entry-1");
-    assert_eq!(wallpapers_sent(&app), [Some(r"E:\\beach.jpg".to_string())]);
+    assert_eq!(wallpapers_sent(&app), [Some(r"E:\beach.jpg".to_string())]);
     assert!(!app.borrow().picker_open());
     assert!(state().get_own_picture(), "the daemon's answer shows the picture is in use");
     assert_eq!(state().get_picture_status(), "Your picture is the background now.");
@@ -171,6 +171,6 @@ fn other_answers_arrive_while_a_folder_is_awaited() {
         IconsReply::Folder { path: folder.path, parent: folder.parent, entries: folder.entries, more: folder.more };
     app.borrow_mut().receive(DaemonMessage::Icons { reply });
     common::settle();
-    assert_eq!(entries(&app), ["Open Pictures", "Open USB stick (E:)"]);
+    assert_eq!(entries(&app), ["Pictures", "USB stick (E:)"]);
     assert_eq!(focused(&app), "pick-entry-0");
 }

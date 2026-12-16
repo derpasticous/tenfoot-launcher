@@ -6,11 +6,12 @@
 //!   cargo test -p tenfoot-ui --test files_screen -- --ignored    # pictures
 
 mod common;
+mod random;
 
 use std::path::{Path, PathBuf};
 
 use launcher_core::icons::requests::{BrowseWant, EntryKind, IconsReply};
-use launcher_core::protocol::{Action, DaemonMessage, FilesReply, FilesRequest, SessionState, UiMessage};
+use launcher_core::protocol::{Action, ConfigFile, DaemonMessage, FilesReply, FilesRequest, SessionState, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
 use tenfoot_ui::core::browser::sample_folder;
@@ -37,6 +38,7 @@ fn files_screen() {
         the_music_folder_is_chosen(&app);
         the_ways_in(&app);
     }
+    the_tile_opens_the_screen();
     every_size_keeps_the_focus_in_view();
 }
 
@@ -84,6 +86,7 @@ fn sent(app: &AppRc) -> Vec<FilesRequest> {
 fn back_goes_up_then_to_the_place_then_out(app: &AppRc, home: &str) {
     show(app, "files", "");
     assert_eq!(focused(app), "group-place-0", "the last folder used comes first");
+    // The folder is still on its way when OK comes: it takes the focus then.
     choose(app, "group-place-7");
     let first = focused(app);
     assert!(first == "files-entry-0" || first == "files-up", "{home}: inside the stick, on {first}");
@@ -126,8 +129,8 @@ fn a_video_comes_back_to_its_row(app: &AppRc) {
     choose(app, &video);
     let last = sent(app).pop();
     assert!(matches!(&last, Some(FilesRequest::Open { path }) if path.ends_with("Road trip.mkv")), "{last:?}");
-    receive(app, DaemonMessage::State { state: SessionState::Away { app_id: "@video".into() } });
-    receive(app, DaemonMessage::AppExited { app_id: "@video".into() });
+    receive(app, DaemonMessage::State { state: SessionState::App { app_ids: vec!["@video".into()] } });
+    receive(app, DaemonMessage::AppExited { app_id: "@video".into(), code: Some(0) });
     receive(app, DaemonMessage::State { state: SessionState::Home });
     assert_eq!((on(app).as_str(), focused(app)), ("files", video.clone()));
 
@@ -139,7 +142,7 @@ fn a_video_comes_back_to_its_row(app: &AppRc) {
     let before = sent(app).len();
     choose(app, &video);
     assert_eq!(sent(app).len(), before + 1, "a second try is sent");
-    receive(app, DaemonMessage::AppExited { app_id: "@video".into() });
+    receive(app, DaemonMessage::AppExited { app_id: "@video".into(), code: Some(0) });
     receive(app, DaemonMessage::State { state: SessionState::Home });
 }
 
@@ -217,8 +220,28 @@ fn the_ways_in(app: &AppRc) {
     choose(app, "settings-files");
     assert_eq!(on(app), "files");
     act(app, Action::Back);
+    assert_eq!(on(app), "settings");
+}
+
+/// The tile from Add an app (an app entry with `launch {kind: builtIn}`)
+/// opens the screen: the daemon is never asked to start it, and Back comes
+/// back to the tile.
+fn the_tile_opens_the_screen() {
+    use launcher_core::apps::Launch;
+    let rig = random::Rig::named(&[("Watch", &["Films", "Files"])], Options::default());
+    let app = &rig.app;
+    let paths = launcher_core::config::ConfigPaths::new(&rig.root);
+    let (apps, _) = paths.load_apps().expect("the apps");
+    let mut entry = apps.into_iter().find(|a| a.name == "Files").expect("the tile");
+    entry.launch = Launch::BuiltIn { screen: "files".into() };
+    paths.save_app(&entry).expect("saved");
+    receive(app, DaemonMessage::ConfigChanged { what: ConfigFile::Apps });
+    app.borrow_mut().set_home("living-room");
+    choose(app, "tile-0-1");
+    assert_eq!(on(app), "files");
+    assert!(!app.borrow().sent().iter().any(|m| matches!(m, UiMessage::Launch { .. })));
     act(app, Action::Back);
-    assert_eq!((on(app).as_str(), focused(app).as_str()), ("settings", "settings-files"));
+    assert_eq!((on(app).as_str(), focused(app).as_str()), ("living-room", "tile-0-1"));
 }
 
 fn every_size_keeps_the_focus_in_view() {
@@ -249,7 +272,7 @@ fn in_view(app: &AppRc, (_, h): (u32, u32)) {
     let id = a.focused().unwrap_or_default();
     let item = a.items().into_iter().find(|i| i.id == id).unwrap_or_else(|| panic!("{id:?} is on the screen"));
     let r = item.rect;
-    assert!(r.y >= -1.0 && r.y + r.h <= h as f32 + 1.0, "{id} at {r:?} is inside the {h} high window");
+    assert!(r.y >= -1.0 && r.y + r.height <= h as f32 + 1.0, "{id} at {r:?} is inside the {h} high window");
 }
 
 // ----- Pictures -----
@@ -289,6 +312,7 @@ fn files_pictures() {
             save(&app, &format!("{name}-files{tag}"));
             choose(&app, &row(&app, "Evening song.mp3"));
             save(&app, &format!("{name}-files-song{tag}"));
+            choose(&app, "files-stop");
             show("files", "picture");
             save(&app, &format!("{name}-picture{tag}"));
             show("settings", "general");
@@ -302,7 +326,8 @@ fn files_pictures() {
             show("themes", "");
             choose(&app, "themes-own-picture");
             choose(&app, "pick-entry-1");
-            common::focus(&app, "pick-entry-1");
+            common::focus(&app, "pick-entry-0");
+            act(&app, Action::Down);
             save(&app, &format!("{name}-picker-file{tag}"));
             act(&app, Action::Home);
         }

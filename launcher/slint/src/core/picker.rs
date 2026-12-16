@@ -252,6 +252,8 @@ impl Picker {
         match id {
             CANCEL => Step::Close,
             UP => self.back(),
+            // OK pressed twice on a folder: not an answer before it is seen.
+            OK if self.browser.waiting() => Step::Stay,
             // A page's button uses the folder one is in, never one in the list.
             OK => match self.answer().filter(|_| glass || self.browser.here().is_some()) {
                 Some(path) => Step::Picked(path),
@@ -310,6 +312,13 @@ mod tests {
         p.focused(id);
         let step = p.press(id, true);
         answer(p, step)
+    }
+
+    #[test]
+    fn ok_twice_on_a_folder_does_not_use_it_unseen() {
+        let mut p = opened(BrowseWant::Folder, 15);
+        assert!(matches!(p.press("pick-entry-7", true), Step::Ask(_)));
+        assert_eq!(p.press(OK, true), Step::Stay);
     }
 
     #[test]

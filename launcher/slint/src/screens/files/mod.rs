@@ -46,6 +46,8 @@ pub struct Files {
     /// The song that plays (`files {kind: playing}`).
     song: Option<String>,
     said: Option<String>,
+    /// The next folder is not the person's doing: what was said stays.
+    keep_said: bool,
     viewer: Option<Viewer>,
 }
 
@@ -79,9 +81,18 @@ impl Files {
 
     fn ask(&mut self, ctx: &mut Ctx, request: IconsRequest, go_in: bool) {
         self.go_in = go_in;
-        self.said = None;
+        if !std::mem::take(&mut self.keep_said) {
+            self.said = None;
+        }
         ctx.send(UiMessage::Icons { request });
         self.show(ctx);
+        // The rows are gone until the answer: the focus waits on their place.
+        if go_in
+            && glass(ctx)
+            && let Some(i) = self.place
+        {
+            ctx.focus_item(&format!("{PLACE}{i}"));
+        }
     }
 
     fn open_place(&mut self, ctx: &mut Ctx, index: usize, go_in: bool) {
@@ -163,6 +174,8 @@ impl Files {
                 let at = self.places_list().iter().position(|e| same_place(e, was));
                 if at.is_none() && was.kind == EntryKind::Usb {
                     self.said = Some("The USB stick was taken out.".into());
+                    // The glass look goes to the first place by itself.
+                    self.keep_said = glass(ctx);
                 }
                 at
             }
@@ -205,11 +218,11 @@ impl Files {
         let sample = ctx.shared.offline && !self.view.is_empty();
         let usb = self.places_list().iter().position(|e| e.kind == EntryKind::Usb);
         if sample && let Some(usb) = usb {
-            let said = self.said.take();
-            self.open_place(ctx, usb, true);
-            let holiday = self.folder.ask(Some(r"E:\Holiday".into()));
-            self.ask(ctx, holiday, true);
-            self.said = said;
+            if glass(ctx) {
+                ctx.focus_item(&format!("{PLACE}{usb}"));
+            } else {
+                self.open_place(ctx, usb, true);
+            }
             return;
         }
         // In the glass look the focus on a place shows it (`focus_changed`).
@@ -221,6 +234,14 @@ impl Files {
             self.said = Some(why);
         }
         self.show(ctx);
+        // The sample's views are in a folder of the stick.
+        if ctx.shared.offline && !self.view.is_empty() && self.folder.here() == Some(r"E:\") {
+            if self.view == "folder" {
+                self.view.clear();
+            }
+            let holiday = self.folder.ask(Some(r"E:\Holiday".into()));
+            return self.ask(ctx, holiday, true);
+        }
         if std::mem::take(&mut self.go_in) {
             if glass(ctx)
                 && let Some(i) = self.place
@@ -273,6 +294,7 @@ impl Files {
             return self.close_picture(ctx, true);
         }
         let in_column = self.focused.starts_with(PLACE) || self.focused == "files-back";
+        let in_column = in_column && !(self.go_in && self.folder.waiting());
         if self.folder.is_open() && !(glass(ctx) && in_column) {
             if self.above() {
                 if let Some(request) = self.folder.up() {
@@ -425,7 +447,12 @@ impl Screen for Files {
             PICTURE => self.turn(ctx, 1),
             _ => {
                 if let Some(i) = index(PLACE) {
-                    self.open_place(ctx, i, true);
+                    // Already on its way: it takes the focus when it comes.
+                    if self.place == Some(i) && self.folder.waiting() {
+                        self.go_in = true;
+                    } else {
+                        self.open_place(ctx, i, true);
+                    }
                 } else if let Some(i) = index(ENTRY) {
                     self.choose(ctx, i);
                 }
