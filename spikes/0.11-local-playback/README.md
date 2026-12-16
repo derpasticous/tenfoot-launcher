@@ -41,13 +41,20 @@ GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, c
 | 720p30 H.264 | 26.1 % | 0 | 7 % |
 | 720p60 H.264 | 60.9 % | 1.4 % | 10 % |
 | 1080p30 H.264 | 26.1 % | 0 | 8 % |
+| 1080p60 H.264 (5, 10, 20 Mbps) | not run | 50 to 55 %, at 85 to 87 % speed | 7 % |
 | 480p30 HEVC | 0 | not run | 25 % |
 | 720p24 HEVC | 0 | not run | 40 % |
-| 1080p24 HEVC | 42.3 % | not run | 63 % |
+| 1080p24 HEVC | 42.3 % | 41.6 % | 64 % |
+| 1080p30 HEVC | 67.9 % | 67.8 % | 68 % |
+| 720p60 HEVC | 73.6 % | 74.9 % | 65 % |
 
 - The graphics chip decodes H.264 (`d3d11va`, no decoder drops); mpv's default scaling is what it can't keep up
   with. **Our player must use `--profile=fast` on weak graphics.** `--vo=gpu` and `--vo=direct3d` did no better.
-- HEVC is decoded by the processor here. Not run yet: HEVC with the fast profile, 1080p60, 1080p output, sound.
+- `--video-sync=display-resample` (the video follows the screen's rhythm): 720p60 H.264 had no missed frames, at 98 %
+  speed. 1080p60 then misses none either but runs at 87 % speed, about 52 frames a second. The bitrate makes no
+  difference and the processor is idle, so the graphics chip is the limit. Ask servers for 1080p30 or 720p60 here.
+- HEVC is decoded by the processor here: fine at 480p30 and 720p24, not at 1080p. A server should convert it to H.264.
+- Not run yet: 1080p60 with other decode methods or the High performance power plan, a 1080p screen, sound.
 - **mpv's official build does not start without Microsoft's Visual C++ files** (`vcruntime140.dll`,
   `vcruntime140_1.dll`): put them beside `mpv.exe`, and ship them with Tenfoot's player.
 
