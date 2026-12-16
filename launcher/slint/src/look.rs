@@ -23,6 +23,8 @@ const SKY: &str = "#84d2f6";
 /// gets the plain one.
 const LOOKS: &[(&str, SystemLook)] = &[
     (crate::screens::blue_bar::ID, SystemLook::Glass),
+    ("living-room", SystemLook::LivingRoom),
+    ("one-row", SystemLook::LivingRoom),
 ];
 
 pub fn system_look(shell: &str) -> SystemLook {
