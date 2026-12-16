@@ -15,7 +15,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Color editor, ready-made color sets, theme codes, theme packs | `launcher/slint/src/screens/themes`, `crates/core/src/theme` | `launcher/slint/tests/themes_presets.rs` |
 | Own picture as the background | `launcher/slint/src/screens/themes` | `launcher/slint/tests/themes_picture.rs` |
 | Icons in the theme's color (Blue Bar) | `crates/core/src/icons/tint.rs` | `launcher/slint/tests/blue_bar.rs` |
-| Settings in the look of the home screen in use (Blue Bar: dark glass, groups on the left; plain on the others) | `launcher/slint/src/skin.rs` (`system_look`), `launcher/slint/ui/core/glass`, `launcher/slint/src/app/glass.rs` | `launcher/slint/tests/glass.rs` |
+| Settings in the look of the home screen in use: each has its own background, colors, fonts and focused row; a color set changes settings too (a shell pack gets the plain one) | `launcher/slint/src/look.rs` (`system_look`, `palette`), `launcher/slint/ui/core/look`, Blue Bar: `launcher/slint/ui/core/glass`, `launcher/slint/src/app/glass.rs` | `launcher/slint/tests/looks.rs`, `launcher/slint/tests/glass.rs` |
 | Tenfoot sounds, on or off in Settings, General; each home screen has its own set | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |

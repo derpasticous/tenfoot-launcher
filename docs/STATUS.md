@@ -14,8 +14,15 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   hear anything the picture moves calmly by itself and has no beat. Tests: `tests/music.rs`,
   `crates/launcherd/tests/visualiser.rs`, sine waves in `levels.rs`. **Needs device test:** the loopback with real music
   (never run: the PC was to stay silent), its delay to the sound, and the speed on the Wyse at 1080p.
+- **Settings in the look of every other home screen (the owner, 15 December; built 16 December).** The plain layout
+  in the home screen's own background, colours, fonts, corners and focused row. `src/look.rs` chooses the look and
+  makes its colours from the skin in use (text, hints and warnings kept at 7:1 in every ready-made set);
+  `ui/core/look/tokens.slint` holds each look's fonts and shapes, `ui/core/look/backdrop.slint` its background.
+  On Lavender, Guide and Split "Add an app" shows only while Settings is chosen; cards and menus in rows stay.
+  Tested on the laptop only, software renderer (`tests/looks.rs`); **needs device test:** scrolling and moving over
+  the pictures on the Wyse (Rainy Window's is the largest), and reading each from the sofa.
 - **Settings in Blue Bar's own look (the owner, 15 December; built 16 December).** The home screen in use chooses
-  the look of Settings and the pages around it: `skin.rs system_look` (plain for all, glass for Blue Bar), read as
+  the look of Settings and the pages around it: `look.rs system_look` (glass for Blue Bar), read as
   `Tokens.glass` by the shared frames and rows; the parts are in `ui/core/glass/`, the groups, options and hints in
   `src/app/glass.rs`. Glass: the settings list with a picture and a box that explains each section; inside a section,
   groups on the left, one-line rows on the right, the explanation under a line. Ids and messages are the same in both
