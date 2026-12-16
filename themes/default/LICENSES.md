@@ -119,8 +119,8 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 
 | File | What | Origin and licence |
 |---|---|---|
-| `screens/cinematic-dusk/backdrop.jpg` | The painted lake at dusk | From the owner's own design picture: its words and cards taken out, the water behind the cards painted again by a script |
-| `screens/cinematic-dusk/card-*.jpg` | The four paintings on the cards (moonlit lake, waves, canyon, pines) | Cut from the owner's own design picture, the names taken out by a script |
+| `screens/cinematic-dusk/backdrop.jpg` | A lake between dark hills after sunset | Made for this project on the owner's PC with the Z-Image Turbo image model (Apache-2.0), from a written description; picked by the owner |
+| `screens/cinematic-dusk/card-*.jpg` | The four paintings on the cards (outdoor movie night, violet hills, sailing boat, winding road) | Made for this project on the owner's PC with the Z-Image Turbo image model (Apache-2.0), from a written description; picked by the owner |
 | `screens/cinematic-dusk/focus-glow.png`, `card-shadow.png` | The focused card's glow and the others' shadow, drawn once so nothing blurs at run time | Drawn for this project by a script |
 | `screens/cinematic-dusk/arrow-*.svg` | The arrows on the key hints | Drawn for this project |
 

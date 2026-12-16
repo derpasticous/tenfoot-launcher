@@ -20,7 +20,9 @@ use i_slint_core::accessibility::AccessibleStringProperty;
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::AccessibleRole;
 use i_slint_core::window::WindowInner;
+use launcher_core::protocol::{DaemonMessage, SessionState};
 use slint::ComponentHandle;
+use tenfoot_ui::Nav;
 use tenfoot_ui::app::AppRc;
 
 #[test]
@@ -35,6 +37,7 @@ fn a11y_buttons() {
         show(&app, screen, view);
         for id in buttons(&app) {
             show(&app, screen, view);
+            fresh(&app);
             if !common::focus(&app, &id) {
                 continue;
             }
@@ -58,6 +61,14 @@ fn a11y_buttons() {
 
 fn show(app: &AppRc, screen: &str, view: &str) {
     common::show(app, screen, view, common::display(false, 1.0));
+}
+
+/// The button before leaves nothing behind: an app it was opening makes the
+/// next OK wait, and its notice would hide that the same one came again.
+fn fresh(app: &AppRc) {
+    app.borrow_mut().receive(DaemonMessage::State { state: SessionState::Home });
+    app.borrow().ui().global::<Nav>().set_notice("".into());
+    common::settle();
 }
 
 /// The ids of the enabled, unchosen buttons the focus can reach.

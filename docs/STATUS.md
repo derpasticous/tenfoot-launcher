@@ -95,8 +95,8 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   large text, on narrow and on short screens fewer cards fit across and the block moves up. Slots:
   "clock" and "line" (weather). Three color sets (Rose evening, Moonlit, High contrast), its own
   settings look, the `soft` sounds, the visualizer's Lights, a Themes miniature. The lake and the four
-  paintings are cut from the owner's own picture: the words taken out, the water behind the cards
-  painted again. **Differences from the design:** "Pick up where you left off" gives way to what is true;
+  paintings were made on the owner's PC with Z-Image Turbo (Apache-2.0) and picked by the owner; the sky
+  behind the heading is darkened so the line under it keeps 7:1. **Differences from the design:** "Pick up where you left off" gives way to what is true;
   a light shade at the top and bottom and behind each name, so words keep 7:1; the frame is the core's
   ring (6 px, with a 2 px light line outside) and keeps its full width all round; Lite leaves out
   the glow and the shadows; an app's card carries its picture (the design has no such page); the weather's
