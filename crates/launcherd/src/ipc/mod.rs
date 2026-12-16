@@ -59,7 +59,7 @@ pub struct JobDone {
     /// A radio job's result (`supervisor/radio.rs`).
     pub radio: Option<crate::radio::RadioEvent>,
     /// A Files job's result (`supervisor/files.rs`).
-    pub files: Option<crate::supervisor::FilesEvent>,
+    pub files: Option<Box<crate::supervisor::FilesEvent>>,
 }
 
 /// Messages to the UI; the pipe server writes them as lines.

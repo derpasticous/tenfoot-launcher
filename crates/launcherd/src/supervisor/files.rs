@@ -84,7 +84,7 @@ pub enum FilesEvent {
 }
 
 fn event(files: FilesEvent) -> JobDone {
-    JobDone { files: Some(files), ..JobDone::default() }
+    JobDone { files: Some(Box::new(files)), ..JobDone::default() }
 }
 
 impl<D: Desktop> Daemon<D> {
