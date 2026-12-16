@@ -1754,6 +1754,10 @@ The limits found there apply only where a PC's own check finds them. A PC that p
 **When it runs:** in Setup (can be skipped), from Settings > Video ("Check video again"), and offered again when the graphics driver or
 the adapter changes. The result is kept with the driver's version. It never runs while something plays.
 
+**Skip (owner, 16 December):** a Skip button on every step, also while a clip plays; Back does the same. Skipping keeps the safe output
+(`--vo=gpu --gpu-api=d3d11`), sets no quality limit, and Setup goes on. It isn't offered again by itself until the driver or adapter
+changes; Settings > Video always has it.
+
 **What it checks, in this order:**
 
 | Check | How | If it fails |
