@@ -1,0 +1,13 @@
+// The sizes and colours of the Files screen's picture view (the lists use the
+// shared browser's).
+
+import { Tokens } from "../../tokens.slint";
+
+export global FilesTokens {
+    // A picture lies on black in every look, as a film does.
+    out property <color> picture-ground: #000000;
+    out property <color> picture-ink: #ffffff;
+    out property <color> caption-ground: #000000d9;
+    out property <length> caption-margin: Tokens.space-xl;
+    out property <length> words-width: 60 * Tokens.rem;
+}

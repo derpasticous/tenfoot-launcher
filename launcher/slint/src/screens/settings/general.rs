@@ -242,6 +242,7 @@ impl Settings {
             "general-screen-tvBox" => ctx.send(UiMessage::ScreenMode { mode: ScreenMode::TvBox }),
             "general-lite" => ctx.send(display(None, None, Some(!d.lite))),
             "general-motion" => ctx.send(display(None, Some(!d.reduce_motion), None)),
+            MUSIC_FOLDER => ctx.pick(MUSIC_FOLDER, "Choose the music folder", BrowseWant::Folder),
             "general-sounds" => {
                 // From the switch as shown, so a second quick press turns it back.
                 let on = !self.sounds.unwrap_or(ctx.shared.ui_sounds);

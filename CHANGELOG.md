@@ -7,6 +7,9 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- New: Files. Look through your folders, drives and USB sticks with the remote; OK plays a video full screen, plays a song in the background or shows a picture, and Left and Right show the next one. It is in Settings, and as a tile in Add an app.
+- Choosing a picture, a program or a folder works the same everywhere now, with the folders you know first. On Blue Bar it slides in from the right.
+- Settings, General has a Music folder: where your songs are.
 - A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
 - On Blue Bar, Settings and the pages around it now look like the home screen: dark glass, groups on the left, one line per setting, and the chosen one explained at the bottom. They take the color set too.
 - On Blue Bar, the buttons to add apps and rows and change the look are now under System only. Menu on a row or an app still opens its own choices.

@@ -9,7 +9,7 @@
 // Focus ids (as in React):
 //   code:    "code-0" ... "code-9", "code-cancel", "code-delete"
 //   list:    "settings-general", "settings-code", "settings-keyboard-<tenfoot|system|off>",
-//            "settings-network", "settings-buttons", "settings-icons", "settings-themes",
+//            "settings-network", "settings-files", "settings-buttons", "settings-icons", "settings-themes",
 //            "settings-widgets", "settings-voice", "settings-updates", "settings-computer",
 //            "settings-setup", "settings-close"
 //   widgets: "settings-back", "widgets-now-playing", "widgets-on-<widget>",
@@ -17,7 +17,7 @@
 //   code-asks: "settings-back", "asks-<settings|adding-apps|wifi-changes|look|on-startup>",
 //            "code-new", "code-remove"
 //   general: "settings-back", "general-autolaunch", "general-signin", "general-exit",
-//            "general-text-<smaller|bigger>", "general-lite", "general-motion", "general-sounds",
+//            "general-text-<smaller|bigger>", "general-lite", "general-motion", "general-sounds", "general-music-folder",
 //            "general-unit-<celsius|fahrenheit>", "general-weather-name",
 //            "general-weather-find", "general-weather-place-<i>",
 //            "general-fullscreen-<app id>-<mode>", "general-shell-keep",
@@ -142,6 +142,10 @@ export global SettingsState {
     in property <bool> show-now-playing;
     // Interface sounds (config.json `uiSounds`; off by default).
     in property <bool> sounds;
+    // The folder with the songs (config.json `musicFolder`): its name, and
+    // where it is or why it could not be used.
+    in property <string> music-folder;
+    in property <string> music-folder-said;
 
     out property <[ChoiceData]> units: [{ value: "celsius", label: "°C" }, { value: "fahrenheit", label: "°F" }];
     out property <[ChoiceData]> fullscreen-modes: [
@@ -227,6 +231,13 @@ component SoundsRow inherits ToggleRow {
     on: SettingsState.sounds;
 }
 
+component MusicFolderRow inherits SettingsButton {
+    fid: "general-music-folder";
+    text: "Music folder";
+    value: SettingsState.music-folder == "" ? "Not set" : SettingsState.music-folder;
+    hint: SettingsState.music-folder-said != "" ? SettingsState.music-folder-said : "Where your songs are: a folder on this PC or on a USB stick.";
+}
+
 // Shared PC or TV box: in the Windows desktop's section, or (the glass look)
 // with the screen's settings.
 component ScreenModeRow inherits ChoiceRow {
@@ -253,6 +264,7 @@ export component SettingsScreen inherits Rectangle {
     property <[SideItem]> sections: [
         { fid: "settings-general", text: "General", hint: "Starting up, the screen, sounds, the weather, how apps fill the screen.", value: "Text size " + SettingsState.text-scale-short },
         { fid: "settings-network", text: "Network", hint: "Cable or Wi-Fi. Join a Wi-Fi network." },
+        { fid: "settings-files", text: "Files", hint: "Videos, music and pictures on this PC and on USB sticks." },
         { fid: "settings-buttons", text: "Buttons", hint: "What each remote, keyboard and controller button does, and the voice button." },
         { fid: "settings-icons", text: "Tiles", hint: "Rename a tile or its row, change its picture, or remove it from home." },
         { fid: "settings-themes", text: "Look and colors", hint: "Colors, pictures and layouts for the home screen.", value: SettingsState.look-name },
@@ -363,6 +375,12 @@ export component SettingsScreen inherits Rectangle {
                 fid: "settings-network";
                 text: "Network";
                 hint: "Cable or Wi-Fi, join a Wi-Fi network";
+            }
+
+            PushRow {
+                fid: "settings-files";
+                text: "Files";
+                hint: "Videos, music and pictures on this PC and on USB sticks";
             }
 
             PushRow {
@@ -519,6 +537,7 @@ export component SettingsScreen inherits Rectangle {
             }
 
             if !Tokens.glass: SoundsRow { }
+            if !Tokens.glass: MusicFolderRow { }
             // The other looks have these two elsewhere on their longer pages.
             if Tokens.glass: KeyboardChoiceRow {
                 text: "On-screen keyboard";
@@ -533,6 +552,7 @@ export component SettingsScreen inherits Rectangle {
 
         if Tokens.glass && root.view == "general" && GlassNav.shows("general-sound"): Section {
             SoundsRow { }
+            MusicFolderRow { }
         }
 
         if root.view == "general" && GlassNav.shows("general-weather"): Section {

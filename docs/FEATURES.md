@@ -19,6 +19,9 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Sounds (Blue Bar) | `launcher/slint/src/sounds.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Widgets: clock, date, weather, network | `launcher/slint/src/core/widgets.rs` | `launcher/slint/tests/ui_settings.rs` |
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
+| Files: folders, drives and USB sticks; a video full screen in mpv, a song in the background, a picture on the whole screen with Left and Right. Opens only, changes nothing | `launcher/slint/src/screens/files`, `launcher/slint/src/core/browser.rs`, `crates/core/src/files.rs`, `crates/launcherd/src/supervisor/files.rs` | `launcher/slint/tests/files_screen.rs`, `crates/launcherd/tests/files.rs` |
+| The file picker every screen uses for a file or a folder (`Ctx::pick`; Blue Bar: the panel from the right) | `launcher/slint/src/core/picker.rs`, `launcher/slint/src/app/picker.rs`, `launcher/slint/ui/core/picker` | `launcher/slint/tests/files_screen.rs` |
+| The music folder (Settings, General), kept for the music screens | `launcher/slint/src/screens/settings/general.rs`, `crates/launcherd/src/supervisor/files.rs` | `launcher/slint/tests/files_screen.rs` |
 | Internet radio, daemon only (no screen yet): search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |
 
 ## Rows and apps

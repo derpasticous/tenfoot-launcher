@@ -6,5 +6,7 @@ pub mod focus;
 pub mod input;
 pub mod keyboard;
 pub mod navigation;
+pub mod picker;
+pub mod pictures;
 pub mod walk;
 pub mod widgets;

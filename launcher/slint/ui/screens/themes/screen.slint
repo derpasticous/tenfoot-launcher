@@ -19,7 +19,6 @@ import { Nav } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
 import { RowData } from "../../core/data.slint";
-import { BrowserData, FileBrowser } from "../../core/browser.slint";
 
 export { ThemesTokens, PreviewLook }
 
@@ -100,8 +99,6 @@ export global ThemesState {
     // Background picture (Saturday item 10): the person's own picture is the
     // wallpaper now; the shared file browser is open, and what it shows.
     in property <bool> own-picture;
-    in property <bool> browsing;
-    in property <BrowserData> browser;
     in property <string> picture-status;
     in property <bool> picture-warning;
     // Ready-made colour sets for the look in use, and the one in use ("" for none).
@@ -553,12 +550,12 @@ component ThemesPage inherits ScreenFrame {
                 alignment: start;
                 ThemeButton {
                     fid: "themes-own-picture";
-                    text: ThemesState.browsing ? "Stop choosing" : "Use my own picture";
+                    text: "Use my own picture";
                     fixed-width: Tokens.large-text ? root.controls-w : 0;
                 }
             }
 
-            if ThemesState.own-picture && !ThemesState.browsing: HorizontalLayout {
+            if ThemesState.own-picture: HorizontalLayout {
                 alignment: start;
                 ThemeButton {
                     fid: "themes-look-picture";
@@ -572,13 +569,7 @@ component ThemesPage inherits ScreenFrame {
                 warning: ThemesState.picture-warning;
             }
 
-            if ThemesState.browsing: FileBrowser {
-                data: ThemesState.browser;
-                up-id: "themes-picture-up";
-                entry-id: "themes-picture-";
-            }
-
-            if !ThemesState.browsing: NoteRow {
+            NoteRow {
                 text: "A photo from this computer or a USB stick. Tenfoot keeps a copy and picks a matching color for the focus.";
             }
 

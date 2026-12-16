@@ -1,0 +1,365 @@
+// The file picker (the Slint side of src/core/picker.rs). Core-owned, like the
+// on-screen keyboard: a screen asks with `Ctx::pick` for a file or a folder
+// and gets the answer back; the core draws this over the whole window while
+// it is open. Two forms, with the same focus ids:
+// - the glass look: a sheet that slides in from the right, the list on it, OK
+//   and Cancel beside the list and the picture under them. The list draws only
+//   the rows in view (Rust moves the window over them);
+// - the other looks: a page like the Settings pages.
+//
+// Focus ids: "pick-up", "pick-entry-<i>", "pick-ok", "pick-cancel".
+
+import { Tokens } from "../../tokens.slint";
+import { Fade, Focus, Focusable, Glide } from "../focus.slint";
+import { BrowserData, BrowserEntry, FileBrowser } from "../browser.slint";
+import { ConsoleFrame, PushRow, StatusLine } from "../controls.slint";
+import { FileArt } from "../files/art.slint";
+import { GlassMark } from "../glass/parts.slint";
+import { GlassTokens } from "../glass/tokens.slint";
+import { Label } from "../widgets.slint";
+import { PickerTokens } from "tokens.slint";
+
+export { PickerTokens }
+
+// One row in view, with its focus id.
+export struct PickerRow {
+    id: string,
+    entry: BrowserEntry,
+}
+
+export global PickerState {
+    in property <bool> open;
+    in property <string> title;
+    // A folder is asked for ("Use this folder"), not a file.
+    in property <bool> folder;
+    in property <BrowserData> browser;
+    // Why a folder can't be shown, or what OK needs first.
+    in property <string> message;
+
+    // The folder one is in, or (the glass look) the row one is on.
+    in property <string> path;
+
+    // ----- The glass look -----
+    in property <[PickerRow]> rows;
+    in property <string> count;
+    in property <string> page;
+    // What OK does, for screen readers.
+    in property <string> ok-label;
+    // The scroll bar: where it starts and how long it is, of the list.
+    in property <float> bar-at;
+    in property <float> bar-share: 1;
+    in property <bool> has-preview;
+    in property <image> preview;
+    in property <string> art;
+}
+
+component ListRow inherits Focusable {
+    in property <BrowserEntry> entry;
+    label: root.entry.label;
+    description: root.entry.detail;
+    own-mark: true;
+    radius: 0;
+    Rectangle {
+        GlassMark {
+            y: 0;
+            width: parent.width;
+            height: parent.height + PickerTokens.row-over;
+            lit: root.has-focus;
+        }
+
+        Image {
+            x: PickerTokens.icon-x;
+            width: PickerTokens.icon;
+            height: self.width;
+            source: FileArt.art(root.entry.icon);
+            accessible-role: none;
+        }
+
+        Label {
+            x: PickerTokens.name-x;
+            width: PickerTokens.name-w;
+            height: parent.height;
+            text: root.entry.name;
+            wrap: no-wrap;
+            max-lines: 1;
+            full-text-elsewhere: true;
+            font-size: GlassTokens.row-font;
+            color: GlassTokens.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component SheetButton inherits Focusable {
+    in property <string> text;
+    own-mark: true;
+    radius: 0;
+    Rectangle {
+        background: root.has-focus ? GlassTokens.shade : PickerTokens.button;
+        border-width: root.has-focus ? 0 : GlassTokens.line;
+        border-color: PickerTokens.button-line;
+        if root.has-focus: Rectangle {
+            x: PickerTokens.button-edge;
+            y: PickerTokens.button-edge;
+            width: parent.width - 2 * self.x;
+            height: parent.height - 2 * self.y;
+            background: PickerTokens.button-on;
+            opacity: PickerTokens.button-on-strength;
+        }
+        for side in root.has-focus ? 2 : 0: Rectangle {
+            y: side == 0 ? PickerTokens.button-edge : parent.height - self.height - PickerTokens.button-edge;
+            height: GlassTokens.edge-h;
+            background: PickerTokens.button-light;
+        }
+        Label {
+            width: parent.width;
+            height: parent.height;
+            text: root.text;
+            wrap: no-wrap;
+            font-size: GlassTokens.row-font;
+            color: root.has-focus ? GlassTokens.text : GlassTokens.grey;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Sheet inherits Rectangle {
+    property <bool> shown;
+    property <length> more: GlassTokens.taller(root.height);
+    init => {
+        // Read first: the slide starts beside the window, not in its place.
+        if slide.x > 0 {
+            root.shown = true;
+        }
+    }
+    slide := Glide {
+        to-x: root.shown ? root.width - PickerTokens.sheet-w : root.width;
+        duration: Tokens.motion-screen;
+        width: PickerTokens.sheet-w;
+        height: root.height;
+        Rectangle {
+            background: PickerTokens.sheet;
+        }
+
+        Rectangle {
+            x: 0;
+            width: PickerTokens.haze-w;
+            background: PickerTokens.haze;
+        }
+
+        Rectangle {
+            x: 0;
+            width: PickerTokens.edge-w;
+            background: PickerTokens.edge;
+        }
+
+        Rectangle {
+            x: PickerTokens.side-x;
+            y: -PickerTokens.side-radius;
+            width: parent.width - self.x + PickerTokens.side-radius;
+            height: parent.height + 2 * PickerTokens.side-radius;
+            border-radius: PickerTokens.side-radius;
+            border-width: GlassTokens.line;
+            border-color: PickerTokens.side-edge;
+            background: PickerTokens.side;
+        }
+
+        Image {
+            x: PickerTokens.text-x;
+            y: PickerTokens.header-y;
+            width: PickerTokens.text-w;
+            height: PickerTokens.header-h;
+            source: GlassTokens.sheen;
+            image-fit: fill;
+            accessible-role: none;
+        }
+
+        // What is on the sheet comes once it is in its place.
+        Fade {
+            to-opacity: root.shown ? 1 : 0;
+            delay: Tokens.motion-screen;
+            duration: Tokens.motion-focus;
+            width: parent.width;
+            height: parent.height;
+            Text {
+                x: PickerTokens.text-x;
+                y: PickerTokens.header-y;
+                width: PickerTokens.text-w;
+                height: PickerTokens.header-h;
+                text: PickerState.title;
+                font-family: Tokens.glass-font;
+                font-size: PickerTokens.title-font;
+                font-weight: GlassTokens.bold;
+                color: PickerTokens.title;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+
+            for row[i] in PickerState.rows: ListRow {
+                x: PickerTokens.list-x;
+                y: PickerTokens.list-y + i * PickerTokens.row-h;
+                width: PickerTokens.list-w;
+                height: PickerTokens.row-h;
+                fid: row.id;
+                entry: row.entry;
+            }
+
+            // Looking, an empty folder, or why it can't be shown.
+            if PickerState.message != "" || PickerState.browser.empty != "" || !PickerState.browser.loaded: Label {
+                x: PickerTokens.button-x;
+                y: PickerTokens.button-y + 2 * (PickerTokens.button-h + PickerTokens.button-gap);
+                width: PickerTokens.button-w;
+                height: PickerTokens.preview-y - self.y;
+                text: PickerState.message != "" ? PickerState.message : !PickerState.browser.loaded ? "Looking…" : PickerState.browser.empty;
+                font-size: GlassTokens.note-font;
+                color: GlassTokens.text;
+            }
+
+            SheetButton {
+                x: PickerTokens.button-x;
+                y: PickerTokens.button-y;
+                width: PickerTokens.button-w;
+                height: PickerTokens.button-h;
+                fid: "pick-ok";
+                text: "OK";
+                label: PickerState.ok-label;
+            }
+
+            SheetButton {
+                x: PickerTokens.button-x;
+                y: PickerTokens.button-y + PickerTokens.button-h + PickerTokens.button-gap;
+                width: PickerTokens.button-w;
+                height: PickerTokens.button-h;
+                fid: "pick-cancel";
+                text: "Cancel";
+                label: "Cancel";
+            }
+
+            Rectangle {
+                x: PickerTokens.button-x;
+                y: PickerTokens.preview-y;
+                width: PickerTokens.button-w;
+                height: self.width;
+                background: PickerTokens.button;
+                border-width: GlassTokens.line;
+                border-color: PickerTokens.button-line;
+                Image {
+                    x: PickerTokens.preview-inset;
+                    y: PickerTokens.preview-inset;
+                    width: parent.width - 2 * self.x;
+                    height: self.width;
+                    source: PickerState.has-preview ? PickerState.preview : FileArt.art(PickerState.art);
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+
+            if PickerState.bar-share < 1: Rectangle {
+                x: PickerTokens.bar-x;
+                y: PickerTokens.list-y;
+                width: GlassTokens.bar-w;
+                height: PickerTokens.list-h + root.more;
+                border-radius: self.width / 2;
+                background: GlassTokens.bar-track;
+                border-width: GlassTokens.line;
+                border-color: GlassTokens.bar-edge;
+                Rectangle {
+                    height: max(GlassTokens.bar-least, parent.height * PickerState.bar-share);
+                    y: min(parent.height - self.height, parent.height * PickerState.bar-at);
+                    border-radius: self.width / 2;
+                    background: GlassTokens.bar;
+                    border-width: GlassTokens.line;
+                    border-color: GlassTokens.bar-edge;
+                }
+            }
+
+            Text {
+                x: PickerTokens.text-x;
+                y: PickerTokens.path-y + root.more;
+                width: PickerTokens.text-w;
+                height: PickerTokens.path-h;
+                text: PickerState.path;
+                wrap: char-wrap;
+                max-lines: PickerTokens.path-lines;
+                overflow: elide;
+                font-family: Tokens.glass-font;
+                font-size: PickerTokens.path-font;
+                color: GlassTokens.text;
+                horizontal-alignment: right;
+                vertical-alignment: bottom;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+
+            HorizontalLayout {
+                x: PickerTokens.button-x;
+                y: PickerTokens.path-y + root.more;
+                width: PickerTokens.button-w;
+                height: PickerTokens.path-h;
+                alignment: end;
+                for part[i] in ["(", PickerState.count, ") items - page (", PickerState.page, ")"]: Text {
+                    text: part;
+                    font-family: Tokens.glass-font;
+                    font-size: PickerTokens.count-font;
+                    color: mod(i, 2) == 1 ? PickerTokens.count : GlassTokens.grey;
+                    vertical-alignment: bottom;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+component Page inherits ConsoleFrame {
+    title: PickerState.title;
+    back-fid: "pick-cancel";
+    back-text: "Cancel";
+    VerticalLayout {
+        spacing: Tokens.space-m;
+        alignment: start;
+        if PickerState.message != "": StatusLine {
+            text: PickerState.message;
+            warning: true;
+        }
+        if PickerState.folder: PushRow {
+            fid: "pick-ok";
+            text: "Use this folder";
+            hint: PickerState.path == "" ? "Open a folder first, then come back here." : PickerState.path;
+            push: false;
+            disabled: PickerState.path == "";
+        }
+        FileBrowser {
+            data: PickerState.browser;
+            up-id: "pick-up";
+            entry-id: "pick-entry-";
+        }
+    }
+}
+
+export component FilePicker inherits Rectangle {
+    // Nothing underneath reacts to the mouse; right-click is Back.
+    TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+        scroll-event(event) => {
+            Focus.wheel(event.delta-y);
+            accept
+        }
+    }
+
+    if Tokens.glass: Sheet {
+        width: parent.width;
+        height: parent.height;
+    }
+    if !Tokens.glass: Page {
+        width: parent.width;
+        height: parent.height;
+    }
+}

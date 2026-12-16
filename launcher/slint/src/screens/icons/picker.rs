@@ -3,11 +3,12 @@
 use super::*;
 
 impl Icons {
-    /// The file browser asks for a folder (the mock answers offline).
-    pub(super) fn browse(&mut self, ctx: &mut Ctx, request: IconsRequest) {
-        self.show_folder(ctx);
-        self.go(ctx, View::Browse(self.browser.want()));
-        self.ask(ctx, request);
+    /// A photo, or a program whose own icon is used, from the file picker.
+    pub(super) fn pick(ctx: &mut Ctx, want: BrowseWant) {
+        match want {
+            BrowseWant::Program => ctx.pick(PICK_PROGRAM, "Choose a program", want),
+            _ => ctx.pick(PICK_PICTURE, "Choose a picture", want),
+        }
     }
 
     pub(super) fn preview(&mut self, ctx: &mut Ctx, pick: IconPick, want: BrowseWant, crop: Crop, fresh: bool) {
@@ -51,10 +52,6 @@ impl Icons {
             .collect();
         let rows = rows_of(items, per_row(Self::text_scale(ctx), 6));
         state(ctx).set_bundled(model(rows.into_iter().map(|items| PictureRow { items: model(items) }).collect()));
-    }
-
-    pub(super) fn show_folder(&self, ctx: &Ctx) {
-        state(ctx).set_browser(self.browser.data());
     }
 
     /// The label colour with the better contrast, as the daemon picks it.

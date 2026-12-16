@@ -1,26 +1,30 @@
 // The file browser every screen shares (owner, 9 December 2026: one browser,
-// the same on every screen, flat and easy): Add an app's program file, the
-// Tiles screen's picture or program, and Themes' background picture. Rust
+// the same on every screen, flat and easy): the Files screen, and the picker
+// (core/picker/picker.slint) that asks for a file or a folder. Rust
 // (src/core/browser.rs) fills BrowserData; this file only draws it, in the
-// theme's colours like the Settings screens, so it fits every look.
+// look of the settings, so it fits every home screen.
 //
 // Focus ids come from the screen: `up-id` for Up one folder, `entry-id` + the
-// index for each entry ("add-browse-0", "icons-entry-0", "themes-picture-0").
+// index for each entry ("files-entry-0", "pick-entry-0").
 
 import { GlassMark } from "glass/parts.slint";
+import { GlassTokens } from "glass/tokens.slint";
 import { Tokens } from "../tokens.slint";
 import { Focusable } from "focus.slint";
-import { Label } from "widgets.slint";
-import { ControlTokens, NoteRow, PlainButton, StatusLine } from "controls.slint";
+import { Label, TopEdge } from "widgets.slint";
+import { ControlTokens, NoteRow, StatusLine } from "controls.slint";
+import { FileIcon } from "files/art.slint";
 
 export struct BrowserEntry {
-    // "Drive", "USB stick", "Folder", "Picture", "Program", "Shortcut"
-    kind: string,
+    // Its drawing (files/art.slint): folder, video, music, usb ...
+    icon: string,
     name: string,
-    // What OK does: "Open", "Choose" (a program) or "Use" (a picture).
-    action: string,
+    // "12 items", "2.3 GB" or "Playing"; "" when not known.
+    value: string,
     // What a screen reader says.
     label: string,
+    // "Road trip.mkv, 2.3 GB. OK plays it."
+    detail: string,
 }
 
 export struct BrowserData {
@@ -39,60 +43,87 @@ export struct BrowserData {
 }
 
 export global BrowserTokens {
-    // The kind column, so the names line up.
-    out property <length> kind-width: 2 * Tokens.space-xxl;
+    out property <length> row-h: Tokens.glass ? 65 * GlassTokens.p : 0;
+    out property <length> icon: Tokens.glass ? 34 * GlassTokens.p * min(Tokens.text-scale, 1.5) : 1.2 * Tokens.font-size-label;
+    out property <length> pad-left: Tokens.glass ? 17 * GlassTokens.p : ControlTokens.pad-x;
+    out property <length> icon-gap: Tokens.glass ? 22 * GlassTokens.p : Tokens.space-m;
+    // A name takes at most this many lines; the item says it in full.
+    out property <int> name-lines: 2;
 }
 
 component BrowserRow inherits Focusable {
     in property <BrowserEntry> entry;
-    label: entry.label;
+    property <bool> under: root.entry.value != "" && (Tokens.glass ? GlassTokens.stacked : ControlTokens.stacked);
+    property <color> ink: root.has-focus ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
+    property <length> name-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
+    property <length> value-size: Tokens.glass && !root.under ? GlassTokens.row-font : Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+    label: root.entry.label;
+    // The glass look reads it at the bottom of the page.
+    description: Tokens.glass ? root.entry.detail : "";
     own-mark: Tokens.glass;
-    radius: Tokens.radius-card;
+    radius: Tokens.glass ? 0 : Tokens.radius-card;
     Rectangle {
-        border-radius: Tokens.radius-card;
+        min-height: max(BrowserTokens.row-h, line.min-height);
+        border-radius: root.radius;
         background: Tokens.color-row;
         if Tokens.glass: GlassMark {
             width: parent.width;
             height: parent.height;
             lit: root.has-focus;
         }
-        HorizontalLayout {
-            padding-left: ControlTokens.pad-x;
-            padding-right: ControlTokens.pad-x;
-            padding-top: ControlTokens.row-pad-y;
-            padding-bottom: ControlTokens.row-pad-y;
-            spacing: ControlTokens.gap-m;
-            Label {
+        line := HorizontalLayout {
+            padding-left: BrowserTokens.pad-left;
+            padding-right: Tokens.glass ? GlassTokens.row-pad-right : ControlTokens.pad-x;
+            padding-top: Tokens.glass ? GlassTokens.row-pad-y : ControlTokens.row-pad-y;
+            padding-bottom: self.padding-top;
+            spacing: BrowserTokens.icon-gap;
+            VerticalLayout {
+                alignment: center;
                 horizontal-stretch: 0;
-                min-width: max(BrowserTokens.kind-width, self.preferred-width);
-                wrap: no-wrap;
-                text: root.entry.kind;
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
-                vertical-alignment: center;
-                full-text-elsewhere: true;
+                FileIcon {
+                    width: BrowserTokens.icon;
+                    height: self.width;
+                    kind: root.entry.icon;
+                    ink: root.ink;
+                }
             }
 
-            Label {
+            VerticalLayout {
+                alignment: center;
                 horizontal-stretch: 1;
-                // A file name may have no spaces: it breaks anywhere.
-                wrap: char-wrap;
-                text: root.entry.name;
-                font-size: Tokens.font-size-label;
-                font-weight: Tokens.font-weight-strong;
-                vertical-alignment: center;
-                full-text-elsewhere: true;
+                Label {
+                    text: root.entry.name;
+                    // A file name may have no spaces: it breaks anywhere.
+                    wrap: char-wrap;
+                    max-lines: BrowserTokens.name-lines;
+                    full-text-elsewhere: true;
+                    font-size: root.name-size;
+                    font-weight: Tokens.glass ? GlassTokens.regular : Tokens.font-weight-strong;
+                    color: root.ink;
+                }
+
+                if root.under: Label {
+                    text: root.entry.value;
+                    font-size: root.value-size;
+                    color: root.ink;
+                }
             }
 
-            Label {
+            if root.entry.value != "" && !root.under: Label {
                 horizontal-stretch: 0;
+                text: root.entry.value;
                 wrap: no-wrap;
-                text: root.entry.action;
-                font-size: Tokens.font-size-body;
-                color: Tokens.color-text-muted;
+                font-size: root.value-size;
+                color: root.ink;
+                horizontal-alignment: right;
                 vertical-alignment: center;
-                full-text-elsewhere: true;
             }
+        }
+
+        if !Tokens.glass: TopEdge {
+            x: 0;
+            y: 0;
+            width: parent.width;
         }
     }
 }
@@ -101,27 +132,31 @@ export component FileBrowser inherits VerticalLayout {
     in property <BrowserData> data;
     in property <string> up-id;
     in property <string> entry-id;
+    // False where the page itself says where one is.
+    in property <bool> says-where: true;
     spacing: ControlTokens.row-gap;
     alignment: start;
     if !root.data.loaded: StatusLine {
         text: "Looking…";
         waiting: true;
     }
-    if root.data.loaded: Label {
+    if root.data.loaded && root.says-where: Label {
         text: root.data.place;
         wrap: char-wrap;
         font-size: Tokens.font-size-body;
         color: Tokens.color-text;
     }
-    if root.data.loaded: NoteRow {
+    if root.data.loaded && root.says-where: NoteRow {
         text: root.data.note;
     }
-    if root.data.loaded && root.data.up: HorizontalLayout {
-        alignment: start;
-        PlainButton {
-            fid: root.up-id;
-            text: "Up one folder";
-        }
+    if root.data.loaded && root.data.up: BrowserRow {
+        fid: root.up-id;
+        entry: {
+            icon: Tokens.glass ? "folder" : "up",
+            name: "Up one folder",
+            label: "Up one folder",
+            detail: "OK opens the folder above this one.",
+        };
     }
     for e[i] in root.data.entries: BrowserRow {
         fid: root.entry-id + i;
@@ -130,7 +165,7 @@ export component FileBrowser inherits VerticalLayout {
     if root.data.loaded && root.data.empty != "": NoteRow {
         text: root.data.empty;
     }
-    if root.data.more: NoteRow {
+    if root.data.loaded && root.data.more: NoteRow {
         text: "This folder has more than can be shown. Open a folder inside it.";
     }
 }

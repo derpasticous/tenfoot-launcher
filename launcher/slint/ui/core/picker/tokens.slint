@@ -1,0 +1,75 @@
+// The glass look's file picker: a dark sheet from the right, laid out on the
+// glass look's 1920 x 1080 page (GlassTokens.p is one pixel of it). `x` counts
+// from the sheet's left edge, `y` from the top; a taller window (4:3) gives
+// its room to the list.
+
+import { Tokens } from "../../tokens.slint";
+import { BlueBarTokens } from "../../screens/blue-bar/tokens.slint";
+import { GlassTokens } from "../glass/tokens.slint";
+
+export global PickerTokens {
+    property <length> p: GlassTokens.p;
+
+    // ----- The sheet -----
+    out property <length> sheet-w: 1380 * root.p;
+    out property <brush> sheet: @linear-gradient(90deg, #000000e0 0%, #000000f0 40%, #000000f2 100%);
+    out property <length> edge-w: max(1px, 2 * root.p);
+    out property <brush> edge: @linear-gradient(180deg, #ffffff00 0%, #ffffff38 22%, #ffffffa0 50%, #ffffff38 78%, #ffffff00 100%);
+    out property <length> haze-w: 22 * root.p;
+    out property <brush> haze: @linear-gradient(90deg, #ffffff24 0%, #ffffff00 100%);
+    // The lighter part under the buttons and the preview.
+    out property <length> side-x: 1001 * root.p;
+    out property <length> side-radius: 10 * root.p;
+    out property <color> side: #1d1d1d4d;
+    out property <color> side-edge: #4646464d;
+
+    // ----- The header and where one is -----
+    out property <length> text-x: 60 * root.p;
+    out property <length> text-w: 893 * root.p;
+    out property <length> header-y: 24 * root.p;
+    out property <length> header-h: 60 * root.p;
+    out property <length> title-font: max(Tokens.font-size-label-floor, 30 * root.p * min(Tokens.text-scale, 1.4));
+    out property <color> title: #eb9e17;
+    out property <length> path-font: max(Tokens.font-size-floor, 30 * root.p * min(Tokens.text-scale, 1.2));
+    out property <length> path-y: 984 * root.p;
+    out property <length> path-h: 81 * root.p;
+    out property <int> path-lines: 2;
+
+    // ----- The list -----
+    out property <length> list-x: 30 * root.p;
+    out property <length> list-y: 135 * root.p;
+    out property <length> list-w: 930 * root.p;
+    out property <length> list-h: 843 * root.p;
+    out property <length> row-h: max(60 * root.p, 1.4 * GlassTokens.row-font);
+    out property <length> row-over: 2 * root.p;
+    out property <length> icon-x: 15 * root.p;
+    out property <length> icon: 57 * root.p;
+    out property <length> name-x: 83 * root.p;
+    out property <length> name-w: 840 * root.p;
+    // Words in the list's place start a little lower than a row.
+    out property <float> words-at: 0.3;
+    out property <length> bar-x: 971 * root.p;
+    // How many rows fit in a window of this height.
+    public pure function lines(height: length) -> int {
+        max(1, floor((root.list-h + GlassTokens.taller(height)) / root.row-h))
+    }
+
+    // ----- OK and Cancel -----
+    out property <length> button-x: 1028 * root.p;
+    out property <length> button-y: 195 * root.p;
+    out property <length> button-w: 332 * root.p;
+    out property <length> button-h: max(72 * root.p, 1.5 * GlassTokens.row-font);
+    out property <length> button-gap: 8 * root.p;
+    out property <length> button-edge: 3 * root.p;
+    out property <color> button: #ffffff03;
+    out property <color> button-line: #dcdcdc40;
+    out property <brush> button-on: BlueBarTokens.key-on;
+    out property <float> button-on-strength: 0.7;
+    out property <brush> button-light: @linear-gradient(90deg, #ffffff00 0%, #ffffffb0 50%, #ffffff00 100%);
+
+    // ----- The preview, and how many there are -----
+    out property <length> preview-y: 600 * root.p;
+    out property <length> preview-inset: 7 * root.p;
+    out property <length> count-font: max(Tokens.font-size-floor, 26 * root.p * min(Tokens.text-scale, 1.2));
+    out property <color> count: hsv(Tokens.skin-color-accent.to-hsv().hue, min(0.5, Tokens.skin-color-accent.to-hsv().saturation), 1);
+}

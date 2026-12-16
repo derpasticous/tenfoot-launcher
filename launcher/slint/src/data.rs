@@ -8,7 +8,7 @@ use std::path::{Component, Path};
 use std::rc::Rc;
 
 use chrono::Local;
-use launcher_core::apps::{AppEntry, IconRef, RowOrder, TileBackground};
+use launcher_core::apps::{AppEntry, IconRef, Launch, RowOrder, TileBackground};
 use launcher_core::config::ConfigPaths;
 use launcher_core::icons::picture::{self, VisibleBox};
 use launcher_core::icons::tint::{self, Tones};
@@ -188,6 +188,7 @@ impl SampleRowsState {
             broken: Vec::new(),
             recent_on: self.recent_on,
             recent: if self.recent_on { counts.recent } else { Vec::new() },
+            built_in: Default::default(),
         }
     }
 }
@@ -207,6 +208,8 @@ pub struct ConfigRows {
     pub recent_on: bool,
     /// launches.json `recent`, newest first (empty when the row is off).
     pub recent: Vec<String>,
+    /// `Shared::built_in`.
+    pub built_in: std::collections::BTreeMap<String, String>,
 }
 
 /// The rows from the config folder (home.rs `load_home`).
@@ -223,11 +226,16 @@ pub fn config_rows(paths: &ConfigPaths) -> Result<ConfigRows, String> {
         }
     }
     let recent = if rows.recently_used { counts.recent } else { Vec::new() };
+    let built_in = apps.iter().filter_map(|a| match &a.launch {
+        Launch::BuiltIn { screen } => Some((a.id.clone(), screen.clone())),
+        _ => None,
+    });
     Ok(ConfigRows {
         rows: build_rows(&apps, &rows.rows, &paths.icons_dir()),
         broken,
         recent_on: rows.recently_used,
         recent,
+        built_in: built_in.collect(),
     })
 }
 

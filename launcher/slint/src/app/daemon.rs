@@ -1,5 +1,7 @@
 //! The app side of the daemon link: every daemon message, handled.
 
+use launcher_core::protocol::FilesReply;
+
 use super::*;
 
 impl App {
@@ -21,6 +23,9 @@ impl App {
     /// nothing; one that only moves the song's position updates the
     /// position the progress line counts from, nothing else.
     pub(super) fn daemon(&mut self, message: DaemonMessage) {
+        if self.picker_message(&message) {
+            return;
+        }
         // Whether the screens' shared data changed (rebuild them once), and
         // whether the focusable items could have (look at the screen again).
         let mut rebuild = false;
@@ -36,6 +41,13 @@ impl App {
                 self.launch_ended();
             }
             DaemonMessage::AppExited { .. } => self.launch_ended(),
+            // A video that was refused (gone, no mpv) never was an app.
+            DaemonMessage::Files { reply: FilesReply::Failed { message, .. } }
+                if self.shared.launching.as_deref() == Some(VIDEO_APP) =>
+            {
+                self.show_notice(message);
+                self.launch_ended();
+            }
             DaemonMessage::Notice { message } => self.show_notice(message),
             DaemonMessage::Display { text_scale, reduce_motion, lite } => {
                 let display = Display { text_scale: *text_scale, reduce_motion: *reduce_motion, lite: *lite };

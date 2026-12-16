@@ -4,7 +4,7 @@
 // Rust (src/screens/add_app) holds the state and asks the daemon; this file
 // only draws it. The rail on the left shows which of the four ways is open.
 //
-// Views (AddAppState.view): "library", "installed", "website", "program", "browse".
+// Views (AddAppState.view): "library", "installed", "website", "program".
 // Under Tenfoot's own list, a search also lists what the Windows app store
 // (winget and the Microsoft Store) has; the daemon installs the one chosen.
 // Focus ids:
@@ -17,13 +17,12 @@
 //               "add-nothing-program" (nothing found: add a program)
 //   website:    "add-web-address", "add-web-name", "add-web-mode-<full|app>", "add-web-add"
 //   program:    "add-prog-path", "add-prog-browse", "add-prog-args", "add-prog-name", "add-prog-add"
-//   browse:     "add-browse-up", "add-browse-<i>" (a folder opens, a program or shortcut is chosen)
+//   (its file comes from the file picker, core/picker)
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
 import { GlassMark, Actions, ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TextRow } from "../../core/controls.slint";
-import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { AddAppTokens } from "tokens.slint";
 
 export { AddAppTokens }
@@ -83,8 +82,6 @@ export global AddAppState {
     in property <string> prog-name;
     // What the typed file is ("A program", "A shortcut", or a problem).
     in property <string> prog-kind;
-    // The shared file browser (core/browser.slint).
-    in property <BrowserData> browser;
     // The tile a website or program would get: its name and letters.
     in property <string> tile-name;
     in property <string> tile-letters;
@@ -245,7 +242,7 @@ export component AddAppScreen inherits ConsoleFrame {
     back-fid: "add-back";
     rail: Rails.add-app;
     rail-title: "Add an app";
-    rail-current: AddAppState.view == "browse" ? "program" : AddAppState.view;
+    rail-current: AddAppState.view;
     property <length> preview-w: root.pane-width * AddAppTokens.preview-share;
 
     // ----- The library -----
@@ -381,20 +378,6 @@ export component AddAppScreen inherits ConsoleFrame {
         for e[i] in AddAppState.installed: EntryRow {
             fid: "add-installed-" + i;
             entry: e;
-        }
-    }
-
-    // ----- Choosing the program's file, folder by folder -----
-    if AddAppState.view == "browse": Section {
-        StatusLine {
-            text: AddAppState.message;
-            warning: AddAppState.message-warning;
-        }
-
-        FileBrowser {
-            data: AddAppState.browser;
-            up-id: "add-browse-up";
-            entry-id: "add-browse-";
         }
     }
 

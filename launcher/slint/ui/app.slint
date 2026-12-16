@@ -39,6 +39,9 @@ import { Nav, HomeData, NowPlaying } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
+import { FilePicker, PickerRow as FilePickerRow, PickerState, PickerTokens } from "core/picker/picker.slint";
+import { BrowserData, BrowserEntry } from "core/browser.slint";
+import { SideItem } from "core/glass/parts.slint";
 import { Voice, VoiceOverlay } from "core/voice/overlay.slint";
 import { LivingRoomScreen } from "screens/living-room/screen.slint";
 import { LavenderScreen } from "screens/lavender/screen.slint";
@@ -56,12 +59,13 @@ import { ThemesScreen } from "screens/themes/screen.slint";
 import { SetupScreen } from "screens/setup/screen.slint";
 import { NetworkScreen } from "screens/network/screen.slint";
 import { AddAppScreen } from "screens/add-app/screen.slint";
+import { FilesScreen } from "screens/files/screen.slint";
 import { ButtonsScreen } from "screens/buttons/screen.slint";
 import { LockScreen } from "screens/lock/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, FocusStyle, SystemLook, GlassNav, GlassTokens, Choices, Focus, Diagnostics, Nav, HomeData, NowPlaying, PackStyle, Keyboard, KeyData, PackHostData, Voice }
+export { Tokens, FocusStyle, SystemLook, GlassNav, GlassTokens, Choices, Focus, Diagnostics, Nav, HomeData, NowPlaying, PackStyle, Keyboard, KeyData, PackHostData, Voice, FilePickerRow, PickerState, PickerTokens, BrowserData, BrowserEntry, SideItem }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";
@@ -81,6 +85,7 @@ export { PreviewIcons } from "screens/themes/preview.slint";
 export { SetupState, SetupTokens } from "screens/setup/screen.slint";
 export { NetworkState, NetworkTokens, NetRow } from "screens/network/screen.slint";
 export { AddAppState, AddAppTokens, LibEntry } from "screens/add-app/screen.slint";
+export { FilesState, FilesTokens } from "screens/files/screen.slint";
 export { ButtonsState, ButtonsTokens, ButtonRow } from "screens/buttons/screen.slint";
 export { LockState, LockTokens } from "screens/lock/screen.slint";
 
@@ -207,6 +212,10 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
         }
+        if Nav.screen == "files": FilesScreen {
+            width: parent.width;
+            height: parent.height;
+        }
         if Nav.screen == "buttons": ButtonsScreen {
             width: parent.width;
             height: parent.height;
@@ -216,6 +225,12 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         if Nav.screen == "pack": PackHost {
+            width: parent.width;
+            height: parent.height;
+        }
+
+        // The file picker, over whichever screen asked for a file or folder.
+        if PickerState.open: FilePicker {
             width: parent.width;
             height: parent.height;
         }

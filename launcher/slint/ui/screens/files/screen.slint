@@ -1,0 +1,153 @@
+// Files: folders, drives and USB sticks, and a picture on the whole screen.
+// Rust (src/screens/files) holds the state; this file only draws it.
+//
+// Focus ids: "group-place-<i>" a place (the glass look's left column; the
+// other looks list them first), "files-up", "files-entry-<i>", "files-stop"
+// while a song plays, "files-back", and "files-picture" over a picture.
+
+import { Tokens } from "../../tokens.slint";
+import { BrowserData, FileBrowser } from "../../core/browser.slint";
+import { ConsoleFrame, SideItem, StatusLine } from "../../core/controls.slint";
+import { Focus, Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { FilesTokens } from "tokens.slint";
+
+export { FilesTokens }
+
+export global FilesState {
+    in property <BrowserData> places;
+    in property <[SideItem]> side;
+    // In a place: its folder shows.
+    in property <bool> inside;
+    in property <BrowserData> folder;
+    // The folder's name, for the page's title, and what the glass look's
+    // header says after the place ("Holiday", or "12 items").
+    in property <string> title;
+    in property <string> heading;
+    // What went wrong, in plain words.
+    in property <string> said;
+    // The song that plays, "" when none does.
+    in property <string> song;
+
+    in property <bool> picture-open;
+    in property <bool> has-picture;
+    in property <image> picture;
+    in property <string> picture-name;
+    in property <string> picture-count;
+    in property <string> picture-said;
+}
+
+// A picture on black. Its name is the one item: Left and Right turn to the
+// next picture, and a click anywhere on the picture does too.
+component PictureView inherits Rectangle {
+    background: FilesTokens.picture-ground;
+    if FilesState.has-picture: Image {
+        width: parent.width;
+        height: parent.height;
+        source: FilesState.picture;
+        image-fit: contain;
+        accessible-role: AccessibleRole.image;
+        accessible-label: FilesState.picture-name;
+    }
+    if !FilesState.has-picture: Text {
+        width: FilesTokens.words-width;
+        text: FilesState.picture-said != "" ? FilesState.picture-said : "Getting the picture ready…";
+        font-family: Tokens.font-body;
+        font-size: Tokens.font-size-label;
+        color: FilesTokens.picture-ink;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        accessible-role: text;
+        accessible-live-region: polite;
+    }
+    TouchArea {
+        clicked => {
+            Focus.clicked("files-picture");
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                Focus.back();
+            }
+        }
+        scroll-event(event) => {
+            Focus.wheel(event.delta-y);
+            accept
+        }
+    }
+
+    Focusable {
+        x: FilesTokens.caption-margin;
+        y: parent.height - self.height - FilesTokens.caption-margin;
+        width: min(self.preferred-width, parent.width - 2 * self.x);
+        fid: "files-picture";
+        label: FilesState.picture-name + ", picture " + FilesState.picture-count;
+        description: "Left and Right show the others. Back goes to the list.";
+        radius: Tokens.radius-control;
+        Rectangle {
+            border-radius: Tokens.radius-control;
+            background: FilesTokens.caption-ground;
+            HorizontalLayout {
+                padding-left: Tokens.space-m;
+                padding-right: Tokens.space-m;
+                padding-top: Tokens.space-xs;
+                padding-bottom: Tokens.space-xs;
+                spacing: Tokens.space-m;
+                Label {
+                    text: FilesState.picture-name;
+                    wrap: char-wrap;
+                    max-lines: 2;
+                    full-text-elsewhere: true;
+                    font-size: Tokens.font-size-body;
+                    font-weight: Tokens.font-weight-strong;
+                    color: FilesTokens.picture-ink;
+                    vertical-alignment: center;
+                }
+
+                Label {
+                    horizontal-stretch: 0;
+                    text: FilesState.picture-count;
+                    wrap: no-wrap;
+                    font-size: Tokens.font-size-body;
+                    color: FilesTokens.picture-ink;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component FilesScreen inherits Rectangle {
+    background: Tokens.color-background;
+    if !FilesState.picture-open: ConsoleFrame {
+        title: FilesState.inside && !Tokens.glass ? FilesState.title : "Files";
+        crumb: "Files";
+        heading: FilesState.heading;
+        back-fid: "files-back";
+        side: FilesState.side;
+        action-fid: FilesState.song == "" ? "" : "files-stop";
+        action-text: "Stop the music";
+        VerticalLayout {
+            alignment: start;
+            spacing: Tokens.space-m;
+            if FilesState.said != "": StatusLine {
+                text: FilesState.said;
+                warning: true;
+            }
+            if !Tokens.glass && !FilesState.inside: FileBrowser {
+                data: FilesState.places;
+                says-where: false;
+                entry-id: "group-place-";
+            }
+            if FilesState.inside: FileBrowser {
+                data: FilesState.folder;
+                says-where: !Tokens.glass;
+                up-id: "files-up";
+                entry-id: "files-entry-";
+            }
+        }
+    }
+    if FilesState.picture-open: PictureView {
+        width: parent.width;
+        height: parent.height;
+    }
+}

@@ -34,7 +34,6 @@ use launcher_core::skin::HexColor;
 use slint::{Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use super::{Ctx, Screen, TextMode, TextRequest};
-use crate::core::browser::{Chosen, FileBrowser, First};
 use crate::data::TileAction;
 use crate::{IconsState, PictureData, PictureRow, SwatchData, SwatchRow, TileData, TileRow, Tokens};
 
@@ -58,6 +57,9 @@ const ADD_ROW: &str = "icons-add-row";
 
 /// Back goes up one view while a view below the tiles is open.
 const SUB_VIEW: &str = "icons";
+/// What the file picker is asked for (`Ctx::pick`).
+const PICK_PICTURE: &str = "picture";
+const PICK_PROGRAM: &str = "program";
 const ZOOM_STEP: f64 = 1.25;
 const MAX_ZOOM: f64 = 4.0;
 const MOVE_STEP: f64 = 0.1;
@@ -94,7 +96,6 @@ enum View {
     Tiles,
     Menu,
     Bundled,
-    Browse(BrowseWant),
     Crop(IconPick, BrowseWant),
     Colour,
     Remove,
@@ -114,7 +115,6 @@ impl View {
             View::Tiles => "tiles",
             View::Menu => "menu",
             View::Bundled => "bundled",
-            View::Browse(_) => "browse",
             View::Crop(..) => "crop",
             View::Colour => "colour",
             View::Remove => "remove",
@@ -131,7 +131,6 @@ impl View {
             View::Tiles => None,
             View::Menu | View::Row => Some(View::Tiles),
             View::Remove => Some(View::Menu),
-            View::Crop(_, want) => Some(View::Browse(*want)),
             _ => Some(View::Menu),
         }
     }
@@ -199,8 +198,6 @@ struct Icons {
     /// shown (code-quality review #1: nothing is said before the answer).
     pending: std::collections::VecDeque<Pending>,
     described: Option<Described>,
-    /// Choosing a picture or program file (the shared file browser).
-    browser: FileBrowser,
     crop: Crop,
     /// The colour the focus is on (the check line describes it).
     looking: Option<String>,
@@ -279,7 +276,6 @@ impl Default for Icons {
             pending: Default::default(),
             chosen_recent: None,
             described: None,
-            browser: FileBrowser::default(),
             crop: Crop::default(),
             looking: None,
             mock: mock::Mock::default(),
@@ -485,7 +481,6 @@ impl Icons {
                     ctx.focus_item(&format!("icons-bundled-{name}"));
                 }
             }
-            View::Browse(_) => {}
             View::Crop(..) => ctx.focus_item("icons-use"),
             View::Colour => {
                 self.looking = Some("auto".into());
@@ -511,17 +506,7 @@ impl Icons {
                     self.show_colours(ctx);
                 }
             }
-            folder @ IconsReply::Folder { .. } => {
-                if !matches!(self.view, View::Browse(_)) || self.browser.reply(&folder).is_none() {
-                    return;
-                }
-                self.show_folder(ctx);
-                ctx.focus_item(match self.browser.first_focus() {
-                    First::Up => "icons-up",
-                    First::Entry => "icons-entry-0",
-                    First::Nothing => "settings-back",
-                });
-            }
+            IconsReply::Folder { .. } => {}
             IconsReply::Preview { app_id, image, colors } => {
                 if self.tile_id.as_deref() != Some(app_id.as_str()) || !matches!(self.view, View::Crop(..)) {
                     return;
@@ -547,12 +532,7 @@ impl Icons {
                     self.ask(ctx, IconsRequest::Describe { app_id });
                 }
             }
-            IconsReply::Failed { message, app_id } => {
-                if matches!(self.view, View::Browse(_)) {
-                    // Shown as an empty folder, so Up and Back still work.
-                    self.browser.reply(&IconsReply::Failed { message: message.clone(), app_id });
-                    self.show_folder(ctx);
-                }
+            IconsReply::Failed { message, .. } => {
                 self.set_status(ctx, &message, true);
                 state(ctx).set_has_preview(false);
             }
@@ -565,13 +545,8 @@ impl Icons {
         self.open_tile(ctx, &first);
         match view {
             "bundled" => self.go(ctx, View::Bundled),
-            "browse" => {
-                let request = self.browser.start(BrowseWant::Picture);
-                self.browse(ctx, request);
-            }
+            "browse" => Self::pick(ctx, BrowseWant::Picture),
             "crop" => {
-                let request = self.browser.start(BrowseWant::Picture);
-                self.browse(ctx, request);
                 let pick = IconPick::File { path: mock::SAMPLE_PICTURE.into() };
                 self.preview(ctx, pick, BrowseWant::Picture, Crop::default(), true);
             }
@@ -598,7 +573,6 @@ impl Screen for Icons {
         self.other_rows.clear();
         self.chosen_recent = None;
         self.described = None;
-        self.browser.close();
         self.crop = Crop::default();
         let s = state(ctx);
         s.set_view("tiles".into());
@@ -647,8 +621,8 @@ impl Screen for Icons {
         match item {
             // The crop view's "Choose a different one".
             "icons-back" => {
-                if let Some(parent) = self.parent_view() {
-                    self.go(ctx, parent);
+                if let View::Crop(_, want) = self.view {
+                    Self::pick(ctx, want);
                 }
             }
             RENAME_TILE => ctx.request_text(TextRequest {
@@ -682,23 +656,10 @@ impl Screen for Icons {
                 }
             }
             "icons-bundled" => self.go(ctx, View::Bundled),
-            "icons-file" => {
-                let request = self.browser.start(BrowseWant::Picture);
-                self.browse(ctx, request);
-            }
-            "icons-program" => {
-                let request = self.browser.start(BrowseWant::Program);
-                self.browse(ctx, request);
-            }
+            "icons-file" => Self::pick(ctx, BrowseWant::Picture),
+            "icons-program" => Self::pick(ctx, BrowseWant::Program),
             "icons-colour" => self.go(ctx, View::Colour),
             "icons-reset" => self.ask(ctx, IconsRequest::Reset { app_id }),
-            "icons-up" => {
-                if matches!(self.view, View::Browse(_))
-                    && let Some(request) = self.browser.up()
-                {
-                    self.browse(ctx, request);
-                }
-            }
             "icons-fit" => self.change_crop(ctx, Crop { mode: FitMode::Fit, ..crop }),
             "icons-fill" => self.change_crop(ctx, Crop { mode: FitMode::Fill, ..crop }),
             "icons-bigger" => self.change_crop(ctx, Crop { zoom: (crop.zoom * ZOOM_STEP).min(MAX_ZOOM), ..crop }),
@@ -747,22 +708,6 @@ impl Screen for Icons {
                     ctx.focus_item(MOVE);
                     let said = format!("{name} is at the end of “{}” now.", title.unwrap_or_default());
                     self.send_pending(ctx, message, Pending::rows(said));
-                } else if let Some(i) = item.strip_prefix("icons-entry-").and_then(|i| i.parse::<usize>().ok()) {
-                    let View::Browse(want) = self.view else { return };
-                    match self.browser.choose(i) {
-                        Some(Chosen::File(e)) => {
-                            let pick = match want {
-                                BrowseWant::Picture => IconPick::File { path: e.path },
-                                BrowseWant::Program => IconPick::Program { path: e.path },
-                            };
-                            self.preview(ctx, pick, want, Crop::default(), true);
-                        }
-                        Some(Chosen::Open(path)) => {
-                            let request = self.browser.ask(path);
-                            self.browse(ctx, request);
-                        }
-                        None => {}
-                    }
                 }
             }
         }
@@ -789,6 +734,19 @@ impl Screen for Icons {
             self.back_to_rows(ctx);
         } else if let Some(parent) = self.parent_view() {
             self.go(ctx, parent);
+        }
+    }
+
+    fn picked(&mut self, ctx: &mut Ctx, key: &str, path: &str) {
+        let path = path.to_owned();
+        match key {
+            PICK_PICTURE => {
+                self.preview(ctx, IconPick::File { path }, BrowseWant::Picture, Crop::default(), true);
+            }
+            PICK_PROGRAM => {
+                self.preview(ctx, IconPick::Program { path }, BrowseWant::Program, Crop::default(), true);
+            }
+            _ => {}
         }
     }
 
@@ -972,7 +930,7 @@ mod tests {
     #[test]
     fn views_have_a_way_back() {
         let crop = View::Crop(IconPick::Bundled { name: "tv".into() }, BrowseWant::Picture);
-        assert_eq!(crop.parent(), Some(View::Browse(BrowseWant::Picture)));
+        assert_eq!(crop.parent(), Some(View::Menu));
         assert_eq!(View::Menu.parent(), Some(View::Tiles));
         assert_eq!(View::Tiles.parent(), None);
     }
