@@ -18,6 +18,8 @@ export struct SideItem {
     text: string,
     hint: string,
     value: string,
+    // Only words: they show while it is focused, and OK does nothing.
+    words: bool,
 }
 
 // A scrolling part of a page. The focus walk (src/core/walk.rs) reads the
@@ -223,6 +225,11 @@ component SideButton inherits Focusable {
     }
 }
 
+// An item that is read, not chosen (`SideItem.words`).
+component SideWords inherits SideButton {
+    accessible-role: AccessibleRole.text;
+}
+
 // The left column: the page's items, then Back and the page's own action.
 // A page with groups has no Back of its own (the remote has the button)
 // until a mouse is in use.
@@ -248,12 +255,20 @@ export component GlassSide inherits Area {
         width: parent.width;
         height: max(parent.height, self.preferred-height);
         alignment: start;
-        for item in root.items: SideButton {
-            fid: item.fid;
-            item: item;
-            chosen: GlassNav.group == item.fid;
-            least: root.least;
-            font-size: root.font;
+        for item in root.items: VerticalLayout {
+            if !item.words: SideButton {
+                fid: item.fid;
+                item: item;
+                chosen: GlassNav.group == item.fid;
+                least: root.least;
+                font-size: root.font;
+            }
+            if item.words: SideWords {
+                fid: item.fid;
+                item: item;
+                least: root.least;
+                font-size: root.font;
+            }
         }
         if root.back-fid != "" && (root.items.length == 0 || Focus.pointer): SideButton {
             fid: root.back-fid;

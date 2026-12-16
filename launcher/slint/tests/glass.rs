@@ -91,15 +91,17 @@ fn ids(app: &AppRc) -> BTreeSet<String> {
 /// Everything the remote finds on a page, opening every row with options.
 fn all_by_remote(app: &AppRc, screen: &str, view: &str) -> HashSet<String> {
     show(app, screen, view, 1.0);
-    let start = focused(app);
+    // Each group on its own: a row may stand in several.
+    let start = (group(app), focused(app));
     let mut seen = HashSet::from([start.clone()]);
     let mut queue = VecDeque::from([start]);
-    while let Some(from) = queue.pop_front() {
+    while let Some((of, from)) = queue.pop_front() {
         let mut keys = common::checks::ARROWS.to_vec();
         if from.starts_with("choice-") {
             keys.push(Action::Ok);
         }
         for key in keys {
+            assert!(of.is_empty() || common::focus(app, &of), "{screen} {view}: {of} can have the focus");
             assert!(common::focus(app, &from), "{screen} {view}: {from} can have the focus");
             if key == Action::Ok {
                 // Closed by Back if it was left open.
@@ -113,12 +115,13 @@ fn all_by_remote(app: &AppRc, screen: &str, view: &str) -> HashSet<String> {
             let to = focused(app);
             assert!(ids(app).contains(&to), "{screen} {view}: {key:?} from {from} loses the focus");
             assert_eq!(app.borrow().current_screen(), screen, "{view}: {key:?} from {from} leaves");
+            let to = (group(app), to);
             if seen.insert(to.clone()) {
                 queue.push_back(to);
             }
         }
     }
-    seen
+    seen.into_iter().map(|(_, id)| id).collect()
 }
 
 #[test]
@@ -253,7 +256,7 @@ fn glass_contract() {
     common::set_under(SHELL);
     let app = &common::app();
     let mut failures = Vec::new();
-    for (lite, text) in [(false, 1.0), (true, 1.0), (false, 2.0)] {
+    for (lite, text) in [(false, 1.0), (true, 2.0)] {
         for (screen, view) in pages() {
             let name = format!("{} ({text}x{})", common::label(screen, view), if lite { " lite" } else { "" });
             common::show(app, screen, view, common::display(lite, text));

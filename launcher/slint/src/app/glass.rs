@@ -240,8 +240,9 @@ impl App {
 /// its name; a stepper is named after the first of its two steps
 /// ("general-text-smaller" and "general-text-bigger").
 fn holds(prefix: &str, id: &str) -> bool {
-    let stem = |s: &str| s.rsplit_once('-').map(|(stem, _)| stem.to_owned());
-    id.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('-')) || stem(prefix) == stem(id)
+    let stem = |s: &str| s.rsplit_once('-').map(|(stem, _)| stem.to_owned()).filter(|stem| stem.contains('-'));
+    id.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+        || stem(prefix).is_some_and(|own| stem(id) == Some(own))
 }
 
 #[cfg(test)]
