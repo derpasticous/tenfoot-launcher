@@ -54,6 +54,10 @@ GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, c
   speed. 1080p60 then misses none either but runs at 87 % speed, about 52 frames a second. The bitrate makes no
   difference and the processor is idle, so the graphics chip is the limit. Ask servers for 1080p30 or 720p60 here.
 - HEVC is decoded by the processor here: fine at 480p30 and 720p24, not at 1080p. A server should convert it to H.264.
+- 4K at 60 (H.264 and HEVC, 40 Mbps) does not play: the processor decodes both, about 2 of 60 frames a second reach the
+  screen. The player must not try it here: ask the server for 1080p30, or say plainly that this PC can't play it.
+- A person watched five labelled clips with `--profile=fast --video-sync=display-resample` (1080p30, 1080p60, 720p60,
+  1080p24, 720p30) and called them all good. Measured: 98 to 99 % speed, 1080p60 at 90 %, no missed frames.
 - Not run yet: 1080p60 with other decode methods or the High performance power plan, a 1080p screen, sound.
 - **mpv's official build does not start without Microsoft's Visual C++ files** (`vcruntime140.dll`,
   `vcruntime140_1.dll`): put them beside `mpv.exe`, and ship them with Tenfoot's player.
