@@ -18,6 +18,12 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
 - **YouTube (owner, 6 and 15 December 2026, not measured yet):** VacuumTube plays it far better than anything else tried:
   1080p with no stutter where Brave stutters, and 720p60 "way better than anything else". Any browser or YouTube test here
   includes VacuumTube as the one to beat.
+  - **First YouTube measurement (15 December 2026) is not valid:** on the test network YouTube reached about 1 Mbit/s (720p60
+    H.264 needs about 3.5) while three other servers gave 25-28 Mbit/s, so playback stopped to buffer. The reason is not
+    known. Check the speed YouTube reports (`getStatsForNerds().bandwidth_kbps`) before judging a player, or play local files in the browser.
+  - What it did show: YouTube gives Brave VP9 and VacuumTube 2.1.1 AV1 by default. VacuumTube has its own H.264 setting, off
+    by default: `h264ify` in `%APPDATA%\VacuumTube\config.json`; with it on, it got H.264. It has a portable build (not
+    signed), runs as a guest, and can be measured from inside with `--remote-debugging-port`.
 - **Scrambled pictures under Linux (owner, December 2026):** Pluto TV and Roku live channels showed green lines and
   scrambled blocks. The plan is a video self-test that compares decoded frames (`docs/plan-amendments.md`, "First-boot
   video self-test").
@@ -31,7 +37,8 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
   - `--dither`, `d3d11va-copy` and mpv's default settings did not help; decoding on the processor looked normal but lost 72 %.
   - Frame counts and screenshots can't show this fault. Only a person, or a camera, sees it, so a setup check must ask "Does this look right?"
 - **Real footage, mpv `--profile=fast`, with sound (15 December 2026):** 1080p30 and 720p60 lost 0 frames and the sound was
-  good; 1080p60 lost 87-88 % with sound and 42 % muted. VLC had over 500 late pictures at 1080p60. Codec details:
+  good; 1080p60 lost 87-88 % with sound and 42 % muted. With `--vo=gpu --gpu-api=d3d11` added, 1080p30 and 720p60
+  again lost 0 frames and a viewer rated picture and sound good: the settings to use here. VLC had over 500 late pictures at 1080p60. Codec details:
   `spikes/0.11-local-playback/README.md`.
 
 ---
