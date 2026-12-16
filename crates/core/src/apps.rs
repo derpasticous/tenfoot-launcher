@@ -82,6 +82,9 @@ pub enum Launch {
     /// A Store app, started through its application user model ID.
     #[serde(rename_all = "camelCase")]
     StoreApp { app_user_model_id: String },
+    /// One of Tenfoot's own screens (`catalog::BUILT_IN_SCREENS`): the UI opens
+    /// it itself, no program starts (16 December 2026).
+    BuiltIn { screen: String },
 }
 
 /// Which browser runs a website. `Auto` follows `config.json`'s default, which
@@ -215,6 +218,7 @@ pub fn icon_source_order(launch: &Launch) -> &'static [IconSource] {
         Launch::Program { .. } | Launch::Shortcut { .. } | Launch::StoreApp { .. } => {
             &[Custom, ThemePack, Executable, Bundled, Monogram]
         }
+        Launch::BuiltIn { .. } => &[Custom, ThemePack, Bundled, Monogram],
     }
 }
 
@@ -387,6 +391,11 @@ impl AppEntry {
                 let lower = path.to_ascii_lowercase();
                 if !(lower.ends_with(".lnk") || lower.ends_with(".url")) {
                     problems.push("a shortcut must be a .lnk or .url file".into());
+                }
+            }
+            Launch::BuiltIn { screen } => {
+                if !crate::catalog::BUILT_IN_SCREENS.contains(&screen.as_str()) {
+                    problems.push(format!("Tenfoot has no screen called \"{screen}\""));
                 }
             }
             Launch::StoreApp { app_user_model_id } => {

@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use launcher_core::files::LocalMedia;
+
 use crate::platform::{HiddenProcess, NoHiddenProcess};
 
 /// mpv's program, and the name its media session has in Windows.
@@ -33,6 +35,48 @@ const FLAGS: [&str; 10] = [
     "--keep-open=no",
     "--network-timeout=15",
 ];
+
+/// For a file on this PC: its own options, and files it names (chapters or
+/// parts in other places) are not followed.
+const FILE_FLAGS: [&str; 1] = ["--access-references=no"];
+
+/// A video full screen, without the person's own settings, scripts or yt-dlp,
+/// ending with the film. Direct3D 11 is the output that works on every PC
+/// tried (`docs/handoff`); the decoder is the graphics chip's when it can.
+const VIDEO_FLAGS: [&str; 15] = [
+    "--no-config",
+    "--fullscreen",
+    "--force-window=immediate",
+    "--idle=no",
+    "--ytdl=no",
+    "--no-terminal",
+    "--load-scripts=no",
+    "--load-unsafe-playlists=no",
+    "--access-references=no",
+    "--keep-open=no",
+    "--no-resume-playback",
+    "--vo=gpu",
+    "--gpu-api=d3d11",
+    "--hwdec=auto-safe",
+    "--osd-bar=yes",
+];
+/// Lite mode: for weak graphics (recorded on the Wyse in the video trials).
+const LITE_VIDEO_FLAGS: [&str; 2] = ["--profile=fast", "--framedrop=decoder+vo"];
+
+/// What the remote does in a video: OK pauses, Left and Right go 10 seconds,
+/// Up and Down a minute, Back ends it. Home is the daemon's, as in every app.
+pub const VIDEO_KEYS: &str = "ENTER cycle pause
+KP_ENTER cycle pause
+SPACE cycle pause
+LEFT seek -10
+RIGHT seek 10
+UP seek 60
+DOWN seek -60
+ESC quit
+BS quit
+GO_BACK quit
+STOP quit
+";
 
 /// Where mpv is looked for.
 pub type FindMpv = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
@@ -65,6 +109,22 @@ impl Player {
     /// Plays one stream, ending the one before.
     pub fn play(&self, program: &Path, stream: &StreamUrl) -> Result<(), String> {
         self.process.start(program, &arguments(stream, self.silent))
+    }
+
+    /// Plays one song from this PC, ending the stream or song before.
+    pub fn play_file(&self, program: &Path, song: &LocalMedia) -> Result<(), String> {
+        self.process.start(program, &song_arguments(song, self.silent))
+    }
+
+    /// mpv's arguments for a video, which the daemon starts as an app.
+    /// `keys`: a file with [`VIDEO_KEYS`].
+    pub fn video_arguments(&self, video: &LocalMedia, keys: Option<&Path>, lite: bool) -> Vec<String> {
+        let mut args: Vec<String> = VIDEO_FLAGS.iter().map(|f| f.to_string()).collect();
+        if lite {
+            args.extend(LITE_VIDEO_FLAGS.iter().map(|f| f.to_string()));
+        }
+        args.extend(keys.map(|k| format!("--input-conf={}", k.display())));
+        finish(args, self.silent, video.path().to_string_lossy().into_owned())
     }
 
     pub fn stop(&self) {
@@ -102,14 +162,23 @@ impl StreamUrl {
     }
 }
 
-/// mpv's arguments. Everything after `--` is a file to mpv, never an option.
+/// mpv's arguments for a stream.
 fn arguments(stream: &StreamUrl, silent: bool) -> Vec<String> {
-    let mut args: Vec<String> = FLAGS.iter().map(|f| f.to_string()).collect();
+    finish(FLAGS.iter().map(|f| f.to_string()).collect(), silent, stream.0.clone())
+}
+
+fn song_arguments(song: &LocalMedia, silent: bool) -> Vec<String> {
+    let args = FLAGS.iter().chain(&FILE_FLAGS).map(|f| f.to_string()).collect();
+    finish(args, silent, song.path().to_string_lossy().into_owned())
+}
+
+/// Everything after `--` is a file to mpv, never an option.
+fn finish(mut args: Vec<String>, silent: bool, what: String) -> Vec<String> {
     if silent {
         args.push("--ao=null".into());
     }
     args.push("--".into());
-    args.push(stream.0.clone());
+    args.push(what);
     args
 }
 
@@ -179,6 +248,28 @@ mod tests {
         assert!(!args.contains(&"--ao=null".to_string()));
         let silent = arguments(&StreamUrl::parse("http://a.example/").unwrap(), true);
         assert!(silent.iter().position(|a| a == "--ao=null").unwrap() < silent.len() - 2);
+    }
+
+    #[test]
+    fn a_file_comes_last_too_and_mpv_reads_nothing_of_the_persons_own() {
+        let root = std::env::temp_dir().join(format!("tenfoot-player-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let film = root.join("--script=x.mkv");
+        std::fs::write(&film, b"film").unwrap();
+        let media = LocalMedia::check(&film.to_string_lossy()).unwrap();
+        let player = Player::new(Arc::new(NoHiddenProcess), Arc::new(|| None), true);
+        let keys = root.join("keys.conf");
+        for args in [player.video_arguments(&media, Some(&keys), false), song_arguments(&media, true)] {
+            let end = args.iter().position(|a| a == "--").unwrap();
+            assert_eq!(args[end + 1..], [film.to_string_lossy()]);
+            for flag in ["--no-config", "--ytdl=no", "--load-scripts=no", "--access-references=no", "--ao=null"] {
+                assert!(args[..end].iter().any(|a| a == flag), "{flag}");
+            }
+        }
+        let plain = player.video_arguments(&media, None, false);
+        assert!(plain.contains(&"--fullscreen".to_string()) && !plain.contains(&"--profile=fast".to_string()));
+        assert!(player.video_arguments(&media, None, true).contains(&"--profile=fast".to_string()));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

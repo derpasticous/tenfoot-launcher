@@ -4,6 +4,8 @@
 //! mpv itself is started and ended here.
 //!
 //! - Starting a station asks every other player to pause, then starts mpv.
+//! - The same slot holds a song from Files (`files.rs`), so a station ends a
+//!   song and the reverse.
 //! - An app that starts, and another program that starts to play, stop the
 //!   radio. Nothing that was paused is started again.
 
@@ -13,7 +15,7 @@ use launcher_core::protocol::{NowPlaying, RadioReply, RadioRequest, Station};
 
 use super::*;
 use crate::player::StreamUrl;
-use crate::radio::{self, Favourites, OtherSounds, Playing, RadioEvent, Search};
+use crate::radio::{self, Favourites, Heard, OtherSounds, Playing, RadioEvent, Search};
 
 fn event(radio: RadioEvent) -> JobDone {
     JobDone { radio: Some(radio), ..JobDone::default() }
@@ -26,7 +28,7 @@ impl<D: Desktop> Daemon<D> {
             RadioRequest::Play { station_uuid } => self.radio_play(station_uuid),
             RadioRequest::Stop => {
                 self.radio_end();
-                self.radio_state();
+                self.sound_state();
             }
             RadioRequest::Favourite { station_uuid, on: true } => self.radio_add_favourite(station_uuid),
             RadioRequest::Favourite { station_uuid, on: false } => {
@@ -58,7 +60,7 @@ impl<D: Desktop> Daemon<D> {
                 if self.radio.playing.as_ref().is_some_and(|p| p.play == play) {
                     self.log(format!("radio: stopped, {source} started to play"));
                     self.radio_end();
-                    self.radio_state();
+                    self.sound_state();
                 }
             }
             RadioEvent::Trouble(why) => self.log(format!("radio: {why}")),
@@ -70,14 +72,14 @@ impl<D: Desktop> Daemon<D> {
     pub(super) fn radio_make_way(&mut self) {
         if self.radio.asked || self.radio.playing.is_some() {
             self.radio_end();
-            self.radio_state();
+            self.sound_state();
         }
     }
 
     /// The screen started again: it hears what plays.
     pub(super) fn radio_ui_ready(&mut self) {
         if self.radio.playing.is_some() {
-            self.radio_state();
+            self.sound_state();
         }
     }
 
@@ -86,17 +88,21 @@ impl<D: Desktop> Daemon<D> {
     pub(super) fn radio_tick(&mut self) {
         let Some(code) = self.services.player.ended() else { return };
         let Some(ended) = self.radio.playing.take() else { return };
-        self.log(format!("radio: mpv ended by itself (exit code {code})"));
-        self.radio_state();
-        if code != 0 || self.offline() {
-            self.radio_failed(radio::not_answering(&ended.station.name));
+        self.log(format!("the hidden player ended by itself (exit code {code})"));
+        self.sound_state();
+        match ended.what {
+            Heard::Station(station) if code != 0 || self.offline() => {
+                self.radio_failed(radio::not_answering(&station.name));
+            }
+            Heard::Song(song) if code != 0 => self.song_failed(&song),
+            _ => {}
         }
     }
 
     /// The now-playing card of our own mpv names the station.
     pub(super) fn radio_name_session(&self, session: &mut Option<NowPlaying>) {
-        if let (Some(session), Some(playing)) = (session, &self.radio.playing) {
-            radio::name_session(session, &playing.station);
+        if let (Some(session), Some(station)) = (session, self.radio.playing.as_ref().and_then(Playing::station)) {
+            radio::name_session(session, station);
         }
     }
 
@@ -157,7 +163,7 @@ impl<D: Desktop> Daemon<D> {
         let Some(stream) = StreamUrl::parse(&station.url_resolved) else {
             return self.radio_failed(radio::BAD_ADDRESS.into());
         };
-        // mpv ends here in any case: the station before makes way.
+        // mpv ends here in any case: the station or song before makes way.
         self.radio.playing = None;
         let started = match self.services.player.program() {
             Some(program) => self.services.player.play(&program, &stream),
@@ -166,20 +172,20 @@ impl<D: Desktop> Daemon<D> {
         if let Err(why) = started {
             self.log(format!("radio: mpv could not start: {why}"));
             self.services.player.stop();
-            self.radio_state();
+            self.sound_state();
             return self.radio_failed("The radio could not start. Try again.".into());
         }
         self.log("radio: playing");
         let watch = self.radio_watch(play, others);
         let uuid = station.station_uuid.clone();
-        self.radio.playing = Some(Playing { play, station, watch });
-        self.radio_state();
+        self.radio.playing = Some(Playing { play, what: Heard::Station(station), watch });
+        self.sound_state();
         self.radio_count(uuid);
     }
 
     /// Follows the other programs' sound on a thread of its own, which ends
     /// when the returned sender is dropped.
-    fn radio_watch(&mut self, play: u64, others: OtherSounds) -> Option<Sender<()>> {
+    pub(super) fn radio_watch(&mut self, play: u64, others: OtherSounds) -> Option<Sender<()>> {
         let tx = self.services.jobs.clone()?;
         let sounds = self.services.sounds.clone();
         let (stop, stopped) = channel();
@@ -216,9 +222,16 @@ impl<D: Desktop> Daemon<D> {
         self.services.player.stop();
     }
 
-    /// Says what plays now.
+    /// Something started or ended: the radio's state, and the song's when
+    /// that changed.
+    pub(super) fn sound_state(&mut self) {
+        self.radio_state();
+        self.song_state_if_changed();
+    }
+
+    /// Says which station plays now.
     fn radio_state(&mut self) {
-        let playing = self.radio.playing.as_ref().map(|p| p.station.clone());
+        let playing = self.radio.playing.as_ref().and_then(|p| p.station().cloned());
         let station = playing.map(|s| {
             let favourite = self.radio_favourites().get(&s.station_uuid).is_some();
             Station { favourite, ..s }
@@ -240,7 +253,7 @@ impl<D: Desktop> Daemon<D> {
     /// A station the daemon has seen: the last answer's, the one that plays,
     /// or a favourite.
     fn radio_known(&mut self, uuid: &str) -> Option<Station> {
-        let playing = self.radio.playing.iter().map(|p| &p.station);
+        let playing = self.radio.playing.iter().filter_map(Playing::station);
         let seen = self.radio.found.iter().chain(playing).find(|s| s.station_uuid == uuid).cloned();
         seen.or_else(|| self.radio_favourites().get(uuid).cloned())
     }

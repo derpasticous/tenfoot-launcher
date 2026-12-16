@@ -90,6 +90,9 @@ pub struct Config {
     /// `None`: not chosen yet (a config from before 0.1.5); Tenfoot then
     /// behaves as Shared PC ([`Config::screen_mode`]).
     pub screen_mode: Option<ScreenMode>,
+    /// Where the person keeps their music (Settings, Sound; 16 December
+    /// 2026). `None`: not chosen. The music screens use it later.
+    pub music_folder: Option<PathBuf>,
 }
 
 /// How Tenfoot shares the screen with the Windows desktop (config.json
@@ -338,6 +341,7 @@ impl Default for Config {
             show_now_playing: false,
             ui_sounds: false,
             screen_mode: None,
+            music_folder: None,
         }
     }
 }
@@ -416,6 +420,15 @@ impl ConfigPaths {
     /// by the daemon only.
     pub fn radio_file(&self) -> PathBuf {
         self.root.join("radio.json")
+    }
+    /// The last folder used in Files (`files::FilesMemory`).
+    pub fn files_file(&self) -> PathBuf {
+        self.root.join("files.json")
+    }
+    /// Pictures from Files made ready for the screen; the UI reads a person's
+    /// pictures only from here.
+    pub fn pictures_cache_dir(&self) -> PathBuf {
+        self.root.join("cache").join("pictures")
     }
     /// Saved skins (`<name>.json`, each a `SkinV1`).
     pub fn skins_dir(&self) -> PathBuf {

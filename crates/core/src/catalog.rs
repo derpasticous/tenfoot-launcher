@@ -93,6 +93,11 @@ impl Catalog {
                         problems.push(format!("{}: a website needs an address starting with https://", e.id));
                     }
                 }
+                CatalogKind::BuiltIn => {
+                    if !BUILT_IN_SCREENS.contains(&e.id.as_str()) {
+                        problems.push(format!("{}: Tenfoot has no screen of its own with this ID", e.id));
+                    }
+                }
                 CatalogKind::WindowsApp => {
                     if e.paths.is_empty() && e.store_app.is_none() {
                         problems.push(format!("{}: a Windows app needs paths or a Store app ID", e.id));
@@ -513,11 +518,16 @@ pub fn installed_app(app: &InstalledApp) -> AppEntry {
     }
 }
 
+/// Tenfoot's own screens that can be a tile; the entry's ID names the screen.
+pub const BUILT_IN_SCREENS: [&str; 1] = ["files"];
+
 /// Where a catalog entry was found on this PC.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
     /// A website: nothing to find.
     Website,
+    /// One of Tenfoot's own screens: always here.
+    BuiltIn,
     /// The program at this path.
     Program(String),
     /// The Store app is installed.
@@ -531,6 +541,9 @@ pub fn entry_app(entry: &CatalogEntry, found: &Found) -> Option<AppEntry> {
     let mut app = match (entry.kind, found) {
         (CatalogKind::Website, Found::Website) => {
             website_app(&entry.name, entry.url.as_deref()?, WindowMode::default())
+        }
+        (CatalogKind::BuiltIn, Found::BuiltIn) => {
+            tile(&entry.name, &entry.name, Launch::BuiltIn { screen: entry.id.clone() }, FullscreenMode::Off)
         }
         (CatalogKind::WindowsApp, Found::Program(path)) => program_app(&entry.name, path, entry.args.clone()),
         (CatalogKind::WindowsApp, Found::Store) => store_app(&entry.name, entry.store_app.as_deref()?),
@@ -605,6 +618,7 @@ mod tests {
         for e in &c.entries {
             let found = match e.kind {
                 CatalogKind::Website => Found::Website,
+                CatalogKind::BuiltIn => Found::BuiltIn,
                 _ if !e.paths.is_empty() => Found::Program(r"C:\x\x.exe".into()),
                 _ => Found::Store,
             };

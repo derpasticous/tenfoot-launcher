@@ -451,6 +451,24 @@
       ]
     },
     {
+      "id": "files",
+      "name": "Files",
+      "kind": "builtIn",
+      "remoteFriendly": true,
+      "signIn": false,
+      "about": "Play videos and music and look at pictures from this PC and USB sticks.",
+      "category": "Media players",
+      "keywords": [
+        "usb",
+        "folder",
+        "videos",
+        "music",
+        "pictures",
+        "photos",
+        "browse"
+      ]
+    },
+    {
       "id": "kodi",
       "name": "Kodi",
       "kind": "windowsApp",

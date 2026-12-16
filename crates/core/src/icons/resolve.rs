@@ -212,6 +212,7 @@ pub fn program_path(launch: &Launch) -> Result<PathBuf, String> {
         Launch::Shortcut { path } => Ok(PathBuf::from(path)),
         Launch::StoreApp { .. } => Err("icons of Store apps are not read yet".into()),
         Launch::Website { .. } => Err("a website has no program".into()),
+        Launch::BuiltIn { .. } => Err("Tenfoot's own screens have no program".into()),
     }
 }
 

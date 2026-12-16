@@ -44,6 +44,7 @@ pub fn installed(scan: &dyn AppScan) -> DaemonMessage {
 pub fn find(entry: &CatalogEntry, scan: &dyn AppScan) -> Option<Found> {
     match entry.kind {
         CatalogKind::Website => Some(Found::Website),
+        CatalogKind::BuiltIn => Some(Found::BuiltIn),
         CatalogKind::WindowsApp => {
             if let Some(path) = scan.find_program(&entry.paths) {
                 return Some(Found::Program(path));
