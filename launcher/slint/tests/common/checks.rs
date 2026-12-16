@@ -109,8 +109,10 @@ fn group(app: &AppRc) -> String {
 pub fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &mut Vec<String>) {
     let all: BTreeSet<String> = app.borrow().items().into_iter().map(|i| i.id).collect();
     let start = app.borrow().focused().unwrap_or_default();
+    // Each group on its own: another folder of Files has the same row ids.
+    let start = (group(app), start);
     let mut seen = HashSet::from([start.clone()]);
-    let mut queue = VecDeque::from([(group(app), start)]);
+    let mut queue = VecDeque::from([start]);
     while let Some((of, from)) = queue.pop_front() {
         for arrow in ARROWS {
             if group(app) != of {
@@ -133,13 +135,15 @@ pub fn reachable(app: &AppRc, name: &str, screen: &str, view: &str, failures: &m
                 super::show(app, screen, view, current_display(app));
                 continue;
             }
-            if let Some(to) = a.focused()
-                && seen.insert(to.clone())
-            {
-                queue.push_back((group(app), to));
+            if let Some(to) = a.focused() {
+                let to = (group(app), to);
+                if seen.insert(to.clone()) {
+                    queue.push_back(to);
+                }
             }
         }
     }
+    let seen: HashSet<String> = seen.into_iter().map(|(_, id)| id).collect();
     let mut missed: Vec<&String> = all.iter().filter(|id| !seen.contains(*id)).collect();
     if !missed.is_empty() {
         // Where an arrow goes may depend on the way there (Blue Bar: up from
@@ -159,10 +163,10 @@ fn reached_by_keys(app: &AppRc, screen: &str, view: &str, wanted: &BTreeSet<Stri
     let display = current_display(app);
     super::show(app, screen, view, display);
     let start = app.borrow().focused().unwrap_or_default();
-    let mut seen = HashSet::from([start]);
+    let mut seen = HashSet::from([(group(app), start)]);
     let mut queue = VecDeque::from([Vec::new()]);
     while let Some(way) = queue.pop_front() {
-        if wanted.iter().all(|id| seen.contains(id)) {
+        if wanted.iter().all(|id| seen.iter().any(|(_, s)| s == id)) {
             break;
         }
         for arrow in ARROWS {
@@ -174,12 +178,12 @@ fn reached_by_keys(app: &AppRc, screen: &str, view: &str, wanted: &BTreeSet<Stri
                 super::settle();
             }
             let to = app.borrow().focused().unwrap_or_default();
-            if app.borrow().current_screen() == screen && seen.insert(to) {
+            if app.borrow().current_screen() == screen && seen.insert((group(app), to)) {
                 queue.push_back(longer);
             }
         }
     }
-    seen
+    seen.into_iter().map(|(_, id)| id).collect()
 }
 
 pub fn current_display(app: &AppRc) -> tenfoot_ui::skin::Display {

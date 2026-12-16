@@ -224,7 +224,7 @@ fn the_list_explains_the_section_and_keeps_the_rest() {
     }
     assert_eq!(
         seen[11..],
-        ["settings-setup", "settings-about", "settings-close"],
+        ["settings-computer", "settings-setup", "settings-about", "settings-close"],
         "after the eleven sections: what else the list offers"
     );
     act(app, Action::Up);
