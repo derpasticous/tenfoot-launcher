@@ -24,6 +24,7 @@
 //!   Wave 2b stubs) are routed in `supervisor/requests.rs`. Slow work runs on
 //!   a background thread and comes back as `Incoming::JobDone`.
 
+mod background;
 mod boot;
 mod desktop;
 mod files;
@@ -310,9 +311,10 @@ pub struct Daemon<D: Desktop> {
     update: update::UpdateRun,
     /// What the media worker last said plays (sent again to a new UI).
     now_playing: Option<NowPlaying>,
-    /// The running apps as last said to the UI (`None` before a UI is
-    /// ready); a change is said at the next tick (review 12 December, #2).
-    running_said: Option<Vec<String>>,
+    /// The running and the background apps as last said to the UI (`None`
+    /// before a UI is ready); a change is said at the next tick (review
+    /// 12 December, #2).
+    running_said: Option<(Vec<String>, Vec<String>)>,
     /// Tenfoot stepped aside for the desktop (`desktop.rs`).
     aside: Option<desktop::Aside>,
     /// Shared PC: the other window seen in front at the last tick.
@@ -326,6 +328,8 @@ pub struct Daemon<D: Desktop> {
     visualiser: Option<Sender<()>>,
     /// Files: the video that is open, the newest requests (`files.rs`).
     files: files::FilesRun,
+    /// Apps kept open behind the launcher (`background.rs`).
+    background: background::BackgroundRun,
 }
 
 /// The browser profile an app shares with other apps, if it does: a named
@@ -397,6 +401,7 @@ impl<D: Desktop> Daemon<D> {
             radio: crate::radio::RadioRun::default(),
             visualiser: None,
             files: files::FilesRun::default(),
+            background: background::BackgroundRun::default(),
         };
         let (catalog, refused) = launcher_core::catalog::Catalog::load();
         if let Some(why) = refused {
@@ -490,6 +495,7 @@ impl<D: Desktop> Daemon<D> {
             Ok(c) => self.config = c,
             Err(e) => self.log(format!("config.json could not be read, using defaults: {e}")),
         }
+        self.session.set_background_limit(self.config.max_background_apps as usize);
         // A hand-edited config.json may have turned now playing on or off.
         if self.config.show_now_playing != showed {
             self.services.media.send(MediaCommand::Show(self.config.show_now_playing));
@@ -546,11 +552,13 @@ impl<D: Desktop> Daemon<D> {
                     }
                 }
                 Effect::HideApps(apps) => {
-                    // Wave 2b fills this in (the background set); for now: out of the way.
                     for app in &apps {
-                        for id in self.app_windows(app) {
-                            self.desk.minimize(id);
-                        }
+                        self.hide_app(app);
+                    }
+                }
+                Effect::ShowApps(apps) => {
+                    for app in &apps {
+                        self.show_app_again(app, now);
                     }
                 }
                 Effect::Notify(state) => {
@@ -796,15 +804,21 @@ impl<D: Desktop> Daemon<D> {
         let before = self.desk.windows();
         self.exit_reported.remove(id);
         self.desk.spawn(id, &program, &args, dir.as_deref()).map_err(|e| format!("The app could not start: {e}"))?;
-        let next = self.launch_order.values().max().map_or(1, |n| n + 1);
-        self.launch_order.insert(id.to_string(), next);
         self.takeover.start(id, app.fullscreen, AppKind::of(&app.launch), &before, now);
         self.log(format!("{id}: started {}", program.display()));
+        self.launched(id);
+        Ok(())
+    }
+
+    /// An app was opened (started, or brought back from the background): it
+    /// is the last one, and "most used" counts it.
+    fn launched(&mut self, id: &str) {
+        let next = self.launch_order.values().max().map_or(1, |n| n + 1);
+        self.launch_order.insert(id.to_string(), next);
         // A video is not a tile: "most used" does not count it.
         if id != VIDEO_APP {
             self.count_launch(id);
         }
-        Ok(())
     }
 
     /// Order by use: one more start of `id` in launches.json (kept in the
@@ -836,6 +850,11 @@ impl<D: Desktop> Daemon<D> {
             && a == app
             && !ids.contains(&id)
             && self.window_alive(id)
+        {
+            ids.push(id);
+        }
+        if let Some(id) = self.hidden_window(app)
+            && !ids.contains(&id)
         {
             ids.push(id);
         }
@@ -883,14 +902,16 @@ impl<D: Desktop> Daemon<D> {
             State::Booting { .. } => return Err("Tenfoot is still starting. Try again in a moment.".into()),
             _ => return Err("Another app is still open or starting.".into()),
         }
+        if self.waits_for_a_close(app_id, now) {
+            return Ok(());
+        }
         self.feed(Event::LaunchRequested(app_id.into()), now);
         Ok(())
     }
 
     /// One action from the remote, the keyboard or the gamepad (the input seam).
     /// At home the UI gets every action. In an app only Home is acted on (the
-    /// rest went to the app itself); Wave 2b turns Home on a `keepOpen` app
-    /// into `HidePressed`.
+    /// rest went to the app itself).
     pub fn input(&mut self, action: Action, now: Millis) {
         self.update_input(now);
         // The desktop key: step aside at home, or come back from the desktop.
@@ -917,7 +938,7 @@ impl<D: Desktop> Daemon<D> {
             if self.aside() {
                 self.come_back(now);
             }
-            self.feed(Event::HomePressed, now);
+            self.home_pressed(now);
         }
         // The voice button is the daemon's: it owns the microphone (rule 1).
         match action {
@@ -964,7 +985,7 @@ impl<D: Desktop> Daemon<D> {
             state: self.session.public_state(),
             foreground,
             running: self.desk.running().into_iter().filter(|a| a != UI_KEY).collect(),
-            background: Vec::new(),
+            background: self.session.background().to_vec(),
             ui_failures: self.session.ui_failures(),
             safe_theme: self.safe_theme,
             autolaunch: self.handler.autolaunch_status(),
@@ -981,10 +1002,13 @@ impl<D: Desktop> Daemon<D> {
     /// The apps that run now, without the UI, sorted so two looks compare.
     /// Like `app_alive`: an app's own processes, plus the window a takeover
     /// follows (an app that handed over to a process outside its tree, such
-    /// as Spotify from the Store), plus an outside-tree app while it starts.
-    fn running_apps(&self) -> Vec<String> {
-        // Not `self.status()`: that also asks for the session state, which may be slow.
-        let mut app_ids: BTreeSet<String> = self.desk.running().into_iter().filter(|a| a != UI_KEY).collect();
+    /// as Spotify from the Store) or a hidden app left behind, plus an
+    /// outside-tree app while it starts. `running` is `self.desk.running()`:
+    /// a look may be slow, so a tick takes one.
+    fn running_apps(&self, running: Vec<String>) -> Vec<String> {
+        let mut app_ids: BTreeSet<String> = running.into_iter().filter(|a| a != UI_KEY).collect();
+        let hidden = self.session.background().iter().map(String::as_str).chain(self.session.closing());
+        app_ids.extend(hidden.filter(|a| self.hidden_window(a).is_some()).map(str::to_string));
         if let Some((app, id)) = self.takeover.target()
             && self.window_alive(id)
         {
@@ -1027,24 +1051,23 @@ impl<D: Desktop> Daemon<D> {
 
     /// Says which apps run, and remembers it so the tick says only changes.
     fn send_running(&mut self) {
-        let app_ids = self.running_apps();
+        let app_ids = self.running_apps(self.desk.running());
         self.say_running(app_ids);
     }
 
     fn say_running(&mut self, app_ids: Vec<String>) {
-        self.running_said = Some(app_ids.clone());
-        self.send(DaemonMessage::Running { app_ids, background: Vec::new() });
+        let background = self.session.background().to_vec();
+        self.running_said = Some((app_ids.clone(), background.clone()));
+        self.send(DaemonMessage::Running { app_ids, background });
     }
 
     /// Says the running apps again when they changed since the UI last heard
-    /// (an app started, ended or was closed), so "Still open" stays true.
-    /// The list is worked out once per tick.
-    fn say_running_changes(&mut self) {
-        if self.running_said.is_none() {
-            return;
-        }
-        let now_running = self.running_apps();
-        if self.running_said.as_ref() != Some(&now_running) {
+    /// (an app started, ended, was hidden or was closed), so "Still open"
+    /// stays true.
+    fn say_running_changes(&mut self, running: Vec<String>) {
+        let Some((app_ids, background)) = &self.running_said else { return };
+        let now_running = self.running_apps(running);
+        if *app_ids != now_running || background != self.session.background() {
             self.say_running(now_running);
         }
     }
@@ -1122,7 +1145,7 @@ impl<D: Desktop> Daemon<D> {
                     self.send(DaemonMessage::LaunchFailed { app_id, message });
                 }
             }
-            UiMessage::Home => self.feed(Event::HomePressed, now),
+            UiMessage::Home => self.home_pressed(now),
             UiMessage::Running => self.send_running(),
             UiMessage::SaveApp { app } => match save_app_files(&self.opts.paths, &app) {
                 Ok(()) => self.config_changed(ConfigFile::Apps),
@@ -1150,6 +1173,12 @@ impl<D: Desktop> Daemon<D> {
                 match crate::registry::set_app_block_ads(&self.opts.paths, &app_id, block) {
                     Ok(()) => self.config_changed(ConfigFile::Apps),
                     Err(e) => self.notice(format!("Ad blocking was not changed: {e}.")),
+                }
+            }
+            UiMessage::SetAppKeepOpen { app_id, on } => {
+                match crate::registry::set_app_keep_open(&self.opts.paths, &app_id, on) {
+                    Ok(()) => self.config_changed(ConfigFile::Apps),
+                    Err(e) => self.notice(format!("The tile was not changed: {e}.")),
                 }
             }
             UiMessage::RenameRow { row_id, title } => match rename_row(&self.opts.paths, &row_id, &title) {
@@ -1201,7 +1230,7 @@ impl<D: Desktop> Daemon<D> {
             UiMessage::Update(request) => self.update_request_ui(request, now),
             UiMessage::ExitToDesktop => {
                 // Settings > General > Close Tenfoot: the window closes, the taskbar
-                // comes back and the daemon ends. Apps still open stay open.
+                // comes back and the daemon ends, with the apps kept open behind it.
                 self.log("closing Tenfoot for this session (the Start menu opens it again)");
                 self.desk.set_taskbar_hidden(false);
                 self.desk.kill_tree(UI_KEY);
@@ -1360,8 +1389,8 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// `closeApp`: the app in front closes (like Home today). Closing an app
-    /// kept in the background is Wave 2b.
+    /// `closeApp`: the app in front, or one kept in the background, closes
+    /// for good.
     fn close_app(&mut self, app_id: &str, now: Millis) {
         let in_front = match self.session.state() {
             State::Launching { app, .. } => app == app_id,
@@ -1370,8 +1399,11 @@ impl<D: Desktop> Daemon<D> {
         };
         if in_front {
             self.feed(Event::ClosePressed, now);
-        } else {
-            self.notice(launcher_core::sentences::close_not_in_front());
+        } else if self.session.background().iter().any(|a| a == app_id) {
+            self.log(format!("{app_id}: closing it in the background"));
+            self.feed(Event::CloseBackground(app_id.into()), now);
+        } else if !self.session.closing().any(|a| a == app_id) {
+            self.notice(launcher_core::sentences::close_not_open());
         }
     }
 
@@ -1657,7 +1689,10 @@ impl<D: Desktop> Daemon<D> {
         }
 
         self.feed(Event::Tick, now);
-        self.say_running_changes();
+        // One look at the process trees for the tick: it may cost a snapshot.
+        let running = self.desk.running();
+        self.background_tick(&running, now);
+        self.say_running_changes(running);
 
         // Stepped aside for the desktop, or back (`desktop.rs`).
         self.check_aside(&windows, foreground, now);
@@ -1724,6 +1759,11 @@ impl<D: Desktop> Daemon<D> {
             }
             WdAction::RaiseUi => self.raise_ui(),
             WdAction::Minimize(id) => self.desk.minimize(id),
+            // A hidden app that shows itself over the app in front (twice):
+            // put away again, its music goes on.
+            WdAction::Close(id) if matches!(self.session.state(), State::App { .. }) && self.is_hidden_window(id) => {
+                self.desk.minimize(id)
+            }
             WdAction::Close(id) => self.desk.close(id),
             WdAction::Log(line) => self.log(line),
         }
@@ -1733,6 +1773,10 @@ impl<D: Desktop> Daemon<D> {
     pub fn shutdown(&mut self) {
         self.radio_end();
         self.visualiser_end();
+        // A hidden app whose window is outside its tree closes too: nobody
+        // would find it.
+        let hidden = self.session.background().to_vec();
+        self.request_close(&hidden);
         for app in self.desk.running() {
             self.desk.kill_tree(&app);
         }

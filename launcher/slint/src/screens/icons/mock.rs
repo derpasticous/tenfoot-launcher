@@ -24,6 +24,7 @@ pub struct AutoColors {
 pub struct Mock {
     backgrounds: HashMap<String, TileBackground>,
     custom: HashSet<String>,
+    keep_open: HashSet<String>,
 }
 
 /// A bundled picture as a `data:image/png;base64,...` address, as the daemon sends.
@@ -36,6 +37,15 @@ fn preview_address(name: &str) -> String {
 }
 
 impl Mock {
+    /// "Keep open when I go Home" was switched.
+    pub fn keep_open(&mut self, app_id: &str, on: bool) {
+        if on {
+            self.keep_open.insert(app_id.into());
+        } else {
+            self.keep_open.remove(app_id);
+        }
+    }
+
     pub fn answer(&mut self, request: &IconsRequest, auto: &AutoColors) -> IconsReply {
         let colors = || Colors { background: auto.background.clone(), foreground: auto.foreground.clone() };
         let done =
@@ -51,6 +61,7 @@ impl Mock {
                 browsers: vec![BrowserChoice::Auto, BrowserChoice::Helium, BrowserChoice::Brave, BrowserChoice::Edge],
                 // The Roku Channel refuses ad blockers (Tenfoot's list).
                 block_ads: ["stremio", "roku", "youtube"].contains(&app_id.as_str()).then_some(app_id != "roku"),
+                keep_open: Some(self.keep_open.contains(app_id)),
             },
             // The file picker asks the offline link (`core::browser::sample_folder`).
             IconsRequest::Browse { path, .. } => {

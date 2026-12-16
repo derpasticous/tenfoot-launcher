@@ -67,8 +67,7 @@ Being worked on or first in line.
 
 Recorded, not scheduled.
 
-- Keep chosen apps open in the background, with a limit on how many.
-- An easy "Close" choice for a running app, and one sound at a time (pause other players first).
+- One sound at a time (pause other players first).
 - More shells: Aero Glass (glossy, pre-drawn glass) and Cinema (posters from now playing).
 - Internet radio from the open Radio Browser directory, and a music visualiser.
 - Ad blocking per website app, a USB file browser and a video player.

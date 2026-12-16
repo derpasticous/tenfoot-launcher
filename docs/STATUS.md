@@ -4,6 +4,14 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Keep an app open when I go Home (the owner, built 16 December).** A choice per app in the tile menu, off for
+  every app. Home then minimises the app and shows the launcher at once; its tile brings the same window back, and the
+  tile menu offers Close while it waits. Two at most (`maxBackgroundApps`); the one used longest ago closes.
+  `state.rs` holds the set, `supervisor/background.rs` the windows. Nothing in the now-playing code depends on the app in
+  front, so the card keeps showing what it plays. Tests: `state.rs`, `tests/run_loop.rs` ("kept open"), `tests/props.rs`,
+  `tests/update.rs`, `tests/tile_menu.rs`; all with a fake desktop. **Needs device test:** with real apps, that sound
+  and the now-playing card go on while the window is minimised (a web page may pause itself when it is hidden), that
+  the window comes back in front and full screen, and the memory two kept apps take.
 - **Music and the visualizer (the owner, 16 December).** The Music screen (`src/screens/music`): now playing, radio,
   favorites (Menu on a station), my music (made-up songs offline; "Choose a music folder" opens nothing yet). Opened from
   Settings and, on Blue Bar, from the buttons under a row called Music. The visualizer (`src/screens/visualiser`) opens

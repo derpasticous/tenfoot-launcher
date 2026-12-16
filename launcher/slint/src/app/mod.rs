@@ -1309,6 +1309,7 @@ impl App {
         // Nothing is known to run without the daemon (second review of
         // 12 December, #3): a daemon that never comes back leaves no badge.
         self.shared.running.clear();
+        self.shared.background.clear();
         if self.mark_running() {
             data::show_rows(&self.ui, &self.shared.home_rows());
             rebuild = true;

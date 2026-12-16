@@ -23,6 +23,12 @@ pub const SAFE_MODE_AFTER: u32 = 3;
 pub const HEALTHY_AFTER: Millis = 60_000;
 /// Plan §3.5 rule 5: restart delays double from 1 s up to 60 s.
 pub const BACKOFF_MAX: Millis = 60_000;
+/// Apps kept open in the background until the daemon says otherwise
+/// (`config.json` `maxBackgroundApps`).
+pub const DEFAULT_BACKGROUND_LIMIT: usize = 2;
+/// A background app that is still there this long after it was asked to close
+/// is forgotten (a window outside its tree that will not go).
+pub const FORGET_AFTER: Millis = CLOSE_GRACE + 5_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
@@ -59,17 +65,22 @@ pub enum Event {
     AppWindowAppeared(String),
     /// Home on the remote, the gamepad chord or the UI's `home` message.
     HomePressed,
-    /// Home while the app in front is a `keepOpen` app (Wave 2b): hide it,
-    /// keep it running in the background, show the launcher. Until Wave 2b
-    /// builds the background set this closes the app like `HomePressed`.
+    /// Home while the app in front is a `keepOpen` app: hide it, keep it
+    /// running in the background, show the launcher. An app that is still
+    /// starting is closed, as `HomePressed` does.
     HidePressed,
     /// Long-press Home, the gamepad's long chord, or `closeApp` for the app in
     /// front: always close, also a `keepOpen` app.
     ClosePressed,
     /// The app's main process ended on its own (crash or normal exit).
     AppExited(String),
-    /// No process of any app remains.
+    /// Nothing of the app in front (starting, open or closing) remains.
     AppsGone,
+    /// Close an app kept in the background for good.
+    CloseBackground(String),
+    /// Nothing of a background app remains: it ended by itself, or it has
+    /// closed.
+    BackgroundGone(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,9 +101,11 @@ pub enum Effect {
     RequestClose(Vec<String>),
     /// End the apps' whole process trees.
     KillTree(Vec<String>),
-    /// Wave 2b: minimise the apps' windows and keep their processes (the
-    /// `background` list). Not produced until Wave 2b builds `HidePressed`.
+    /// Minimise the apps' windows and keep their processes: they are in the
+    /// `background` list from now on.
     HideApps(Vec<String>),
+    /// Bring background apps' windows back in front; nothing is started.
+    ShowApps(Vec<String>),
     /// Send `state` to the UI.
     Notify(SessionState),
     LaunchFailed {
@@ -106,12 +119,32 @@ pub struct Session {
     state: State,
     ui_failures: u32,
     ui_ready_at: Option<Millis>,
+    /// Apps kept open behind the launcher, the least recently used first.
+    /// Never the app in front, and never one that is closing.
+    background: Vec<String>,
+    background_limit: usize,
+    /// Background apps that were asked to close and are not gone yet.
+    closing: Vec<Closing>,
+}
+
+#[derive(Clone, Debug)]
+struct Closing {
+    app: String,
+    since: Millis,
+    killed: bool,
 }
 
 impl Session {
     /// The daemon has started and is starting the UI.
     pub fn start(now: Millis) -> (Session, Vec<Effect>) {
-        let session = Session { state: State::Booting { since: now }, ui_failures: 0, ui_ready_at: None };
+        let session = Session {
+            state: State::Booting { since: now },
+            ui_failures: 0,
+            ui_ready_at: None,
+            background: Vec::new(),
+            background_limit: DEFAULT_BACKGROUND_LIMIT,
+            closing: Vec::new(),
+        };
         let effects = vec![Effect::RestartUi { after_ms: 0, safe_theme: false }, Effect::Notify(SessionState::Booting)];
         (session, effects)
     }
@@ -122,6 +155,22 @@ impl Session {
 
     pub fn ui_failures(&self) -> u32 {
         self.ui_failures
+    }
+
+    /// The apps kept open behind the launcher, the least recently used first.
+    pub fn background(&self) -> &[String] {
+        &self.background
+    }
+
+    /// The background apps that are closing and not gone yet.
+    pub fn closing(&self) -> impl Iterator<Item = &str> {
+        self.closing.iter().map(|c| c.app.as_str())
+    }
+
+    /// Most apps kept in the background at once; over it, the least recently
+    /// used closes (at the next event or tick).
+    pub fn set_background_limit(&mut self, limit: usize) {
+        self.background_limit = limit;
     }
 
     /// The wire form of the current state.
@@ -162,6 +211,21 @@ impl Session {
         self.go(State::Returning { apps, since: now, killed: false }, effects);
     }
 
+    fn close_background(&mut self, app: &str, now: Millis, effects: &mut Vec<Effect>) {
+        let Some(at) = self.background.iter().position(|a| a == app) else { return };
+        let app = self.background.remove(at);
+        effects.push(Effect::RequestClose(vec![app.clone()]));
+        self.closing.push(Closing { app, since: now, killed: false });
+    }
+
+    /// Closes the least recently used apps over the limit.
+    fn keep_the_limit(&mut self, now: Millis, effects: &mut Vec<Effect>) {
+        while self.background.len() > self.background_limit {
+            let oldest = self.background[0].clone();
+            self.close_background(&oldest, now, effects);
+        }
+    }
+
     pub fn handle(&mut self, event: Event, now: Millis) -> Vec<Effect> {
         let mut fx = Vec::new();
         match event {
@@ -187,8 +251,18 @@ impl Session {
                 }
             }
             Event::LaunchRequested(app) => {
-                // One app at a time in Phase 1; other states ignore launches.
-                if self.state == State::Home {
+                // One app in front at a time; other states ignore launches.
+                // So does an app that is closing: it starts once it is gone.
+                if self.state != State::Home || self.closing.iter().any(|c| c.app == app) {
+                    return fx;
+                }
+                if let Some(at) = self.background.iter().position(|a| *a == app) {
+                    // Still open behind the launcher: its window comes back.
+                    self.background.remove(at);
+                    fx.push(Effect::ShowApps(vec![app.clone()]));
+                    fx.push(Effect::HideUi);
+                    self.go(State::App { apps: vec![app] }, &mut fx);
+                } else {
                     fx.push(Effect::Spawn(app.clone()));
                     self.go(State::Launching { app, since: now }, &mut fx);
                 }
@@ -201,7 +275,17 @@ impl Session {
                     self.go(State::App { apps: vec![app] }, &mut fx);
                 }
             }
-            // Wave 2b gives `HidePressed` its own row; until then all three close.
+            Event::HidePressed if matches!(self.state, State::App { .. }) => {
+                let State::App { apps } = std::mem::replace(&mut self.state, State::Home) else { return fx };
+                // The launcher comes in front first, so nothing else shows
+                // while the app's window goes away.
+                fx.push(Effect::ShowUi);
+                fx.push(Effect::RaiseUi);
+                fx.push(Effect::HideApps(apps.clone()));
+                self.background.extend(apps);
+                self.keep_the_limit(now, &mut fx);
+                self.go(State::Home, &mut fx);
+            }
             Event::HomePressed | Event::HidePressed | Event::ClosePressed => match &self.state {
                 State::Launching { app, .. } => {
                     let apps = vec![app.clone()];
@@ -244,6 +328,11 @@ impl Session {
                 }
                 _ => {}
             },
+            Event::CloseBackground(app) => self.close_background(&app, now, &mut fx),
+            Event::BackgroundGone(app) => {
+                self.background.retain(|a| *a != app);
+                self.closing.retain(|c| c.app != app);
+            }
         }
         fx
     }
@@ -255,6 +344,12 @@ impl Session {
             self.ui_failures = 0;
         }
         let expired = |since: Millis, limit: Millis| now.saturating_sub(since) >= limit;
+        self.keep_the_limit(now, fx);
+        for c in self.closing.iter_mut().filter(|c| !c.killed && expired(c.since, CLOSE_GRACE)) {
+            c.killed = true;
+            fx.push(Effect::KillTree(vec![c.app.clone()]));
+        }
+        self.closing.retain(|c| !expired(c.since, FORGET_AFTER));
         match &mut self.state {
             State::Booting { since } if expired(*since, BOOT_TIMEOUT) => {
                 // Counts as a failure; `UiFailed` restarts with backoff.
@@ -471,15 +566,145 @@ mod tests {
         assert_eq!(*s.state(), State::Home);
     }
 
-    /// Until Wave 2b, hiding and closing both close the app in front.
+    /// `app` opened and hidden behind the launcher.
+    fn hide(s: &mut Session, app: &str, now: Millis) -> Vec<Effect> {
+        s.handle(Event::LaunchRequested(app.into()), now);
+        s.handle(Event::AppWindowAppeared(app.into()), now + 100);
+        s.handle(Event::HidePressed, now + 200)
+    }
+
     #[test]
-    fn hide_and_close_close_for_now() {
-        for event in [Event::HidePressed, Event::ClosePressed] {
-            let mut s = running("a");
-            let fx = s.handle(event, 10_000);
-            assert!(fx.contains(&Effect::RequestClose(vec!["a".into()])));
-            assert!(matches!(s.state(), State::Returning { .. }));
-        }
+    fn close_closes_the_app_in_front() {
+        let mut s = running("a");
+        let fx = s.handle(Event::ClosePressed, 10_000);
+        assert!(fx.contains(&Effect::RequestClose(vec!["a".into()])));
+        assert!(matches!(s.state(), State::Returning { .. }));
+        assert!(s.background().is_empty());
+    }
+
+    #[test]
+    fn hide_keeps_the_app_and_goes_home_at_once() {
+        let mut s = running("a");
+        let fx = s.handle(Event::HidePressed, 10_000);
+        assert_eq!(
+            fx,
+            vec![
+                Effect::ShowUi,
+                Effect::RaiseUi,
+                Effect::HideApps(vec!["a".into()]),
+                Effect::Notify(SessionState::Home)
+            ],
+            "the launcher is in front before the app's window goes"
+        );
+        assert_eq!(*s.state(), State::Home);
+        assert_eq!(s.background(), ["a"]);
+        // Home again only raises the launcher; the app stays.
+        assert_eq!(s.handle(Event::HidePressed, 11_000), vec![Effect::RaiseUi]);
+        assert_eq!(s.handle(Event::HomePressed, 11_000), vec![Effect::RaiseUi]);
+        assert!(s.handle(Event::Tick, 60_000).is_empty());
+        assert_eq!(s.background(), ["a"]);
+    }
+
+    #[test]
+    fn hide_while_the_app_is_starting_closes_it() {
+        let mut s = home();
+        s.handle(Event::LaunchRequested("a".into()), 1_000);
+        let fx = s.handle(Event::HidePressed, 1_500);
+        assert!(fx.contains(&Effect::RequestClose(vec!["a".into()])));
+        assert!(matches!(s.state(), State::Returning { .. }));
+        assert!(s.background().is_empty());
+    }
+
+    #[test]
+    fn launching_a_background_app_shows_it_instead_of_starting_it() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        let fx = s.handle(Event::LaunchRequested("a".into()), 5_000);
+        assert_eq!(
+            fx,
+            vec![
+                Effect::ShowApps(vec!["a".into()]),
+                Effect::HideUi,
+                Effect::Notify(SessionState::App { app_ids: vec!["a".into()] })
+            ]
+        );
+        assert_eq!(*s.state(), State::App { apps: vec!["a".into()] });
+        assert!(s.background().is_empty(), "the app in front is not in the background");
+        // And it hides again, or closes for good.
+        s.handle(Event::HidePressed, 6_000);
+        assert_eq!(s.background(), ["a"]);
+        s.handle(Event::LaunchRequested("a".into()), 7_000);
+        assert!(s.handle(Event::ClosePressed, 8_000).contains(&Effect::RequestClose(vec!["a".into()])));
+    }
+
+    #[test]
+    fn another_app_opens_and_closes_over_a_background_app() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        assert!(s.handle(Event::LaunchRequested("b".into()), 5_000).contains(&Effect::Spawn("b".into())));
+        s.handle(Event::AppWindowAppeared("b".into()), 5_500);
+        s.handle(Event::AppExited("a".into()), 5_600);
+        assert_eq!(*s.state(), State::App { apps: vec!["b".into()] }, "a's end says nothing about b");
+        s.handle(Event::HomePressed, 6_000);
+        s.handle(Event::AppsGone, 6_500);
+        assert_eq!(*s.state(), State::Home);
+        assert_eq!(s.background(), ["a"]);
+    }
+
+    #[test]
+    fn over_the_limit_the_least_recently_used_closes() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        hide(&mut s, "b", 2_000);
+        // a was used last: b is the oldest now.
+        s.handle(Event::LaunchRequested("a".into()), 3_000);
+        s.handle(Event::HidePressed, 3_500);
+        assert_eq!(s.background(), ["b", "a"]);
+        let fx = hide(&mut s, "c", 4_000);
+        assert!(fx.contains(&Effect::RequestClose(vec!["b".into()])), "{fx:?}");
+        assert_eq!(s.background(), ["a", "c"]);
+        assert_eq!(s.closing().collect::<Vec<_>>(), ["b"]);
+        assert_eq!(*s.state(), State::Home, "home does not wait for it");
+        // A lower limit counts from the next tick.
+        s.set_background_limit(1);
+        assert_eq!(s.handle(Event::Tick, 4_500), vec![Effect::RequestClose(vec!["a".into()])]);
+        assert_eq!(s.background(), ["c"]);
+    }
+
+    #[test]
+    fn closing_a_background_app_asks_then_ends_it_then_forgets_it() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        let close = || Event::CloseBackground("a".into());
+        assert_eq!(s.handle(close(), 10_000), vec![Effect::RequestClose(vec!["a".into()])]);
+        assert!(s.background().is_empty());
+        assert!(s.handle(close(), 10_100).is_empty(), "asked once");
+        assert!(s.handle(Event::LaunchRequested("a".into()), 10_200).is_empty(), "not while it closes");
+        assert!(s.handle(Event::Tick, 10_000 + CLOSE_GRACE - 1).is_empty());
+        assert_eq!(s.handle(Event::Tick, 10_000 + CLOSE_GRACE), vec![Effect::KillTree(vec!["a".into()])]);
+        assert!(s.handle(Event::Tick, 10_000 + CLOSE_GRACE + 500).is_empty(), "ended once");
+        s.handle(Event::Tick, 10_000 + FORGET_AFTER);
+        assert_eq!(s.closing().count(), 0);
+        assert!(s.handle(Event::LaunchRequested("a".into()), 20_000).contains(&Effect::Spawn("a".into())));
+    }
+
+    #[test]
+    fn a_background_app_that_ends_leaves_the_set() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        assert!(s.handle(Event::BackgroundGone("a".into()), 5_000).is_empty());
+        assert!(s.background().is_empty());
+        assert!(s.handle(Event::LaunchRequested("a".into()), 6_000).contains(&Effect::Spawn("a".into())));
+    }
+
+    #[test]
+    fn a_background_app_outlives_a_restart_of_the_launcher() {
+        let mut s = home();
+        hide(&mut s, "a", 1_000);
+        s.handle(Event::UiFailed, 5_000);
+        s.handle(Event::UiReady, 7_000);
+        assert_eq!(*s.state(), State::Home);
+        assert_eq!(s.background(), ["a"]);
     }
 
     #[test]

@@ -36,6 +36,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Add an app: library, websites, programs, Store apps, install from the list | `launcher/slint/src/screens/add_app`, `crates/launcherd/src/library.rs`, `crates/launcherd/src/packages.rs` | `launcher/slint/tests/add_app.rs` |
 | Rename, remove or repicture a tile (Menu button) | `launcher/slint/src/screens/icons` | `launcher/slint/tests/tile_menu.rs` |
 | Choose a website's browser; ad blocking per website | `crates/core/src/browsers.rs`, `launcher/slint/src/screens/icons` | `launcher/slint/tests/tile_menu.rs` |
+| Keep an app open when I go Home; its tile brings it back; Close in the tile menu | `crates/launcherd/src/supervisor/background.rs`, `crates/launcherd/src/state.rs`, `launcher/slint/src/screens/icons/tile_menu.rs` | `crates/launcherd/tests/run_loop.rs`, `launcher/slint/tests/tile_menu.rs` |
 | Starting an app full screen, closing it, bringing home back | `crates/launcherd/src/supervisor.rs`, `crates/launcherd/src/watchdog.rs` | `crates/launcherd/tests/run_loop.rs` |
 
 ## Control

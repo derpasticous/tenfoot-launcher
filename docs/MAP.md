@@ -46,7 +46,7 @@ Settings live in one folder: `%APPDATA%\tv-launcher` on Windows, `~/.config/tv-l
 | Files and the file picker | `launcher/slint/src/screens/files`, `launcher/slint/src/core/picker.rs` | `crates/launcherd/src/supervisor/files.rs` | `crates/core/src/files.rs` |
 | Icons | `launcher/slint/src/data.rs`, `launcher/slint/src/screens/icons` | `crates/launcherd/src/supervisor/requests.rs` | `crates/core/src/icons` |
 | Apps and rows | `launcher/slint/src/screens/add_app` | `crates/launcherd/src/registry.rs`, `crates/launcherd/src/library.rs` | `crates/core/src/apps.rs`, `crates/core/src/catalog.rs` |
-| Starting and closing apps | `launcher/slint/src/app/daemon.rs` | `crates/launcherd/src/supervisor.rs`, `crates/launcherd/src/watchdog.rs` | `crates/core/src/browsers.rs` |
+| Starting and closing apps | `launcher/slint/src/app/daemon.rs` | `crates/launcherd/src/supervisor.rs`, `crates/launcherd/src/supervisor/background.rs`, `crates/launcherd/src/watchdog.rs` | `crates/core/src/browsers.rs` |
 | Now playing | `launcher/slint/src/screens/now_playing.rs` | `crates/launcherd/src/media.rs` | `crates/core/src/protocol.rs` |
 | Buttons and remotes | `launcher/slint/src/screens/buttons` | `crates/launcherd/src/input` | `crates/core/src/buttons.rs` |
 | Network and Wi-Fi | `launcher/slint/src/screens/network` | `crates/launcherd/src/network.rs` | `crates/core/src/protocol.rs` |

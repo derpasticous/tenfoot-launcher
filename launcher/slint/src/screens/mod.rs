@@ -176,6 +176,8 @@ pub struct Shared {
     /// Kept here, not only on the tiles, so a tile that comes back with a
     /// reload of the rows gets its flag again.
     pub running: std::collections::BTreeSet<String>,
+    /// Those of them kept open in the background: the tile menu's Close.
+    pub background: std::collections::BTreeSet<String>,
     /// The config folder the window reads (`--config-dir`, or the usual
     /// one); `None` offline. Screens read files here, never another folder.
     pub paths: Option<launcher_core::config::ConfigPaths>,

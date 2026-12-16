@@ -12,7 +12,7 @@
 //! message of a given type is answered with exactly those messages instead.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use launcher_core::buttons::{InputFile, action_name, button_name};
@@ -68,6 +68,11 @@ pub struct OfflineLink {
     display: (f64, bool, bool),
     /// The app starting or in front, as the daemon would know it.
     away: Option<String>,
+    /// That app is open, not still starting.
+    in_front: bool,
+    /// Apps with "Keep open when I go Home" on, and those kept open now.
+    keep_open: BTreeSet<String>,
+    background: Vec<String>,
     replies: Replies,
     /// The look, as the daemon would keep it: the shell and a saved skin.
     shell: String,
@@ -240,6 +245,9 @@ impl OfflineLink {
             heartbeat: true,
             display: (text_scale, reduce_motion, lite),
             away: None,
+            in_front: false,
+            keep_open: BTreeSet::new(),
+            background: Vec::new(),
             replies,
             shell: theme::DEFAULT_SHELL.to_string(),
             skin: None,
@@ -408,6 +416,7 @@ impl OfflineLink {
     }
 
     fn state(&mut self, state: SessionState) {
+        self.in_front = matches!(state, SessionState::App { .. });
         self.away = match &state {
             SessionState::Launching { app_id } => Some(app_id.clone()),
             SessionState::App { app_ids } => app_ids.first().cloned(),
@@ -416,8 +425,25 @@ impl OfflineLink {
         self.answer(DaemonMessage::State { state });
     }
 
-    /// Back home the way the daemon goes: closing what runs, then home.
+    /// Back home the way the daemon goes: an app kept open is hidden, any
+    /// other closes.
     fn go_home(&mut self) {
+        match self.away.take_if(|app| self.in_front && self.keep_open.contains(app)) {
+            Some(app) => {
+                self.background.push(app);
+                self.state(SessionState::Home);
+                self.running();
+            }
+            None => self.close_and_go_home(),
+        }
+    }
+
+    fn running(&self) {
+        let background = self.background.clone();
+        self.answer(DaemonMessage::Running { app_ids: background.clone(), background });
+    }
+
+    fn close_and_go_home(&mut self) {
         if self.away.is_some() {
             self.state(SessionState::Returning);
         }
@@ -797,20 +823,34 @@ impl DaemonLink for OfflineLink {
                         app_id: app_id.clone(),
                         message: "Another app is still open or starting.".into(),
                     });
+                } else if let Some(at) = self.background.iter().position(|a| a == app_id) {
+                    self.background.remove(at);
+                    self.state(SessionState::App { app_ids: vec![app_id.clone()] });
                 } else {
                     self.state(SessionState::Launching { app_id: app_id.clone() });
                 }
             }
             UiMessage::Home => self.go_home(),
-            // Like the daemon: only the app in front closes.
+            // Like the daemon: the app in front or one in the background closes.
             UiMessage::CloseApp { app_id } => {
                 if self.away.as_deref() == Some(app_id.as_str()) {
-                    self.go_home();
+                    self.close_and_go_home();
+                } else if let Some(at) = self.background.iter().position(|a| a == app_id) {
+                    self.background.remove(at);
+                    self.running();
                 } else {
-                    self.answer(DaemonMessage::Notice { message: sentences::close_not_in_front() });
+                    self.answer(DaemonMessage::Notice { message: sentences::close_not_open() });
                 }
             }
-            UiMessage::Running => self.answer(DaemonMessage::Running { app_ids: Vec::new(), background: Vec::new() }),
+            UiMessage::SetAppKeepOpen { app_id, on } => {
+                if *on {
+                    self.keep_open.insert(app_id.clone());
+                } else {
+                    self.keep_open.remove(app_id);
+                }
+                self.config_changed(ConfigFile::Apps);
+            }
+            UiMessage::Running => self.running(),
             UiMessage::Display { text_scale, reduce_motion, lite } => {
                 let now = &mut self.display;
                 now.0 = text_scale.unwrap_or(now.0);
@@ -952,6 +992,33 @@ mod tests {
         );
     }
 
+    /// An app kept open is hidden by Home, comes back from its tile, and
+    /// closes for good only when asked.
+    #[test]
+    fn an_app_kept_open_goes_to_the_background_and_back() {
+        let (mut l, inbox, replies) = link();
+        let app = || "stremio".to_string();
+        let in_app = || DaemonMessage::State { state: SessionState::App { app_ids: vec![app()] } };
+        l.send(&UiMessage::SetAppKeepOpen { app_id: app(), on: true });
+        replies.push("launch", vec![in_app()]);
+        l.send(&UiMessage::Launch { app_id: app() });
+        inbox.borrow_mut().clear();
+        l.send(&UiMessage::Home);
+        assert_eq!(
+            inbox.borrow_mut().drain(..).collect::<Vec<_>>(),
+            [
+                DaemonMessage::State { state: SessionState::Home },
+                DaemonMessage::Running { app_ids: vec![app()], background: vec![app()] }
+            ]
+        );
+        l.send(&UiMessage::Launch { app_id: app() });
+        assert_eq!(inbox.borrow_mut().pop_front(), Some(in_app()), "back at once, not started");
+        l.send(&UiMessage::Home);
+        inbox.borrow_mut().clear();
+        l.send(&UiMessage::CloseApp { app_id: app() });
+        assert_eq!(inbox.borrow().back(), Some(&DaemonMessage::Running { app_ids: vec![], background: vec![] }));
+    }
+
     #[test]
     fn theme_requests_are_answered_like_the_daemon() {
         let (mut l, inbox, _) = link();
@@ -1008,7 +1075,7 @@ mod tests {
         assert!(matches!(&take(&inbox)[..], [DaemonMessage::Notice { .. }]), "an unknown row is refused");
 
         l.send(&UiMessage::CloseApp { app_id: "stremio".into() });
-        assert_eq!(take(&inbox), [DaemonMessage::Notice { message: sentences::close_not_in_front() }]);
+        assert_eq!(take(&inbox), [DaemonMessage::Notice { message: sentences::close_not_open() }]);
         l.send(&UiMessage::Launch { app_id: "stremio".into() });
         take(&inbox);
         l.send(&UiMessage::CloseApp { app_id: "stremio".into() });
