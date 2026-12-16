@@ -25,7 +25,10 @@ read it before saying what is left.
    family (words on blue glass with reflections, a light one with a green focus) and a side menu with a big
    picture as the answer to What's On The Box; pictures in `tenfoot-design/owner-media-center-16dec/`. No
    Windows logo, no "Media Center" name in the product. Never decided: Night Signal, Cinema (black and
-   white), Tonight, Tenfoot Central, the colored-tile sidebar and rows.
+   white), Tonight, Tenfoot Central.
+   **Same day, later:** yes to the colored-tile sidebar (the row one is on is a full highlight like Roku's, no
+   yellow bar at its side) and the colored-tile rows (Settings is a plain word, no boxed button). Guide gets
+   the controls inside the playing row, as in the owner's design. Mockups: `tenfoot-design/mock16/`.
 2. **The Kodi-style home screens** (owner, 14 December: "for sure", "1:1 with Kodi"): two, after Kodi's
    classic skins. **Confluence: 1:1 (built 15 December as Blue Bar; needs device test; left: a
    real shut-down menu behind the power button; icons in the theme's colour on the other home screens)**
