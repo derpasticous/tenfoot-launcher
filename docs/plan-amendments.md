@@ -1756,7 +1756,7 @@ the adapter changes. The result is kept with the driver's version. It never runs
 |---|---|---|
 | A real graphics driver | the adapter is not "Microsoft Basic Display Adapter" | say so, open the driver help Setup already has |
 | Formats the chip decodes | ask Windows for its decoder profiles (H.264, HEVC, VP9, AV1) | ask Jellyfin, YouTube and browsers for H.264 |
-| Colors | play a short real clip full screen with nothing on top and ask "Does this look right?" | change mpv's output: `gpu-next`, then `gpu` with `d3d11`, then decoding on the processor; ask again |
+| Colors | play a short real clip full screen with nothing on top and ask "Does this look right?" | change mpv's output: `gpu-next`, then `gpu` with `d3d11`, then decoding on the processor; ask again. Also offer the driver help: a newer driver cured a similar case |
 | Speed | a 10-second clip at 720p60, 1080p30 and 1080p60, three times each; frames lost | the best quality where all three runs lose under 1 % becomes the limit |
 | Internet speed | measured before blaming the player | "Your internet is slow right now", and a lower quality |
 

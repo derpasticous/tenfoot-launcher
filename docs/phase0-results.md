@@ -105,6 +105,9 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
     in front, so the fault is in the last step to the screen, not in decoding or the file.
   - Likely cause, not proven: `gpu-next` hands over more than 8 bits per color (its screenshots are 16-bit, those of
     `--vo=gpu` 8-bit) and the driver shows that wrongly when nothing else is on screen. To try: `--d3d11-output-format=rgba8`.
+  - **Is it only this PC? Probably not, but not proven.** Seen here on one PC only. A 2019 report describes inverted colors on an AMD Radeon
+    R5 under Windows 10, with mpv full screen and Firefox, and screenshots that looked normal too; a Windows update or a newer AMD driver cured it
+    (<https://bugzilla.mozilla.org/show_bug.cgi?id=1571416>). That points to the driver. No matching report in a search of mpv's own tracker (16 December).
   - `--dither`, `d3d11va-copy` and mpv's default settings did not help; decoding on the processor looked normal but lost 72 %.
   - Frame counts and screenshots can't show this fault. Only a person, or a camera, sees it, so a setup check must ask "Does this look right?"
 - **Real footage, mpv `--profile=fast`, with sound (15 December 2026):** 1080p30 and 720p60 lost 0 frames and the sound was
