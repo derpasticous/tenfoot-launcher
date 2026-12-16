@@ -32,7 +32,8 @@ import "fonts/plus-jakarta-sans-700.ttf";
 import "fonts/space-grotesk-700.ttf";
 import "fonts/spline-sans-mono-500.ttf";
 
-import { Tokens, FocusStyle } from "tokens.slint";
+import { Tokens, FocusStyle, SystemLook } from "tokens.slint";
+import { Choices, GlassNav, GlassTokens } from "core/controls.slint";
 import { Focus, Diagnostics } from "core/focus.slint";
 import { Nav, HomeData, NowPlaying } from "core/data.slint";
 import { PackStyle } from "core/pack.slint";
@@ -60,7 +61,7 @@ import { LockScreen } from "screens/lock/screen.slint";
 // Spike 0.14: a shell pack (an empty stand-in unless built with `shell-packs`).
 import { PackHost, PackHostData } from "pack-host.slint";
 
-export { Tokens, FocusStyle, Focus, Diagnostics, Nav, HomeData, NowPlaying, PackStyle, Keyboard, KeyData, PackHostData, Voice }
+export { Tokens, FocusStyle, SystemLook, GlassNav, GlassTokens, Choices, Focus, Diagnostics, Nav, HomeData, NowPlaying, PackStyle, Keyboard, KeyData, PackHostData, Voice }
 // Each screen shows Rust one global for its data (<Name>State) and one for its
 // sizes (<Name>Tokens). Put everything a screen's Rust module needs in these.
 export { LivingRoomState, LivingRoomTokens } from "screens/living-room/screen.slint";

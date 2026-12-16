@@ -25,6 +25,7 @@ import { AppPicture } from "../../core/placeholder/placeholder.slint";
 import { SettingsFrame, SettingsButton, PanelTitle, Note, Strong } from "../settings/controls.slint";
 import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { NoteRow, Section, StateChip, StatusLine, ToggleRow } from "../../core/controls.slint";
+import { RowFace } from "../../core/glass/parts.slint";
 import { SettingsTokens } from "../settings/tokens.slint";
 import { IconsTokens } from "tokens.slint";
 
@@ -188,8 +189,15 @@ component Action inherits Focusable {
     checkable: choice || pressed;
     checked: pressed;
     radius: Tokens.radius-card;
+    own-mark: Tokens.glass;
     horizontal-stretch: 1;
-    Rectangle {
+    if Tokens.glass: RowFace {
+        text: root.text;
+        light: root.choice || root.pressed;
+        on: root.pressed;
+        lit: root.has-focus;
+    }
+    if !Tokens.glass: Rectangle {
         min-height: IconsTokens.action-min-height;
         border-radius: Tokens.radius-card;
         // Chosen: the chosen fill; the main action looks like the others.
@@ -212,7 +220,7 @@ component Action inherits Focusable {
 
 // A list of actions, between the React min and max widths.
 component ActionList inherits VerticalLayout {
-    spacing: SettingsTokens.gap-s;
+    spacing: Tokens.glass ? 0 : SettingsTokens.gap-s;
     alignment: start;
     min-width: IconsTokens.list-min;
     max-width: IconsTokens.list-max;
@@ -248,6 +256,7 @@ export component IconsScreen inherits SettingsFrame {
     title: "Tiles";
     back: true;
     rail-current: "icons";
+    explains: false;
     // The tile grid's columns: the first row is full (Rust's rows).
     property <int> tile-columns: IconsState.tiles.length > 0 ? max(1, IconsState.tiles[0].items.length) : 1;
 

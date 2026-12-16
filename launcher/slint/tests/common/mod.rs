@@ -47,6 +47,20 @@ pub fn views() -> Vec<(&'static str, &'static str)> {
     tenfoot_ui::screens::REGISTRY.iter().flat_map(|d| d.views.iter().map(move |v| (d.id, *v))).collect()
 }
 
+thread_local! {
+    static UNDER: std::cell::Cell<&'static str> = const { std::cell::Cell::new(tenfoot_ui::screens::DEFAULT_HOME) };
+}
+
+/// From now on `show` (and the checks that use it) puts every other screen
+/// over this home screen, which chooses their look (skin.rs `system_look`).
+pub fn set_under(home: &'static str) {
+    UNDER.set(home);
+}
+
+fn under() -> &'static str {
+    UNDER.get()
+}
+
 /// Shows one view in one display mode, settled.
 pub fn show(app: &AppRc, screen: &str, view: &str, display: Display) {
     let def = tenfoot_ui::screens::find(screen).expect("a registered screen");
@@ -55,8 +69,8 @@ pub fn show(app: &AppRc, screen: &str, view: &str, display: Display) {
         a.set_display(display);
         if def.home {
             a.set_home(screen);
-        } else if a.home_screen() != tenfoot_ui::screens::DEFAULT_HOME {
-            a.set_home(tenfoot_ui::screens::DEFAULT_HOME);
+        } else if a.home_screen() != under() {
+            a.set_home(under());
         }
         a.show_view(screen, view);
     }

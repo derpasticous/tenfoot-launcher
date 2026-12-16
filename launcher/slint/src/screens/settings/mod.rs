@@ -17,7 +17,7 @@
 //! code and removing it always ask. Whether anything asks is never decided
 //! here: `Ctx::needs_code` (the gate in `launcher_core::admin`) decides.
 //!
-//! Views: "code", "list", "general", "widgets", "code-asks", "voice"
+//! Views: "code", "list", "general" ("exit": the same, at Close Tenfoot), "widgets", "code-asks", "voice"
 //! (`voice.rs`), "updates" (`updates.rs`), "computer" (`computer.rs`). The start ("")
 //! asks for the code when the gate says Settings asks; "code-then-<screen>"
 //! opens that screen once the code is right (the home screen's Themes, Add
@@ -51,8 +51,18 @@ use crate::core::keyboard;
 use crate::core::widgets::{Layout, WIDGETS, shell_slots};
 use crate::{AppModeData, CheckData, ChoiceData, PlaceData, SettingsState, WidgetData};
 
-pub const VIEWS: &[&str] =
-    &["code", "list", "general", "widgets", CODE_ASKS, voice::VIEW, updates::VIEW, updates::NOTES_VIEW, computer::VIEW];
+pub const VIEWS: &[&str] = &[
+    "code",
+    "list",
+    "general",
+    "exit",
+    "widgets",
+    CODE_ASKS,
+    voice::VIEW,
+    updates::VIEW,
+    updates::NOTES_VIEW,
+    computer::VIEW,
+];
 
 const CODE_LENGTH: usize = 4;
 /// TV-only mode is offered after a week of everyday use.
@@ -60,6 +70,10 @@ const SHELL_MODE_AFTER_DAYS: u64 = 7;
 const DAY_SECS: u64 = 24 * 60 * 60;
 const FULLSCREEN_MODES: [&str; 4] = ["auto", "sendF11", "maximiseOnly", "off"];
 const GENERAL: &str = "general";
+/// General at "Close Tenfoot": a home screen's power button.
+const EXIT: &str = "exit";
+/// "About Tenfoot" in the glass look's list: the words show while it is focused.
+const ABOUT: &str = "settings-about";
 const WIDGETS_VIEW: &str = "widgets";
 /// "Show what's playing" in the widgets view (config.json `showNowPlaying`).
 pub const NOW_PLAYING: &str = "widgets-now-playing";
@@ -347,6 +361,10 @@ impl Screen for Settings {
         match view {
             "list" => self.show(ctx, "list"),
             GENERAL => self.open_general(ctx),
+            EXIT => {
+                self.open_general(ctx);
+                ctx.focus_item("general-exit");
+            }
             WIDGETS_VIEW => self.open_widgets(ctx),
             CODE_ASKS => self.open_section(ctx),
             voice::VIEW => self.open_voice(ctx),
@@ -378,6 +396,7 @@ impl Screen for Settings {
         match item {
             "code-cancel" => self.leave_code(ctx),
             "settings-close" => ctx.close(),
+            ABOUT => {}
             "code-delete" => {
                 self.typed.pop();
                 self.show(ctx, "code");
@@ -415,6 +434,10 @@ impl Screen for Settings {
                 }
             }
         }
+    }
+
+    fn focus_changed(&mut self, ctx: &mut Ctx, item: &str) {
+        state(ctx).set_about(item == ABOUT);
     }
 
     fn back(&mut self, ctx: &mut Ctx, key: &str) {

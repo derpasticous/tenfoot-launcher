@@ -5,6 +5,7 @@ import { Tokens } from "../tokens.slint";
 import { Focusable } from "focus.slint";
 import { Label, TopEdge } from "widgets.slint";
 import { ControlTokens, StatusLine } from "basics.slint";
+import { GlassTokens } from "glass/tokens.slint";
 
 // One key of the code's number pad.
 component CodeKey inherits Focusable {
@@ -15,14 +16,16 @@ component CodeKey inherits Focusable {
     min-height: ControlTokens.key-height;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: Tokens.color-surface-strong;
+        background: !Tokens.glass ? Tokens.color-surface-strong : root.has-focus ? Tokens.color-selected : GlassTokens.key;
+        border-width: Tokens.glass ? GlassTokens.line : 0;
+        border-color: GlassTokens.key-edge;
         HorizontalLayout {
-            padding: ControlTokens.key-pad;
+            padding: Tokens.glass ? GlassTokens.row-pad-y : ControlTokens.key-pad;
             Label {
                 text: root.text;
                 wrap: no-wrap;
                 font-family: root.word ? Tokens.font-body : Tokens.font-display;
-                font-size: root.word ? Tokens.font-size-label : Tokens.font-size-title;
+                font-size: root.word ? (!Tokens.glass ? Tokens.font-size-label : ControlTokens.code-wide ? GlassTokens.hint-font : GlassTokens.row-font) : Tokens.font-size-title;
                 font-weight: Tokens.font-weight-strong;
                 color: root.has-focus ? Tokens.color-text : Tokens.color-text-muted;
                 horizontal-alignment: center;
@@ -51,7 +54,7 @@ export component CodeSlots inherits HorizontalLayout {
         width: ControlTokens.code-box;
         height: self.width;
         border-radius: Tokens.radius-control;
-        background: Tokens.color-surface-strong;
+        background: Tokens.glass ? GlassTokens.key : Tokens.color-surface-strong;
         border-width: Tokens.hairline;
         border-color: i < root.typed ? Tokens.color-text-muted : Tokens.color-hairline;
         Text {

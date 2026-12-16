@@ -122,16 +122,25 @@ fn blue_bar_with_the_remote() {
         }
         act(app, Action::Down);
         assert_eq!(focused(app), word(0), "{what}: Down to the bar");
-        // Down: the buttons, the floor.
+        // A row's word has no buttons: Down to the floor, and back up.
+        assert_eq!(state(app, |s| s.get_buttons().row_count()), 0, "{what}: no buttons under a row");
+        for (action, to) in [(Action::Down, STAR.to_string()), (Action::Up, word(0)), (Action::Left, word(4))] {
+            act(app, action);
+            assert_eq!(focused(app), to, "{what}");
+        }
+        // SYSTEM has them. Down: the buttons, the floor.
+        let titles: Vec<String> =
+            state(app, |s| s.get_buttons()).iter().map(|b: tenfoot_ui::BlueBarButton| b.title.to_string()).collect();
+        assert_eq!(titles, ["Add an app", "Add a row", "Tiles", "Themes", "Widgets", "Network"], "{what}");
         for (action, to) in [
             (Action::Down, sub(0)),
-            (Action::Left, sub(3)),
+            (Action::Left, sub(5)),
             (Action::Right, sub(0)),
             (Action::Down, STAR.to_string()),
             (Action::Right, POWER.to_string()),
             (Action::Right, STAR.to_string()),
             (Action::Up, sub(0)),
-            (Action::Up, word(0)),
+            (Action::Up, word(4)),
         ] {
             act(app, action);
             assert_eq!(focused(app), to, "{what}");
@@ -165,19 +174,24 @@ fn ok_goes_to_the_shelf_and_back_to_the_word() {
     assert_eq!(focused(app), word(0), "Home goes to the first word");
 
     // Away and back: the same item.
-    act(app, Action::Down);
     act(app, Action::Left);
+    act(app, Action::Down);
+    for _ in 0..3 {
+        act(app, Action::Right);
+    }
     assert_eq!(focused(app), sub(3));
     act(app, Action::Ok);
     assert_eq!(app.borrow().current_screen(), "themes");
     act(app, Action::Back);
     assert_eq!(app.borrow().current_screen(), SHELL);
     assert_eq!(focused(app), sub(3), "back on the button it was on");
-    // The power button opens the part of Settings with "Exit to desktop".
+    // The power button opens Settings at "Close Tenfoot".
     assert!(common::focus(app, POWER));
     act(app, Action::Ok);
     assert_eq!(app.borrow().current_screen(), "settings");
-    assert!(common::focus(app, "general-exit"), "Exit to desktop is there");
+    assert_eq!(focused(app), "general-exit");
+    act(app, Action::Back);
+    assert_eq!(focused(app), "settings-general", "Back leaves the section");
 }
 
 #[test]
@@ -198,13 +212,14 @@ fn every_place_is_the_originals() {
     for i in 0..5 {
         near(&format!("tile-0-{i}"), [195.0 + 180.0 * i as f32, 55.0, 170.0, 210.0]);
     }
-    // Four buttons, 180 x 35, centred, under the bar.
-    for i in 0..4 {
-        near(&sub(i), [280.0 + 180.0 * i as f32, 470.0, 180.0, 35.0]);
-    }
     near(SEARCH, [1135.0, 370.0, 145.0, 35.0]);
     near(STAR, [20.0, 665.0, 45.0, 45.0]);
     near(POWER, [75.0, 665.0, 45.0, 45.0]);
+    // SYSTEM's six buttons, 180 x 35, centred, under the bar.
+    act(app, Action::Left);
+    for i in 0..6 {
+        near(&sub(i), [100.0 + 180.0 * i as f32, 470.0, 180.0, 35.0]);
+    }
 }
 
 #[test]
@@ -213,10 +228,11 @@ fn the_focus_is_blue_without_a_ring_unless_a_ring_is_chosen() {
     let rig = random::Rig::named(ROWS, Options::default());
     let app = &rig.app;
     on_blue_bar(app, 1.0, false);
+    act(app, Action::Left);
     let count = |id: &str| ElementHandle::find_by_element_id(app.borrow().ui(), id).count();
     for (name, style) in common::FOCUS_STYLES {
         common::set_focus_style(app, style);
-        for id in [word(0), sub(1), SEARCH.into(), STAR.into(), "tile-0-1".into()] {
+        for id in [word(4), sub(1), SEARCH.into(), STAR.into(), word(0), "tile-0-1".into(), word(4)] {
             assert!(common::focus(app, &id), "{id}");
             let (rings, own) = (count("FocusRing::ring"), count("Focusable::own"));
             let want = if style == tenfoot_ui::FocusStyle::Accent { (0, 1) } else { (1, 0) };
@@ -442,6 +458,7 @@ fn blue_bar_pictures() {
     on_blue_bar(app, 1.0, false);
     for (name, id) in [
         ("card", "tile-0-1".to_string()),
+        ("system", word(4)),
         ("button", sub(1)),
         ("search", SEARCH.into()),
         ("star", STAR.into()),
@@ -451,6 +468,7 @@ fn blue_bar_pictures() {
         demo(app);
         save(app, &out, &format!("blue-bar-DEMO-focus-{name}"));
     }
+    act(app, Action::Home);
     for (name, style) in common::FOCUS_STYLES {
         common::set_focus_style(app, style);
         assert!(common::focus(app, "tile-0-1"));
@@ -529,7 +547,8 @@ fn rows_are_added_filled_and_managed_from_the_bar() {
     };
     assert!(!words(&app).contains(&"Games".to_string()));
 
-    // Add a row: back on the new word.
+    // Add a row, under SYSTEM: back on the new word.
+    act(&app, Action::Left);
     assert!(common::focus(&app, &sub(1)));
     act(&app, Action::Ok);
     enter_code_if_asked(&app);
@@ -546,13 +565,15 @@ fn rows_are_added_filled_and_managed_from_the_bar() {
     assert_eq!(state(&app, |s| s.get_cards()).row_count(), 1, "one card: Add an app");
     picture(&app, "blue-bar-new-row");
 
-    // Its card adds to this row, and so does the button under the word.
-    for from in [format!("tile-{at}-0"), sub(0)] {
-        assert!(common::focus(&app, &from));
+    // Its card adds to this row; the button under SYSTEM to the first row.
+    let card = format!("tile-{at}-0");
+    for (start, from, row) in [(word(at), card, "games"), (word(at + 1), sub(0), "watch")] {
+        assert!(common::focus(&app, &start), "{start}");
+        assert!(common::focus(&app, &from), "{from}");
         act(&app, Action::Ok);
         enter_code_if_asked(&app);
         assert_eq!(app.borrow().current_screen(), "add-app");
-        assert_eq!(app.borrow().ui().global::<tenfoot_ui::AddAppState>().get_row(), "games", "from {from}");
+        assert_eq!(app.borrow().ui().global::<tenfoot_ui::AddAppState>().get_row(), row, "from {from}");
         act(&app, Action::Back);
         assert_eq!(focused(&app), from);
     }

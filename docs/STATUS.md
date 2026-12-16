@@ -4,6 +4,16 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Settings in Blue Bar's own look (the owner, 15 December; built 16 December).** The home screen in use chooses
+  the look of Settings and the pages around it: `skin.rs system_look` (plain for all, glass for Blue Bar), read as
+  `Tokens.glass` by the shared frames and rows; the parts are in `ui/core/glass/`, the groups, options and hints in
+  `src/app/glass.rs`. Glass: the settings list with a picture and a box that explains each section; inside a section,
+  groups on the left, one-line rows on the right, the explanation under a line. Ids and messages are the same in both
+  looks. A row with a few options opens them under itself. The on-screen keyboard choice is in General, Screen; Set up
+  again, About Tenfoot (licence and support code) and Back to home follow the ten sections in the list. Every picture is
+  drawn by `scripts/make_glass_art.py`. Blue Bar's editing buttons are now under SYSTEM only (Add an app, Add a row,
+  Tiles, Themes, Widgets, Network); a seventh, Buttons, did not fit and is in Settings. The power button opens Settings
+  at Close Tenfoot. Tests: `tests/glass.rs`, `tests/blue_bar.rs`. **Needs device test**, speed above all.
 - **Rows on Blue Bar (the owner, 15 December).** No limit on rows and no second bar. An empty row is a word at
   once, with an "Add an app" card; "Add an app" and Search add to the chosen row; Menu on a word opens that row's
   menu, and Back returns to the word even when the row moved. The settings code now gives its place to the next
@@ -26,8 +36,7 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   drawn again by a script or by hand; no file or XML of the skin is in the repository. Our own: the
   background and the name at the top left. Roboto (Apache 2.0) is bundled.
   What its parts do here: the words are the person's rows and SYSTEM (Settings); the shelf is the row's
-  apps; the buttons are Add an app, Add a row, Tiles, Themes (SYSTEM: Themes, Widgets, Network, Buttons,
-  Tiles); Search opens the app library; the star opens Tiles; the power button opens the part of Settings
+  apps; the buttons under SYSTEM edit the home screen (see Settings in Blue Bar's own look, above); Search opens the app library; the star opens Tiles; the power button opens the part of Settings
   with Exit to desktop (Tenfoot has no shut-down yet). OK on a word goes to its shelf.
   Not as the original: the bar fades nothing in and does not grow on opening (the software renderer can't
   scale), and the old buttons don't slide away before the new ones slide out. The player (15 December): while

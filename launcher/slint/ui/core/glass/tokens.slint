@@ -1,0 +1,214 @@
+// The glass look's tokens (Tokens.system-look == glass): a dark glass panel
+// over the home screen's backdrop. Laid out on a 1920 x 1080 page: one `p` is
+// one pixel of it, so every number below is a place on that page.
+//
+// Text is the skin's text colour when focused and BlueBarTokens.grey when
+// not; the light in a focused row, the on/off light and the scroll bar take
+// the theme's accent, so a colour set changes them as it changes the home
+// screen.
+
+import { Tokens } from "../../tokens.slint";
+import { BlueBarTokens } from "../../screens/blue-bar/tokens.slint";
+
+export global GlassTokens {
+    out property <length> p: 0.05 * Tokens.rem;
+
+    // ----- Text (the rows grow to 1.8x, the menus and explanations to 1.5x:
+    // they are larger than the plain look's to begin with) -----
+    property <float> ts: min(Tokens.text-scale, 1.8);
+    property <float> tm: min(Tokens.text-scale, 1.5);
+    out property <bool> large: Tokens.large-text;
+    property <float> grow: root.large ? 1 : 0;
+    out property <length> row-font: max(Tokens.font-size-label-floor, 30 * root.p * root.ts);
+    // Large for its row (large text, or a small screen): a second text goes
+    // under the first, not beside it.
+    out property <bool> stacked: root.row-font > 36 * root.p;
+    out property <length> group-font: max(Tokens.font-size-label-floor, 30 * root.p * root.tm);
+    out property <length> menu-font: max(Tokens.font-size-label-floor, 36 * root.p * root.tm);
+    out property <length> hint-font: max(Tokens.font-size-floor, 28 * root.p * root.tm);
+    out property <length> note-font: max(Tokens.font-size-floor, 26 * root.p * root.tm);
+    out property <length> heading-font: max(Tokens.font-size-label-floor, 38 * root.p * min(root.tm, 1.2));
+    out property <length> crumb-font: max(Tokens.font-size-label-floor, 33 * root.p * min(root.tm, 1.2));
+    out property <length> clock-font: max(Tokens.font-size-label-floor, 42 * root.p);
+    out property <length> name-font: max(Tokens.font-size-label-floor, 54 * root.p);
+    out property <int> regular: 400;
+    out property <int> bold: 700;
+    out property <color> text: Tokens.color-text;
+    out property <color> grey: BlueBarTokens.grey.mix(Tokens.color-text, 0.72);
+    // A paragraph between rows: smaller than a row's text, so lighter.
+    out property <color> note: Tokens.color-text.mix(root.shade, 0.91);
+    out property <color> shade: #000000;
+    out property <length> shadow: 1 * root.p;
+
+    // ----- The page: how far the 1920 x 1080 page sits from the window's
+    // left edge, and how much taller the window is (a 4:3 screen) -----
+    public pure function left(width: length) -> length {
+        return max(0px, (width - 1920 * root.p) / 2);
+    }
+    public pure function taller(height: length) -> length {
+        return max(0px, height - 1080 * root.p);
+    }
+
+    // ----- The panel -----
+    out property <length> panel-x: 148 * root.p;
+    out property <length> panel-y: 58 * root.p;
+    out property <length> panel-w: 1625 * root.p;
+    out property <length> panel-h: 934 * root.p;
+    out property <length> panel-radius: 8 * root.p;
+    out property <length> line: max(1px, 1 * root.p);
+    out property <brush> panel: @linear-gradient(180deg, #000000a0 0%, #000000a6 8%, #000000b5 25%, #000000d1 50%, #000000ed 75%, #000000ff 100%);
+    out property <color> panel-edge: #7e7e7e8c;
+    out property <brush> panel-top: @linear-gradient(90deg, #ffffff00 0%, #ffffff00 10%, #ffffff66 50%, #ffffff00 90%, #ffffff00 100%);
+    out property <length> panel-top-h: 4 * root.p;
+    out property <brush> mirror: @linear-gradient(180deg, #00000082 0%, #0000006e 25%, #00000048 50%, #0000001f 75%, #00000000 100%);
+    out property <brush> mirror-edge: @linear-gradient(180deg, #5f5f5f80 0%, #5f5f5f48 50%, #5f5f5f00 100%);
+    out property <length> mirror-y: 987 * root.p;
+    out property <length> mirror-h: 93 * root.p;
+    out property <length> floor-h: 150 * root.p;
+
+    // ----- Over the panel: the gear, where you are, the clock -----
+    out property <length> gear-x: 30 * root.p;
+    out property <length> gear-y: 5 * root.p;
+    out property <length> gear: 53 * root.p;
+    out property <length> crumb-x: 98 * root.p;
+    out property <length> top-h: 58 * root.p;
+    out property <length> clock-right: 1890 * root.p;
+
+    // ----- The left column. Wider with large text. -----
+    property <length> wider: root.grow * 130 * root.p;
+    out property <length> side-x: 150 * root.p;
+    out property <length> side-w: 390 * root.p + root.wider;
+    out property <length> side-pad: 30 * root.p;
+    out property <length> name-y: 70 * root.p;
+    out property <length> name-h: 110 * root.p;
+    out property <length> menu-y: 168 * root.p;
+    out property <length> menu-h: 81 * root.p;
+    out property <length> group-y: 180 * root.p;
+    out property <length> group-h: 88 * root.p;
+    out property <length> side-bottom: 980 * root.p;
+    out property <length> side-margin: 60 * root.p;
+
+    // ----- The plate of a section, its header and its rows -----
+    out property <length> plate-x: 537 * root.p + root.wider;
+    out property <length> plate-y: 60 * root.p;
+    out property <length> plate-w: 1185 * root.p - root.wider;
+    out property <length> plate-h: 927 * root.p;
+    out property <length> header-h: 78 * root.p;
+    out property <brush> plate: @linear-gradient(90deg, #767b7d33 0%, #73777933 50%, #696b6c33 100%);
+    out property <color> plate-edge: #43434333;
+    out property <length> rows-x: 570 * root.p + root.wider;
+    out property <length> rows-w: 1125 * root.p - root.wider;
+    out property <length> rows-y: 138 * root.p;
+    out property <length> rows-top: 12 * root.p;
+    out property <length> row-h: 58 * root.p;
+    out property <length> row-pad-left: 15 * root.p;
+    out property <length> row-pad-right: 20 * root.p;
+    out property <length> row-pad-y: 6 * root.p;
+    out property <length> row-gap: 30 * root.p;
+    out property <length> row-inset: 45 * root.p;
+    // The most a value may take of its row.
+    out property <length> value-w: 0.55 * root.rows-w;
+    out property <length> content-gap: 10 * root.p;
+
+    // The explanation of the focused row, under a thin line.
+    out property <length> hint-h: (125 + root.grow * 135) * root.p;
+    out property <length> hint-line-y: 833 * root.p - (root.hint-h - 125 * root.p);
+    out property <length> hint-x: 581 * root.p + root.wider;
+    out property <length> hint-w: 1104 * root.p - root.wider;
+    out property <length> hint-top: 14 * root.p;
+    out property <length> hint-line-h: max(1px, 3 * root.p);
+    out property <length> header-line-y: 136 * root.p;
+    out property <brush> hint-line: @linear-gradient(90deg, #ffffff00 0%, #ffffff10 5%, #ffffff44 25%, #ffffff55 50%, #ffffff44 78%, #ffffff10 94%, #ffffff00 100%);
+    // Room between the last whole row and that line.
+    out property <length> rows-end: 40 * root.p;
+    // Where the rows end on a page without an explanation.
+    out property <length> rows-bottom: 972 * root.p;
+
+    // ----- The settings list: the picture and the box under it -----
+    out property <length> box-h: (177 + root.grow * 133) * root.p;
+    out property <length> box-bottom: 987 * root.p;
+    out property <length> list-w: 1206 * root.p - root.wider;
+    out property <length> list-header-h: 75 * root.p;
+    out property <length> list-sheen-h: 81 * root.p;
+    out property <length> picture-x: 543 * root.p + root.wider;
+    out property <length> picture-y: 138 * root.p;
+    out property <length> picture-w: 1194 * root.p - root.wider;
+    out property <length> picture-inset: 3 * root.p;
+    out property <color> picture-edge: #dcdcdc26;
+    out property <length> picture-gear: 300 * root.p;
+    out property <length> curve-w: 900 * root.p;
+    out property <length> curve-h: 510 * root.p;
+    out property <color> picture-shade: #000000b8;
+    out property <length> box-pad-x: 48 * root.p;
+    out property <length> box-pad-y: 20 * root.p;
+    out property <length> about-pad: 36 * root.p;
+
+    // ----- A row at rest and focused -----
+    out property <brush> rest-line: @linear-gradient(90deg, #56565600 0%, #56565650 14%, #5656566e 45%, #56565650 86%, #56565600 100%);
+    out property <brush> lit-shade: @linear-gradient(90deg, #00000000 0%, #00000080 8%, #00000080 90%, #00000000 100%);
+    // The light's colour: the accent's hue at full strength (a pale accent
+    // gives a pale light).
+    property <float> hue: Tokens.skin-color-accent.to-hsv().hue;
+    property <float> strength: Tokens.skin-color-accent.to-hsv().saturation > 0.4 ? 1 : Tokens.skin-color-accent.to-hsv().saturation;
+    out property <color> glow: hsv(root.hue + 4, 0.92 * root.strength, 0.72);
+    property <color> edge: hsv(root.hue, 0.4 * root.strength, 1);
+    out property <length> edge-h: max(2px, 3 * root.p);
+    out property <brush> edge-top: @linear-gradient(90deg, root.edge.with-alpha(0) 0%, root.edge.with-alpha(0.85) 4%, root.edge 25%, root.edge.with-alpha(0.8) 55%, root.edge.with-alpha(0.75) 96%, root.edge.with-alpha(0) 100%);
+    out property <brush> edge-bottom: @linear-gradient(90deg, root.edge.with-alpha(0) 0%, root.edge.with-alpha(0.75) 4%, root.edge.with-alpha(0.8) 45%, root.edge 82%, root.edge.with-alpha(0.85) 96%, root.edge.with-alpha(0) 100%);
+    // A number key: a thin frame, the glass of the home screen's buttons when focused.
+    out property <color> key: #ffffff0d;
+    out property <color> key-edge: #dcdcdc40;
+
+    // ----- The on/off light -----
+    out property <length> light: 48 * root.p * root.ts;
+    out property <length> light-in: 14 * root.p;
+    out property <float> light-disc: 0.5;
+    out property <brush> light-on: @linear-gradient(180deg, hsv(root.hue + 8, 0.88 * root.strength, 0.98) 0%, hsv(root.hue + 2, 0.96 * root.strength, 0.72) 100%);
+    out property <color> light-off: #ffffff33;
+
+    // ----- The scroll bar, right of the rows -----
+    out property <length> bar-x: 1735 * root.p;
+    out property <length> bar-w: 16 * root.p;
+    out property <length> bar-least: 48 * root.p;
+    out property <color> bar-track: #9bedff18;
+    out property <color> bar-edge: #f4f4f424;
+    out property <color> bar: hsv(root.hue + 4, 0.75 * root.strength, 0.95).with-alpha(0.6);
+
+    out property <image> glow-picture: @image-url("glow.png");
+    out property <image> sheen: @image-url("sheen.png");
+    out property <image> curve: @image-url("curve.svg");
+    out property <image> ring: @image-url("ring.svg");
+    out property <image> gear-picture: @image-url("gear.svg");
+    out property <image> fade: @image-url("fade.png");
+    out property <length> fade-h: 24 * root.p;
+    // The same for the rows, in the plate's own colour down there.
+    out property <color> plate-fade: #1a1c1e;
+    out property <length> rows-fade-h: 48 * root.p;
+    // A task's card is never narrower than this (its words are in bold Roboto).
+    out property <length> card-least: 960 * root.p;
+    // A picture beside a row's text (a network's signal and lock).
+    out property <length> row-icon: 40 * root.p * root.ts;
+    out property <length> lock-icon: 30 * root.p * root.ts;
+}
+
+// What the glass look shows now (src/core/glass.rs keeps it).
+export global GlassNav {
+    // The chosen group's focus id ("group-screen"), "" on a page without groups.
+    in property <string> group;
+    // The same group's name, for the header.
+    in property <string> group-name;
+    // The choice opened under its row (a ChoiceRow's `fid-prefix`), or "".
+    in property <string> open;
+    // The focused item's explanation.
+    in property <string> hint;
+    // How far the left column is scrolled (the rows use Focus.scroll-y).
+    in property <length> side-scroll;
+    // The backdrop in the theme's colour (else the blue one).
+    in property <bool> own-backdrop;
+    in property <image> backdrop;
+    // Is this group's content on screen? Always in the other looks, which
+    // list every group on one page.
+    public pure function shows(id: string) -> bool {
+        return !Tokens.glass || root.group == "group-" + id;
+    }
+}

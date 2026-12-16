@@ -7,6 +7,7 @@
 // Focus ids come from the screen: `up-id` for Up one folder, `entry-id` + the
 // index for each entry ("add-browse-0", "icons-entry-0", "themes-picture-0").
 
+import { GlassMark } from "glass/parts.slint";
 import { Tokens } from "../tokens.slint";
 import { Focusable } from "focus.slint";
 import { Label } from "widgets.slint";
@@ -45,10 +46,16 @@ export global BrowserTokens {
 component BrowserRow inherits Focusable {
     in property <BrowserEntry> entry;
     label: entry.label;
+    own-mark: Tokens.glass;
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface;
+        background: Tokens.color-row;
+        if Tokens.glass: GlassMark {
+            width: parent.width;
+            height: parent.height;
+            lit: root.has-focus;
+        }
         HorizontalLayout {
             padding-left: ControlTokens.pad-x;
             padding-right: ControlTokens.pad-x;

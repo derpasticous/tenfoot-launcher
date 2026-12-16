@@ -23,11 +23,16 @@
 //            "general-fullscreen-<app id>-<mode>", "general-shell-keep",
 //            "general-shell-revert", "general-shell-off", "general-shell-check",
 //            "general-shell-on"
+//   In the glass look (Tokens.glass) also: "settings-about" in the list, the
+//   groups "group-general-<starting|screen|sound|weather|filling|tv|desktop>"
+//   and "group-code-<asks|code>", "choice-<fid-prefix>" for a row that opens
+//   its options, and the keyboard choice in General, Screen.
 
 import { Tokens } from "../../tokens.slint";
-import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, KeyboardChoiceRow, NoteRow, PlainButton, PushRow, Section, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
+import { ChoiceData, ChoiceRow, CodeAsksRows, CodeEntry, ControlTokens, GlassNav, GlassTokens, KeyboardChoiceRow, NoteRow, PlainButton, PushRow, Section, SideItem, StateChip, StatusLine, StepperRow, TaskFrame, TextRow, ToggleRow } from "../../core/controls.slint";
 import { SettingsTokens } from "tokens.slint";
-import { SettingsFrame, SettingsButton, Note, SupportRow } from "controls.slint";
+import { SettingsFrame, SettingsButton, Note, SupportCode, SupportRow } from "controls.slint";
+import { Label } from "../../core/widgets.slint";
 import { VoiceSettings, VoiceView } from "voice.slint";
 import { UpdatesState, UpdatesView, WhatsNewView } from "updates.slint";
 import { ComputerState, ComputerView } from "computer.slint";
@@ -89,6 +94,8 @@ export global SettingsState {
     // ----- General: the screen (the daemon's `display`) -----
     // The text size in words ("1.25 times"), changed a step at a time.
     in property <string> text-scale: "1 time (usual)";
+    // The same for the glass look's one-line row: "Normal", "1.25×".
+    in property <string> text-scale-short: "Normal";
     in property <bool> lite;
     in property <bool> reduce-motion;
 
@@ -117,6 +124,9 @@ export global SettingsState {
         { value: "sharedPc", label: "Let it (shared PC)" },
         { value: "tvBox", label: "Keep Tenfoot in front (TV box)" },
     ];
+
+    // The glass look's settings list: "About Tenfoot" is focused (Rust).
+    in property <bool> about;
 
     // The look in use, by name (the Look row's value).
     in property <string> look-name;
@@ -210,6 +220,22 @@ component ShellPanel inherits Section {
     }
 }
 
+component SoundsRow inherits ToggleRow {
+    fid: "general-sounds";
+    text: "Sounds";
+    hint: "A short sound when you move, choose or go back. Only the Blue Bar home screen has sounds so far.";
+    on: SettingsState.sounds;
+}
+
+// Shared PC or TV box: in the Windows desktop's section, or (the glass look)
+// with the screen's settings.
+component ScreenModeRow inherits ChoiceRow {
+    hint: SettingsState.screen-mode == "tvBox" ? "Tenfoot and the open app stay in front. Alt+Tab or Ctrl+Alt+D still go to the desktop on purpose." : "Other programs can be used next to Tenfoot. Tenfoot never closes them.";
+    fid-prefix: "general-screen";
+    choices: SettingsState.screen-modes;
+    value: SettingsState.screen-mode;
+}
+
 export component SettingsScreen inherits Rectangle {
     property <string> view: SettingsState.view;
     property <bool> section: view == "general" || view == "widgets" || view == "code-asks" || view == "voice" || view == "updates" || view == "whats-new" || view == "computer";
@@ -218,6 +244,56 @@ export component SettingsScreen inherits Rectangle {
     // focused row already shows which one OK opens (design audit, 12 December:
     // the rail said "General, you are here" on the overview).
     background: Tokens.color-background;
+
+    property <string> licence: "Tenfoot is free and open source under the GNU GPL, version 3 or later: anyone may use, change and share it, and every copy stays open source. Its screens are made with Slint (slint.dev), used under the GNU GPL version 3.";
+    property <string> support: "Tenfoot is free. To support it, scan the code or visit ko-fi.com/derpasticous";
+
+    // ----- The glass look's left column (ids in `GlassNav.group` start with
+    // "group-"; everything else is the list's own id) -----
+    property <[SideItem]> sections: [
+        { fid: "settings-general", text: "General", hint: "Starting up, the screen, sounds, the weather, how apps fill the screen.", value: "Text size " + SettingsState.text-scale-short },
+        { fid: "settings-network", text: "Network", hint: "Cable or Wi-Fi. Join a Wi-Fi network." },
+        { fid: "settings-buttons", text: "Buttons", hint: "What each remote, keyboard and controller button does, and the voice button." },
+        { fid: "settings-icons", text: "Tiles", hint: "Rename a tile or its row, change its picture, or remove it from home." },
+        { fid: "settings-themes", text: "Look and colors", hint: "Colors, pictures and layouts for the home screen.", value: SettingsState.look-name },
+        { fid: "settings-widgets", text: "Widgets", hint: "Clock, date, weather and network: on or off, and where they go." },
+        { fid: "settings-code", text: "Settings code", hint: "What asks for the 4-digit code, and changing or removing it.", value: SettingsState.code-set ? "Set" : "Not set" },
+        { fid: "settings-voice", text: "Voice", hint: "Speak instead of typing. The speech model and the microphone.", value: VoiceSettings.enabled ? "On" : "Off" },
+        { fid: "settings-updates", text: "Updates", hint: "New versions of Tenfoot, and going back to the one before.", value: UpdatesState.current },
+        { fid: "settings-computer", text: "This computer", hint: "Browsers, players and helpers Tenfoot uses. Add what is missing." },
+        { fid: "settings-setup", text: "Set up again", hint: "Go through the first-time steps once more." },
+        { fid: "settings-about", text: "About Tenfoot", hint: "Tenfoot is free and open source." },
+        { fid: "settings-close", text: "Back to home", hint: "Close Settings." },
+    ];
+    property <[SideItem]> general-groups: [
+        { fid: "group-general-starting", text: "Starting up" },
+        { fid: "group-general-screen", text: "Screen" },
+        { fid: "group-general-sound", text: "Sound" },
+        { fid: "group-general-weather", text: "Weather" },
+        { fid: "group-general-filling", text: "Filling the screen" },
+        { fid: "group-general-tv", text: "TV-only mode" },
+        { fid: "group-general-desktop", text: "Windows desktop" },
+    ];
+    // In TV-only mode there is no desktop to go to.
+    property <[SideItem]> general-groups-tv: [
+        { fid: "group-general-starting", text: "Starting up" },
+        { fid: "group-general-screen", text: "Screen" },
+        { fid: "group-general-sound", text: "Sound" },
+        { fid: "group-general-weather", text: "Weather" },
+        { fid: "group-general-filling", text: "Filling the screen" },
+        { fid: "group-general-tv", text: "TV-only mode" },
+    ];
+    property <[SideItem]> widget-groups: [
+        { fid: "group-widgets-clock", text: "Clock" },
+        { fid: "group-widgets-date", text: "Date" },
+        { fid: "group-widgets-weather", text: "Weather" },
+        { fid: "group-widgets-network", text: "Network status" },
+        { fid: "group-widgets-playing", text: "What's playing" },
+    ];
+    property <[SideItem]> code-groups: [
+        { fid: "group-code-asks", text: "What asks" },
+        { fid: "group-code-code", text: "The code" },
+    ];
 
     // ----- The code (the settings code's own prompt, or a new code twice) -----
     if root.view == "code": TaskFrame {
@@ -235,9 +311,37 @@ export component SettingsScreen inherits Rectangle {
         title: root.view == "general" ? "General" : root.view == "widgets" ? "Home screen widgets" : root.view == "code-asks" ? "Settings code" : root.view == "voice" ? "Voice" : root.view == "updates" ? "Updates" : root.view == "whats-new" ? "What's new" : root.view == "computer" ? "This computer" : "Settings";
         back: root.section;
         rail-current: root.view == "general" ? "general" : root.view == "widgets" ? "widgets" : root.view == "code-asks" ? "code" : root.view == "voice" ? "voice" : root.view == "updates" || root.view == "whats-new" ? "updates" : "";
+        overview: root.view == "list";
+        about: SettingsState.about;
+        heading: root.view == "list" ? "Set up Tenfoot" : self.title;
+        side: root.view == "list" ? root.sections : root.view == "general" ? (SettingsState.shell == "on" ? root.general-groups-tv : root.general-groups) : root.view == "code-asks" ? root.code-groups : root.view == "widgets" ? root.widget-groups : [];
+
+        // ----- The glass look's list: the left column has the sections; these
+        // are the words over the picture while About is focused -----
+        if Tokens.glass && root.view == "list" && SettingsState.about: HorizontalLayout {
+            padding-top: GlassTokens.about-pad;
+            spacing: GlassTokens.about-pad;
+            VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                SupportCode { }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: GlassTokens.about-pad;
+                for words in [root.licence, root.support]: Label {
+                    text: words;
+                    font-size: GlassTokens.hint-font;
+                    accessible-role: text;
+                    accessible-label: words;
+                }
+            }
+        }
 
         // ----- The list of sections -----
-        if root.view == "list": Section {
+        if root.view == "list" && !Tokens.glass: Section {
             PushRow {
                 fid: "settings-general";
                 text: "General";
@@ -314,17 +418,17 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "list": Section {
+        if root.view == "list" && !Tokens.glass: Section {
             title: "Tenfoot";
             // About first: the list scrolls only as far as its last button,
             // so a note under "Back to home" could never be seen from a remote.
             // The licence, and the Slint credit.
             NoteRow {
-                text: "Tenfoot is free and open source under the GNU GPL, version 3 or later: anyone may use, change and share it, and every copy stays open source. Its screens are made with Slint (slint.dev), used under the GNU GPL version 3.";
+                text: root.licence;
             }
 
             SupportRow {
-                text: "Tenfoot is free. To support it, scan the code or visit ko-fi.com/derpasticous";
+                text: root.support;
             }
 
             PushRow {
@@ -342,40 +446,37 @@ export component SettingsScreen inherits Rectangle {
 
         // ----- General -----
         // While "keep these changes?" waits, it comes first, right under Back.
-        if root.view == "general" && SettingsState.shell == "pending": ShellPanel { }
+        if root.view == "general" && SettingsState.shell == "pending" && GlassNav.shows("general-tv"): ShellPanel { }
 
-        if root.view == "general": Section {
+        if root.view == "general" && GlassNav.shows("general-starting"): Section {
             title: "Starting up";
             ToggleRow {
                 fid: "general-autolaunch";
                 text: "Open the TV screen when the computer starts";
-                hint: SettingsState.autolaunch-known ? "" : "Waiting for the launcher service…";
+                hint: SettingsState.autolaunch-known ? (Tokens.glass ? "For the TV screen to appear with no keyboard, Windows must also sign in by itself." : "") : "Waiting for the launcher service…";
                 on: SettingsState.autolaunch-on;
                 disabled: !SettingsState.autolaunch-known;
             }
 
-            NoteRow {
+            if !Tokens.glass: NoteRow {
                 text: "For the TV screen to appear with no keyboard, Windows must also sign in by itself. Tenfoot does not keep your password. The button below opens the Windows page where you can turn on automatic sign-in.";
             }
 
-            if SettingsState.sign-in != "": StatusLine {
+            if SettingsState.sign-in != "" && !Tokens.glass: StatusLine {
                 text: SettingsState.sign-in;
             }
             SettingsButton {
                 fid: "general-signin";
                 text: "Open the Windows sign-in settings";
+                hint: Tokens.glass ? (SettingsState.sign-in == "" ? "" : SettingsState.sign-in + " ") + "Opens the Windows page where you can turn on automatic sign-in. Tenfoot does not keep your password." : "";
             }
         }
 
         // Not in TV-only mode: there is no desktop to go to.
-        if root.view == "general" && SettingsState.shell != "on": Section {
+        if root.view == "general" && SettingsState.shell != "on" && GlassNav.shows("general-desktop"): Section {
             title: "The Windows desktop";
-            ChoiceRow {
+            if !Tokens.glass: ScreenModeRow {
                 text: "When another program comes in front";
-                hint: SettingsState.screen-mode == "tvBox" ? "Tenfoot and the open app stay in front. Alt+Tab or Ctrl+Alt+D still go to the desktop on purpose." : "Other programs can be used next to Tenfoot. Tenfoot never closes them.";
-                fid-prefix: "general-screen";
-                choices: SettingsState.screen-modes;
-                value: SettingsState.screen-mode;
             }
 
             SettingsButton {
@@ -391,12 +492,12 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "general": Section {
+        if root.view == "general" && GlassNav.shows("general-screen"): Section {
             title: "Screen";
             // Each step applies at once, so the page itself is the preview.
             StepperRow {
                 text: "Text size";
-                value: SettingsState.text-scale;
+                value: Tokens.glass ? SettingsState.text-scale-short : SettingsState.text-scale;
                 less-fid: "general-text-smaller";
                 more-fid: "general-text-bigger";
                 less-text: "Smaller";
@@ -417,15 +518,24 @@ export component SettingsScreen inherits Rectangle {
                 on: SettingsState.reduce-motion;
             }
 
-            ToggleRow {
-                fid: "general-sounds";
-                text: "Sounds";
-                hint: "A short sound when you move, choose or go back. Only the Blue Bar home screen has sounds so far.";
-                on: SettingsState.sounds;
+            if !Tokens.glass: SoundsRow { }
+            // The other looks have these two elsewhere on their longer pages.
+            if Tokens.glass: KeyboardChoiceRow {
+                text: "On-screen keyboard";
+                hint: "What opens when you need to type, for example a Wi-Fi password.";
+                fid-prefix: "settings-keyboard";
+                value: SettingsState.keyboard;
+            }
+            if Tokens.glass && SettingsState.shell != "on": ScreenModeRow {
+                text: "When another program covers Tenfoot";
             }
         }
 
-        if root.view == "general": Section {
+        if Tokens.glass && root.view == "general" && GlassNav.shows("general-sound"): Section {
+            SoundsRow { }
+        }
+
+        if root.view == "general" && GlassNav.shows("general-weather"): Section {
             title: "Weather";
             StatusLine {
                 text: SettingsState.weather-now;
@@ -446,12 +556,17 @@ export component SettingsScreen inherits Rectangle {
             }
 
             // A button under the field, not another settings row.
-            HorizontalLayout {
+            if !Tokens.glass: HorizontalLayout {
                 alignment: start;
                 PlainButton {
                     fid: "general-weather-find";
                     text: "Find this place";
                 }
+            }
+            if Tokens.glass: SettingsButton {
+                fid: "general-weather-find";
+                text: "Find this place";
+                hint: "Looks for the town you typed, then you choose it from the list.";
             }
 
             StatusLine {
@@ -465,9 +580,9 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "general": Section {
+        if root.view == "general" && GlassNav.shows("general-filling"): Section {
             title: "Filling the screen";
-            NoteRow {
+            if !Tokens.glass: NoteRow {
                 text: "How each app fills the TV. Automatic works for most apps. Choose “Leave it alone” for games that set up the screen themselves.";
             }
 
@@ -480,6 +595,7 @@ export component SettingsScreen inherits Rectangle {
             }
             for app in SettingsState.apps: ChoiceRow {
                 text: app.name;
+                hint: Tokens.glass ? "Automatic works for most apps. Choose “Leave it alone” for games that set up the screen themselves." : "";
                 fid-prefix: "general-fullscreen-" + app.id;
                 stack: Tokens.large-text;
                 choices: SettingsState.fullscreen-modes;
@@ -487,7 +603,7 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "general" && SettingsState.shell != "pending": ShellPanel { }
+        if root.view == "general" && SettingsState.shell != "pending" && GlassNav.shows("general-tv"): ShellPanel { }
 
         // ----- The settings code: what asks for it, changing and removing it -----
         if root.view == "code-asks": Section {
@@ -500,7 +616,7 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "code-asks": Section {
+        if root.view == "code-asks" && GlassNav.shows("code-asks"): Section {
             title: "What asks for the code";
             CodeAsksRows {
                 fid-prefix: "asks";
@@ -512,7 +628,7 @@ export component SettingsScreen inherits Rectangle {
             }
         }
 
-        if root.view == "code-asks": Section {
+        if root.view == "code-asks" && GlassNav.shows("code-code"): Section {
             title: "The code";
             SettingsButton {
                 fid: "code-new";
@@ -549,7 +665,7 @@ export component SettingsScreen inherits Rectangle {
 
         // Now playing (Windows media sessions): one switch for every home
         // screen that has the card, so it stays out of the slot lists.
-        if root.view == "widgets": Section {
+        if root.view == "widgets" && GlassNav.shows("widgets-playing"): Section {
             title: "What's playing";
             ToggleRow {
                 fid: "widgets-now-playing";
@@ -560,16 +676,16 @@ export component SettingsScreen inherits Rectangle {
         }
 
         if root.view == "widgets": VerticalLayout {
-            spacing: ControlTokens.section-gap;
+            spacing: Tokens.glass ? 0 : ControlTokens.section-gap;
             for w in SettingsState.widgets: Section {
                 title: w.name;
-                ToggleRow {
+                if GlassNav.shows("widgets-" + w.id): ToggleRow {
                     fid: "widgets-on-" + w.id;
                     text: "Show " + w.name;
                     on: w.on;
                 }
 
-                ChoiceRow {
+                if GlassNav.shows("widgets-" + w.id): ChoiceRow {
                     text: "Where on the screen";
                     hint: "A spot another widget uses is marked as taken.";
                     fid-prefix: "widgets-place-" + w.id;
@@ -580,7 +696,7 @@ export component SettingsScreen inherits Rectangle {
                 }
 
                 // The town is not set here (the brother looked for it here).
-                if w.id == "weather": SettingsButton {
+                if w.id == "weather" && GlassNav.shows("widgets-weather"): SettingsButton {
                     fid: "widgets-weather-town";
                     text: "Choose the town";
                     hint: "The weather is for the town chosen in General.";

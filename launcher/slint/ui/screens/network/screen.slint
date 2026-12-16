@@ -13,7 +13,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label, TopEdge } from "../../core/widgets.slint";
-import { Actions, CodeEntry, ConsoleFrame, ControlTokens, Glyph, NoteRow, PlainButton, Rails, Section, StateChip, StatusLine, TaskFrame } from "../../core/controls.slint";
+import { Actions, CodeEntry, ConsoleFrame, ControlTokens, GlassMark, GlassTokens, Glyph, NoteRow, PlainButton, Rails, Section, StateChip, StatusLine, TaskFrame } from "../../core/controls.slint";
 import { NetworkTokens } from "tokens.slint";
 
 export { NetworkTokens }
@@ -61,8 +61,62 @@ export global NetworkState {
 component NetworkRow inherits Focusable {
     in property <NetRow> net;
     label: net.label;
+    description: !Tokens.glass ? "" : net.connected ? "The network in use." : "Press OK to join this network.";
+    own-mark: Tokens.glass;
     radius: Tokens.radius-card;
-    HorizontalLayout {
+    // The glass look: one line, the state at its end.
+    if Tokens.glass: HorizontalLayout {
+        padding-left: GlassTokens.row-pad-left;
+        padding-right: GlassTokens.row-pad-right;
+        spacing: GlassTokens.row-pad-right;
+        Image {
+            width: GlassTokens.row-icon;
+            height: GlassTokens.row-icon;
+            y: (parent.height - self.height) / 2;
+            source: root.net.icon;
+            colorize: root.has-focus ? GlassTokens.text : GlassTokens.grey;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            padding-top: GlassTokens.row-pad-y;
+            padding-bottom: GlassTokens.row-pad-y;
+            Label {
+                text: root.net.ssid;
+                font-size: GlassTokens.row-font;
+                color: root.has-focus || root.net.connected ? GlassTokens.text : GlassTokens.grey;
+            }
+
+            // Large text: the state goes under the name.
+            if GlassTokens.stacked: Label {
+                text: root.net.detail;
+                font-size: GlassTokens.note-font;
+                color: root.has-focus || root.net.connected ? GlassTokens.text : GlassTokens.note;
+            }
+        }
+
+        if !GlassTokens.stacked: Label {
+            horizontal-stretch: 0;
+            max-width: GlassTokens.value-w;
+            min-height: GlassTokens.row-h;
+            text: root.net.detail;
+            font-size: GlassTokens.row-font;
+            color: root.has-focus || root.net.connected ? GlassTokens.text : GlassTokens.grey;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+
+        Image {
+            width: GlassTokens.lock-icon;
+            height: GlassTokens.lock-icon;
+            y: (parent.height - self.height) / 2;
+            visible: root.net.secure;
+            source: NetworkState.lock-icon;
+            colorize: GlassTokens.grey;
+        }
+    }
+    if !Tokens.glass: HorizontalLayout {
         padding-left: NetworkTokens.pad-x;
         padding-right: NetworkTokens.pad-x;
         padding-top: ControlTokens.row-pad-y;
@@ -190,18 +244,18 @@ export component NetworkScreen inherits Rectangle {
             // The connection now.
             Rectangle {
                 border-radius: Tokens.radius-card;
-                background: Tokens.color-surface;
+                background: Tokens.color-row;
                 accessible-role: text;
                 accessible-label: NetworkState.headline + ". " + NetworkState.subline;
                 HorizontalLayout {
-                    padding-left: NetworkTokens.pad-x;
+                    padding-left: Tokens.glass ? GlassTokens.row-pad-left : NetworkTokens.pad-x;
                     padding-right: NetworkTokens.pad-x;
                     padding-top: NetworkTokens.pad-y;
                     padding-bottom: NetworkTokens.pad-y;
                     spacing: NetworkTokens.gap;
                     Image {
-                        width: NetworkTokens.status-icon;
-                        height: NetworkTokens.status-icon;
+                        width: Tokens.glass ? 1.5 * GlassTokens.row-icon : NetworkTokens.status-icon;
+                        height: self.width;
                         y: (parent.height - self.height) / 2;
                         source: NetworkState.status-icon;
                         colorize: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
@@ -214,7 +268,7 @@ export component NetworkScreen inherits Rectangle {
                         Label {
                             text: NetworkState.headline;
                             font-family: Tokens.font-display;
-                            font-size: Tokens.font-size-title;
+                            font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-title;
                             font-weight: Tokens.font-weight-strong;
                             color: NetworkState.status-warning ? Tokens.color-warning : Tokens.color-text;
                             accessible-role: none;
@@ -222,7 +276,7 @@ export component NetworkScreen inherits Rectangle {
 
                         Label {
                             text: NetworkState.subline;
-                            font-size: Tokens.font-size-body;
+                            font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
                             color: Tokens.color-text;
                             accessible-role: none;
                         }
@@ -255,9 +309,14 @@ export component NetworkScreen inherits Rectangle {
             // on the right (its own button, said with the network's name).
             for row[i] in NetworkState.rows: Rectangle {
                 border-radius: Tokens.radius-card;
-                background: Tokens.color-surface;
+                background: Tokens.color-row;
+                if Tokens.glass: GlassMark {
+                    width: parent.width;
+                    height: parent.height;
+                    lit: network.has-focus;
+                }
                 HorizontalLayout {
-                    NetworkRow {
+                    network := NetworkRow {
                         fid: "network-row-" + i;
                         net: row;
                         horizontal-stretch: 1;

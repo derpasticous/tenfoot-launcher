@@ -64,7 +64,10 @@ impl Settings {
     pub(super) fn show_display(&self, ctx: &Ctx) {
         let s = state(ctx);
         let d = ctx.shared.display;
-        s.set_text_scale(text_size_words(d.text_scale).into());
+        let words = text_size_words(d.text_scale);
+        let short = words.split_once(" (the usual size)").map_or(words.as_str(), |_| "Normal");
+        s.set_text_scale_short(short.into());
+        s.set_text_scale(words.into());
         s.set_lite(d.lite);
         s.set_reduce_motion(d.reduce_motion);
         s.set_sounds(self.sounds.unwrap_or(ctx.shared.ui_sounds));

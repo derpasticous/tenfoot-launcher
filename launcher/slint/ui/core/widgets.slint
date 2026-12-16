@@ -107,7 +107,8 @@ export component TopEdge inherits Rectangle {
         height: 2 * parent.height + Tokens.hairline;
         border-radius: root.radius;
         border-width: Tokens.hairline;
-        border-color: Tokens.color-hairline;
+        // A glass row has its own lines (glass/parts.slint).
+        border-color: Tokens.glass ? transparent : Tokens.color-hairline;
     }
 }
 
@@ -124,40 +125,6 @@ export component CheckMark inherits Path {
     stroke-width: Tokens.check-stroke;
     fill: transparent;
     accessible-role: none;
-}
-
-// A screen's frame: the background, a title and the content under it, in a
-// centred column (the React settings and setup pages).
-export component ScreenFrame inherits Rectangle {
-    in property <string> title;
-    in property <length> column-width: 74 * Tokens.rem;
-    background: Tokens.color-background;
-    // A screen reader hears the screen's name first.
-    accessible-role: none;
-    // The core scrolls the column so the focused item is always on screen.
-    clip: true;
-
-    VerticalLayout {
-        y: -Focus.scroll-y;
-        height: max(root.height, self.preferred-height);
-        padding-top: Tokens.space-xl;
-        padding-bottom: Tokens.space-xl;
-        padding-left: max(Tokens.space-xxl, (root.width - root.column-width) / 2);
-        padding-right: self.padding-left;
-        spacing: Tokens.space-l;
-        alignment: start;
-        // No title: the screen draws its own header (Back plus a title).
-        if root.title != "": Text {
-            text: root.title;
-            font-family: Tokens.font-display;
-            font-size: Tokens.font-size-display;
-            font-weight: Tokens.font-weight-strong;
-            color: Tokens.color-text;
-            wrap: word-wrap;
-        }
-
-        @children
-    }
 }
 
 // A row in a list: a title and an optional line under it (the settings list).

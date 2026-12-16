@@ -13,8 +13,8 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
-import { ScreenFrame, Label, TopEdge, CheckMark } from "../../core/widgets.slint";
-import { ChoiceData, ChoiceRow, NoteRow, Section, StatusLine, StepperRow, TextBox } from "../../core/controls.slint";
+import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
+import { ChoiceData, ChoiceRow, GlassMark, GlassTokens, NoteRow, ScreenFrame, Section, StatusLine, StepperRow, TextBox } from "../../core/controls.slint";
 import { Nav } from "../../core/data.slint";
 import { ThemesTokens } from "tokens.slint";
 import { LivePreview, MiniHome, PreviewLook } from "preview.slint";
@@ -123,11 +123,17 @@ component ThemeButton inherits Focusable {
     property <length> pad-x: root.plain ? Tokens.space-l : ThemesTokens.button-pad-x;
     property <bool> chosen: root.checkable && root.checked;
     label: text;
+    own-mark: Tokens.glass;
     radius: Tokens.radius-control;
     Rectangle {
         min-height: ThemesTokens.button-min-height;
         border-radius: Tokens.radius-control;
-        background: root.chosen ? Tokens.color-selected : Tokens.color-surface-strong;
+        background: root.chosen ? Tokens.color-selected : Tokens.glass ? transparent : Tokens.color-surface-strong;
+        if Tokens.glass: GlassMark {
+            width: parent.width;
+            height: parent.height;
+            lit: root.has-focus;
+        }
         HorizontalLayout {
             padding-left: root.pad-x;
             padding-right: root.pad-x;
@@ -417,8 +423,11 @@ component WarningPanel inherits Rectangle {
     }
 }
 
-export component ThemesScreen inherits ScreenFrame {
+component ThemesPage inherits ScreenFrame {
     title: "";
+    crumb: "Settings - Look and colors";
+    heading: "Look and colors";
+    back-fid: "themes-back";
     // The screen says its own results (an import's sentence is the share
     // line), so the launcher's notice does not pop up over it a second time.
     init => {
@@ -427,7 +436,7 @@ export component ThemesScreen inherits ScreenFrame {
     // A notice that is not one of this screen's own lines shows under the header.
     property <string> other-notice: Nav.notice == ThemesState.share-status || Nav.notice == ThemesState.files-status || Nav.notice == ThemesState.status || Nav.notice == ThemesState.export-status ? "" : Nav.notice;
     // The controls column's width (from the frame, not the layout: no loop).
-    property <length> controls-w: root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
+    property <length> controls-w: Tokens.glass ? root.glass-width : root.width - 2 * max(Tokens.space-xxl, (root.width - root.column-width) / 2) - 2 * ThemesTokens.section-pad - ThemesTokens.column-gap - ThemesTokens.preview-width;
     // Look cards a row.
     // Look cards a row; at large text one, as a list (redesign §3.5).
     property <int> card-columns: Tokens.large-text ? 1 : max(1, floor((root.controls-w + ThemesTokens.row-gap) / (ThemesTokens.card-width + ThemesTokens.row-gap)));
@@ -456,7 +465,7 @@ export component ThemesScreen inherits ScreenFrame {
     }
 
     // The header: Back, then the page's name (as in the settings pages).
-    HorizontalLayout {
+    if !Tokens.glass: HorizontalLayout {
         spacing: Tokens.space-l;
         alignment: start;
         VerticalLayout {
@@ -485,8 +494,8 @@ export component ThemesScreen inherits ScreenFrame {
     }
 
     HorizontalLayout {
-        padding-left: ThemesTokens.section-pad;
-        padding-right: ThemesTokens.section-pad;
+        padding-left: Tokens.glass ? 0 : ThemesTokens.section-pad;
+        padding-right: self.padding-left;
         spacing: ThemesTokens.column-gap;
         alignment: stretch;
 
@@ -912,7 +921,7 @@ export component ThemesScreen inherits ScreenFrame {
         }
 
         // The preview stays in view while the controls scroll (React: sticky).
-        pane := Rectangle {
+        if !Tokens.glass: pane := Rectangle {
             width: ThemesTokens.preview-width;
             preview := LivePreview {
                 x: 0;
@@ -922,5 +931,21 @@ export component ThemesScreen inherits ScreenFrame {
                 rows: ThemesState.pv-rows;
             }
         }
+    }
+}
+
+export component ThemesScreen inherits Rectangle {
+    ThemesPage {
+        width: root.width;
+        height: root.height;
+    }
+
+    // The glass look: the preview stands in the left column, under Back.
+    if Tokens.glass: LivePreview {
+        x: GlassTokens.left(root.width) + GlassTokens.side-x + (GlassTokens.side-w - self.width) / 2;
+        y: GlassTokens.group-y + GlassTokens.group-h + GlassTokens.side-pad;
+        look: ThemesState.preview;
+        caption: ThemesState.caption;
+        rows: ThemesState.pv-rows;
     }
 }

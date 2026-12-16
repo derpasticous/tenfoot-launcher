@@ -22,7 +22,7 @@
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
 import { Label, TopEdge, CheckMark } from "../../core/widgets.slint";
-import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TextRow } from "../../core/controls.slint";
+import { GlassMark, Actions, ChoiceData, ChoiceRow, ConsoleFrame, ControlTokens, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TextRow } from "../../core/controls.slint";
 import { BrowserData, FileBrowser } from "../../core/browser.slint";
 import { AddAppTokens } from "tokens.slint";
 
@@ -128,10 +128,16 @@ component Pill inherits Rectangle {
 component EntryRow inherits Focusable {
     in property <LibEntry> entry;
     label: entry.label;
+    own-mark: Tokens.glass;
     radius: Tokens.radius-card;
     Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface;
+        background: Tokens.color-row;
+        if Tokens.glass: GlassMark {
+            width: parent.width;
+            height: parent.height;
+            lit: root.has-focus;
+        }
         HorizontalLayout {
             padding-left: AddAppTokens.pad-x;
             padding-right: AddAppTokens.pad-x;
@@ -290,6 +296,7 @@ export component AddAppScreen inherits ConsoleFrame {
 
         ChoiceRow {
             fid-prefix: "add-cat";
+            name: "Show";
             choices: AddAppState.categories;
             value: AddAppState.category;
             columns: AddAppTokens.category-columns;

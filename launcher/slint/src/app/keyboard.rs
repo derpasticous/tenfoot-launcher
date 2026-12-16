@@ -148,6 +148,7 @@ impl App {
         let hint = match how {
             _ if self.typing_start => keyboard::TYPING_HINT,
             KeyboardChoice::System => keyboard::SYSTEM_HINT,
+            _ if self.glass() => keyboard::OFF_HINT_GENERAL,
             _ => keyboard::OFF_HINT,
         };
         let field = self.core.focused().map(str::to_owned);

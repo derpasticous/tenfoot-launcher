@@ -34,13 +34,13 @@ export global BlueBarTokens {
     out property <length> shadow: 0.1 * Tokens.rem;
 
     // #0084ff, the chosen word. A colour set with a softer accent keeps its own.
-    property <float> hue: Tokens.color-accent.to-hsv().hue;
+    out property <float> hue: Tokens.color-accent.to-hsv().hue;
     public pure function chosen(accent: color) -> color {
         return accent.to-hsv().saturation > 0.5 ? hsv(accent.to-hsv().hue, 1, 1) : accent;
     }
     out property <color> blue: root.chosen(Tokens.color-accent);
     // How strong the colour is: a pale accent (Silver) gives pale keys.
-    property <float> strength: Tokens.color-accent.to-hsv().saturation > 0.4 ? 1 : Tokens.color-accent.to-hsv().saturation;
+    out property <float> strength: Tokens.color-accent.to-hsv().saturation > 0.4 ? 1 : Tokens.color-accent.to-hsv().saturation;
     // Small text in the colour: the softer accent where the backdrop is not blue.
     out property <color> small-ink: root.key-ink == transparent ? root.blue : Tokens.color-accent;
     // The player's lit buttons are drawn in blue; another colour goes over them.

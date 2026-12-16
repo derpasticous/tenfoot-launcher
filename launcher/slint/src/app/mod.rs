@@ -26,7 +26,8 @@ use crate::link::{DaemonLink, Inbox};
 use crate::screens::{self, Command, Ctx, REGISTRY, Screen, Shared};
 use crate::skin::{self, Display, Look};
 use crate::{
-    AppWindow, CoreInput, Focus, HomeData, KeyData, Keyboard as KeyboardState, LivingRoomTokens, Nav, Tokens, Voice,
+    AppWindow, CoreInput, Focus, GlassNav, HomeData, KeyData, Keyboard as KeyboardState, LivingRoomTokens, Nav, Tokens,
+    Voice,
 };
 
 /// Plan §4.12: weather at most every 30 minutes.
@@ -44,6 +45,7 @@ const MAX_COMMAND_ROUNDS: usize = 16;
 const LOCK: &str = "lock";
 
 mod daemon;
+mod glass;
 mod keyboard;
 mod voice;
 
@@ -296,6 +298,7 @@ impl App {
             voice_timer: Timer::default(),
             ui,
         };
+        app.wire_glass();
         let app = Rc::new(RefCell::new(app));
         CURRENT.with(|c| *c.borrow_mut() = Some(Rc::downgrade(&app)));
         Self::wire(&app);
@@ -677,13 +680,14 @@ impl App {
                 return;
             }
         }
+        if action == Action::Back && self.close_choice() {
+            self.pump();
+            return;
+        }
         match self.core.handle(action) {
             Outcome::None => {}
             Outcome::Moved => self.focus_moved(),
-            Outcome::Select(id) => {
-                let top = self.top();
-                self.run_screen(top, |s, ctx| s.select(ctx, &id));
-            }
+            Outcome::Select(id) => self.choose(&id),
             // A sub-view's Back belongs to the screen on top; a screen
             // underneath (the start-up code screen under Settings) keeps its
             // handler until it is on top again.
@@ -784,12 +788,21 @@ impl App {
         if self.core.focus(id) {
             self.sound(crate::sounds::Sound::Ok);
             self.focus_moved();
-            let top = self.top();
-            let id = id.to_string();
-            self.run_screen(top, |s, ctx| s.select(ctx, &id));
+            self.choose(id);
             self.refresh_focus(false);
             self.pump();
         }
+    }
+
+    /// OK on an item: the screen's business, except a row that only opens its
+    /// options (the glass look).
+    fn choose(&mut self, id: &str) {
+        if self.enter_group(id) || self.open_choice(id) {
+            return;
+        }
+        let top = self.top();
+        self.run_screen(top, |s, ctx| s.select(ctx, id));
+        self.option_chosen(id);
     }
 
     pub fn wheel(&mut self, delta_y: f32) {
@@ -824,12 +837,16 @@ impl App {
         if moved {
             self.focus_moved();
         }
+        self.show_hint();
     }
 
     /// The focusable items on screen: only the keyboard's keys while it is
     /// open (the screen underneath cannot take the focus).
     fn look(&self) -> Vec<Item> {
         let mut items = walk::focusable_items(&self.ui);
+        if self.settle_glass(&items) {
+            items = walk::focusable_items(&self.ui);
+        }
         let open = self.keyboard.is_open();
         items.retain(|i| i.id.starts_with(KEY_PREFIX) == open);
         items
@@ -859,7 +876,9 @@ impl App {
         if self.typing.as_ref().is_some_and(|(_, t)| t.field.as_deref() != Some(id.as_str())) {
             self.end_typing(false);
         }
+        self.glass_focus_moved(&id);
         self.keep_in_view();
+        self.show_hint();
         let top = self.top();
         self.run_screen(top, |s, ctx| s.focus_changed(ctx, &id));
     }
@@ -873,6 +892,13 @@ impl App {
         let Some(item) = self.core.focused().and_then(|id| self.core.items().iter().find(|i| i.id == id)) else {
             return;
         };
+        if item.place.is_some() {
+            if self.keep_in_room(item) {
+                let items = self.look();
+                self.core.set_items(items);
+            }
+            return;
+        }
         let window = self.ui.window();
         let height = window.size().to_logical(window.scale_factor()).height;
         // Room for the continuation cue: the next row peeks out of the fade.
@@ -897,6 +923,7 @@ impl App {
 
     fn reset_scroll(&self) {
         self.ui.global::<Focus>().set_scroll_y(0.0);
+        self.ui.global::<GlassNav>().set_side_scroll(0.0);
     }
 
     // ----- Screens -----
@@ -980,10 +1007,8 @@ impl App {
         }
         if let Some(id) = focus {
             self.refresh_focus(false);
-            if self.core.focus(&id) {
+            if self.focus_id(&id) {
                 self.focus_moved();
-            }
-            if self.core.focused() == Some(id.as_str()) {
                 self.focus_asked = true;
             }
         }
@@ -1038,9 +1063,10 @@ impl App {
         self.show_screen(top);
         // A home screen may ask for the item it had (`Screen::return_focus`).
         let back_to = self.return_focus(top);
-        self.refresh_focus(back_to.is_none());
         if back_to.is_some() {
-            self.focus_or_first(back_to);
+            self.land_on(back_to);
+        } else {
+            self.refresh_focus(true);
         }
     }
 
@@ -1056,13 +1082,17 @@ impl App {
         Some(leaving)
     }
 
-    /// The focus on `id`, or on the first item when there is none or it is
-    /// gone (a tile removed meanwhile).
-    fn focus_or_first(&mut self, id: Option<String>) {
-        let moved = id.is_some_and(|id| self.core.focus(&id)) || self.core.focus_first();
-        if moved {
-            self.focus_moved();
+    /// Back on a screen: the focus on `id`, or on the first item when there is
+    /// none or it is gone (a tile removed meanwhile). The screen hears only of
+    /// that one, never of the first item on the way: Blue Bar would choose
+    /// that word, and SYSTEM's buttons would be gone.
+    fn land_on(&mut self, id: Option<String>) {
+        let items = self.look();
+        self.core.set_items(items);
+        if !id.is_some_and(|id| self.core.focus(&id)) {
+            self.core.focus_first();
         }
+        self.focus_moved();
     }
 
     /// The item a home screen asks to come back to (`Screen::return_focus`);
@@ -1233,9 +1263,8 @@ impl App {
             // most-used order re-sort now.
             self.resort_rows();
         }
-        self.refresh_focus(false);
         // The tile may be gone (removed while the app ran): the first item.
-        self.focus_or_first(target);
+        self.land_on(target);
     }
 
     /// Plays an interface sound, if they are on and this home has them.
@@ -1329,7 +1358,7 @@ impl App {
     /// Puts the focus on one item, as `focus_item` does for a screen.
     pub fn focus(&mut self, id: &str) -> bool {
         self.refresh_focus(false);
-        let moved = self.core.focus(id);
+        let moved = self.focus_id(id);
         if moved {
             self.focus_moved();
         }

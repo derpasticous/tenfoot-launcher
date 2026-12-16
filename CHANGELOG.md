@@ -8,6 +8,8 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 ## Unreleased
 
 - A new home screen, Blue Bar: the classic media-centre look, with your rows as big words on a black bar, the chosen row's apps as cards over it and blue lights behind. Choose it in Settings, Look and colors.
+- On Blue Bar, Settings and the pages around it now look like the home screen: dark glass, groups on the left, one line per setting, and the chosen one explained at the bottom. They take the color set too.
+- On Blue Bar, the buttons to add apps and rows and change the look are now under System only. Menu on a row or an app still opens its own choices.
 - Blue Bar comes in more colors: Silver, Emerald, Ruby, Violet and Amber, next to its blue. App icons can keep their own colors or all take the theme's. Both are in Settings, Look and colors.
 - Blue Bar shows what's playing with buttons next to Search: previous, rewind, pause, stop, forward and next.
 - Home pressed in Settings or another screen now starts Blue Bar at its first row again; it stayed on System.

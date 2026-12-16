@@ -4,6 +4,8 @@
 import { Tokens } from "../tokens.slint";
 import { Focusable } from "focus.slint";
 import { Label, TopEdge, CheckMark } from "widgets.slint";
+import { GlassNav, GlassTokens } from "glass/tokens.slint";
+import { GlassMark } from "glass/parts.slint";
 
 // The controls' sizes, from Tokens: a little more compact than the shared
 // spacing (the settings pages' chrome; text keeps the shared sizes).
@@ -36,8 +38,9 @@ export global ControlTokens {
     // A row's padding top and bottom, the gap between rows of a section and
     // the gap between sections (sections read as groups: 4x the row gap).
     out property <length> row-pad-y: Tokens.space-s;
-    out property <length> row-gap: Tokens.space-s;
-    out property <length> section-gap: Tokens.space-xl;
+    // (The glass look's rows share their lines.)
+    out property <length> row-gap: Tokens.glass ? 0 : Tokens.space-s;
+    out property <length> section-gap: Tokens.glass ? GlassTokens.content-gap : Tokens.space-xl;
     // The widest a value preview gets before it wraps.
     out property <length> value-max: 26 * Tokens.rem * max(1, Tokens.text-scale);
     // The note row's glyph and a status chip's dots.
@@ -66,7 +69,7 @@ export global ControlTokens {
     out property <length> warning-edge: 2 * Tokens.hairline;
 
     // The code: square slots 1.6 x the title size; the keys fill the card.
-    out property <length> code-box: Tokens.font-size-title * 2;
+    out property <length> code-box: Tokens.font-size-title * (Tokens.glass && code-wide ? 1.1 : 2);
     out property <length> code-marker: Tokens.font-size-title * 0.7;
     out property <length> code-marker-height: 3 * Tokens.hairline;
     out property <length> key-pad: Tokens.space-m * compact;
@@ -74,7 +77,7 @@ export global ControlTokens {
     // Side by side (prompt left, keys right) above this text size.
     out property <bool> code-wide: Tokens.text-scale > stack-above-scale;
     // A key of the pad beside the slots (2x text): wide enough for "Delete".
-    out property <length> wide-key: 6 * Tokens.rem * Tokens.text-scale;
+    out property <length> wide-key: Tokens.glass ? 4 * GlassTokens.hint-font : 6 * Tokens.rem * Tokens.text-scale;
     out property <length> keypad-width: 96 * Tokens.rem * 0.76 * 0.45 * compact * max(1, Tokens.text-scale);
 }
 
@@ -161,7 +164,7 @@ export component Glyph inherits Path {
 export component SectionHeader inherits Text {
     wrap: word-wrap;
     font-family: Tokens.font-display;
-    font-size: Tokens.font-size-title;
+    font-size: Tokens.glass ? GlassTokens.group-font : Tokens.font-size-title;
     font-weight: Tokens.font-weight-strong;
     color: Tokens.color-text;
 }
@@ -172,8 +175,10 @@ export component Section inherits VerticalLayout {
     in property <string> title;
     spacing: ControlTokens.row-gap;
     alignment: start;
-    if root.title != "": HorizontalLayout {
+    // (In the glass look the page's header names the chosen group.)
+    if root.title != "" && !(Tokens.glass && GlassNav.group != ""): HorizontalLayout {
         spacing: Tokens.space-m;
+        padding-left: Tokens.glass ? GlassTokens.row-pad-left : 0;
         padding-bottom: Tokens.space-xs;
         SectionHeader {
             text: root.title;
@@ -234,6 +239,7 @@ export component StatusLine inherits HorizontalLayout {
     in property <bool> warning;
     in property <bool> keep;
     spacing: Tokens.space-s;
+    padding-left: Tokens.glass ? GlassTokens.row-pad-left : 0;
     alignment: start;
     min-height: root.keep ? Tokens.font-size-body * Tokens.line-height : 0;
     accessible-role: AccessibleRole.text;
@@ -268,7 +274,7 @@ export component StatusLine inherits HorizontalLayout {
     if root.text != "": Label {
         horizontal-stretch: 1;
         text: root.text;
-        font-size: Tokens.font-size-body;
+        font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
         font-weight: root.warning ? Tokens.font-weight-strong : Tokens.font-weight-regular;
         color: root.warning ? Tokens.color-warning : Tokens.color-text;
     }
@@ -280,16 +286,16 @@ export component NoteRow inherits Rectangle {
     in property <string> text;
     in property <string> glyph: "info";
     border-radius: Tokens.radius-card;
-    background: Tokens.color-surface;
+    background: Tokens.color-row;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     HorizontalLayout {
-        padding-left: ControlTokens.pad-x;
+        padding-left: Tokens.glass ? GlassTokens.row-pad-left : ControlTokens.pad-x;
         padding-right: ControlTokens.pad-x;
         padding-top: ControlTokens.row-pad-y;
         padding-bottom: ControlTokens.row-pad-y;
         spacing: Tokens.space-m;
-        VerticalLayout {
+        if !Tokens.glass: VerticalLayout {
             alignment: start;
             horizontal-stretch: 0;
             Glyph {
@@ -302,8 +308,8 @@ export component NoteRow inherits Rectangle {
         Label {
             horizontal-stretch: 1;
             text: root.text;
-            font-size: Tokens.font-size-body;
-            color: Tokens.color-text-muted;
+            font-size: Tokens.glass ? GlassTokens.note-font : Tokens.font-size-body;
+            color: Tokens.glass ? GlassTokens.note : Tokens.color-text-muted;
         }
     }
 }
@@ -315,7 +321,7 @@ export component NoteRow inherits Rectangle {
 export component StatusRow inherits Rectangle {
     in property <string> text;
     border-radius: Tokens.radius-card;
-    background: Tokens.color-surface;
+    background: Tokens.color-row;
     VerticalLayout {
         padding-left: ControlTokens.pad-x;
         padding-right: ControlTokens.pad-x;
@@ -349,22 +355,28 @@ export component PlainButton inherits Focusable {
     enabled: !root.disabled;
     label: text;
     radius: Tokens.radius-control;
+    own-mark: Tokens.glass;
     Rectangle {
         border-radius: Tokens.radius-control;
-        background: root.disabled ? transparent : Tokens.color-surface-strong;
-        border-width: root.disabled ? Tokens.hairline : 0;
+        background: root.disabled || Tokens.glass ? transparent : Tokens.color-surface-strong;
+        border-width: root.disabled && !Tokens.glass ? Tokens.hairline : 0;
         border-color: Tokens.color-hairline;
+        if Tokens.glass: GlassMark {
+            width: parent.width;
+            height: parent.height;
+            lit: root.has-focus;
+        }
         HorizontalLayout {
             padding-left: Tokens.space-l;
             padding-right: Tokens.space-l;
-            padding-top: ControlTokens.row-pad-y;
-            padding-bottom: ControlTokens.row-pad-y;
+            padding-top: Tokens.glass ? GlassTokens.row-pad-y : ControlTokens.row-pad-y;
+            padding-bottom: self.padding-top;
             Label {
                 text: root.text;
                 wrap: no-wrap;
-                font-size: Tokens.font-size-label;
-                font-weight: Tokens.font-weight-strong;
-                color: root.has-focus && !root.disabled ? Tokens.color-text : Tokens.color-text-muted;
+                font-size: Tokens.glass ? GlassTokens.row-font : Tokens.font-size-label;
+                font-weight: Tokens.glass ? GlassTokens.regular : Tokens.font-weight-strong;
+                color: root.has-focus && !root.disabled ? Tokens.color-text : Tokens.glass ? GlassTokens.grey : Tokens.color-text-muted;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

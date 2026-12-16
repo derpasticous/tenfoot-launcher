@@ -5,6 +5,8 @@ import { Tokens } from "../tokens.slint";
 import { Focus } from "focus.slint";
 import { Label, TopEdge, CheckMark } from "widgets.slint";
 import { ControlTokens, Glyph, PlainButton, RailEntry } from "basics.slint";
+import { GlassNav, GlassTokens } from "glass/tokens.slint";
+import { Area, GlassChrome, GlassSide, MoreBelow, SideItem } from "glass/parts.slint";
 
 // The rail of a ConsoleFrame: where you are, never focusable.
 component Rail inherits Rectangle {
@@ -111,6 +113,11 @@ export component ScrollFadeRight inherits Image {
 // title, an optional action) over the screen's sections. The core scrolls
 // the pane (Focus.scroll-y) so the focused item stays in view; the rail
 // stays put. While more lies below, the fade sits at the bottom.
+//
+// In the glass look (Tokens.glass) the left column is the page's own: `side`
+// is its groups (each shows its rows: wrap them in `if GlassNav.shows(id)`)
+// or, with `overview`, the settings list; without `side` it is Back and the
+// action. The rows scroll between the header and the explanation.
 export component ConsoleFrame inherits Rectangle {
     in property <string> title;
     in property <bool> back: true;
@@ -123,60 +130,112 @@ export component ConsoleFrame inherits Rectangle {
     in property <[RailEntry]> rail;
     in property <string> rail-title;
     in property <string> rail-current;
+    // The glass look's left column, and whether it is the settings list
+    // (`about`: its picture makes room for words).
+    in property <[SideItem]> side;
+    in property <bool> overview;
+    in property <bool> about;
+    // False for a page of pictures, whose items say it all: the rows take the
+    // explanation's room.
+    in property <bool> explains: true;
+    // Where this page is ("Settings - Network"), and the plate's header.
+    in property <string> crumb: root.rail-title == "" || root.rail-title == root.title ? root.title : root.rail-title + " - " + root.title;
+    in property <string> heading: root.title;
     out property <length> rail-width: root.rail.length == 0 ? 0 : root.width * ControlTokens.rail-share;
+    property <length> glass-x: GlassTokens.left(root.width);
+    property <length> glass-more: GlassTokens.taller(root.height);
     // The pane's inner width (for screens that lay out columns).
-    out property <length> pane-width: root.width - root.rail-width - 2 * ControlTokens.pane-pad-x;
+    out property <length> pane-width: Tokens.glass ? view.width : root.width - root.rail-width - 2 * ControlTokens.pane-pad-x;
     background: Tokens.color-background;
     accessible-role: none;
     clip: true;
 
-    pane := VerticalLayout {
-        x: root.rail-width;
-        y: -Focus.scroll-y;
-        width: root.width - root.rail-width;
-        height: max(root.height, self.preferred-height);
-        padding-top: ControlTokens.pane-pad-top;
-        padding-bottom: ControlTokens.pane-pad-bottom;
-        padding-left: ControlTokens.pane-pad-x;
-        padding-right: ControlTokens.pane-pad-x;
-        spacing: ControlTokens.section-gap;
-        alignment: start;
-        HorizontalLayout {
-            spacing: Tokens.space-l;
-            if root.back: VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                PlainButton {
-                    fid: root.back-fid;
-                    text: root.back-text;
-                }
-            }
-            Text {
-                horizontal-stretch: 1;
-                text: root.title;
-                vertical-alignment: center;
-                wrap: word-wrap;
-                font-family: Tokens.font-display;
-                font-size: Tokens.font-size-display;
-                font-weight: Tokens.font-weight-strong;
-                color: Tokens.color-text;
-            }
-
-            if root.action-fid != "": VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                PlainButton {
-                    fid: root.action-fid;
-                    text: root.action-text;
-                    disabled: root.action-disabled;
-                }
-            }
-        }
-
-        @children
+    if Tokens.glass: GlassChrome {
+        width: root.width;
+        height: root.height;
+        crumb: root.crumb;
+        heading: GlassNav.group-name == "" ? root.heading : GlassNav.group-name + " - " + root.heading;
+        list: root.overview;
+        about: root.about;
+        explains: root.explains;
+        content-height: pane.preferred-height;
+        view-height: view.height;
+    }
+    // First in the tree: a page starts in its left column.
+    if Tokens.glass: GlassSide {
+        x: root.glass-x + GlassTokens.side-x;
+        y: root.overview ? GlassTokens.menu-y : GlassTokens.group-y;
+        width: GlassTokens.side-w;
+        height: GlassTokens.side-bottom + root.glass-more - self.y;
+        menu: root.overview;
+        items: root.side;
+        back-fid: root.back ? root.back-fid : "";
+        back-text: root.back-text;
+        action-fid: root.action-fid;
+        action-text: root.action-text;
     }
 
-    if root.rail.length > 0: Rail {
+    view := Area {
+        part: Tokens.glass ? "main" : "";
+        x: !Tokens.glass ? root.rail-width : root.glass-x + (root.overview ? GlassTokens.picture-x + GlassTokens.about-pad : GlassTokens.rows-x);
+        y: !Tokens.glass ? 0 : root.overview ? GlassTokens.picture-y : GlassTokens.rows-y;
+        width: !Tokens.glass ? root.width - root.rail-width : root.overview ? GlassTokens.picture-w - 2 * GlassTokens.about-pad : GlassTokens.rows-w;
+        height: !Tokens.glass ? root.height : root.glass-more - self.y + (root.overview ? GlassTokens.box-bottom - GlassTokens.box-h : root.explains ? GlassTokens.hint-line-y - GlassTokens.rows-end : GlassTokens.rows-bottom);
+
+        pane := VerticalLayout {
+            x: 0;
+            y: -Focus.scroll-y;
+            width: view.width;
+            height: max(view.height, self.preferred-height);
+            padding-top: Tokens.glass ? GlassTokens.rows-top : ControlTokens.pane-pad-top;
+            padding-bottom: Tokens.glass ? GlassTokens.rows-top : ControlTokens.pane-pad-bottom;
+            padding-left: Tokens.glass ? 0 : ControlTokens.pane-pad-x;
+            padding-right: Tokens.glass ? 0 : ControlTokens.pane-pad-x;
+            spacing: ControlTokens.section-gap;
+            alignment: start;
+            if !Tokens.glass: HorizontalLayout {
+                spacing: Tokens.space-l;
+                if root.back: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    PlainButton {
+                        fid: root.back-fid;
+                        text: root.back-text;
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    font-family: Tokens.font-display;
+                    font-size: Tokens.font-size-display;
+                    font-weight: Tokens.font-weight-strong;
+                    color: Tokens.color-text;
+                }
+
+                if root.action-fid != "": VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    PlainButton {
+                        fid: root.action-fid;
+                        text: root.action-text;
+                        disabled: root.action-disabled;
+                    }
+                }
+            }
+
+            @children
+        }
+    }
+
+    if Tokens.glass && pane.preferred-height - Focus.scroll-y > view.height + Tokens.clip-tolerance: MoreBelow {
+        x: view.x;
+        y: view.y + view.height - self.height;
+        width: view.width;
+    }
+
+    if root.rail.length > 0 && !Tokens.glass: Rail {
         x: 0;
         y: 0;
         width: root.rail-width;
@@ -187,13 +246,13 @@ export component ConsoleFrame inherits Rectangle {
     }
 
     // What scrolled away above peeks out of a fade too.
-    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+    if Focus.scroll-y > Tokens.clip-tolerance && !Tokens.glass: ScrollFadeUp {
         x: root.rail-width;
         y: 0;
         width: root.width - root.rail-width;
         height: Tokens.fade-height;
     }
-    if pane.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
+    if pane.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance && !Tokens.glass: ScrollFade {
         x: root.rail-width;
         y: root.height - self.height;
         width: root.width - root.rail-width;
@@ -211,68 +270,166 @@ export component TaskFrame inherits Rectangle {
     in property <string> title;
     in property <bool> warning;
     in property <length> card-width: ControlTokens.card-width;
+    property <length> glass-x: GlassTokens.left(root.width);
     background: Tokens.color-background;
     accessible-role: none;
     clip: true;
 
-    column := VerticalLayout {
-        y: -Focus.scroll-y;
-        height: max(root.height, self.preferred-height);
-        padding-top: Tokens.space-xl;
-        padding-bottom: Tokens.space-xl;
-        alignment: center;
-        HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                width: min(root.width - 2 * Tokens.space-xxl, root.card-width);
-                border-radius: Tokens.radius-dock;
-                background: Tokens.color-surface;
-                border-width: root.warning ? ControlTokens.warning-edge : 0;
-                border-color: Tokens.color-warning;
-                VerticalLayout {
-                    padding: ControlTokens.card-pad;
-                    spacing: ControlTokens.card-gap;
-                    if root.eyebrow != "" || root.title != "": VerticalLayout {
-                        spacing: Tokens.space-xs;
-                        if root.eyebrow != "": Text {
-                            text: root.eyebrow;
-                            wrap: word-wrap;
-                            font-family: Tokens.font-body;
-                            font-size: Tokens.font-size-body;
-                            color: Tokens.color-text-muted;
-                        }
-                        if root.title != "": Text {
-                            text: root.title;
-                            wrap: word-wrap;
-                            font-family: Tokens.font-display;
-                            font-size: Tokens.font-size-title;
-                            font-weight: Tokens.font-weight-strong;
-                            color: Tokens.color-text;
-                        }
-                    }
-                    @children
-                }
+    // The glass look: the panel, with the task on its plate.
+    if Tokens.glass: GlassChrome {
+        width: root.width;
+        height: root.height;
+        crumb: root.eyebrow;
+        heading: root.eyebrow;
+        explains: false;
+        content-height: column.preferred-height;
+        view-height: view.height;
+    }
 
-                if !root.warning: TopEdge {
-                    x: 0;
-                    y: 0;
-                    width: parent.width;
-                    radius: Tokens.radius-dock;
+    view := Area {
+        part: Tokens.glass ? "main" : "";
+        x: Tokens.glass ? root.glass-x + GlassTokens.rows-x : 0;
+        y: Tokens.glass ? GlassTokens.rows-y : 0;
+        width: Tokens.glass ? GlassTokens.rows-w : root.width;
+        height: Tokens.glass ? GlassTokens.rows-bottom + GlassTokens.taller(root.height) - self.y : root.height;
+
+        column := VerticalLayout {
+            y: -Focus.scroll-y;
+            height: max(view.height, self.preferred-height);
+            padding-top: Tokens.glass ? GlassTokens.rows-top : Tokens.space-xl;
+            padding-bottom: self.padding-top;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: Tokens.glass ? min(view.width, max(GlassTokens.card-least, root.card-width)) : min(root.width - 2 * Tokens.space-xxl, root.card-width);
+                    border-radius: Tokens.radius-dock;
+                    background: Tokens.color-row;
+                    border-width: root.warning && !Tokens.glass ? ControlTokens.warning-edge : 0;
+                    border-color: Tokens.color-warning;
+                    VerticalLayout {
+                        padding: Tokens.glass ? GlassTokens.rows-top : ControlTokens.card-pad;
+                        spacing: ControlTokens.card-gap;
+                        if root.eyebrow != "" || root.title != "": VerticalLayout {
+                            spacing: Tokens.space-xs;
+                            if root.eyebrow != "" && !Tokens.glass: Text {
+                                text: root.eyebrow;
+                                wrap: word-wrap;
+                                font-family: Tokens.font-body;
+                                font-size: Tokens.font-size-body;
+                                color: Tokens.color-text-muted;
+                            }
+                            if root.title != "": Text {
+                                text: root.title;
+                                wrap: word-wrap;
+                                font-family: Tokens.font-display;
+                                font-size: Tokens.font-size-title;
+                                font-weight: Tokens.font-weight-strong;
+                                color: Tokens.color-text;
+                            }
+                        }
+                        @children
+                    }
+
+                    if !root.warning: TopEdge {
+                        x: 0;
+                        y: 0;
+                        width: parent.width;
+                        radius: Tokens.radius-dock;
+                    }
                 }
             }
         }
     }
 
-    if Focus.scroll-y > Tokens.clip-tolerance: ScrollFadeUp {
+    if Focus.scroll-y > Tokens.clip-tolerance && !Tokens.glass: ScrollFadeUp {
         x: 0;
         y: 0;
         width: root.width;
         height: Tokens.fade-height;
     }
-    if column.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance: ScrollFade {
+    if Tokens.glass && column.preferred-height - Focus.scroll-y > view.height + Tokens.clip-tolerance: MoreBelow {
+        x: view.x;
+        y: view.y + view.height - self.height;
+        width: view.width;
+    }
+
+    if column.preferred-height - Focus.scroll-y > root.height + Tokens.clip-tolerance && !Tokens.glass: ScrollFade {
         x: 0;
         y: root.height - self.height;
         width: root.width;
         height: Tokens.fade-height;
+    }
+}
+
+// A screen's frame: the background, a title and the content under it, in a
+// centred column (the React settings and setup pages).
+export component ScreenFrame inherits Rectangle {
+    in property <string> title;
+    // The glass look's page: where it is, its header, its Back in the left
+    // column, and the width of its content.
+    in property <string> crumb;
+    in property <string> heading;
+    in property <string> back-fid;
+    out property <length> glass-width: GlassTokens.rows-w;
+    property <length> glass-x: GlassTokens.left(root.width);
+    in property <length> column-width: 74 * Tokens.rem;
+    background: Tokens.color-background;
+    // A screen reader hears the screen's name first.
+    accessible-role: none;
+    // The core scrolls the column so the focused item is always on screen.
+    clip: true;
+
+    if Tokens.glass: GlassChrome {
+        width: root.width;
+        height: root.height;
+        crumb: root.crumb;
+        heading: root.heading;
+        explains: false;
+        content-height: column.preferred-height;
+        view-height: view.height;
+    }
+    if Tokens.glass: GlassSide {
+        x: root.glass-x + GlassTokens.side-x;
+        y: GlassTokens.group-y;
+        width: GlassTokens.side-w;
+        height: GlassTokens.side-bottom + GlassTokens.taller(root.height) - self.y;
+        back-fid: root.back-fid;
+    }
+
+    view := Area {
+        part: Tokens.glass ? "main" : "";
+        x: Tokens.glass ? root.glass-x + GlassTokens.rows-x : 0;
+        y: Tokens.glass ? GlassTokens.rows-y : 0;
+        width: Tokens.glass ? GlassTokens.rows-w : root.width;
+        height: Tokens.glass ? GlassTokens.rows-bottom + GlassTokens.taller(root.height) - self.y : root.height;
+
+        column := VerticalLayout {
+            y: -Focus.scroll-y;
+            height: max(view.height, self.preferred-height);
+            padding-top: Tokens.glass ? GlassTokens.rows-top : Tokens.space-xl;
+            padding-bottom: self.padding-top;
+            padding-left: Tokens.glass ? 0 : max(Tokens.space-xxl, (root.width - root.column-width) / 2);
+            padding-right: self.padding-left;
+            spacing: Tokens.space-l;
+            alignment: start;
+            // No title: the screen draws its own header (Back plus a title).
+            if root.title != "": Text {
+                text: root.title;
+                font-family: Tokens.font-display;
+                font-size: Tokens.font-size-display;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text;
+                wrap: word-wrap;
+            }
+
+            @children
+        }
+    }
+
+    if Tokens.glass && column.preferred-height - Focus.scroll-y > view.height + Tokens.clip-tolerance: MoreBelow {
+        x: view.x;
+        y: view.y + view.height - self.height;
+        width: view.width;
     }
 }

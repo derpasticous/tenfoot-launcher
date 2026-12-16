@@ -3,11 +3,11 @@
 //! Owns ui/screens/blue-bar/ and this folder.
 //!
 //! The bar's words are the rows' names and SYSTEM; the shelf over it shows
-//! the chosen row's apps; the buttons under it are what the word offers.
+//! the chosen row's apps; the buttons under SYSTEM edit the home screen.
 //!
 //! Keys, as in the original: Left and Right turn the bar (it goes round);
 //! Up goes to Search, then the shelf, then the floor; Down goes to the
-//! buttons, then the floor, and from the floor to the shelf; Left and Right
+//! buttons (SYSTEM has some), then the floor, and from the floor to the shelf; Left and Right
 //! go round in every list. OK on a word goes to its shelf (SYSTEM opens
 //! Settings). Home goes to the first word.
 //!
@@ -164,7 +164,6 @@ enum Job {
     Tiles,
     Themes,
     Network,
-    Buttons,
     Widgets,
 }
 
@@ -188,16 +187,16 @@ fn bar_rows(rows: &[Row]) -> Vec<Row> {
         .collect()
 }
 
-/// The buttons under a row's word.
-const ROW_JOBS: &[(&str, Job)] =
-    &[("Add an app", Job::AddApp), ("Add a row", Job::AddRow), ("Tiles", Job::Tiles), ("Themes", Job::Themes)];
-/// The buttons under SYSTEM.
+/// The buttons under SYSTEM; a row's word has none, its editing is on its
+/// menu (the Menu button). Buttons is in Settings: a seventh button would run
+/// off the sides of the bar.
 const SYSTEM_JOBS: &[(&str, Job)] = &[
+    ("Add an app", Job::AddApp),
+    ("Add a row", Job::AddRow),
+    ("Tiles", Job::Tiles),
     ("Themes", Job::Themes),
     ("Widgets", Job::Widgets),
     ("Network", Job::Network),
-    ("Buttons", Job::Buttons),
-    ("Tiles", Job::Tiles),
 ];
 
 /// The place on the endless bar of word `i` of `n` nearest to `turn`.
@@ -205,6 +204,15 @@ fn nearest(turn: i32, i: usize, n: usize) -> i32 {
     let n = n.max(1) as i32;
     let ahead = (i as i32 - turn).rem_euclid(n);
     if ahead * 2 > n { turn + ahead - n } else { turn + ahead }
+}
+
+/// Opens Settings at `view`, behind the settings code when it asks.
+fn settings(ctx: &mut Ctx, view: &str) {
+    if ctx.needs_code(Guarded::Settings) {
+        ctx.open("settings", &format!("code-then-settings/{view}"));
+    } else {
+        ctx.open("settings", view);
+    }
 }
 
 /// One step round a list of `n`.
@@ -242,7 +250,7 @@ impl BlueBar {
     }
 
     fn jobs(&self) -> &'static [(&'static str, Job)] {
-        if self.word < self.rows.len() { ROW_JOBS } else { SYSTEM_JOBS }
+        if self.word < self.rows.len() { &[] } else { SYSTEM_JOBS }
     }
 
     /// The open tile of the app that plays, by its name.
@@ -301,7 +309,7 @@ impl BlueBar {
     fn follow_row(&mut self, was: &[Row]) {
         let to = match self.away.as_deref().map(target) {
             Some(Target::Word(i)) => was.get(i).and_then(|old| self.rows.iter().position(|r| r.id == old.id)),
-            Some(Target::Sub(i)) if matches!(ROW_JOBS.get(i), Some((_, Job::AddRow))) && self.word < was.len() => self
+            Some(Target::Sub(i)) if matches!(SYSTEM_JOBS.get(i), Some((_, Job::AddRow))) => self
                 .rows
                 .iter()
                 .position(|r| r.tiles.iter().all(is_add_app_tile) && was.iter().all(|old| old.id != r.id)),
@@ -320,9 +328,10 @@ impl BlueBar {
         ctx.shared.rows.iter().any(|r| r.id == *id).then(|| id.clone())
     }
 
-    /// "Add an app", into the chosen word's row.
+    /// "Add an app", into the chosen word's row; from SYSTEM into the first.
     fn add_app(&self, ctx: &mut Ctx) {
-        match self.own_row(ctx, self.word) {
+        let first = || (0..self.rows.len()).find_map(|i| self.own_row(ctx, i));
+        match self.own_row(ctx, self.word).or_else(first) {
             Some(row) => ctx.open_add_app(&row),
             None => ctx.open_tile(&add_app_tile(ADD_APP_TILE)),
         }
@@ -460,22 +469,13 @@ impl BlueBar {
                 running: false,
             });
         };
-        let settings = |ctx: &mut Ctx, name: &str, view: &str| {
-            if ctx.needs_code(Guarded::Settings) {
-                let then = if view.is_empty() { name.to_string() } else { format!("{name}/{view}") };
-                ctx.open("settings", &format!("code-then-{then}"));
-            } else {
-                ctx.open(name, view);
-            }
-        };
         match job {
             Job::AddApp => self.add_app(ctx),
             Job::AddRow => ctx.open_icons(icons::ADD_ROW_VIEW),
             Job::Tiles => ctx.open_icons(""),
             Job::Themes => screen(ctx, "themes"),
             Job::Network => ctx.open("network", ""),
-            Job::Buttons => settings(ctx, "buttons", ""),
-            Job::Widgets => settings(ctx, "settings", "widgets"),
+            Job::Widgets => settings(ctx, "widgets"),
         }
     }
 }
@@ -563,6 +563,7 @@ impl Screen for BlueBar {
         let shelf = self.card();
         let word = menu_id(self.word);
         let floor = STAR.to_string();
+        let buttons = (!self.jobs().is_empty()).then(|| sub_id(0));
         let sideways = matches!(action, Action::Left | Action::Right);
         Some(match (target(from), action) {
             (Target::Word(i), _) if sideways => {
@@ -575,7 +576,7 @@ impl Screen for BlueBar {
                 return Some(from.to_string());
             }
             (Target::Word(_), Action::Up) => SEARCH.to_string(),
-            (Target::Word(_), Action::Down) => sub_id(0),
+            (Target::Word(_), Action::Down) => buttons.unwrap_or(floor),
             (Target::Search | Target::Player, Action::Up) => shelf.unwrap_or(floor),
             (Target::Search | Target::Player, Action::Down) => word,
             (Target::Search | Target::Player, _) if sideways => {
@@ -597,7 +598,7 @@ impl Screen for BlueBar {
             (Target::Sub(_), Action::Down) => floor,
             (Target::Star, _) if sideways => POWER.to_string(),
             (Target::Power, _) if sideways => STAR.to_string(),
-            (Target::Star | Target::Power, Action::Up) => sub_id(0),
+            (Target::Star | Target::Power, Action::Up) => buttons.unwrap_or(word),
             (Target::Star | Target::Power, Action::Down) if network && shelf.is_none() => NETWORK.to_string(),
             (Target::Star | Target::Power, Action::Down) => shelf.unwrap_or(word),
             _ => return None,
@@ -651,8 +652,7 @@ impl Screen for BlueBar {
             Target::Star => self.do_job(ctx, Job::Tiles),
             Target::Power => {
                 // "Exit to desktop" is there, behind the settings code.
-                let view = if ctx.needs_code(Guarded::Settings) { "code-then-settings/general" } else { "general" };
-                ctx.open("settings", view);
+                settings(ctx, "exit");
             }
             Target::Player if item == PLAYER => {
                 let Some(tile) = self.player(ctx).cloned() else { return };

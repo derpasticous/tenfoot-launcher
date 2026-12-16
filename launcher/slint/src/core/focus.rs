@@ -25,6 +25,31 @@ pub struct Item {
     pub rect: Rect,
     /// A text field (`TextField` in ui/core/focus.slint): a real keyboard types into it.
     pub text_field: bool,
+    /// Where it is on a page with two scrolling parts (the glass look's
+    /// system screens); `None` on every other page.
+    pub place: Option<Box<Place>>,
+}
+
+/// An item of a page with a left column and rows beside it (`Area` in
+/// ui/core/glass/parts.slint).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Place {
+    /// In the left column; otherwise one of the rows.
+    pub side: bool,
+    /// The part's own rectangle: what the item must stay in.
+    pub room: Rect,
+    /// The item's name, and its explanation.
+    pub name: String,
+    pub hint: String,
+    /// A chosen option; an item that can be used now.
+    pub chosen: bool,
+    pub enabled: bool,
+}
+
+impl Item {
+    fn in_side(&self) -> bool {
+        self.place.as_ref().is_some_and(|p| p.side)
+    }
 }
 
 /// A sub-screen that takes Back while it is open (React's `useBackHandler`).
@@ -63,6 +88,8 @@ pub struct FocusCore {
     back: Vec<BackHandler>,
     pointer: bool,
     last_wheel_ms: Option<u64>,
+    /// The item of the left column that the rows belong to: Left comes back to it.
+    side: Option<String>,
 }
 
 impl FocusCore {
@@ -119,13 +146,49 @@ impl FocusCore {
         let Some(current) = self.focused.as_deref().and_then(|f| self.position(f)) else {
             return if self.focus_first() { Outcome::Moved } else { Outcome::None };
         };
-        let boxes: Vec<Rect> = self.items.iter().map(|i| i.rect).collect();
-        let next = next_index(&boxes, current, direction);
+        let next = if self.items[current].place.is_some() {
+            self.step_in_parts(current, direction)
+        } else {
+            let boxes: Vec<Rect> = self.items.iter().map(|i| i.rect).collect();
+            next_index(&boxes, current, direction)
+        };
         if next == current {
             return Outcome::None;
         }
         self.focused = Some(self.items[next].id.clone());
         Outcome::Moved
+    }
+
+    /// The next item on a page with a left column: Up and Down stay in their
+    /// part; Right goes from the column to the first row, and Left from a
+    /// row with nothing more to its left back to the column.
+    fn step_in_parts(&self, current: usize, direction: Direction) -> usize {
+        let from = &self.items[current];
+        let side = from.in_side();
+        let sideways = matches!(direction, Direction::Left | Direction::Right);
+        let beside = |r: &Rect| r.y < from.rect.y + from.rect.height && r.y + r.height > from.rect.y;
+        let part: Vec<usize> = (0..self.items.len())
+            .filter(|&i| self.items[i].in_side() == side)
+            .filter(|&i| i == current || !sideways || (!side && beside(&self.items[i].rect)))
+            .collect();
+        let boxes: Vec<Rect> = part.iter().map(|&i| self.items[i].rect).collect();
+        let at = part.iter().position(|&i| i == current).unwrap_or(0);
+        let next = part[next_index(&boxes, at, direction)];
+        let across = match direction {
+            Direction::Left if !side && next == current => self
+                .side
+                .as_deref()
+                .and_then(|id| self.position(id))
+                .or_else(|| self.items.iter().position(Item::in_side)),
+            Direction::Right if side => self.items.iter().position(|i| !i.in_side()),
+            _ => None,
+        };
+        across.unwrap_or(next)
+    }
+
+    /// The item of the left column whose rows are on screen.
+    pub fn set_side(&mut self, id: &str) {
+        self.side = Some(id.to_owned());
     }
 
     /// One remote button, key or daemon `input` message.
@@ -203,7 +266,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, x: f32, y: f32) -> Item {
-        Item { id: id.into(), rect: Rect::new(x, y, 100.0, 80.0), text_field: false }
+        Item { id: id.into(), rect: Rect::new(x, y, 100.0, 80.0), text_field: false, place: None }
     }
 
     /// Two rows of two.
@@ -302,6 +365,45 @@ mod tests {
         assert_eq!(core.wheel(-120.0, 1100), None);
         assert_eq!(core.wheel(120.0, 1300), Some(Action::Up));
         assert_eq!(core.wheel(0.0, 2000), None);
+    }
+
+    /// A left column of two groups, and two rows with two buttons in the second.
+    fn parts() -> Vec<Item> {
+        let at = |id: &str, side: bool, x: f32, y: f32, w: f32| Item {
+            id: id.into(),
+            rect: Rect::new(x, y, w, 50.0),
+            text_field: false,
+            place: Some(Box::new(Place { side, enabled: true, ..Place::default() })),
+        };
+        vec![
+            at("group-a", true, 0.0, 0.0, 100.0),
+            at("group-b", true, 0.0, 60.0, 100.0),
+            at("one", false, 200.0, 0.0, 400.0),
+            at("two", false, 200.0, 60.0, 180.0),
+            at("three", false, 420.0, 60.0, 180.0),
+        ]
+    }
+
+    #[test]
+    fn a_left_column_and_its_rows_are_two_parts() {
+        let mut core = FocusCore::default();
+        core.set_items(parts());
+        core.focus("group-b");
+        core.set_side("group-b");
+        let mut go = |action: Action| {
+            core.handle(action);
+            core.focused().unwrap_or_default().to_owned()
+        };
+        assert_eq!(go(Action::Down), "group-b", "the column ends here");
+        assert_eq!(go(Action::Left), "group-b");
+        assert_eq!(go(Action::Right), "one", "into the rows, at the first");
+        assert_eq!(go(Action::Up), "one", "never to the column's item above");
+        assert_eq!(go(Action::Down), "two");
+        assert_eq!(go(Action::Right), "three");
+        assert_eq!(go(Action::Right), "three");
+        assert_eq!(go(Action::Left), "two", "along the row first");
+        assert_eq!(go(Action::Left), "group-b", "then back to the group it came from");
+        assert_eq!(go(Action::Up), "group-a");
     }
 
     // Mutation testing (docs/testing/mutants.md): what each call answers.

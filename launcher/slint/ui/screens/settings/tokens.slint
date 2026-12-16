@@ -20,7 +20,7 @@ export global SettingsTokens {
     out property <length> gap-xs: Tokens.space-xs;
     out property <length> gap-s: Tokens.space-s * compact;
     out property <length> gap-m: Tokens.space-m * compact;
-    out property <length> gap-l: Tokens.space-l * compact;
+    out property <length> gap-l: (Tokens.glass ? Tokens.space-m : Tokens.space-l) * compact;
     out property <length> gap-xl: Tokens.space-xl * compact;
     out property <length> pad-x: Tokens.space-l * compact;
     out property <length> pad-y: Tokens.space-m * compact;

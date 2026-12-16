@@ -52,11 +52,20 @@
 //   `-9`, `-delete`, and `-cancel` when there is a Cancel key. The screen
 //   counts the digits (`typed`).
 //
+// The look: these frames and rows draw in the look the home screen in use
+// chose (Tokens.system-look). In the glass look (glass/) a row is one line
+// with its value or light at the right and its hint at the bottom of the
+// page; a ChoiceRow or StepperRow opens its options under itself
+// ("choice-<fid-prefix>"); a page may show its sections as groups in the left
+// column (ConsoleFrame `side`, GlassNav.shows). Ids are the same in every look.
+//
 // The controls live in four files: basics.slint (the tokens, data and small
 // parts the others share), rows.slint, frames.slint and code.slint. Import
 // them from here.
 
 export { ControlTokens, ChoiceData, RailEntry, Rails, Glyph, SectionHeader, Section, StateChip, StatusLine, NoteRow, StatusRow, ValueText, PlainButton, Actions } from "basics.slint";
-export { PushRow, ToggleRow, ChoiceOption, ChoiceRow, KeyboardChoiceRow, StepperRow, TextBox, TextRow, CodeAsksRows } from "rows.slint";
-export { ScrollFade, ScrollFadeUp, ScrollFadeLeft, ScrollFadeRight, ConsoleFrame, TaskFrame } from "frames.slint";
+export { Choices, PushRow, ToggleRow, ChoiceOption, ChoiceRow, KeyboardChoiceRow, StepperRow, TextBox, TextRow, CodeAsksRows } from "rows.slint";
+export { ScrollFade, ScrollFadeUp, ScrollFadeLeft, ScrollFadeRight, ConsoleFrame, TaskFrame, ScreenFrame } from "frames.slint";
+export { GlassNav, GlassTokens } from "glass/tokens.slint";
+export { GlassMark, SideItem } from "glass/parts.slint";
 export { CodeSlots, CodeEntry } from "code.slint";

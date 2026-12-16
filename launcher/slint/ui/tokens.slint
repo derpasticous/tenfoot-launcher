@@ -23,6 +23,14 @@
 //           under 3:1 on the background)
 export enum FocusStyle { accent, bold, soft, lift }
 
+// How the system screens look (Settings and all it opens). The home screen in
+// use chooses it (src/skin.rs `system_look`); the shared frames and rows
+// (ui/core) read `Tokens.glass`.
+//   plain:  the Neutral palette, a rail and cards; the default
+//   glass:  a dark glass panel over the home screen's backdrop, one-line rows
+//           lit from their edges, in the skin's own colours (ui/core/glass)
+export enum SystemLook { plain, glass }
+
 export global Tokens {
     // One rem: the window width / 96, but no more than the height / 54 (set
     // by the core, app.slint). A 16:9 screen gets width / 96 (20 px at
@@ -73,6 +81,9 @@ export global Tokens {
     // A system screen is on top (src/app.rs): every role below reads the
     // system palette. False on the home shells, which keep their skin.
     in property <bool> system: false;
+    // The look the home screen in use chose for the system screens.
+    in property <SystemLook> system-look: SystemLook.plain;
+    out property <bool> glass: system && system-look == SystemLook.glass;
 
     // ----- The colour roles screens use -----
     // State contract (redesign §3.3): the accent is the focus ring only;
@@ -91,6 +102,9 @@ export global Tokens {
     out property <color> color-warning: system ? system-color-warning : skin-color-warning;
     out property <color> color-selected: system ? system-color-selected : skin-color-selected;
     out property <color> color-on-selected: system ? system-color-on-selected : skin-color-on-selected;
+    // A settings row's own surface: none in the glass look (a row lies on the
+    // panel and lights up when it is focused).
+    out property <color> color-row: glass ? transparent : color-surface;
     // Elevation (redesign §3.2): an elevated surface's top edge, light from above.
     out property <float> hairline-alpha: 0.14;
     out property <color> color-hairline: color-text.with-alpha(hairline-alpha);
@@ -100,10 +114,13 @@ export global Tokens {
     in property <float> scrim-strength: 1;
 
     // ----- Fonts (bundled, open-licensed: ui/fonts) -----
-    in property <string> font-body: "Atkinson Hyperlegible Next";
-    in property <string> font-display: "Lexend";
-    out property <int> font-weight-regular: 450;
-    out property <int> font-weight-strong: 650;
+    in property <string> skin-font-body: "Atkinson Hyperlegible Next";
+    in property <string> skin-font-display: "Lexend";
+    out property <string> glass-font: "Roboto";
+    out property <string> font-body: glass ? glass-font : skin-font-body;
+    out property <string> font-display: glass ? glass-font : skin-font-display;
+    out property <int> font-weight-regular: glass ? 400 : 450;
+    out property <int> font-weight-strong: glass ? 700 : 650;
     out property <float> line-height: 1.25;
 
     // ----- Text size: one control, Settings, General (owner, 12 December
@@ -162,9 +179,10 @@ export global Tokens {
     in property <float> skin-radius-tile: 1.2;
     in property <float> skin-radius-card: 1.3;
     in property <float> skin-radius-dock: 1.6;
-    out property <float> system-radius-control: 0.6;
-    out property <float> system-radius-card: 0.8;
-    out property <float> system-radius-panel: 1;
+    out property <float> glass-radius: 0.3;
+    out property <float> system-radius-control: glass ? glass-radius : 0.6;
+    out property <float> system-radius-card: glass ? glass-radius : 0.8;
+    out property <float> system-radius-panel: glass ? glass-radius : 1;
     out property <length> radius-tile: (system ? system-radius-control : skin-radius-tile) * rem;
     out property <length> radius-control: radius-tile;
     out property <length> radius-card: (system ? system-radius-card : skin-radius-card) * rem;

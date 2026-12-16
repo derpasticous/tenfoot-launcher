@@ -4,7 +4,15 @@
 import { Tokens } from "../tokens.slint";
 import { Focusable, TextField } from "focus.slint";
 import { Label, TopEdge, CheckMark } from "widgets.slint";
+import { GlassNav, GlassTokens } from "glass/tokens.slint";
+import { GlassField, GlassRow, RowFace } from "glass/parts.slint";
 import { ChoiceData, ControlTokens, Glyph, StatusLine, ValueText } from "basics.slint";
+
+// The label of the chosen option (src/core/glass.rs), for a row that shows
+// only that one.
+export global Choices {
+    pure callback label-of([ChoiceData], string) -> string;
+}
 
 // A row that opens something or does one thing: its label, a hint under it,
 // a value preview on the right and a chevron when it opens another view
@@ -18,13 +26,22 @@ export component PushRow inherits Focusable {
     in property <bool> push: true;
     in property <bool> disabled;
     enabled: !root.disabled;
-    label: (root.value == "" ? root.text : root.text + ": " + root.value) + (root.hint == "" ? "" : ". " + root.hint);
+    // The glass look shows the hint at the bottom of the page while the row is
+    // focused: it reads the description (src/core/glass.rs).
+    label: (root.value == "" ? root.text : root.text + ": " + root.value) + (root.hint == "" || Tokens.glass ? "" : ". " + root.hint);
+    description: Tokens.glass ? root.hint : "";
+    own-mark: Tokens.glass;
     radius: Tokens.radius-card;
     property <bool> lit: root.has-focus && !root.disabled;
     property <bool> value-under: ControlTokens.stacked && root.value != "";
-    Rectangle {
+    if Tokens.glass: RowFace {
+        text: root.text;
+        value: root.value;
+        lit: root.has-focus;
+    }
+    if !Tokens.glass: Rectangle {
         border-radius: Tokens.radius-card;
-        background: root.disabled ? transparent : Tokens.color-surface;
+        background: root.disabled ? transparent : Tokens.color-row;
         border-width: root.disabled ? Tokens.hairline : 0;
         border-color: Tokens.color-hairline;
         HorizontalLayout {
@@ -101,13 +118,21 @@ export component ToggleRow inherits Focusable {
     in property <bool> on;
     in property <bool> disabled;
     enabled: !root.disabled;
-    label: hint == "" ? text : text + ". " + hint;
+    label: hint == "" || Tokens.glass ? text : text + ". " + hint;
+    description: Tokens.glass ? root.hint : "";
+    own-mark: Tokens.glass;
     checkable: true;
     checked: on;
     radius: Tokens.radius-card;
-    Rectangle {
+    if Tokens.glass: RowFace {
+        text: root.text;
+        light: true;
+        on: root.on;
+        lit: root.has-focus;
+    }
+    if !Tokens.glass: Rectangle {
         border-radius: Tokens.radius-card;
-        background: Tokens.color-surface;
+        background: Tokens.color-row;
         HorizontalLayout {
             padding-left: ControlTokens.pad-x;
             padding-right: ControlTokens.pad-x;
@@ -253,6 +278,8 @@ component ChoiceProbe inherits HorizontalLayout {
 // as the widest option allows, down to one under the other.
 export component ChoiceRow inherits Rectangle {
     in property <string> text;
+    // What it is, where it has no `text` (the glass look's row always says it).
+    in property <string> name;
     in property <string> hint;
     in property <string> fid-prefix;
     in property <[ChoiceData]> choices;
@@ -270,60 +297,79 @@ export component ChoiceRow inherits Rectangle {
     property <bool> stacked: root.stack || ControlTokens.stacked || root.grid-columns <= 1;
     property <bool> in-line: !root.stacked && root.columns <= 0 && root.one-line-fits;
     border-radius: Tokens.radius-card;
-    background: root.bare ? transparent : Tokens.color-surface;
+    background: root.bare ? transparent : Tokens.color-row;
     // The row's width never depends on how its options are arranged (that
     // depends on the width): it asks for its options on one line and can be
     // narrower (they wrap).
     min-width: 2 * root.pad-x;
     preferred-width: in-line-probe.preferred-width + 2 * root.pad-x;
     VerticalLayout {
-        padding-left: root.pad-x;
-        padding-right: root.pad-x;
-        padding-top: root.bare ? 0 : ControlTokens.row-pad-y;
-        padding-bottom: self.padding-top;
-        spacing: ControlTokens.gap-s;
-        // No label: the section header above already names it.
-        if root.text != "": Label {
-            text: root.text;
-            font-size: Tokens.font-size-label;
-            font-weight: Tokens.font-weight-strong;
-            color: Tokens.color-text-muted;
+        // One line with the chosen option; OK opens the others under it.
+        if Tokens.glass: GlassRow {
+            fid: "choice-" + root.fid-prefix;
+            text: root.text == "" ? root.name : root.text;
+            value: Choices.label-of(root.choices, root.value);
+            hint: root.hint == "" ? "Press OK to choose." : root.hint;
         }
-        if root.hint != "": Label {
-            text: root.hint;
-            font-size: Tokens.font-size-body;
-            color: Tokens.color-text-muted;
+        for c in Tokens.glass && GlassNav.open == root.fid-prefix ? root.choices : []: GlassRow {
+            fid: root.fid-prefix + "-" + c.value;
+            text: c.label;
+            value: c.disabled && c.value != root.value ? "Taken" : "";
+            inset: true;
+            light: true;
+            on: c.value == root.value;
+            disabled: c.disabled;
+            hint: root.hint;
         }
-        if !root.stacked && !root.in-line: GridLayout {
-            spacing: ControlTokens.gap-m;
-            for c[i] in root.choices: ChoiceOption {
-                row: floor(i / root.grid-columns);
-                col: mod(i, root.grid-columns);
-                fid: root.fid-prefix + "-" + c.value;
-                text: c.label;
-                chosen: c.value == root.value;
-                disabled: c.disabled;
-            }
-        }
-        if root.in-line: HorizontalLayout {
-            spacing: ControlTokens.gap-m;
-            alignment: start;
-            for c in root.choices: ChoiceOption {
-                fid: root.fid-prefix + "-" + c.value;
-                text: c.label;
-                chosen: c.value == root.value;
-                disabled: c.disabled;
-            }
-        }
-        if root.stacked: VerticalLayout {
+        if !Tokens.glass: VerticalLayout {
+            padding-left: root.pad-x;
+            padding-right: root.pad-x;
+            padding-top: root.bare ? 0 : ControlTokens.row-pad-y;
+            padding-bottom: self.padding-top;
             spacing: ControlTokens.gap-s;
-            for c in root.choices: HorizontalLayout {
-                alignment: start;
-                ChoiceOption {
+            // No label: the section header above already names it.
+            if root.text != "": Label {
+                text: root.text;
+                font-size: Tokens.font-size-label;
+                font-weight: Tokens.font-weight-strong;
+                color: Tokens.color-text-muted;
+            }
+            if root.hint != "": Label {
+                text: root.hint;
+                font-size: Tokens.font-size-body;
+                color: Tokens.color-text-muted;
+            }
+            if !root.stacked && !root.in-line: GridLayout {
+                spacing: ControlTokens.gap-m;
+                for c[i] in root.choices: ChoiceOption {
+                    row: floor(i / root.grid-columns);
+                    col: mod(i, root.grid-columns);
                     fid: root.fid-prefix + "-" + c.value;
                     text: c.label;
                     chosen: c.value == root.value;
                     disabled: c.disabled;
+                }
+            }
+            if root.in-line: HorizontalLayout {
+                spacing: ControlTokens.gap-m;
+                alignment: start;
+                for c in root.choices: ChoiceOption {
+                    fid: root.fid-prefix + "-" + c.value;
+                    text: c.label;
+                    chosen: c.value == root.value;
+                    disabled: c.disabled;
+                }
+            }
+            if root.stacked: VerticalLayout {
+                spacing: ControlTokens.gap-s;
+                for c in root.choices: HorizontalLayout {
+                    alignment: start;
+                    ChoiceOption {
+                        fid: root.fid-prefix + "-" + c.value;
+                        text: c.label;
+                        chosen: c.value == root.value;
+                        disabled: c.disabled;
+                    }
                 }
             }
         }
@@ -412,76 +458,95 @@ component StepButton inherits Focusable {
 export component StepperRow inherits Rectangle {
     in property <string> text;
     in property <string> value;
+    in property <string> hint;
     in property <string> less-fid;
     in property <string> more-fid;
     in property <string> less-text: "Less";
     in property <string> more-text: "More";
     property <bool> under: Tokens.large-text;
     border-radius: Tokens.radius-card;
-    background: Tokens.color-surface;
+    background: Tokens.color-row;
     VerticalLayout {
-        padding-left: ControlTokens.pad-x;
-        padding-right: ControlTokens.pad-x;
-        padding-top: ControlTokens.row-pad-y;
-        padding-bottom: ControlTokens.row-pad-y;
-        spacing: ControlTokens.gap-s;
-        HorizontalLayout {
-            spacing: ControlTokens.gap-l;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: Tokens.space-xs;
-                Label {
-                    text: root.text;
-                    font-size: Tokens.font-size-label;
-                    font-weight: Tokens.font-weight-strong;
-                    color: Tokens.color-text-muted;
-                }
-
-                if root.value != "": Label {
-                    text: root.value;
-                    font-size: Tokens.font-size-body;
-                    color: Tokens.color-text-muted;
-                }
-            }
-
-            if !root.under: HorizontalLayout {
-                horizontal-stretch: 0;
-                spacing: ControlTokens.gap-m;
-                alignment: end;
-                VerticalLayout {
-                    alignment: center;
-                    StepButton {
-                        fid: root.less-fid;
-                        text: root.less-text;
-                        description: root.value == "" ? root.text : root.text + ": " + root.value;
-                    }
-                }
-
-                VerticalLayout {
-                    alignment: center;
-                    StepButton {
-                        fid: root.more-fid;
-                        text: root.more-text;
-                        description: root.value == "" ? root.text : root.text + ": " + root.value;
-                    }
-                }
-            }
+        // One line with the value; OK opens the two steps under it.
+        if Tokens.glass: GlassRow {
+            fid: "choice-" + root.less-fid;
+            text: root.text;
+            value: root.value;
+            hint: root.hint == "" ? "Press OK to change it." : root.hint;
         }
+        for step in Tokens.glass && GlassNav.open == root.less-fid ? [
+            { fid: root.less-fid, text: root.less-text },
+            { fid: root.more-fid, text: root.more-text },
+        ] : []: GlassRow {
+            fid: step.fid;
+            text: step.text;
+            inset: true;
+            hint: root.text + ": " + root.value;
+        }
+        if !Tokens.glass: VerticalLayout {
+            padding-left: ControlTokens.pad-x;
+            padding-right: ControlTokens.pad-x;
+            padding-top: ControlTokens.row-pad-y;
+            padding-bottom: ControlTokens.row-pad-y;
+            spacing: ControlTokens.gap-s;
+            HorizontalLayout {
+                spacing: ControlTokens.gap-l;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Tokens.space-xs;
+                    Label {
+                        text: root.text;
+                        font-size: Tokens.font-size-label;
+                        font-weight: Tokens.font-weight-strong;
+                        color: Tokens.color-text-muted;
+                    }
 
-        if root.under: HorizontalLayout {
-            spacing: ControlTokens.gap-m;
-            alignment: start;
-            StepButton {
-                fid: root.less-fid;
-                text: root.less-text;
-                description: root.value == "" ? root.text : root.text + ": " + root.value;
+                    if root.value != "": Label {
+                        text: root.value;
+                        font-size: Tokens.font-size-body;
+                        color: Tokens.color-text-muted;
+                    }
+                }
+
+                if !root.under: HorizontalLayout {
+                    horizontal-stretch: 0;
+                    spacing: ControlTokens.gap-m;
+                    alignment: end;
+                    VerticalLayout {
+                        alignment: center;
+                        StepButton {
+                            fid: root.less-fid;
+                            text: root.less-text;
+                            description: root.value == "" ? root.text : root.text + ": " + root.value;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        StepButton {
+                            fid: root.more-fid;
+                            text: root.more-text;
+                            description: root.value == "" ? root.text : root.text + ": " + root.value;
+                        }
+                    }
+                }
             }
 
-            StepButton {
-                fid: root.more-fid;
-                text: root.more-text;
-                description: root.value == "" ? root.text : root.text + ": " + root.value;
+            if root.under: HorizontalLayout {
+                spacing: ControlTokens.gap-m;
+                alignment: start;
+                StepButton {
+                    fid: root.less-fid;
+                    text: root.less-text;
+                    description: root.value == "" ? root.text : root.text + ": " + root.value;
+                }
+
+                StepButton {
+                    fid: root.more-fid;
+                    text: root.more-text;
+                    description: root.value == "" ? root.text : root.text + ": " + root.value;
+                }
             }
         }
     }
@@ -552,14 +617,21 @@ export component TextRow inherits VerticalLayout {
     in property <string> placeholder;
     spacing: ControlTokens.gap-s;
     alignment: start;
-    Label {
+    if Tokens.glass: GlassField {
+        fid: root.fid;
+        text: root.text;
+        value: root.value;
+        shown: root.shown;
+        placeholder: root.placeholder;
+    }
+    if !Tokens.glass: Label {
         text: root.text;
         font-size: Tokens.font-size-label;
         font-weight: Tokens.font-weight-strong;
         color: Tokens.color-text-muted;
     }
 
-    TextBox {
+    if !Tokens.glass: TextBox {
         fid: root.fid;
         name: root.text;
         value: root.value;

@@ -115,6 +115,9 @@ pub fn from_value(value: &str) -> Option<OnScreenKeyboard> {
 /// after the remote's OK: how to turn a keyboard back on with the remote.
 pub const OFF_HINT: &str =
     "No on-screen keyboard is on. Type on a keyboard and press Enter, or turn one on in Settings, On-screen keyboard.";
+/// The same where the choice is in General (the glass look).
+pub const OFF_HINT_GENERAL: &str =
+    "No on-screen keyboard is on. Type on a keyboard and press Enter, or turn one on in Settings, General, Screen.";
 /// While the system's keyboard types.
 pub const SYSTEM_HINT: &str = "Type with the Windows keyboard, then press Enter. Back stops typing.";
 /// When typing on a real keyboard started it.

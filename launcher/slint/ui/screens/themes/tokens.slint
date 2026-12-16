@@ -6,6 +6,7 @@
 // than the body size except inside the preview picture, which is a scaled copy
 // of the home screen.
 
+import { GlassTokens } from "../../core/glass/tokens.slint";
 import { Tokens } from "../../tokens.slint";
 
 export global ThemesTokens {
@@ -28,7 +29,7 @@ export global ThemesTokens {
     out property <length> border: 0.15 * Tokens.rem;
 
     // ----- Look cards (React 19rem wide) -----
-    out property <length> card-width: 16 * Tokens.rem;
+    out property <length> card-width: Tokens.glass ? (GlassTokens.rows-w - 2 * row-gap) / 3 - Tokens.hairline : 16 * Tokens.rem;
     out property <length> card-picture-height: self.card-width * 9 / 16 - 2 * self.card-pad;
     out property <length> card-pad: 0.65 * Tokens.rem;
     out property <length> tag-pad-x: 0.65 * Tokens.rem;
@@ -51,7 +52,7 @@ export global ThemesTokens {
     out property <int> code-lines: 3;
 
     // ----- Live preview (React 40rem wide, 16:9) -----
-    out property <length> preview-width: 34 * Tokens.rem;
+    out property <length> preview-width: Tokens.glass ? GlassTokens.side-w - GlassTokens.side-pad : 34 * Tokens.rem;
     out property <length> preview-height: self.preview-width * 9 / 16;
     // The preview draws the home screen at this rem: a 1920-pixel home is 96 rem wide.
     out property <length> pv-rem: self.preview-width / 96;

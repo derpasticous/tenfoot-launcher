@@ -14,7 +14,7 @@
 
 import { Tokens } from "../../tokens.slint";
 import { Label } from "../../core/widgets.slint";
-import { Actions, ChoiceData, ChoiceRow, ConsoleFrame, Glyph, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TaskFrame, ToggleRow } from "../../core/controls.slint";
+import { GlassNav, Actions, ChoiceData, ChoiceRow, ConsoleFrame, Glyph, NoteRow, PlainButton, PushRow, Rails, Section, StatusLine, TaskFrame, ToggleRow } from "../../core/controls.slint";
 import { ButtonsTokens } from "tokens.slint";
 
 export { ButtonsTokens }
@@ -167,9 +167,16 @@ export component ButtonsScreen inherits Rectangle {
         rail: Rails.settings;
         rail-title: "Settings";
         rail-current: "buttons";
+        side: [
+            { fid: "group-buttons-jobs", text: "What they do" },
+            { fid: "group-buttons-voice", text: "Voice button" },
+            { fid: "group-buttons-home", text: "Going home" },
+        ];
 
+        // (The glass look shows it on every group: all of them are about the
+        // device chosen here.)
         Section {
-            NoteRow {
+            if !Tokens.glass: NoteRow {
                 text: "Choose an action, then press the button you want to use for it. Home always goes home, and a keyboard's arrows, Enter, Escape and Home and a controller's cross-shaped pad always keep their meaning, so there is always a way back.";
             }
 
@@ -180,6 +187,7 @@ export component ButtonsScreen inherits Rectangle {
 
             ChoiceRow {
                 text: "Buttons of";
+                hint: Tokens.glass ? "Choose an action below, then press the button you want to use for it. Home, a keyboard's arrows, Enter and Escape, and a controller's cross always keep their meaning." : "";
                 fid-prefix: "buttons-device";
                 stack: Tokens.large-text;
                 choices: ButtonsState.devices;
@@ -187,7 +195,7 @@ export component ButtonsScreen inherits Rectangle {
             }
         }
 
-        Section {
+        if GlassNav.shows("buttons-home"): Section {
             title: "Going home";
             ToggleRow {
                 fid: "buttons-hold-home";
@@ -197,7 +205,7 @@ export component ButtonsScreen inherits Rectangle {
             }
         }
 
-        Section {
+        if GlassNav.shows("buttons-voice"): Section {
             title: "Voice button";
             PushRow {
                 fid: "buttons-voice";
@@ -214,7 +222,7 @@ export component ButtonsScreen inherits Rectangle {
             }
         }
 
-        Section {
+        if GlassNav.shows("buttons-jobs"): Section {
             title: "What each button does";
             for row[i] in ButtonsState.rows: PushRow {
                 fid: "buttons-action-" + i;

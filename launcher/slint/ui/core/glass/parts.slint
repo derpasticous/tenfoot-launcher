@@ -1,0 +1,567 @@
+// The glass look's parts: what is behind a page (GlassChrome), the left
+// column (GlassSide) and the one-line rows (GlassRow). The frames and rows of
+// the core draw with them when the home screen in use asks for this look
+// (Tokens.glass); screens use the core's frames and rows, not these.
+
+import { Tokens } from "../../tokens.slint";
+import { Focus, Focusable, TextField } from "../focus.slint";
+import { HomeData } from "../data.slint";
+import { Label } from "../widgets.slint";
+import { BlueBarTokens } from "../../screens/blue-bar/tokens.slint";
+import { GlassNav, GlassTokens } from "tokens.slint";
+
+// One item of the left column: a group of the page ("group-<id>"), or a
+// section of the settings list with what it holds (`hint`) and what it is
+// set to (`value`).
+export struct SideItem {
+    fid: string,
+    text: string,
+    hint: string,
+    value: string,
+}
+
+// A scrolling part of a page. The focus walk (src/core/walk.rs) reads the
+// hidden text, its first child: which part an item is in ("side", "main"),
+// and this rectangle as the room the item must stay in.
+export component Area inherits Rectangle {
+    in property <string> part;
+    Text {
+        visible: false;
+        accessible-role: none;
+        text: root.part == "" ? "" : "tenfoot-area " + root.part;
+    }
+
+    Rectangle {
+        clip: true;
+        @children
+    }
+}
+
+// What a row lies on: a thin line under it at rest, light from its edges when focused.
+export component GlassMark inherits Rectangle {
+    in property <bool> lit;
+    accessible-role: none;
+    if !root.lit: Rectangle {
+        y: parent.height - self.height;
+        height: GlassTokens.line;
+        background: GlassTokens.rest-line;
+    }
+    if root.lit: Rectangle {
+        background: GlassTokens.lit-shade;
+    }
+    if root.lit: Image {
+        width: parent.width;
+        height: parent.height;
+        source: GlassTokens.glow-picture;
+        image-fit: fill;
+        colorize: GlassTokens.glow;
+    }
+    if root.lit: Rectangle {
+        y: 0;
+        height: GlassTokens.edge-h;
+        background: GlassTokens.edge-top;
+    }
+    if root.lit: Rectangle {
+        y: parent.height - self.height;
+        height: GlassTokens.edge-h;
+        background: GlassTokens.edge-bottom;
+    }
+}
+
+// The round light at the end of a row: on or off.
+component Light inherits Rectangle {
+    in property <bool> on;
+    width: GlassTokens.light;
+    height: GlassTokens.light;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: GlassTokens.ring;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        width: parent.width * GlassTokens.light-disc;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.on ? GlassTokens.light-on : GlassTokens.light-off;
+    }
+}
+
+// The words and the end of a row, over its mark.
+export component RowFace inherits Rectangle {
+    in property <string> text;
+    in property <string> value;
+    in property <bool> light;
+    in property <bool> on;
+    in property <bool> lit;
+    in property <bool> inset;
+    in property <bool> quiet;
+    in property <int> value-lines: 0;
+    min-height: max(GlassTokens.row-h, line.min-height);
+    preferred-height: self.min-height;
+    GlassMark {
+        width: parent.width;
+        height: parent.height;
+        lit: root.lit;
+    }
+
+    line := HorizontalLayout {
+        padding-left: root.inset ? GlassTokens.row-inset : GlassTokens.row-pad-left;
+        padding-right: root.light ? GlassTokens.light-in : GlassTokens.row-pad-right;
+        padding-top: root.light ? 0 : GlassTokens.row-pad-y;
+        padding-bottom: self.padding-top;
+        spacing: GlassTokens.row-gap;
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            font-size: GlassTokens.row-font;
+            color: root.lit ? GlassTokens.text : GlassTokens.grey;
+            vertical-alignment: center;
+        }
+
+        if root.value != "": Label {
+            horizontal-stretch: 0;
+            max-width: GlassTokens.value-w;
+            text: root.value;
+            font-size: GlassTokens.row-font;
+            color: root.lit && !root.quiet ? GlassTokens.text : GlassTokens.grey;
+            max-lines: root.value-lines;
+            full-text-elsewhere: root.value-lines > 0;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        if root.light: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Light {
+                on: root.on;
+            }
+        }
+    }
+}
+
+// One setting on one line: its name, and its value or light at the right.
+// Its explanation (`hint`) shows at the bottom of the page while it is
+// focused. `inset`: an option under the row it belongs to.
+export component GlassRow inherits Focusable {
+    in property <string> text;
+    in property <string> value;
+    in property <string> hint;
+    in property <bool> light;
+    in property <bool> on;
+    in property <bool> inset;
+    in property <bool> disabled;
+    enabled: !root.disabled;
+    own-mark: true;
+    radius: 0;
+    label: root.value == "" ? root.text : root.text + ": " + root.value;
+    description: root.hint;
+    checkable: root.light;
+    checked: root.on;
+    RowFace {
+        text: root.text;
+        value: root.value;
+        light: root.light;
+        on: root.on;
+        inset: root.inset;
+        lit: root.has-focus;
+    }
+}
+
+// A text to type, on one line.
+export component GlassField inherits TextField {
+    in property <string> text;
+    in property <string> value;
+    in property <string> shown;
+    in property <string> placeholder;
+    own-mark: true;
+    radius: 0;
+    label: root.text + (root.value == "" ? ": empty" : ": " + root.shown);
+    description: root.value == "" && root.placeholder != "" ? "Press OK to type. " + root.placeholder + "." : "Press OK to type.";
+    RowFace {
+        text: root.text;
+        value: root.value == "" ? "Not set" : root.shown;
+        quiet: root.value == "";
+        value-lines: 2;
+        lit: root.has-focus;
+    }
+}
+
+// One item of the left column.
+component SideButton inherits Focusable {
+    in property <SideItem> item;
+    in property <bool> chosen;
+    in property <length> least;
+    in property <length> font-size;
+    own-mark: true;
+    radius: 0;
+    label: root.item.text;
+    description: root.item.hint + (root.item.value == "" ? "" : "\nNow: " + root.item.value);
+    checkable: root.chosen;
+    checked: root.chosen;
+    Rectangle {
+        min-height: max(root.least, words.min-height);
+        GlassMark {
+            width: parent.width;
+            height: parent.height + GlassTokens.line;
+            lit: root.has-focus;
+        }
+
+        words := HorizontalLayout {
+            padding-left: GlassTokens.side-pad / 2;
+            padding-right: GlassTokens.side-pad;
+            Label {
+                text: root.item.text;
+                font-size: root.font-size;
+                font-weight: GlassTokens.bold;
+                color: root.has-focus || root.chosen ? GlassTokens.text : GlassTokens.grey;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// The left column: the page's items, then Back and the page's own action.
+// A page with groups has no Back of its own (the remote has the button)
+// until a mouse is in use.
+export component GlassSide inherits Area {
+    in property <[SideItem]> items;
+    in property <bool> menu;
+    in property <string> back-fid;
+    in property <string> back-text: "Back";
+    in property <string> action-fid;
+    in property <string> action-text;
+    property <length> least: root.menu ? GlassTokens.menu-h : GlassTokens.group-h;
+    property <length> font: root.menu ? GlassTokens.menu-font : GlassTokens.group-font;
+    part: "side";
+    // The line over the first item.
+    Rectangle {
+        y: -GlassNav.side-scroll;
+        height: GlassTokens.line;
+        background: GlassTokens.rest-line;
+    }
+
+    list := VerticalLayout {
+        y: -GlassNav.side-scroll;
+        width: parent.width;
+        height: max(parent.height, self.preferred-height);
+        alignment: start;
+        for item in root.items: SideButton {
+            fid: item.fid;
+            item: item;
+            chosen: GlassNav.group == item.fid;
+            least: root.least;
+            font-size: root.font;
+        }
+        if root.back-fid != "" && (root.items.length == 0 || Focus.pointer): SideButton {
+            fid: root.back-fid;
+            item: { fid: root.back-fid, text: root.back-text };
+            least: root.least;
+            font-size: root.font;
+        }
+        if root.action-fid != "": SideButton {
+            fid: root.action-fid;
+            item: { fid: root.action-fid, text: root.action-text };
+            least: root.least;
+            font-size: root.font;
+        }
+        // The last item's line.
+        Rectangle {
+            height: GlassTokens.edge-h;
+        }
+    }
+
+    // More below: the column fades into the panel.
+    if list.preferred-height - GlassNav.side-scroll > root.height + GlassTokens.edge-h: Image {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: GlassTokens.fade-h;
+        source: GlassTokens.fade;
+        image-fit: fill;
+        accessible-role: none;
+    }
+}
+
+// More below: the rows fade into the plate.
+export component MoreBelow inherits Image {
+    height: GlassTokens.rows-fade-h;
+    source: GlassTokens.fade;
+    image-fit: fill;
+    colorize: GlassTokens.plate-fade;
+    accessible-role: none;
+}
+
+component Shadowed inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size;
+    in property <int> font-weight: GlassTokens.regular;
+    in property <TextHorizontalAlignment> align: left;
+    for dark in [true, false]: Text {
+        x: dark ? GlassTokens.shadow : 0;
+        y: dark ? GlassTokens.shadow : 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-family: Tokens.glass-font;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: dark ? GlassTokens.shade : GlassTokens.text;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+component Backdrop inherits Image {
+    source: GlassNav.own-backdrop ? GlassNav.backdrop : BlueBarTokens.backdrop;
+    image-fit: cover;
+    accessible-role: none;
+}
+
+// A dark plate with the light of its header.
+component Plate inherits Rectangle {
+    in property <length> sheen-h;
+    background: GlassTokens.plate;
+    border-width: GlassTokens.line;
+    border-color: GlassTokens.plate-edge;
+    if root.sheen-h > 0: Image {
+        y: 0;
+        width: parent.width;
+        height: root.sheen-h;
+        source: GlassTokens.sheen;
+        image-fit: fill;
+        accessible-role: none;
+    }
+}
+
+// Everything behind a page's items: the backdrop and the floor, the panel and
+// its reflection, the gear with where you are, the clock, the name, and the
+// plate with its header. `list`: the settings list (a picture and a box that
+// explains the focused section); `explains`: room for the focused row's
+// explanation under the rows. `bar` and the two numbers after it: the scroll bar.
+export component GlassChrome inherits Rectangle {
+    in property <string> crumb;
+    in property <string> heading;
+    in property <bool> list;
+    in property <bool> about;
+    in property <bool> explains: true;
+    in property <length> content-height;
+    in property <length> view-height;
+    property <length> ox: GlassTokens.left(root.width);
+    property <length> more: GlassTokens.taller(root.height);
+    accessible-role: none;
+    background: GlassTokens.shade;
+    Backdrop {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: GlassTokens.floor-h;
+        background: BlueBarTokens.floor;
+        Rectangle {
+            y: 0;
+            height: GlassTokens.line;
+            background: BlueBarTokens.floor-top;
+        }
+    }
+
+    Image {
+        x: GlassTokens.gear-x;
+        y: GlassTokens.gear-y;
+        width: GlassTokens.gear;
+        height: GlassTokens.gear;
+        source: GlassTokens.gear-picture;
+        accessible-role: none;
+    }
+
+    Shadowed {
+        x: GlassTokens.crumb-x;
+        y: 0;
+        width: root.width - 2 * self.x - clock.width;
+        height: GlassTokens.top-h;
+        text: root.crumb;
+        font-size: GlassTokens.crumb-font;
+    }
+
+    clock := Shadowed {
+        x: root.width - self.width - GlassTokens.gear-x;
+        y: 0;
+        width: GlassTokens.side-w;
+        height: GlassTokens.top-h;
+        text: HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "");
+        font-size: GlassTokens.clock-font;
+        font-weight: GlassTokens.bold;
+        align: right;
+    }
+
+    // The reflection, then the panel over its top edge.
+    Rectangle {
+        x: root.ox + GlassTokens.panel-x;
+        y: GlassTokens.mirror-y + root.more;
+        width: GlassTokens.panel-w;
+        height: GlassTokens.mirror-h;
+        background: GlassTokens.mirror;
+        for side in 2: Rectangle {
+            x: side * (parent.width - self.width);
+            width: GlassTokens.line;
+            background: GlassTokens.mirror-edge;
+        }
+    }
+
+    Rectangle {
+        x: root.ox + GlassTokens.panel-x;
+        y: GlassTokens.panel-y;
+        width: GlassTokens.panel-w;
+        height: GlassTokens.panel-h + root.more;
+        border-radius: GlassTokens.panel-radius;
+        border-width: GlassTokens.line;
+        border-color: GlassTokens.panel-edge;
+        background: GlassTokens.panel;
+        Rectangle {
+            y: 0;
+            height: GlassTokens.panel-top-h;
+            background: GlassTokens.panel-top;
+        }
+    }
+
+    Text {
+        x: root.ox + GlassTokens.side-x;
+        y: GlassTokens.name-y;
+        width: GlassTokens.side-w;
+        height: GlassTokens.name-h;
+        text: "Tenfoot";
+        font-family: Tokens.glass-font;
+        font-size: GlassTokens.name-font;
+        font-weight: GlassTokens.bold;
+        color: GlassTokens.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    Plate {
+        x: root.ox + GlassTokens.plate-x;
+        y: GlassTokens.plate-y;
+        width: root.list ? GlassTokens.list-w : GlassTokens.plate-w;
+        height: root.list ? GlassTokens.list-header-h : GlassTokens.plate-h + root.more;
+        sheen-h: root.list ? GlassTokens.list-sheen-h : GlassTokens.header-h;
+    }
+
+    Text {
+        x: root.ox + GlassTokens.plate-x;
+        y: GlassTokens.plate-y;
+        width: root.list ? GlassTokens.list-w : GlassTokens.plate-w;
+        height: GlassTokens.list-header-h;
+        text: root.heading;
+        font-family: Tokens.glass-font;
+        font-size: GlassTokens.heading-font;
+        font-weight: GlassTokens.regular;
+        color: GlassTokens.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: text;
+        accessible-label: self.text;
+    }
+
+    // ----- The settings list: the picture, and the box under it -----
+    if root.list: picture := Rectangle {
+        x: root.ox + GlassTokens.picture-x;
+        y: GlassTokens.picture-y;
+        width: GlassTokens.picture-w;
+        height: root.more + GlassTokens.box-bottom - GlassTokens.box-h - GlassTokens.picture-inset - self.y;
+        clip: true;
+        Backdrop {
+            width: parent.width;
+            height: parent.height;
+        }
+
+        if root.about: Rectangle {
+            background: GlassTokens.picture-shade;
+        }
+        if !root.about: Image {
+            width: GlassTokens.picture-gear;
+            height: GlassTokens.picture-gear;
+            source: GlassTokens.gear-picture;
+            accessible-role: none;
+        }
+        if !root.about: Image {
+            x: 0;
+            y: 0;
+            width: min(GlassTokens.curve-w, parent.width);
+            height: min(GlassTokens.curve-h, parent.height);
+            source: GlassTokens.curve;
+            image-fit: fill;
+            accessible-role: none;
+        }
+        Rectangle {
+            border-width: GlassTokens.line;
+            border-color: GlassTokens.picture-edge;
+        }
+    }
+    if root.list: Plate {
+        x: root.ox + GlassTokens.plate-x;
+        y: root.more + GlassTokens.box-bottom - GlassTokens.box-h;
+        width: GlassTokens.list-w;
+        height: GlassTokens.box-h;
+        Label {
+            x: GlassTokens.box-pad-x;
+            y: GlassTokens.box-pad-y;
+            width: parent.width - 2 * self.x;
+            height: parent.height - self.y;
+            text: GlassNav.hint;
+            font-size: GlassTokens.hint-font;
+            color: GlassTokens.text;
+        }
+    }
+
+    // ----- A section: the line under its header -----
+    if !root.list: Rectangle {
+        x: root.ox + GlassTokens.plate-x;
+        y: GlassTokens.header-line-y;
+        width: GlassTokens.plate-w;
+        height: max(GlassTokens.line, GlassTokens.hint-line-h * 0.67);
+        background: GlassTokens.hint-line;
+    }
+
+    // ----- A section: the line and the explanation, the scroll bar -----
+    if !root.list && root.explains: Rectangle {
+        x: root.ox + GlassTokens.rows-x;
+        y: root.more + GlassTokens.hint-line-y;
+        width: GlassTokens.rows-w;
+        height: GlassTokens.hint-line-h;
+        background: GlassTokens.hint-line;
+    }
+    if !root.list && root.explains: Label {
+        x: root.ox + GlassTokens.hint-x;
+        y: root.more + GlassTokens.hint-line-y + GlassTokens.hint-top;
+        width: GlassTokens.hint-w;
+        height: GlassTokens.hint-h;
+        text: GlassNav.hint;
+        font-size: GlassTokens.hint-font;
+        color: GlassTokens.text;
+    }
+    if !root.list && root.content-height > root.view-height + Tokens.clip-tolerance: Rectangle {
+        x: root.ox + GlassTokens.bar-x;
+        y: GlassTokens.rows-y;
+        width: GlassTokens.bar-w;
+        height: root.view-height;
+        border-radius: self.width / 2;
+        background: GlassTokens.bar-track;
+        border-width: GlassTokens.line;
+        border-color: GlassTokens.bar-edge;
+        Rectangle {
+            height: max(GlassTokens.bar-least, parent.height * root.view-height / root.content-height);
+            y: min(parent.height - self.height, parent.height * Focus.scroll-y / root.content-height);
+            border-radius: self.width / 2;
+            background: GlassTokens.bar;
+            border-width: GlassTokens.line;
+            border-color: GlassTokens.bar-edge;
+        }
+    }
+}

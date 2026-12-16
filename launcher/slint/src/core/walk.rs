@@ -23,7 +23,7 @@ use i_slint_core::window::WindowInner;
 use slint::ComponentHandle;
 use slint::SharedString;
 
-use super::focus::Item;
+use super::focus::{Item, Place};
 use super::navigation::Rect;
 
 /// Below this opacity an item counts as gone (a fade on its way out).
@@ -46,11 +46,40 @@ pub fn focusable_items(window: &impl ComponentHandle) -> Vec<Item> {
                 id: id.to_string(),
                 rect: Rect::new(p.x + dx, p.y + dy, geometry.size.width, geometry.size.height),
                 text_field: item.accessible_role() == AccessibleRole::TextInput,
+                place: place(item),
             });
         }
         ControlFlow::<()>::Continue(())
     });
     items
+}
+
+/// The `Area` (ui/core/glass/parts.slint) the item is in, and what the glass
+/// look shows of it; `None` outside one.
+fn place(item: &ItemRc) -> Option<Box<Place>> {
+    let mut current = item.parent_item(ParentItemTraversalMode::StopAtPopups);
+    while let Some(i) = current {
+        if let Some(part) = marker(&i).as_deref().and_then(area_part) {
+            let said = |what| item.accessible_string_property(what).unwrap_or_default();
+            let geometry = i.geometry();
+            let p = i.map_to_window(geometry.origin);
+            return Some(Box::new(Place {
+                side: part == "side",
+                room: Rect::new(p.x, p.y, geometry.size.width, geometry.size.height),
+                name: said(AccessibleStringProperty::Label).into(),
+                hint: said(AccessibleStringProperty::Description).into(),
+                chosen: said(AccessibleStringProperty::Checked) == "true",
+                enabled: said(AccessibleStringProperty::Enabled) != "false",
+            }));
+        }
+        current = i.parent_item(ParentItemTraversalMode::StopAtPopups);
+    }
+    None
+}
+
+/// The part an `Area` writes in its marker: "tenfoot-area side".
+fn area_part(description: &str) -> Option<&str> {
+    description.strip_prefix("tenfoot-area ")
 }
 
 /// How far the item still has to slide: the sum, over every `Glide` around it
@@ -135,7 +164,7 @@ fn shown(item: &ItemRc) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{fade_target, glide_target};
+    use super::{area_part, fade_target, glide_target};
 
     #[test]
     fn a_glide_destination_reads_back_and_anything_else_is_ignored() {
@@ -146,5 +175,7 @@ mod tests {
         assert_eq!(fade_target("tenfoot-fade 0"), Some(0.0));
         assert_eq!(fade_target("tenfoot-fade 0.5"), Some(0.5));
         assert_eq!(fade_target("tenfoot-glide 1 2"), None);
+        assert_eq!(area_part("tenfoot-area side"), Some("side"));
+        assert_eq!(area_part("tenfoot-fade 1"), None);
     }
 }
