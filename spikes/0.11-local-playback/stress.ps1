@@ -8,6 +8,7 @@
 # -Software           decode on the processor only, to compare with the graphics chip
 # -VideoOut null      no window (checks the script; says nothing about smoothness)
 # -Options '--profile=fast'  more mpv options, separated by spaces
+# -First 3           the number on the first clip (otherwise it goes on from the results file)
 # Needs: stress.lua beside this file. Installs nothing and changes no setting.
 param(
     [Parameter(Mandatory = $true)][string]$Mpv,
@@ -17,6 +18,7 @@ param(
     [switch]$Software,
     [string]$VideoOut = '',
     [string]$Options = '',
+    [int]$First = 0,
     [string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -34,7 +36,7 @@ $out = Join-Path ([IO.Path]::GetTempPath()) ("tenfoot-stress-{0}.json" -f $PID)
 $cores = [Environment]::ProcessorCount
 $number = 0
 # Clip numbers go on across runs into the same results file.
-$before = if (Test-Path -LiteralPath $Results) { @(Import-Csv -LiteralPath $Results).Count } else { 0 }
+$before = if ($First) { $First - 1 } elseif (Test-Path -LiteralPath $Results) { @(Import-Csv -LiteralPath $Results).Count } else { 0 }
 foreach ($clip in $clips) {
     $number++
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
