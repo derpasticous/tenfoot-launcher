@@ -48,6 +48,36 @@ Add every new fact here, with its date and source, so nobody has to repeat it.
   Reading: H.264 at 720p60 is fine in Brave and Helium. **Helium's big lead on the desktop (0.1 % against 14.6 %) did not show
   here.** Not known why: whether its ad blocker was already working in the empty profile was not checked. Repeat with a used
   profile before changing the default. Waterfox is the weakest here. First page of each browser includes its first start.
+  - **Second and later runs, same evening.** The 7 heavy pages with a used profile: Helium 6.8 %, 137 s, 1,078 MB; Brave 7.7 %,
+    145 s, 991 MB. So the two are about equal here and Helium stays first. Of three ad addresses Helium blocked one and Brave none
+    (a rough check). CNN did not scroll because its "Legal Terms" box covered the page. 720p60 H.264 with the 7 pages open behind
+    it: 0 lost in both, processor about 24 %, 1.0-1.1 GB.
+- **1080p60 is not reliable in any player here (15 December 2026).** Forza 1080p60 H.264 with sound, full screen at 1600x900, frames
+  that reached the screen each second (PresentMon 2.6.1, 12 s), only one player drawing in each log:
+
+  | | Frames a second, every measured run in order | Processor | Memory |
+  |---|---|---|---|
+  | QMPlay2 26.08.02, hardware decoding on (DXVA2, OpenGL) | 55, 55 | 18-19 % | 246 MB |
+  | MPC-BE 1.9.3, default renderer | 48, 43, 43, 41 | 21-22 % | 250 MB |
+  | Helium | 60, 55, 40, 41 | 25-54 % | 504-654 MB |
+  | Brave | 54, 58, 37, 26 | 19-45 % | 301-307 MB |
+  | VLC 3.0.24 | 24 | 17 % | 332 MB |
+  | Haruna 1.9.1 (mpv inside; in a window) | 19 | 31 % | 547 MB |
+  | QMPlay2, as it comes (decodes on the processor) | 14 | 70 % | 171 MB |
+  | mpv, `--vo=gpu --gpu-api=d3d11 --profile=fast` | 11, 11 | 21-25 % | 217 MB |
+  | mpv, the same with `--vf=d3d11vpp=scale=0.8333` | 60, 7, 7, 7, 16, 7 | 13-21 % | 229-235 MB |
+  | MPC-HC 2.8.6, MPC Video Renderer | 5 | 27 % | 284 MB |
+
+  - The decoding part of the graphics chip is at 84-100 % in every player that uses it (46-60 % at 720p60). That is the
+    limit, but it does not explain the differences between players. Not known why QMPlay2 and MPC-BE do better than mpv.
+  - Brave and Helium got worse from run to run. Heat or a lower clock is a guess; neither was measured.
+  - One perfect mpv run did not repeat in five tries: **never decide here from a single run.**
+  - Ratings by eye don't find low frame rates: 14 a second was rated "good". Use them for colors, sound and obvious faults.
+- **Other players here (15 December 2026):** 720p60 was good in MPC-BE (59 a second), MPC-HC (59) and QMPlay2 with hardware decoding (59).
+  1080p24 HEVC, which this chip can't decode, showed all 24 a second in mpv (0.2 % lost, `--vo=gpu`), MPC-HC and MPC-BE, with 57-63 % of
+  the processor; mpv had failed on it earlier that day with other settings. QMPlay2 needs `Renderer=opengl` (its Vulkan does not start on this driver) and
+  hardware decoding is off until its decoder is first in the list. Clapper 0.10.0 (GStreamer) crashes at start, also with
+  `GSK_RENDERER=cairo`: it gets no OpenGL context. Haruna takes about 18 s for its first start, about 5 s later. Glint needs WebView2, which this PC doesn't have.
 - **Scrambled pictures under Linux (owner, December 2026):** Pluto TV and Roku live channels showed green lines and
   scrambled blocks. The plan is a video self-test that compares decoded frames (`docs/plan-amendments.md`, "First-boot
   video self-test").

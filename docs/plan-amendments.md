@@ -1696,7 +1696,7 @@ does not stop (tested 13 December) and whose switch is in protected settings, so
 Helium says "Off, but Helium blocks them anyway". Not tested here: this PC's network already blocks
 advert addresses for every program.
 
-## A music and a video player of our own, themed per home screen (owner, 15 December 2026; researched, not decided)
+## A music and a video player of our own, themed per home screen (owner, 15 December 2026; engine: mpv)
 
 The owner asked which players Tenfoot could embed and give each theme's look. Research of 15 December (nothing built or run):
 
@@ -1729,6 +1729,10 @@ The owner asked which players Tenfoot could embed and give each theme's look. Re
   yet in mpv. So the player checks what the PC can decode and asks for the best version it can play. Two real recordings
   at 1080p60 did not keep up, so don't choose 1080p60 on such a PC. mpv's default output showed wrong colors there and
   `--vo=gpu --gpu-api=d3d11` did not: the player needs a fallback output and a "Does this look right?" check.
+- **After comparing ten players on the Wyse (15 December 2026, numbers in `docs/phase0-results.md`): stay with mpv for both music
+  and video, libVLC as the backup.** The others are complete apps, or (GStreamer through Clapper) did not start there. No player
+  kept 1080p60 reliably, so on such a PC choose 720p60 or 1080p30. QMPlay2 came closest (55 a second) with DXVA2
+  decoding and OpenGL output: worth trying the same pair in mpv (`--gpu-api=opengl --hwdec=dxva2`), colors checked by a person.
 - **Also test playing from a Jellyfin server (owner, 15 December 2026):** the same clips, after the run from the
   drive, so a slow network isn't taken for a slow box. Two cases: the original file over the network (direct play), and
   the server converting what the box can't play (4K or HEVC to 1080p H.264). Record the box's connection (cable or

@@ -145,3 +145,9 @@ Total: roughly 4 to 6 weeks of agent work, spread over waves like Phase 1 was.
 5. Updates: is a password prompt for each update acceptable at first, or should the package install a small
    trusted root helper so updates install by themselves like on Windows?
 6. One `.deb` for Debian 13 only, or also Ubuntu (more testing)?
+
+## Players to compare on the same thin client under Linux (the owner's research agent, 15 December 2026; nothing run)
+
+mpv as the reference, then QMPlay2 (VA-API is off by default there too), Clapper (under Wayland), Glide, Totem and Parole (all
+four GStreamer), and `ffplay -hwaccel vaapi`. Reason: Clapper and QMPlay2's Vulkan failed on the old Windows driver, and Mesa may do
+better. Compare with the table in `docs/phase0-results.md`, at least three runs each.
