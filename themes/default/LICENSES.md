@@ -115,6 +115,17 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `fonts/instrument-sans-400.ttf`, `fonts/instrument-sans-500.ttf` | Instrument Sans at weights 400 and 500, Discover Rail's words and rail | Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans). SIL Open Font License 1.1, text in `fonts/OFL-instrument-sans.txt`. Static instances of the google/fonts variable font (`ofl/instrumentsans`), instanced at weight 400 and 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 | `fonts/spline-sans-mono-500.ttf` | Spline Sans Mono at weight 500, the key names on Discover Rail's hints | Copyright 2022 The Spline Sans Mono Project Authors (https://github.com/SorkinType/SplineSansMono). SIL Open Font License 1.1, text in `fonts/OFL-spline-sans-mono.txt`. Static instance of the google/fonts variable font (`ofl/splinesansmono`), instanced at weight 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 
+## The Cinematic Dusk home screen (`launcher/slint/ui/screens/cinematic-dusk/`)
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/cinematic-dusk/backdrop.jpg` | The painted lake at dusk | From the owner's own design picture: its words and cards taken out, the water behind the cards painted again by a script |
+| `screens/cinematic-dusk/card-*.jpg` | The four paintings on the cards (moonlit lake, waves, canyon, pines) | Cut from the owner's own design picture, the names taken out by a script |
+| `screens/cinematic-dusk/focus-glow.png`, `card-shadow.png` | The focused card's glow and the others' shadow, drawn once so nothing blurs at run time | Drawn for this project by a script |
+| `screens/cinematic-dusk/arrow-*.svg` | The arrows on the key hints | Drawn for this project |
+
+The letters are Plus Jakarta Sans, bundled for other home screens (above).
+
 ## Weather icons, symbols and status icons
 
 Original line drawings in `launcher/ui/src/shells/living-room/icons.tsx` (inline SVG, made for this project).

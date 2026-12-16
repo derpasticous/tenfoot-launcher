@@ -31,6 +31,7 @@ const LOOKS: &[(&str, SystemLook)] = &[
     ("split-horizon", SystemLook::Horizon),
     ("horizon-minimal", SystemLook::HorizonMinimal),
     ("discover-rail", SystemLook::DiscoverRail),
+    ("cinematic-dusk", SystemLook::CinematicDusk),
     ("rainy-window", SystemLook::RainyWindow),
     ("pop-sticker", SystemLook::PopSticker),
 ];

@@ -36,7 +36,7 @@ use tenfoot_ui::HomeData;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::data::{config_rows, sample_rows};
 
-const SHELLS: [&str; 11] = [
+const SHELLS: [&str; 12] = [
     "living-room",
     "one-row",
     "lavender",
@@ -47,6 +47,7 @@ const SHELLS: [&str; 11] = [
     "split-horizon",
     "horizon-minimal",
     "discover-rail",
+    "cinematic-dusk",
     "blue-bar",
 ];
 

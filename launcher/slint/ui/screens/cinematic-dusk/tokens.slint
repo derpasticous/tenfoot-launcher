@@ -1,0 +1,133 @@
+// Cinematic Dusk tokens: the owner's Cinematic Dusk design, measured on the
+// picture they approved (tenfoot-design/stitch-later/
+// 06-cinematic-dusk-TARGET.png, 1920 x 1080). Sizes in rem: 1 rem = 20 px at
+// 1920 px. The colours are the skin's (skin.json): text, surface-strong (the
+// frame of a card, lifted), accent (the focused card's frame and glow), focus
+// (the fine light line around it), scrim (the shade over the pictures). Only
+// what no skin role covers lives here.
+
+import { Tokens, FocusStyle } from "../../tokens.slint";
+
+export global CinematicDuskTokens {
+    // The design's face, bundled (ui/fonts, OFL): Plus Jakarta Sans.
+    out property <string> font: "Plus Jakarta Sans";
+    out property <int> weight-regular: 400;
+    out property <int> weight-semibold: 600;
+    out property <int> weight-bold: 700;
+    property <float> ts: Tokens.text-scale;
+
+    // The page: 104 px at the sides.
+    out property <length> safe-x: 5.2 * Tokens.rem;
+    // The design's height; a taller screen moves the middle down by half of
+    // what it has more.
+    out property <length> design-height: 54 * Tokens.rem;
+
+    // The shade over the picture: a little at the top, where the clock and
+    // Settings lie on the sky, and at the bottom, under the keys.
+    out property <float> shade-top: 0.34;
+    out property <float> shade-top-to: 0.2;
+    out property <float> shade-bottom: 0.35;
+    out property <float> shade-bottom-from: 0.78;
+
+    // The top line, its middle 90 px down: the clock (49 px, fixed like
+    // every clock), "PM" (37 px), the weather (a 35 px sun, 31 px words),
+    // Settings at the right (a 35 px gear, 29 px).
+    out property <length> top-middle: 4.45 * Tokens.rem;
+    out property <length> clock-size: 2.45 * Tokens.rem;
+    out property <length> period-size: 1.88 * Tokens.rem;
+    out property <length> period-gap: 0.55 * Tokens.rem;
+    out property <length> line-size: max(Tokens.font-size-label-floor, 1.52 * Tokens.rem * root.ts);
+    out property <length> line-gap: 0.6 * Tokens.rem;
+    out property <length> line-before: 1.75 * Tokens.rem;
+    out property <length> sun-size: 2.1 * Tokens.rem * max(1, root.ts);
+    out property <length> settings-size: max(Tokens.font-size-label-floor, 1.43 * Tokens.rem * root.ts);
+    out property <length> gear-size: 1.95 * Tokens.rem * max(1, root.ts);
+    out property <length> settings-gap: 0.7 * Tokens.rem;
+    out property <length> settings-pad-x: 0.8 * Tokens.rem;
+    out property <length> settings-pad-y: 0.4 * Tokens.rem;
+    // Its words end a little right of the last card, the others start a
+    // little right of the first one.
+    out property <length> settings-out: 1.1 * Tokens.rem;
+    out property <length> words-in: 0.15 * Tokens.rem;
+    out property <length> settings-radius: 0.6 * Tokens.rem;
+
+    // The heading (94 px, bold, fixed: it is large at every text size) and
+    // the line under it (36 px, spread a little).
+    out property <length> title-top: 14 * Tokens.rem;
+    out property <length> title-size: 4.7 * Tokens.rem;
+    out property <float> title-tracking: 0.055;
+    out property <length> sub-size: max(Tokens.font-size-label-floor, 1.8 * Tokens.rem * root.ts);
+    out property <float> sub-tracking: 0.06;
+    out property <length> sub-gap: 0.55 * Tokens.rem;
+    out property <length> sub-width: 40 * Tokens.rem;
+    out property <length> cards-gap: 3.85 * Tokens.rem;
+    // The least room between the parts on a short screen or with large text.
+    out property <length> part-gap: 1.2 * Tokens.rem;
+
+    // The cards: four across, 45 px apart; the width a card needs decides how
+    // many fit (fewer with large text, more on a wide screen).
+    out property <length> gap: 2.26 * Tokens.rem;
+    out property <length> least-width: 19.6 * Tokens.rem * (Tokens.large-text ? 1 + 0.7 * (root.ts - 1) : 1);
+    // At rest 395 x 219 px; focused 405 x 278 px, the frame counted in.
+    out property <float> rest-share: 0.555;
+    out property <float> focus-share: 0.704;
+    out property <length> focus-wider: 0.75 * Tokens.rem;
+    out property <length> radius: 0.8 * Tokens.rem;
+    // The frame at rest: 6 px of slate with a lighter edge.
+    out property <length> frame: 0.3 * Tokens.rem;
+    out property <float> frame-lift: 0.15;
+    out property <color> frame-color: Tokens.color-surface-strong.mix(Tokens.color-text, 1 - root.frame-lift);
+    out property <float> frame-edge-alpha: 0.2;
+    // The focused frame, in the default focus style: the core's ring in the
+    // accent, the gap inside it filled in, a fine light line around it.
+    out property <bool> own-frame: Tokens.focus-style == FocusStyle.accent;
+    out property <length> light-line: root.own-frame ? 0.1 * Tokens.rem : 0;
+    out property <length> ring-room: Tokens.focus-gap + Tokens.focus-width + root.light-line;
+    // Two prepared pictures (nothing blurs at run time): the glow around the
+    // focused card and the shadow under the others, with this much room
+    // around a card, as a share of it.
+    out property <float> glow-room-x: 60 / 405;
+    out property <float> glow-room-y: 60 / 278;
+    out property <float> shadow-room-x: 30 / 395;
+    out property <float> shadow-room-y: 30 / 219;
+
+    // The name on a card: 39 px, its line ending 31 px above the card's
+    // bottom; 49 px on the focused card, less when that would not fit.
+    out property <length> name-size: max(Tokens.font-size-label-floor, 1.93 * Tokens.rem * root.ts);
+    out property <float> name-grow: 1.27;
+    out property <length> name-bottom: 1.25 * Tokens.rem;
+    // The focused card's name sits a little lower.
+    out property <length> name-bottom-focused: 0.95 * Tokens.rem;
+    out property <length> name-pad: 0.8 * Tokens.rem;
+    out property <float> name-shade: 0.7;
+    out property <float> name-shade-from: 0.35;
+    // An app's picture, over its name.
+    out property <float> icon-share: 0.66;
+    out property <length> icon-most: 7 * Tokens.rem;
+    out property <length> icon-radius: 0.8 * Tokens.rem;
+    out property <length> plate-pad: 0.45 * Tokens.rem;
+    out property <float> symbol-share: 0.6;
+    out property <float> monogram-scale: 0.42;
+
+    // The keys along the bottom, their middle 973 px down: 29 px capitals.
+    out property <length> hints-bottom: 4.3 * Tokens.rem;
+    out property <length> hint-size: max(Tokens.font-size-label-floor, 1.44 * Tokens.rem * root.ts);
+    out property <float> hint-tracking: 0.02;
+    out property <length> hint-arrow: 1.45 * Tokens.rem * max(1, root.ts);
+    out property <length> hint-arrow-gap: 0.95 * Tokens.rem;
+    out property <length> hint-gap: 0.65 * Tokens.rem;
+    out property <length> hints-gap: 1.7 * Tokens.rem;
+
+    // The pictures: the painted lake, and one on each card, in turn.
+    out property <image> backdrop: @image-url("backdrop.jpg");
+    out property <[image]> art: [
+        @image-url("card-watch.jpg"),
+        @image-url("card-listen.jpg"),
+        @image-url("card-play.jpg"),
+        @image-url("card-browse.jpg"),
+    ];
+    out property <image> focus-glow: @image-url("focus-glow.png");
+    out property <image> card-shadow: @image-url("card-shadow.png");
+    out property <image> arrow-left: @image-url("arrow-left.svg");
+    out property <image> arrow-right: @image-url("arrow-right.svg");
+}

@@ -73,6 +73,10 @@ const BUILTIN: &[Builtin] = &[
         skin_json: include_str!("../../../../launcher/slint/ui/screens/discover-rail/skin.json"),
     },
     Builtin {
+        shell_json: include_str!("../../../../launcher/slint/ui/screens/cinematic-dusk/shell.json"),
+        skin_json: include_str!("../../../../launcher/slint/ui/screens/cinematic-dusk/skin.json"),
+    },
+    Builtin {
         shell_json: include_str!("../../../../launcher/slint/ui/screens/blue-bar/shell.json"),
         skin_json: include_str!("../../../../launcher/slint/ui/screens/blue-bar/skin.json"),
     },
@@ -332,6 +336,7 @@ mod tests {
                 "split-horizon",
                 "horizon-minimal",
                 "discover-rail",
+                "cinematic-dusk",
                 "blue-bar"
             ]
         );

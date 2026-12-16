@@ -75,6 +75,27 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
 - **Memory test steadier (15 December).** `tests/memory.rs` failed once on four small steps of the
   "screens" loop; 40 loops alone stood still for most of them (33 KB in all), so a cache, not a leak. It now
   measures twice as long before it calls a leak.
+- **Cinematic Dusk home screen (owner's design, `stitch-later/06-cinematic-dusk-TARGET.png`; built
+  16 December).** A shell, `cinematic-dusk` (`ui/screens/cinematic-dusk`): the painted lake at dusk, the
+  clock and the weather in words at the top left, Settings at the top right, TONIGHT with a line under
+  it, four painted cards across (the focused one 278 px tall in a glowing amber frame, the others 219
+  px in slate), the keys along the bottom; Plus Jakarta Sans. **The cards are the rows**; the four
+  paintings start again after the fourth. OK opens a row: its apps come as the same cards in the same
+  place with their own pictures, the heading becomes the row's name, Back returns to the row's card.
+  The line under the heading says what plays, or how many apps the row has. Up goes to Settings, Down
+  back; Menu on a row or an app opens its menu; Home lands on the first row. More cards slide; with
+  large text, on narrow and on short screens fewer cards fit across and the block moves up. Slots:
+  "clock" and "line" (weather). Three color sets (Rose evening, Moonlit, High contrast), its own
+  settings look, the `soft` sounds, the visualizer's Lights, a Themes miniature. The lake and the four
+  paintings are cut from the owner's own picture: the words taken out, the water behind the cards
+  painted again. **Differences from the design:** "Pick up where you left off" gives way to what is true;
+  a light shade at the top and bottom and behind each name, so words keep 7:1; the frame is the core's
+  ring (6 px, with a 2 px light line outside) and keeps its full width all round; Lite leaves out
+  the glow and the shadows; an app's card carries its picture (the design has no such page); the weather's
+  picture is Tenfoot's own; BACK joins the keys while a row is open. Tests: `cinematic_dusk` (the remote,
+  the design's places at 1080p, five screen sizes, contrast on the painting, the shell contract's checks;
+  `--ignored` draws the pictures), Themes sets, looks. **Needs device test:** everything on the Wyse,
+  above all the time to draw the full-screen picture and the glow on the software renderer.
 - **Discover Rail home screen (owner's design, round 3 `discover-rail/d-local`, 13 December; built
   14 December).** A shell, `discover-rail` (`ui/screens/discover-rail`), on deep teal (#071a21) with
   a soft light (a prepared picture). On the left a rail (288 px at 1920) with one entry per row

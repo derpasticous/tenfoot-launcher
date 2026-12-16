@@ -16,6 +16,7 @@ import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
+import { CinematicDuskTokens } from "../cinematic-dusk/tokens.slint";
 import { BlueBarTokens } from "../blue-bar/tokens.slint";
 import { Poster } from "../blue-bar/screen.slint";
 
@@ -23,7 +24,7 @@ import { Poster } from "../blue-bar/screen.slint";
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
     // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal",
-    // "discover-rail" or "blue-bar"
+    // "discover-rail", "cinematic-dusk" or "blue-bar"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -1260,6 +1261,96 @@ component MiniDiscoverRail inherits Rectangle {
     }
 }
 
+// Cinematic Dusk (ui/screens/cinematic-dusk, the owner's design): the painted
+// lake, the clock, the heading, and the rows as four painted cards, the
+// first taller in its amber frame.
+component MiniCinematicDusk inherits Rectangle {
+    in property <PreviewLook> look;
+    in property <length> r;
+    in property <[RowData]> rows;
+    in property <float> user-scale: Tokens.user-text-scale;
+    property <float> ts: user-scale;
+    property <length> gap: 2.26 * r;
+    property <length> card-w: (root.width - 10.4 * r - 3 * root.gap) / 4;
+    property <length> card-h: root.card-w * CinematicDuskTokens.focus-share;
+    background: look.background;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: CinematicDuskTokens.backdrop;
+        image-fit: cover;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        background: @linear-gradient(180deg, root.look.scrim.with-alpha(CinematicDuskTokens.shade-top) 0%, root.look.scrim.with-alpha(0) CinematicDuskTokens.shade-top-to * 100%);
+    }
+
+    Text {
+        x: 5.2 * r;
+        y: 2.6 * r;
+        text: HomeData.time;
+        font-family: CinematicDuskTokens.font;
+        font-size: 3 * r * root.ts;
+        font-weight: CinematicDuskTokens.weight-regular;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    Text {
+        x: 5.2 * r;
+        y: 14 * r;
+        text: "TONIGHT";
+        font-family: CinematicDuskTokens.font;
+        font-size: 4.7 * r;
+        font-weight: CinematicDuskTokens.weight-bold;
+        letter-spacing: CinematicDuskTokens.title-tracking * self.font-size;
+        color: root.look.text;
+        accessible-role: none;
+    }
+
+    for row[i] in root.rows: Rectangle {
+        property <bool> on: i == 0;
+        visible: i < 4;
+        x: 5.2 * r + i * (root.card-w + root.gap);
+        y: 33.6 * r - self.height / 2;
+        width: root.card-w;
+        height: self.on ? root.card-h : root.card-h * CinematicDuskTokens.rest-share / CinematicDuskTokens.focus-share;
+        border-radius: 0.9 * r;
+        border-width: max(Tokens.hairline, 0.4 * r);
+        border-color: self.on ? root.look.accent : root.look.surface-strong.mix(root.look.text, 1 - CinematicDuskTokens.frame-lift);
+        background: root.look.surface;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: CinematicDuskTokens.art[mod(i, CinematicDuskTokens.art.length)];
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            background: @linear-gradient(180deg, root.look.scrim.with-alpha(0) CinematicDuskTokens.name-shade-from * 100%, root.look.scrim.with-alpha(CinematicDuskTokens.name-shade) 100%);
+        }
+
+        Text {
+            x: 1 * r;
+            y: parent.height - self.height - 1.4 * r;
+            width: parent.width - 2 * r;
+            text: row.title;
+            horizontal-alignment: center;
+            overflow: elide;
+            font-family: CinematicDuskTokens.font;
+            font-size: 2 * r * root.ts;
+            font-weight: CinematicDuskTokens.weight-semibold;
+            color: root.look.text;
+            accessible-role: none;
+        }
+    }
+}
+
 // A shell with no miniature of its own (a shell pack): its wallpaper (or its
 // background) and its name, never a stand-in that looks like another shell
 // (redesign §3.8).
@@ -1381,6 +1472,14 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
+    if look.shell == "cinematic-dusk": MiniCinematicDusk {
+        width: parent.width;
+        height: parent.height;
+        look: root.look;
+        r: root.r;
+        user-scale: root.user-scale;
+        rows: root.rows;
+    }
     if look.shell == "blue-bar": MiniBlueBar {
         width: parent.width;
         height: parent.height;
@@ -1389,7 +1488,7 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: PreviewIcons.toned ? PreviewIcons.rows : root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "blue-bar": MiniFallback {
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "cinematic-dusk" && look.shell != "blue-bar": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

@@ -11,7 +11,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 
 | Feature | Code | Test |
 |---|---|---|
-| Home screens (themes, skins): Living Room, One row, Lavender, Guide, Split, Split Horizon, Split Horizon Minimal, Discover Rail, Rainy Window, Pop Sticker, Blue Bar (Kodi style) | `launcher/slint/src/screens/mod.rs`, `launcher/slint/ui/screens` | `launcher/slint/tests/behaviour.rs` |
+| Home screens (themes, skins): Living Room, One row, Lavender, Guide, Split, Split Horizon, Split Horizon Minimal, Discover Rail, Cinematic Dusk, Rainy Window, Pop Sticker, Blue Bar (Kodi style) | `launcher/slint/src/screens/mod.rs`, `launcher/slint/ui/screens` | `launcher/slint/tests/behaviour.rs` |
 | Color editor, ready-made color sets, theme codes, theme packs | `launcher/slint/src/screens/themes`, `crates/core/src/theme` | `launcher/slint/tests/themes_presets.rs` |
 | Own picture as the background | `launcher/slint/src/screens/themes` | `launcher/slint/tests/themes_picture.rs` |
 | Icons in the theme's color (Blue Bar) | `crates/core/src/icons/tint.rs` | `launcher/slint/tests/blue_bar.rs` |
