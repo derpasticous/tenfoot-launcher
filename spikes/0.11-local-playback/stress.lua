@@ -2,7 +2,7 @@
 -- The first two seconds (opening the file and the window) are not counted.
 -- With a log file it also adds one line a second, to follow live.
 -- With a number it names the clip in the corner, so a viewer can say which one was jerky.
-local opts = { out = "", log = "", number = "" }
+local opts = { out = "", log = "", number = "", name = "" }
 require("mp.options").read_options(opts, "stress")
 local last, first = nil, nil
 local log = opts.log ~= "" and io.open(opts.log, "a") or nil
@@ -41,8 +41,8 @@ mp.observe_property("container-fps", "number", function(_, fps)
     local names = { h264 = "H.264", hevc = "HEVC", av1 = "AV1", vp9 = "VP9" }
     local codec = mp.get_property("video-format", "")
     local label = mp.create_osd_overlay("ass-events")
-    label.data = string.format("{\\an7\\pos(40,30)\\fs64\\b1\\bord4}CLIP %s{\\fs40}   %sp at %.0f   %s", opts.number,
-        mp.get_property("height", "?"), fps, names[codec] or codec)
+    label.data = string.format("{\\an7\\pos(40,30)\\fs64\\b1\\bord4}CLIP %s{\\fs40}   %sp at %.0f   %s   %s", opts.number,
+        mp.get_property("height", "?"), fps, names[codec] or codec, opts.name)
     label:update()
 end)
 mp.register_event("shutdown", function()

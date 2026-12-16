@@ -9,6 +9,7 @@
 # -VideoOut null      no window (checks the script; says nothing about smoothness)
 # -Options '--profile=fast'  more mpv options, separated by spaces
 # -First 3           the number on the first clip (otherwise it goes on from the results file)
+# -Name 'mpv B'      shown after the clip's number, to tell settings apart
 # Needs: stress.lua beside this file. Installs nothing and changes no setting.
 param(
     [Parameter(Mandatory = $true)][string]$Mpv,
@@ -19,6 +20,7 @@ param(
     [string]$VideoOut = '',
     [string]$Options = '',
     [int]$First = 0,
+    [string]$Name = 'mpv',
     [string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -41,7 +43,7 @@ foreach ($clip in $clips) {
     $number++
     Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
     $arguments = @('--no-config', '--fullscreen', '--no-audio', '--ytdl=no', '--idle=no', '--keep-open=no', "--length=$Seconds", "--hwdec=$hwdec",
-        "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live,stress-number=$($before + $number)`"")
+        "--script=`"$lua`"", "--script-opts=`"stress-out=$out,stress-log=$live,stress-number=$($before + $number),stress-name=$Name`"")
     if ($VideoOut) { $arguments += "--vo=$VideoOut" }
     if ($Options) { $arguments += $Options.Split(' ') }
     $arguments += "`"$($clip.FullName)`""

@@ -53,10 +53,16 @@ GX-415GA, Radeon HD 8330E (driver 26.20.12028.2), Windows 10 LTSC, mpv 0.42.0, c
 - `--video-sync=display-resample` (the video follows the screen's rhythm): 720p60 H.264 had no missed frames, at 98 %
   speed. 1080p60 then misses none either but runs at 87 % speed, about 52 frames a second. The bitrate makes no
   difference and the processor is idle, so the graphics chip is the limit. Ask servers for 1080p30 or 720p60 here.
-- HEVC is decoded by the processor here. mpv manages 480p30 and 720p24, not 1080p. **But VLC 3.0.24 played the 1080p24
-  HEVC clip with 5 late pictures in about 480, at 42 % processor (one run; mpv ran it at 54 % speed), so the processor
-  is fast enough and mpv's way of drawing is the likely limit.** Find mpv settings that match VLC before giving up.
-- VLC on 1080p60 H.264: hundreds of late pictures, but the antivirus was scanning VLC's new files. Run it again (`vlc.ps1`).
+- HEVC is decoded by the processor here. mpv manages 480p30 and 720p24, not 1080p24: it ran at 55 % speed with
+  `--profile=fast --video-sync=display-resample`, the same with `--vo=gpu`, and lost 67 % of the frames with `--vo=direct3d`.
+  **VLC 3.0.24 plays the same clip at full speed** (5 and 6 late pictures in two runs, 42 % processor; rated good).
+  Decoding alone is fast enough in mpv (the 30 s clip in 19-22 s, off screen), and its MSVC and MinGW builds are equally
+  fast on this PC, so the time goes between decoding and the screen. Not tried yet: `--vd-queue-enable=yes`.
+- 1080p60 H.264 is too much for both players: VLC had 423 late pictures in 20 s and was rated bad (second run, after the
+  antivirus had scanned it); mpv ran at 90 % speed; `--vo=direct3d --hwdec=d3d11va-copy` lost 84 %.
+- **`display-resample` hides slowness:** it plays in slow motion instead of dropping frames, and the viewer rated clips at
+  55 % speed "good". Always read `speedPercent`, and judge by eye only with a clip that shows a clock and a moving bar.
+- `ask.ps1` shows a full-screen question with big buttons: a Start page before a run, and "How did it look?" after each clip.
 - 4K at 60 (H.264 and HEVC, 40 Mbps) does not play: the processor decodes both, about 2 of 60 frames a second reach the
   screen. The player must not try it here: ask the server for 1080p30, or say plainly that this PC can't play it.
 - A person watched five labelled clips with `--profile=fast --video-sync=display-resample` (1080p30, 1080p60, 720p60,
