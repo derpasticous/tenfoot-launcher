@@ -47,6 +47,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows_sys::core::GUID;
 
 use crate::platform::AppProcesses;
+use crate::platform::windows::window_list::process_path;
 use crate::supervisor::STORE_APP_PREFIX;
 
 /// IID of `IApplicationActivationManager` (shobjidl_core.h).
@@ -124,6 +125,9 @@ struct Tree {
     main: HANDLE,
     /// Browser executable name and profile folder, for the hand-over match.
     profile: Option<(String, String)>,
+    /// A game: the folder its programs run from, lower case, ending in `\`.
+    /// Nothing else is tracked then (the store started it).
+    folder: Option<String>,
     killed: bool,
     /// Seen with nothing left (no job process, main ended, no browser on the
     /// profile): the browser was closed. Nothing can come back on that profile
@@ -247,10 +251,39 @@ fn command_line_of(pid: u32) -> Option<String> {
     }
 }
 
+/// A folder as the start of the paths in it. `None` for a drive or a folder
+/// right on it: too much would be the game's.
+fn folder_prefix(folder: &Path) -> Option<String> {
+    let text = folder.to_string_lossy().replace('/', "\\").to_lowercase();
+    let text = text.trim_end_matches('\\');
+    (folder.is_absolute() && folder.components().count() > 3).then(|| format!("{text}\\"))
+}
+
+/// Opens an address with the program Windows has for it. Its process is left alone.
+fn open_address(address: &str) -> Result<(), String> {
+    let (file, verb) = (wide(address), wide("open"));
+    // SAFETY: SHELLEXECUTEINFOW is plain data with cbSize set; the strings
+    // live until the call returns. No process handle is asked for.
+    unsafe {
+        let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+        info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+        info.lpVerb = verb.as_ptr();
+        info.lpFile = file.as_ptr();
+        info.nShow = SW_SHOWNORMAL;
+        if ShellExecuteExW(&mut info) == 0 {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
+    }
+    Ok(())
+}
+
 pub struct WinProcesses {
     trees: BTreeMap<String, Tree>,
     /// PID to "its command line names a profile folder we look for", per PID.
     profile_cache: RefCell<BTreeMap<u32, Option<String>>>,
+    /// PID to its program's path, so a game's folder costs one look per process.
+    path_cache: RefCell<BTreeMap<u32, Option<String>>>,
     /// Process snapshots taken, for the test that an idle home takes none.
     snapshots: Cell<u32>,
 }
@@ -266,7 +299,12 @@ impl WinProcesses {
         // SAFETY: COM for this thread (shortcuts and Store activation need it);
         // a second call on the same thread is harmless.
         unsafe { CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) };
-        WinProcesses { trees: BTreeMap::new(), profile_cache: RefCell::new(BTreeMap::new()), snapshots: Cell::new(0) }
+        WinProcesses {
+            trees: BTreeMap::new(),
+            profile_cache: RefCell::new(BTreeMap::new()),
+            path_cache: RefCell::new(BTreeMap::new()),
+            snapshots: Cell::new(0),
+        }
     }
 
     fn new_job() -> Result<HANDLE, String> {
@@ -408,10 +446,25 @@ impl WinProcesses {
             .collect()
     }
 
+    /// Processes whose program is inside `folder`.
+    fn folder_pids(&self, processes: &[(u32, String)], folder: &str) -> BTreeSet<u32> {
+        let mut cache = self.path_cache.borrow_mut();
+        let present: BTreeSet<u32> = processes.iter().map(|(p, _)| *p).collect();
+        cache.retain(|pid, _| present.contains(pid));
+        let inside = |pid: &u32| {
+            let path = cache.entry(*pid).or_insert_with(|| process_path(*pid));
+            path.as_deref().is_some_and(|p| p.starts_with(folder))
+        };
+        present.into_iter().filter(inside).collect()
+    }
+
     /// The tree's processes. A snapshot is taken (into `snapshot`, so one look
     /// over every tree shares it) only for a browser profile that is still
     /// looked for; a tree seen empty is marked ended.
     fn tree_pids(&self, tree: &Tree, snapshot: &mut Option<Vec<(u32, String)>>) -> BTreeSet<u32> {
+        if let Some(folder) = &tree.folder {
+            return self.folder_pids(snapshot.get_or_insert_with(|| self.snapshot()), folder);
+        }
         let mut pids = job_pids(tree.job);
         let main_alive = alive(tree.main);
         if main_alive {
@@ -460,8 +513,28 @@ impl AppProcesses for WinProcesses {
         let profile = profile_marker(args).map(|m| (exe, m));
         // SAFETY: GetProcessId accepts a null or live process handle.
         let pid = if main.is_null() { 0 } else { unsafe { GetProcessId(main) } };
-        self.trees.insert(app.to_string(), Tree { job, main, profile, killed: false, ended: Cell::new(false) });
+        self.trees
+            .insert(app.to_string(), Tree { job, main, profile, folder: None, killed: false, ended: Cell::new(false) });
         Ok(pid)
+    }
+
+    fn start_game(&mut self, app: &str, address: &str, folder: &Path) -> Result<(), String> {
+        let folder = folder_prefix(folder).ok_or("its folder is not known")?;
+        // No job and no handle: if Steam starts now, it is not Tenfoot's to end.
+        open_address(address)?;
+        if let Some(mut old) = self.trees.remove(app) {
+            old.close_handles();
+        }
+        let (job, main) = (std::ptr::null_mut(), std::ptr::null_mut());
+        let tree = Tree { job, main, profile: None, folder: Some(folder), killed: false, ended: Cell::new(false) };
+        self.trees.insert(app.to_string(), tree);
+        Ok(())
+    }
+
+    fn forget_game(&mut self, app: &str) {
+        if self.trees.get(app).is_some_and(|t| t.folder.is_some()) {
+            self.trees.remove(app);
+        }
     }
 
     fn pids(&self, app: &str) -> BTreeSet<u32> {
@@ -476,15 +549,21 @@ impl AppProcesses for WinProcesses {
     fn kill_tree(&mut self, app: &str) {
         let outside: BTreeSet<u32> = {
             let Some(tree) = self.trees.get(app) else { return };
-            match &tree.profile {
-                Some((exe, marker)) => self.profile_pids(&self.snapshot(), exe, marker, &job_pids(tree.job)),
-                None => BTreeSet::new(),
+            match (&tree.folder, &tree.profile) {
+                // Looked at afresh: Windows may have given a number to another program.
+                (Some(folder), _) => {
+                    let inside = |pid: &u32| process_path(*pid).is_some_and(|p| p.starts_with(folder.as_str()));
+                    self.snapshot().into_iter().map(|(pid, _)| pid).filter(inside).collect()
+                }
+                (None, Some((exe, marker))) => self.profile_pids(&self.snapshot(), exe, marker, &job_pids(tree.job)),
+                (None, None) => BTreeSet::new(),
             }
         };
         let Some(tree) = self.trees.get_mut(app) else { return };
         tree.killed = true;
         // SAFETY: the job and main handles are owned by the tree; the outside
-        // browser processes carry this app's own profile folder, so they are ours.
+        // browser processes carry this app's own profile folder, and a game's run
+        // from its own install folder, so they are the app's.
         unsafe {
             if !tree.job.is_null() {
                 TerminateJobObject(tree.job, 1);
@@ -538,6 +617,7 @@ mod tests {
                 job: std::ptr::null_mut(),
                 main: std::ptr::null_mut(),
                 profile,
+                folder: None,
                 killed: false,
                 ended: Cell::new(false),
             };
@@ -548,6 +628,40 @@ mod tests {
         assert!(p.running().is_empty());
         assert!(p.pids("a").is_empty());
         assert_eq!(p.snapshots.get(), 1, "ended trees are not looked for again");
+    }
+
+    #[test]
+    fn a_games_folder_is_the_start_of_its_programs_paths() {
+        let prefix = |p: &str| folder_prefix(Path::new(p));
+        let half_life = prefix(r"D:\Steam/steamapps/common\Half-Life\");
+        assert_eq!(half_life.as_deref(), Some(r"d:\steam\steamapps\common\half-life\"));
+        // A neighbour with a longer name is another game.
+        assert!(!r"d:\games\doom eternal\x.exe".starts_with(&prefix(r"D:\Games\Doom").unwrap()));
+        for too_much in [r"C:\", r"C:\Games", "Doom", ""] {
+            assert_eq!(prefix(too_much), None, "{too_much}");
+        }
+    }
+
+    /// This test's own program stands in for a game.
+    #[test]
+    fn a_game_is_every_program_in_its_folder() {
+        let mut p = WinProcesses::new();
+        let folder = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+        let tree = |folder: &Path| Tree {
+            job: std::ptr::null_mut(),
+            main: std::ptr::null_mut(),
+            profile: None,
+            folder: folder_prefix(folder),
+            killed: false,
+            ended: Cell::new(false),
+        };
+        p.trees.insert("game".into(), tree(&folder));
+        p.trees.insert("other".into(), tree(&folder.join("not-here")));
+        assert!(p.pids("game").contains(&std::process::id()));
+        assert!(p.pids("other").is_empty());
+        assert_eq!(p.running(), ["game"]);
+        p.forget_game("game");
+        assert!(p.pids("game").is_empty());
     }
 
     #[test]

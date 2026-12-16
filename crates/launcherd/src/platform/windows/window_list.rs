@@ -102,6 +102,11 @@ fn has_area(h: HWND) -> bool {
 
 /// Lower-case executable name of a process, e.g. `msedge.exe`.
 pub(crate) fn process_name(pid: u32) -> Option<String> {
+    process_path(pid)?.rsplit('\\').next().map(str::to_string)
+}
+
+/// The whole path of a process's program, lower case.
+pub(crate) fn process_path(pid: u32) -> Option<String> {
     // SAFETY: the process handle is opened, used for one query and closed here;
     // the buffer's length is passed and updated by Windows.
     unsafe {
@@ -116,8 +121,7 @@ pub(crate) fn process_name(pid: u32) -> Option<String> {
         if ok == 0 {
             return None;
         }
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
-        path.rsplit('\\').next().map(str::to_ascii_lowercase)
+        Some(String::from_utf16_lossy(&buf[..len as usize]).to_lowercase())
     }
 }
 

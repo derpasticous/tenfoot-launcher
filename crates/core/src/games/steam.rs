@@ -14,6 +14,13 @@ const SHARED_FILES: &str = "228980";
 /// Steam's own tools have no mark in these files: they go by their names.
 const TOOLS: [&str; 4] = ["Steamworks ", "Steam Linux Runtime", "Proton ", "SteamVR"];
 
+/// Whether the Steam in this folder can be read: its list of library folders
+/// is missing (Steam was never opened) or makes sense.
+pub fn readable(steam: &Path) -> bool {
+    let list = steam.join("steamapps").join("libraryfolders.vdf");
+    !list.exists() || read(&list).is_some_and(|l| l.block("libraryfolders").is_some())
+}
+
 /// Every installed game of the Steam in this folder. A file that does not
 /// read is left out: Steam may be writing it, and the next look has it.
 pub fn installed(steam: &Path) -> Vec<Game> {

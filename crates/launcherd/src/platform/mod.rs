@@ -68,6 +68,12 @@ pub trait FullscreenControl {
 pub trait AppProcesses {
     /// Starts `program` for `app` and returns the main process ID.
     fn spawn(&mut self, app: &str, program: &Path, args: &[String], working_dir: Option<&Path>) -> Result<u32, String>;
+    /// Asks a store to start a game (`address`, like `steam://rungameid/440`).
+    /// The store's own program stays out of the tree; from now on the tree is
+    /// every process that runs from `folder`, until [`Self::forget_game`].
+    fn start_game(&mut self, app: &str, address: &str, folder: &Path) -> Result<(), String>;
+    /// The game is over: its folder is not looked at any more.
+    fn forget_game(&mut self, app: &str);
     /// Every process ID currently in the app's tree.
     fn pids(&self, app: &str) -> BTreeSet<u32>;
     /// The main process's exit code once it has ended.

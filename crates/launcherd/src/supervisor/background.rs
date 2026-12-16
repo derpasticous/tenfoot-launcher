@@ -24,7 +24,7 @@ pub(super) struct Hidden {
 pub(super) struct BackgroundRun {
     hidden: BTreeMap<String, Hidden>,
     /// A chosen app waiting for another to close.
-    launch_next: Option<String>,
+    pub(super) launch_next: Option<String>,
 }
 
 impl<D: Desktop> Daemon<D> {
@@ -44,7 +44,7 @@ impl<D: Desktop> Daemon<D> {
         let State::App { apps } = self.session.state() else { return false };
         let has_window =
             self.takeover.target().is_some_and(|(app, id)| apps.iter().any(|a| a == app) && self.window_alive(id));
-        let kept = |id: &String| self.apps.get(id).is_some_and(|a| a.keep_open || a.start_hidden);
+        let kept = |id: &String| self.app(id).is_some_and(|a| a.keep_open || a.start_hidden);
         self.config.max_background_apps > 0 && has_window && apps.iter().all(kept)
     }
 
@@ -142,7 +142,7 @@ impl<D: Desktop> Daemon<D> {
             if window.is_none() && !running.contains(&app) {
                 self.log(format!("{app}: ended in the background"));
                 self.feed(Event::BackgroundGone(app), now);
-            } else if !self.apps.contains_key(&app) {
+            } else if self.app(&app).is_none() {
                 self.log(format!("{app}: its tile is gone; closing it"));
                 self.feed(Event::CloseBackground(app), now);
             } else if window.is_none() && self.desk.exit_code(&app).is_some() && self.app_windows(&app).is_empty() {

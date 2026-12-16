@@ -10,6 +10,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::ConfigPaths;
+use crate::files::JpegSize;
+
 /// The store a game came from, and the one that starts it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +33,60 @@ pub struct Game {
     pub cover: Option<PathBuf>,
     /// Seconds since 1970; `None` when it was never played here.
     pub last_played: Option<u64>,
+}
+
+/// What every game's ID starts with, in `state`, `running`, `launchFailed`
+/// and `appExited`. Not a possible ID of a tile.
+const GAME_ID: &str = "@game:";
+
+/// Whether an app ID is a game's ([`Game::id`]).
+pub fn is_game(app_id: &str) -> bool {
+    app_id.starts_with(GAME_ID)
+}
+
+impl GameStore {
+    /// As people know it.
+    pub fn title(self) -> &'static str {
+        match self {
+            GameStore::Steam => "Steam",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GameStore::Steam => "steam",
+        }
+    }
+}
+
+/// A cover as the screen gets it: sharp on the Games wall, and small enough
+/// that a hundred of them fit in memory.
+const COVER: JpegSize = (300, 450);
+
+impl Game {
+    /// The same on every look, so a hidden or open game stays known.
+    pub fn id(&self) -> String {
+        format!("{GAME_ID}{}:{}", self.store.name(), self.key)
+    }
+
+    /// What Windows opens to start it.
+    pub fn address(&self) -> Option<String> {
+        match self.store {
+            GameStore::Steam => steam::start_address(&self.key),
+        }
+    }
+
+    /// Tenfoot's own small copy of the cover, when it was made already.
+    pub fn small_cover(&self, paths: &ConfigPaths) -> Option<PathBuf> {
+        let file = crate::files::small_copy_path(&paths.games_cache_dir(), self.cover.as_deref()?, COVER)?;
+        file.is_file().then_some(file)
+    }
+
+    /// Makes [`Game::small_cover`]. The store's own file is only read.
+    pub fn make_small_cover(&self, paths: &ConfigPaths) -> Result<PathBuf, String> {
+        let cover = self.cover.as_deref().ok_or("no cover")?;
+        crate::files::small_copy(&paths.games_cache_dir(), cover, COVER)
+    }
 }
 
 /// The game played last first, then those never played, by name.

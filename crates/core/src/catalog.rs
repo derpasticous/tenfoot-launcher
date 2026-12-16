@@ -519,7 +519,7 @@ pub fn installed_app(app: &InstalledApp) -> AppEntry {
 }
 
 /// Tenfoot's own screens that can be a tile; the entry's ID names the screen.
-pub const BUILT_IN_SCREENS: [&str; 1] = ["files"];
+pub const BUILT_IN_SCREENS: [&str; 2] = ["files", "games"];
 
 /// Where a catalog entry was found on this PC.
 #[derive(Clone, Debug, PartialEq, Eq)]
