@@ -578,6 +578,22 @@ fn rows_are_added_filled_and_managed_from_the_bar() {
         assert_eq!(focused(&app), from);
     }
 
+    // Themes and Widgets, under SYSTEM: Back from them ends at home, however
+    // often the code was asked on the way (Widgets passes Settings' list).
+    for (button, screen, backs) in [(sub(3), "themes", 1), (sub(4), "settings", 2)] {
+        assert!(common::focus(&app, &word(at + 1)));
+        assert!(common::focus(&app, &button), "{button}");
+        act(&app, Action::Ok);
+        enter_code_if_asked(&app);
+        assert_eq!(app.borrow().current_screen(), screen);
+        for _ in 0..backs {
+            assert_ne!(app.borrow().current_screen(), SHELL);
+            act(&app, Action::Back);
+        }
+        assert_eq!(app.borrow().current_screen(), SHELL, "home from {screen}");
+        assert_eq!(focused(&app), button);
+    }
+
     // Menu on the word: the row's menu; Back comes home.
     assert!(common::focus(&app, &word(at)));
     act(&app, Action::Menu);

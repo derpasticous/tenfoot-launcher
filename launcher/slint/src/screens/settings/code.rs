@@ -11,9 +11,9 @@ impl Settings {
         state(ctx).set_message("".into());
         self.show(ctx, "list");
         if let Some((screen, view)) = self.then_open.take() {
-            // The tile menu or Add a row from a home screen: Settings was only the code on
-            // the way, so Back (and Remove) from the tile go home, not here.
-            if super::super::icons::opened_from_home(&view) {
+            // Opened from a home screen: Settings was only the code on the
+            // way, so Back from that screen goes home, not here.
+            if self.code_return == CodeReturn::Close {
                 ctx.swap(screen, &view);
             } else {
                 ctx.open(screen, &view);

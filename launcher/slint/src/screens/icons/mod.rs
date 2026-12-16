@@ -56,12 +56,6 @@ const RECENT: &str = "icons-recent";
 const ROWS_ITEM: &str = "icons-rows-";
 const ADD_ROW: &str = "icons-add-row";
 
-/// A view of this screen opened from a home screen (the tile menu, Add a
-/// row): Back from it goes home, not to Settings.
-pub fn opened_from_home(view: &str) -> bool {
-    view.starts_with(TILE_VIEW) || view.starts_with(ROW_VIEW) || view == ADD_ROW_VIEW
-}
-
 /// Back goes up one view while a view below the tiles is open.
 const SUB_VIEW: &str = "icons";
 const ZOOM_STEP: f64 = 1.25;

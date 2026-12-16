@@ -312,7 +312,10 @@ export component IconsScreen inherits SettingsFrame {
 
         // ----- The rows, an empty one too, and the Recently used row -----
         if IconsState.view == "tiles": ActionList {
-            Strong {
+            if Tokens.glass: Section {
+                title: "Rows";
+            }
+            if !Tokens.glass: Strong {
                 text: "Rows";
             }
 
