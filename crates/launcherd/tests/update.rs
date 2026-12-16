@@ -419,6 +419,28 @@ fn no_update_while_an_app_is_open_it_waits_for_home() {
     assert!(r.d.exit_requested());
 }
 
+/// Kodi kept open behind home: an update that was asked for closes it first
+/// and then installs; an automatic one waits for it.
+#[test]
+fn an_update_never_installs_over_an_app_in_the_background() {
+    let (mut r, _) = Rig::new("background");
+    r.publish(NEXT);
+    r.update(UpdateRequest::Check);
+    r.ui(UiMessage::SetAppKeepOpen { app_id: "kodi".into(), on: true });
+    r.open_kodi();
+    r.ui(UiMessage::Home);
+    assert_eq!(*r.d.state(), State::Home);
+    r.wait(5_000);
+    assert!(r.installer.runs().is_empty());
+    r.update(UpdateRequest::Install);
+    assert_eq!(r.state(), UpdateState::Waiting { version: "0.2.0".into() });
+    assert!(r.installer.runs().is_empty(), "not while Kodi closes");
+    r.wait(5_000);
+    assert!(!r.d.desktop().running().contains(&"kodi".to_string()));
+    assert_eq!(r.installer.runs().len(), 1);
+    assert!(r.d.exit_requested());
+}
+
 #[test]
 fn a_downloaded_installer_changed_before_install_is_not_run() {
     let (mut r, _) = Rig::new("swapped");

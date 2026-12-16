@@ -135,9 +135,24 @@ struct Run {
     /// `auto` for a program: borderless did not stick (Electron and others
     /// reset their own frame), so F11 is used from now on.
     use_f11: bool,
+    /// Just brought back from the background: raised once more at the next
+    /// tick when the launcher's own window still held the front.
+    coming_back: bool,
 }
 
-/// Feature C for the one app that is open (Phase 1 runs one app at a time).
+/// An app's run, set aside while the app waits behind the home screen. Its
+/// main window may belong to a process outside its tree, so it is remembered.
+#[derive(Clone, Debug)]
+pub struct Kept(Run);
+
+impl Kept {
+    /// The app's main window when it was hidden.
+    pub fn window(&self) -> Option<WindowId> {
+        self.0.target.as_ref().map(|t| t.id)
+    }
+}
+
+/// Feature C for the app in front (one at a time; the others are [`Kept`]).
 #[derive(Clone, Debug)]
 pub struct Takeover {
     run: Option<Run>,
@@ -190,7 +205,30 @@ impl Takeover {
             restores: VecDeque::new(),
             gave_up: false,
             use_f11: false,
+            coming_back: false,
         });
+    }
+
+    /// The app in front is being hidden: its run is handed out, to be brought
+    /// back later.
+    pub fn set_aside(&mut self) -> Option<Kept> {
+        self.run.take().map(Kept)
+    }
+
+    /// A hidden app is in front again: its window is restored and raised now,
+    /// and made to fill the screen again at the next steps if it does not.
+    pub fn bring_back<D: WindowSystem + FullscreenControl + ?Sized>(&mut self, desk: &mut D, kept: Kept, now: Millis) {
+        let mut run = kept.0;
+        run.problem = None;
+        run.restores.clear();
+        run.gave_up = false;
+        if let Some(t) = &mut run.target {
+            t.found_at = now;
+            t.applied = false;
+            run.coming_back = !desk.raise(t.id);
+        }
+        self.run = Some(run);
+        self.set_taskbar(desk, true);
     }
 
     /// The app being tracked and its main window, if found.
@@ -259,6 +297,12 @@ impl Takeover {
         self.find_main_window(desk, scene, &mut run, &mut out);
         if run.target.is_some() {
             self.set_taskbar(desk, true);
+        }
+        if std::mem::take(&mut run.coming_back)
+            && let Some(t) = &run.target
+            && scene.foreground != Some(t.id)
+        {
+            desk.raise(t.id);
         }
         self.first_apply(desk, scene.now, &mut run, &mut out);
         if enforce {

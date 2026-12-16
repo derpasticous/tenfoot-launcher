@@ -17,8 +17,8 @@ the code and `docs/contracts.md` cite it. The real-app results are in `app-launc
   Tenfoot. It brings the window back if it loses fullscreen or focus (at most 3 times in 30 s).
 - **Home** (remote, gamepad chord, the UI's `home`, `launcherctl inject home`) **closes the app**:
   WM_CLOSE to its windows, the whole process tree is ended after 3 s, and after 8 s Tenfoot goes home anyway.
-  Then Tenfoot is shown and raised. `keepOpen` (Home hides instead of closing) is a Wave 2b field: it is
-  in the file format but does nothing yet.
+  Then Tenfoot is shown and raised. With "Keep open when I go Home" on (`keepOpen`, off by default) Home
+  minimises the app instead and is home at once; its tile brings the window back (contracts §7).
 - **Back** inside an app goes to the app, not to Tenfoot. Only Home leaves an app.
 - **"Already running":** because Home closes the app, a second launch from Tenfoot is always a fresh
   start. Nothing in the code or the contracts says what to do with a copy the user started outside
@@ -56,4 +56,5 @@ the code and `docs/contracts.md` cite it. The real-app results are in `app-launc
    program (a notification, an updater) can become "the app" in the first 15 s.
 5. **Back** is passed to the app. The plan-amendments line "Esc/Back goes back" is about Tenfoot's own
    screens; leaving an app with Back is not specified.
-6. `keepOpen` exists in the format but Home always closes (Wave 2b).
+6. Two tiles of one program that runs only once (a second start hands over to the first copy): with one of them
+   kept open, the other finds no window of its own.

@@ -114,6 +114,22 @@ pub fn set_app_block_ads(paths: &ConfigPaths, id: &str, block: bool) -> Result<(
     paths.save_app(&app)
 }
 
+/// The tile menu's "Keep open when I go Home": Home hides the app instead of
+/// closing it. Off also ends "start hidden", which implies it.
+pub fn set_app_keep_open(paths: &ConfigPaths, id: &str, on: bool) -> Result<(), String> {
+    if !is_valid_id(id) {
+        return Err(format!("there is no app called {id}"));
+    }
+    let (apps, _) = paths.load_apps().map_err(|e| e.to_string())?;
+    let mut app = apps.into_iter().find(|a| a.id == id).ok_or_else(|| format!("there is no app called {id}"))?;
+    if matches!(app.launch, Launch::BuiltIn { .. }) {
+        return Err(format!("{} is part of Tenfoot", app.name));
+    }
+    app.keep_open = on;
+    app.start_hidden &= on;
+    paths.save_app(&app)
+}
+
 /// The tile menu's Rename this row: rows.json with a new title (trimmed).
 pub fn rename_row(paths: &ConfigPaths, id: &str, title: &str) -> Result<(), String> {
     edit_rows(paths, |rows| {

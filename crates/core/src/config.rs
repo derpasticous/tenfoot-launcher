@@ -49,9 +49,10 @@ pub struct Config {
     pub text_scale: f64,
     /// Unix seconds of the first run of the setup wizard (set once by the daemon).
     pub first_run_at: Option<u64>,
-    // ----- Wave 2b (frozen; nothing reads these yet) -----
-    /// Most apps kept open in the background at once (the Wyse has 6 GB).
+    /// Most apps kept open in the background at once (`keepOpen`); over it the
+    /// least recently used closes. 0: Home always closes.
     pub max_background_apps: u32,
+    // ----- Wave 2b (frozen; nothing reads these yet) -----
     /// Go home and close apps after a long idle time at night.
     pub night_idle: NightIdle,
     /// HDMI-CEC through a USB adapter.

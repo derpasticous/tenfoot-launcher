@@ -15,7 +15,8 @@
 // "icons-move-right", "icons-move", "icons-to-row-<index>", "icons-to-new-row",
 // "icons-row-up", "icons-row-down", "icons-remove-row", "icons-remove-row-yes|no",
 // "icons-row-order-own", "icons-row-order-used". The list of rows: "icons-recent"
-// (the Recently used row's switch), "icons-rows-<index>", "icons-add-row".
+// (the Recently used row's switch), "icons-rows-<index>", "icons-add-row". An app's
+// tile: "icons-keep-open" (stays open behind home), "icons-close" (while it does).
 
 import { Tokens } from "../../tokens.slint";
 import { Focusable } from "../../core/focus.slint";
@@ -88,6 +89,11 @@ export global IconsState {
     in property <int> web-browser-chosen;
     // A website tile's "Block adverts" ("On", "Off"); empty: no choice.
     in property <string> web-ads;
+    // "Keep open when I go Home" (an app's tile), and whether the app waits
+    // in the background now (Close).
+    in property <bool> can-keep-open;
+    in property <bool> keep-open;
+    in property <bool> still-open;
 
     in property <[PictureRow]> bundled;
 
@@ -387,6 +393,11 @@ export component IconsScreen inherits SettingsFrame {
             }
 
             ActionList {
+                // Its app waits in the background.
+                if IconsState.still-open: Action {
+                    fid: "icons-close";
+                    text: "Close " + IconsState.tile.name;
+                }
                 Action {
                     fid: "icons-rename";
                     text: "Rename";
@@ -412,6 +423,13 @@ export component IconsScreen inherits SettingsFrame {
                 if IconsState.web-ads != "": Action {
                     fid: "icons-ads";
                     text: "Block adverts: " + IconsState.web-ads;
+                }
+                if IconsState.can-keep-open: Action {
+                    fid: "icons-keep-open";
+                    text: "Keep open when I go Home: " + (IconsState.keep-open ? "On" : "Off");
+                }
+                if IconsState.can-keep-open: Hint {
+                    text: "When this is on, Home hides the app instead of closing it, and its tile brings it back as you left it.";
                 }
                 Action {
                     fid: "icons-bundled";

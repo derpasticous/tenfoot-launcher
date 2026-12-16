@@ -167,6 +167,9 @@ pub enum IconsReply {
         /// site Tenfoot's list says refuses ad blockers); `None` as `browser`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         block_ads: Option<bool>,
+        /// "Keep open when I go Home"; `None` for a tile of Tenfoot's own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        keep_open: Option<bool>,
     },
     /// `parent`: `None` at the list of places; `Some("")` means "back to the list of places".
     #[serde(rename_all = "camelCase")]
@@ -255,6 +258,8 @@ fn run(request: &IconsRequest, ctx: &Context) -> Result<Handled, String> {
                         }
                         _ => None,
                     },
+                    keep_open: (!matches!(app.launch, Launch::BuiltIn { .. }))
+                        .then_some(app.keep_open || app.start_hidden),
                 },
                 apps_changed: false,
             })

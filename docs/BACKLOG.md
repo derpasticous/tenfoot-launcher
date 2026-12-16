@@ -53,11 +53,12 @@ home screens, Standard and Minimal (14 December, needs device test); the Discove
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
-- Keep an app open (`keepOpen`): Home always closes the app today. Blocks "music by the fire".
+- *Built 16 December: keep an app open when I go Home, with a limit of two and Close in the tile menu
+  (`keepOpen`, needs device test).*
 - Start hidden at sign-in (VacuumTube) and a quiet night-time restart so it can update.
-- A limit on background apps; close the least recently used when memory runs low.
+- Close the least recently used background app when memory runs low (the limit counts apps only).
 - Close an app from inside it (long press of Home, or Back+Start held).
-- A "Close" choice on a running app's tile and in the Home overlay.
+- A "Close" choice for a running app in the Home overlay (the tile menu has it).
 - One sound at a time: pause other players when an app starts (the radio already stops for it).
 - Focus an app that is already running instead of refusing a second app.
 - Play/pause/seek from the remote reaching the app in front (needs device test).
@@ -142,7 +143,6 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Should an unreadable shell-trial record count as "trial pending"?
 - A shared profile and an app with the same ID share one folder; renaming would sign people out.
 - The disk budget: keep one installer, shrink launcherctl, or count program files only.
-- When background apps (keepOpen) come in.
 - Local Now: does it play without signing in, with a remote? (It is offered already.)
 - Which owner design to build first (see Next, item 3).
 - Linux questions (`docs/linux-plan.md` §9).

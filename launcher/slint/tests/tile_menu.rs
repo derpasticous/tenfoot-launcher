@@ -39,6 +39,8 @@ fn tile_menu() {
     empty_rows_are_listed_and_changed(&app, &replies);
     choose_a_websites_browser(&app);
     block_adverts_on_a_website_tile(&app);
+    keep_open_when_i_go_home(&app);
+    close_an_app_in_the_background(&app, &replies);
 }
 
 // ----- Helpers -----
@@ -470,6 +472,67 @@ fn block_adverts_on_a_website_tile(app: &AppRc) {
     assert_eq!(ads(app), "On");
 }
 
+/// Apps kept open in the background (owner, 6 December 2026): off for every
+/// app; one press turns it on, and it is said once the daemon has saved it.
+fn keep_open_when_i_go_home(app: &AppRc) {
+    let shown = |app: &AppRc| {
+        let ui = app.borrow().ui().clone_strong();
+        let s = ui.global::<IconsState>();
+        (s.get_can_keep_open(), s.get_keep_open())
+    };
+    menu_on_stremio(app);
+    assert_eq!(shown(app), (true, false), "off by default");
+    press(app, "icons-keep-open");
+    assert_eq!(last_sent(app), Some(UiMessage::SetAppKeepOpen { app_id: "stremio".into(), on: true }));
+    assert_eq!((view(app), focused(app)), ("menu".into(), "icons-keep-open".into()), "one press, no other view");
+    assert_eq!(shown(app), (true, true));
+    assert_eq!(status(app), ("Stremio stays open when you go Home.".into(), false));
+    menu_on_stremio(app);
+    assert_eq!(shown(app), (true, true), "still on when the menu opens again");
+    press(app, "icons-keep-open");
+    assert_eq!(last_sent(app), Some(UiMessage::SetAppKeepOpen { app_id: "stremio".into(), on: false }));
+    assert_eq!(shown(app), (true, false));
+    assert_eq!(status(app), ("Stremio closes when you go Home.".into(), false));
+}
+
+/// Close is there only while the app waits in the background, has the focus
+/// when the menu opens, and leaves with the app.
+fn close_an_app_in_the_background(app: &AppRc, replies: &Replies) {
+    let has_close = |app: &AppRc| app.borrow().items().iter().any(|i| i.id == "icons-close");
+    let running = |app_ids: &[&str], background: &[&str]| {
+        let ids = |list: &[&str]| list.iter().map(|s| s.to_string()).collect();
+        app.borrow_mut().receive(DaemonMessage::Running { app_ids: ids(app_ids), background: ids(background) });
+        common::settle();
+    };
+    menu_on_stremio(app);
+    assert!(!has_close(app), "nothing runs");
+    act(app, Action::Home);
+
+    running(&["stremio"], &["stremio"]);
+    menu_on_stremio(app);
+    assert!(has_close(app));
+    assert_eq!(focused(app), "icons-close");
+    // Nothing answers yet: the menu says it is closing.
+    replies.push("closeApp", vec![]);
+    act(app, Action::Ok);
+    assert_eq!(last_sent(app), Some(UiMessage::CloseApp { app_id: "stremio".into() }));
+    assert_eq!(status(app), ("Closing Stremio…".into(), false));
+    running(&["stremio"], &[]);
+    assert!(!has_close(app), "closing: no second Close");
+    assert_eq!(focused(app), "icons-rename", "the focus is not lost");
+    assert_eq!(status(app).0, "Closing Stremio…");
+    running(&[], &[]);
+    assert_eq!(status(app), ("Stremio is closed.".into(), false));
+
+    // It ends by itself while the menu is open on another item.
+    running(&["stremio"], &["stremio"]);
+    assert!(has_close(app), "Close comes while the menu is open");
+    assert_eq!(focused(app), "icons-rename", "and takes no focus");
+    running(&[], &[]);
+    assert_eq!((has_close(app), focused(app)), (false, "icons-rename".into()));
+    assert_eq!(status(app).0, "Stremio is closed.", "nothing new is said");
+}
+
 fn fresh(replies: &Replies) -> AppRc {
     common::init();
     let app = tenfoot_ui::offline_app_with(Default::default(), common::SIZE, replies.clone()).expect("the window");
@@ -568,6 +631,7 @@ fn the_colour_picker_shows_the_tile_as_drawn() {
             browser: None,
             browsers: Vec::new(),
             block_ads: None,
+            keep_open: None,
         },
     });
     common::settle();

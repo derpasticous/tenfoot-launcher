@@ -7,6 +7,7 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- Keep an app open when you go Home, so its music or video can go on and it opens again at once. Press Menu on an app and turn on "Keep open when I go Home"; Close is in the same menu. Two apps can stay open this way.
 - Music has its own screen: what's playing, internet radio by kind or by name, your favorite stations, and a place for your own music. Open it in Settings, or under a row called Music on Blue Bar.
 - A visualizer turns your music into a moving picture over the whole screen: Lights, Bars or Rings, in your theme's colors. Open it from what's playing; Left and Right change the picture. Each home screen has its own, and can turn it off in Look and colors.
 - New: Files. Look through your folders, drives and USB sticks with the remote; OK plays a video full screen, plays a song in the background or shows a picture, and Left and Right show the next one. It is in Settings, and as a tile in Add an app.
