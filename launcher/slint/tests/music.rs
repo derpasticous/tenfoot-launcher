@@ -298,7 +298,9 @@ fn the_sections_of_music() {
     answered(&app);
     assert_eq!(focused(&app), "group-now");
     act(&app, Action::Right);
-    assert_eq!(focused(&app), "music-visualiser", "the visualizer is the first choice");
+    assert_eq!(focused(&app), "music-player", "the player is the first choice");
+    act(&app, Action::Down);
+    assert_eq!(focused(&app), "music-visualiser", "the visualizer next");
     act(&app, Action::Ok);
     assert_eq!(screen(&app), "visualiser");
     act(&app, Action::Back);

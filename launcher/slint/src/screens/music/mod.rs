@@ -585,6 +585,7 @@ impl Screen for Music {
         }
         match item {
             "music-back" => ctx.close(),
+            "music-player" => ctx.open(super::player::ID, ""),
             "music-visualiser" => ctx.open("visualiser", ""),
             "music-pause" => ctx.send(UiMessage::Media(MediaRequest::PlayPause)),
             "music-next" => ctx.send(UiMessage::Media(MediaRequest::Next)),

@@ -4,6 +4,13 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Music player over the whole screen (the owner's mockup, built 17 December).** `screens/player`: opened from
+  Music, Player. Shows the buttons what plays allows (previous, play, next; the heart only for a radio station;
+  the visualizer); shuffle, repeat, the queue and a sleep timer are not built (the hidden player has no queue).
+  After 8 s only the song shows and the page is one item (`player-wake`). Tested on this PC (`tests/player.rs`,
+  the shell contract); **needs device test** with real songs, Spotify and a station.
+- **Focus: a soft gray fill with a thin white edge by default (the owner, 17 December).** Blue Bar and Crossbar's
+  main menu keep their own marks. Tested on this PC in every look; needs device test at 3 m.
 - **Keep an app open when I go Home (the owner, built 16 December).** A choice per app in the tile menu, off for
   every app. Home then minimises the app and shows the launcher at once; its tile brings the same window back, and the
   tile menu offers Close while it waits. Two at most (`maxBackgroundApps`); the one used longest ago closes.

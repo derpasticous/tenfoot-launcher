@@ -1,0 +1,354 @@
+// The music player over the whole screen, after the owner's mockup (older
+// Spotify TV, 17 December 2026): where it plays from at the top left, the
+// cover and the song low on the left, a thin line with both times, and a row
+// of buttons: the heart at the left, the five in a dark box in the middle,
+// the visualizer at the right. After a while with no button only the song
+// shows, larger, with the line along the bottom edge; any button brings the
+// rest back. Rust (src/screens/player) holds the state.
+//
+// Only buttons that do something show: the heart for a radio station, the
+// others as what plays allows.
+// Focus ids: "player-heart", "player-previous", "player-play", "player-next",
+// "player-visualiser"; calm, only "player-wake" (the whole page).
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Fade, Focusable } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { NowPlaying } from "../../core/data.slint";
+import { NoArt } from "../../core/now-playing/card.slint";
+import { PlayerTokens } from "tokens.slint";
+
+export global PlayerState {
+    // "Playing from" and where: a player's name, "Internet radio", "My music".
+    in property <string> from;
+    in property <string> title;
+    in property <string> artist;
+    // The title and the artist, said by the play button.
+    in property <string> spoken;
+    in property <bool> has-cover;
+    in property <image> cover;
+    in property <bool> playing;
+    in property <bool> can-play;
+    in property <bool> can-next;
+    in property <bool> can-previous;
+    // The song's place is known (NowPlaying.progress); a station has none.
+    in property <bool> timed;
+    // A radio station plays: the heart keeps it in Favorites.
+    in property <bool> station;
+    in property <bool> saved;
+    in property <bool> visualiser;
+    // Only the song shows; the seconds since the last button.
+    in-out property <bool> calm;
+    in-out property <int> idle;
+}
+
+// A line icon (24 x 24) or a filled one.
+component Icon inherits Path {
+    in property <bool> filled;
+    in property <color> ink: Tokens.color-text;
+    in property <length> size: PlayerTokens.icon;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: root.filled ? root.ink : transparent;
+    stroke: root.filled ? transparent : root.ink;
+    stroke-width: PlayerTokens.stroke;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    accessible-role: none;
+}
+
+component Round inherits Focusable {
+    in property <string> icon;
+    in property <bool> filled;
+    width: PlayerTokens.button;
+    height: PlayerTokens.button;
+    radius: self.width / 2;
+    Rectangle {
+        // The sticker look draws a solid shadow under each item: a face on it.
+        border-radius: self.width / 2;
+        background: Tokens.outline > 0 ? Tokens.color-surface : transparent;
+        Icon {
+            commands: root.icon;
+            filled: root.filled;
+        }
+    }
+}
+
+export component PlayerScreen inherits Rectangle {
+    property <string> prev-icon: "M6 5h2v14H6zM20 5v14L9 12z";
+    property <string> next-icon: "M16 5h2v14h-2zM4 5v14l11-7z";
+    property <string> pause-icon: "M6 4h4v16H6zM14 4h4v16h-4z";
+    property <string> play-icon: "M7 4v16l13-8z";
+    property <string> heart-icon: "M12 20 s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z";
+    property <string> viz-icon: "M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4";
+    property <bool> calm: PlayerState.calm;
+    property <duration> move: Tokens.lite ? Tokens.motion-none : PlayerTokens.calm-move;
+    pure function minutes(seconds: float) -> string {
+        floor(seconds / 60) + (floor(mod(seconds, 60)) < 10 ? ":0" : ":") + floor(mod(seconds, 60))
+    }
+
+    background: Tokens.color-background;
+
+    // The theme's light at the lower right.
+    Rectangle {
+        x: root.width - self.width / 2;
+        y: root.height - self.height / 2;
+        width: root.width * PlayerTokens.glow-size;
+        height: self.width;
+        background: @radial-gradient(circle, PlayerTokens.glow 0%, transparent 70%);
+    }
+
+    // Where it plays from.
+    Rectangle {
+        x: PlayerTokens.side;
+        y: PlayerTokens.top;
+        width: root.width - 2 * PlayerTokens.side;
+        height: from.preferred-height;
+        opacity: root.calm ? 0 : 1;
+        animate opacity {
+            duration: root.move;
+            easing: MotionTokens.ease;
+        }
+        from := VerticalLayout {
+        spacing: PlayerTokens.from-gap;
+        Text {
+            text: "PLAYING FROM";
+            font-family: Tokens.font-body;
+            font-size: PlayerTokens.from-size;
+            letter-spacing: PlayerTokens.from-spacing * self.font-size;
+            color: Tokens.color-text-muted;
+            accessible-role: none;
+        }
+
+        Text {
+            text: PlayerState.from;
+            font-family: Tokens.font-display;
+            font-size: PlayerTokens.from-name;
+            font-weight: Tokens.font-weight-strong;
+            color: Tokens.color-text;
+            overflow: elide;
+            accessible-role: none;
+        }
+        }
+    }
+
+    // The cover and the song.
+    song := Rectangle {
+        property <length> art: root.calm ? PlayerTokens.cover-calm : PlayerTokens.cover;
+        x: PlayerTokens.side;
+        width: root.width - 2 * PlayerTokens.side;
+        height: max(self.art, words.preferred-height);
+        y: root.height - (root.calm ? PlayerTokens.song-bottom-calm : PlayerTokens.song-bottom) - self.height;
+        // Only the place moves (plan §6.4); the size changes at once.
+        animate y {
+            duration: root.move;
+            easing: MotionTokens.ease;
+        }
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: song.art;
+            height: song.art;
+            border-radius: PlayerTokens.cover-radius;
+            clip: true;
+            background: Tokens.color-surface-strong;
+            if PlayerState.has-cover: Image {
+                width: parent.width;
+                height: parent.height;
+                source: PlayerState.cover;
+                image-fit: cover;
+                accessible-role: none;
+            }
+            if !PlayerState.has-cover: NoArt {
+                width: parent.width;
+                height: parent.height;
+            }
+        }
+
+        words := VerticalLayout {
+            x: song.art + PlayerTokens.cover-gap;
+            y: (parent.height - self.height) / 2;
+            width: parent.width - self.x;
+            height: self.preferred-height;
+            spacing: PlayerTokens.artist-gap;
+            Label {
+                text: PlayerState.title;
+                font-family: Tokens.font-display;
+                font-size: root.calm ? PlayerTokens.title-calm : PlayerTokens.title;
+                font-weight: Tokens.font-weight-strong;
+                max-lines: 2;
+                full-text-elsewhere: true;
+            }
+
+            if PlayerState.artist != "": Label {
+                text: PlayerState.artist;
+                font-size: root.calm ? PlayerTokens.artist-calm : PlayerTokens.artist;
+                color: Tokens.color-text-muted;
+                max-lines: 1;
+                full-text-elsewhere: true;
+            }
+        }
+    }
+
+    // How far it is: over the buttons, or along the bottom edge when calm.
+    if PlayerState.timed: Rectangle {
+        x: root.calm ? 0 : PlayerTokens.side;
+        width: root.width - 2 * self.x;
+        y: root.calm ? root.height - PlayerTokens.track-calm : root.height - PlayerTokens.track-bottom;
+        height: PlayerTokens.track + PlayerTokens.times-gap + times.preferred-height;
+        Rectangle {
+            x: 0;
+            y: 0;
+            height: PlayerTokens.track;
+            border-radius: root.calm ? 0 : self.height / 2;
+            background: PlayerTokens.track-back;
+            Rectangle {
+                x: 0;
+                width: max(parent.height, parent.width * NowPlaying.progress);
+                height: parent.height;
+                border-radius: parent.border-radius;
+                background: Tokens.color-text;
+            }
+        }
+
+        times := HorizontalLayout {
+            y: PlayerTokens.track + PlayerTokens.times-gap;
+            height: self.preferred-height;
+            opacity: root.calm ? 0 : 1;
+            Text {
+                text: root.minutes(NowPlaying.progress * NowPlaying.duration-ms / PlayerTokens.second-ms);
+                font-family: Tokens.font-body;
+                font-size: PlayerTokens.times;
+                color: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+
+            Text {
+                horizontal-alignment: right;
+                text: root.minutes(NowPlaying.duration-ms / PlayerTokens.second-ms);
+                font-family: Tokens.font-body;
+                font-size: PlayerTokens.times;
+                color: Tokens.color-text-muted;
+                accessible-role: none;
+            }
+        }
+    }
+
+    // The buttons (a Fade: the focus walk knows where it is heading).
+    Fade {
+        x: PlayerTokens.side;
+        width: root.width - 2 * PlayerTokens.side;
+        y: root.height - PlayerTokens.row-bottom - PlayerTokens.row-h;
+        height: PlayerTokens.row-h;
+        to-opacity: root.calm ? 0 : 1;
+        duration: root.move;
+
+        if PlayerState.station: Round {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            fid: "player-heart";
+            label: PlayerState.saved ? "Remove from Favorites" : "Add to Favorites";
+            icon: root.heart-icon;
+            filled: PlayerState.saved;
+        }
+
+        // The dark box in the middle.
+        box := Rectangle {
+            width: buttons.preferred-width;
+            height: buttons.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: PlayerTokens.box-radius;
+            background: PlayerTokens.box;
+            buttons := HorizontalLayout {
+                padding-left: PlayerTokens.box-pad-x;
+                padding-right: PlayerTokens.box-pad-x;
+                padding-top: PlayerTokens.box-pad-y;
+                padding-bottom: PlayerTokens.box-pad-y;
+                spacing: PlayerTokens.box-gap;
+                alignment: center;
+                if PlayerState.can-previous: VerticalLayout {
+                    alignment: center;
+                    Round {
+                        fid: "player-previous";
+                        label: "Previous";
+                        icon: root.prev-icon;
+                        filled: true;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Focusable {
+                        fid: "player-play";
+                        label: (PlayerState.playing ? "Pause: " : "Play: ") + PlayerState.spoken;
+                        enabled: PlayerState.can-play;
+                        width: PlayerTokens.play;
+                        height: PlayerTokens.play;
+                        radius: self.width / 2;
+                        Rectangle {
+                            border-radius: self.width / 2;
+                            background: Tokens.color-text;
+                            Icon {
+                                commands: PlayerState.playing ? root.pause-icon : root.play-icon;
+                                filled: true;
+                                ink: Tokens.color-background;
+                                size: PlayerTokens.play-icon;
+                            }
+                        }
+                    }
+                }
+                if PlayerState.can-next: VerticalLayout {
+                    alignment: center;
+                    Round {
+                        fid: "player-next";
+                        label: "Next";
+                        icon: root.next-icon;
+                        filled: true;
+                    }
+                }
+            }
+        }
+
+        if PlayerState.visualiser: Round {
+            x: parent.width - self.width;
+            y: (parent.height - self.height) / 2;
+            fid: "player-visualiser";
+            label: "Visualizer";
+            description: "The music as a moving picture over the whole screen.";
+            icon: root.viz-icon;
+        }
+    }
+
+    // Calm, the whole page is the one item: OK brings the buttons back.
+    if root.calm: Focusable {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        fid: "player-wake";
+        label: "Show the buttons. " + PlayerState.spoken;
+        own-mark: true;
+    }
+
+    // The time goes on while it plays; after a while only the song shows.
+    Timer {
+        interval: PlayerTokens.second;
+        running: PlayerState.playing && PlayerState.timed && NowPlaying.progress < 1;
+        triggered => {
+            NowPlaying.since-ms += PlayerTokens.second-ms;
+        }
+    }
+
+    Timer {
+        interval: PlayerTokens.second;
+        running: !PlayerState.calm && PlayerState.playing;
+        triggered => {
+            PlayerState.idle += 1;
+            if PlayerState.idle >= PlayerTokens.calm-after {
+                PlayerState.calm = true;
+            }
+        }
+    }
+}

@@ -7,7 +7,7 @@
 //
 // Focus ids: "music-back"; "group-<now|radio|favorites|library>" (glass) or
 // "music-section-<...>" (plain);
-//   now:       "music-visualiser", "music-pause", "music-next", "music-previous",
+//   now:       "music-player", "music-visualiser", "music-pause", "music-next", "music-previous",
 //              "music-stop", "music-favorite", "music-find"
 //   radio:     "music-search", "music-kind-<kind>" (and "choice-music-kind"),
 //              "music-station-<i>"
@@ -344,6 +344,11 @@ export component MusicScreen inherits Rectangle {
             }
             if !MusicState.has-song && MusicState.status == "": NoteRow {
                 text: "Nothing is playing. Choose a radio station, or play something in an app: it shows here.";
+            }
+            if MusicState.has-song: PushRow {
+                fid: "music-player";
+                text: "Player";
+                hint: "What plays, over the whole screen.";
             }
             if MusicState.has-song && MusicState.visualiser: PushRow {
                 fid: "music-visualiser";

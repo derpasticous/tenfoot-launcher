@@ -26,6 +26,7 @@ pub mod now_playing;
 pub mod one_row;
 #[cfg(feature = "shell-packs")]
 pub mod pack;
+pub mod player;
 pub mod pop_sticker;
 pub mod rainy_window;
 pub mod settings;
@@ -84,6 +85,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "games", home: false, views: games::VIEWS, make: games::make },
     ScreenDef { id: "buttons", home: false, views: buttons::VIEWS, make: buttons::make },
     ScreenDef { id: "music", home: false, views: music::VIEWS, make: music::make },
+    ScreenDef { id: player::ID, home: false, views: player::VIEWS, make: player::make },
     ScreenDef { id: visualiser::ID, home: false, views: visualiser::VIEWS, make: visualiser::make },
     ScreenDef { id: "lock", home: false, views: &[""], make: lock::make },
     // Spike 0.14: a shell pack's home. No views: the contract test visits it
