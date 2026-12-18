@@ -1,0 +1,23 @@
+// The screensaver's tokens (screensaver.slint).
+
+import { Tokens } from "../../tokens.slint";
+
+export global ScreensaverTokens {
+    out property <color> night: #000000;
+    // The card's flat colors, one after another at every wall.
+    out property <[color]> colors: [#ffc94d, #ff6b5e, #3ecf9a, #4da3ff, #b57bff, #ff8fd0];
+    out property <color> ink: #0a0f24;
+    // The card's size, as a share of the screen's width, and its shape.
+    out property <float> card-share: 0.24;
+    out property <float> card-aspect: 2.7;
+    out property <length> card-radius: 1.2 * Tokens.rem;
+    // About one screen width in six seconds.
+    out property <float> across-s: 6;
+    out property <duration> step: 33ms;
+    out property <float> step-s: root.step / 1s;
+    // With movement off: a jump every second instead of a glide.
+    out property <duration> still-step: 1s;
+    // One second, to turn a step's length into a number of seconds.
+    out property <duration> second: 1s;
+    out property <duration> minute: 60s;
+}

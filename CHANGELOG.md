@@ -7,8 +7,11 @@ manifest's `notes` (`installer\build.ps1` copies this file's section for the ver
 
 ## Unreleased
 
+- A new home screen, Estuary: the modern media-centre look, with your rows in a dark menu with big icons and the chosen row's apps as square cards beside it. Charcoal and green colours too.
 - Keep an app open when you go Home, so its music or video can go on and it opens again at once. Press Menu on an app and turn on "Keep open when I go Home"; Close is in the same menu. Two apps can stay open this way.
 - Music has its own screen: what's playing, internet radio by kind or by name, your favorite stations, and a place for your own music. Open it in Settings, or under a row called Music on Blue Bar.
+- A screensaver: Tenfoot's logo bouncing on black, a new color at every wall. Each home screen's "Screensaver" starts it after 2, 5 or 10 minutes without a key (off by default); the next key only ends it, and it never starts while an app is open.
+- A moving background behind any home screen: Settings, the home screen's "Background" picks its picture, rain, Dream, Canyon or the vibing cat: our cat in pixel sunglasses, nodding to the beat of what plays (slowly when nothing does). It moves only on the home screen, never in Lite mode, and stops while an app is open and after five minutes without a key.
 - Dream, a new visualizer: soft shapes of light that fold into each other with the music. Choose it with Up and Down in the visualizer; Menu changes its colors.
 - Films have Tenfoot's own controls: the folder, the title, how far you are, subtitles and sound, and the play buttons, in the same style as the music player. While they're hidden, OK pauses and Left and Right jump 10 seconds.
 - A music player over the whole screen: the cover, the song and how far it is, with previous, play and next in the middle, a heart that keeps a radio station, and the visualizer. After a few seconds only the song shows, larger; any button brings the rest back. Open it from Music, Player.

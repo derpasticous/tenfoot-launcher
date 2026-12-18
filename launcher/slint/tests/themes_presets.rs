@@ -185,6 +185,13 @@ fn each_screen_has_its_own_sets() {
             "silver-bar",
             "Blue Bar: Silver",
         ),
+        (
+            "estuary",
+            "Estuary",
+            &["estuary-charcoal Charcoal", "estuary-green Green", "high-contrast High contrast"][..],
+            "estuary-green",
+            "Estuary: Green",
+        ),
     ] {
         let app = common::app();
         app.borrow_mut().set_home(shell);

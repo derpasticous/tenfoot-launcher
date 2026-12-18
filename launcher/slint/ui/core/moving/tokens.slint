@@ -1,0 +1,27 @@
+// The moving background's tokens (layer.slint).
+
+import { Tokens } from "../../tokens.slint";
+
+export global MovingTokens {
+    // No key for this long: it stops and the home screen's own picture
+    // shows again (nothing runs when nobody watches).
+    out property <duration> idle: 300s;
+    // How often a visualizer draws a new picture behind a home screen.
+    out property <duration> frame: 33ms;
+    // The page's colour over a visualizer, so the apps stay readable.
+    out property <float> veil: 0.35;
+    // Vibing cat: our logo's cat in front of its warm screen, nodding to the
+    // beat in pixel sunglasses.
+    out property <color> cat-screen: #ffc94d;
+    // The cat's height, as a share of the screen's; how far its head nods,
+    // as a share of the cat's height.
+    out property <float> cat-tall: 0.5;
+    out property <float> cat-nod: 0.04;
+    // The art's own size (cat-*.svg): the cat 380 x 370, the glasses' place
+    // on its face and their width.
+    out property <float> cat-aspect: 380 / 370;
+    out property <float> glasses-x: 25 / 380;
+    out property <float> glasses-y: 79 / 370;
+    out property <float> glasses-w: 176 / 380;
+    out property <float> glasses-aspect: 176 / 32;
+}

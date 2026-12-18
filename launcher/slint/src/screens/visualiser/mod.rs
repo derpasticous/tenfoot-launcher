@@ -1,6 +1,7 @@
 //! The visualizer: music as a moving picture over the whole screen, as the
 //! classic media centres had it. Opened from what plays on a home screen and
-//! from Music; never on a home screen itself.
+//! from Music. Dream and Canyon can also move behind a home screen
+//! (src/app/moving.rs), from the same scene.
 //!
 //! - The levels come from the daemon, which listens to what the PC plays only
 //!   while this screen is open (`visualiser {action: listen}`), or from a film
@@ -380,7 +381,7 @@ impl Screen for Visualiser {
 }
 
 /// The window in pixels.
-fn pixels_of(ui: &crate::AppWindow) -> (u32, u32) {
+pub fn pixels_of(ui: &crate::AppWindow) -> (u32, u32) {
     let size = ui.window().size();
     (size.width, size.height)
 }

@@ -27,6 +27,7 @@ import { Label } from "../../core/widgets.slint";
 import { HomeData, NowPlaying } from "../../core/data.slint";
 import { NoArt } from "../../core/now-playing/card.slint";
 import { GuideTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { GuideTokens }
 
@@ -457,6 +458,11 @@ export component GuideScreen inherits Rectangle {
     }
     changed grid-h => {
         fit-rows();
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     heading-probe := Text {

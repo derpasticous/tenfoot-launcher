@@ -1,0 +1,173 @@
+// The moving background (plan amendment "One moving-background layer"):
+// what moves behind a home screen's apps, chosen with each home screen's
+// setting "Background" (shell.json `background`): its own picture (nothing
+// moves), falling rain, or a visualizer (Dream, Canyon). One layer for all
+// of them; each home screen places it just over its own picture, so its
+// shade and its apps stay on top.
+//
+// It moves only on the home screen with no app in front (`shown`, from
+// src/app/moving.rs), never in Lite mode or with movement off, and stops
+// after five minutes without a key: then the picture shows again.
+
+import { Tokens } from "../../tokens.slint";
+import { RainyWindowTokens } from "../../screens/rainy-window/tokens.slint";
+import { MovingTokens } from "tokens.slint";
+import { ScreensaverState } from "../screensaver/screensaver.slint";
+
+export { MovingTokens }
+
+export global MovingState {
+    // "picture" (nothing moves), "rain", "dream", "canyon" or "cat".
+    in property <string> kind: "picture";
+    // A visualizer's picture now (src/app/moving.rs draws it on `tick`).
+    in property <image> frame;
+    // On the home screen with no app in front.
+    in property <bool> shown;
+    // How far the cat's head is down now: 0 up, 1 down (src/app/moving.rs).
+    in property <float> nod;
+    // Bumped on every key: it runs again and its five minutes start over.
+    in property <int> wake;
+    // Asks for the next picture of a visualizer.
+    callback tick(duration);
+}
+
+// Prepared rain streaks moved along their slant (only the place moves).
+export component RainLayer inherits Image {
+    in property <float> fall;
+    property <float> tile: RainyWindowTokens.rain-tile-n;
+    x: -mod(root.fall * RainyWindowTokens.rain-slant, root.tile) * RainyWindowTokens.rain-px;
+    y: (mod(root.fall, root.tile) - root.tile) * RainyWindowTokens.rain-px;
+    horizontal-tiling: repeat;
+    vertical-tiling: repeat;
+    accessible-role: none;
+}
+
+// Two layers of rain over whatever lies under them.
+export component Rain inherits Rectangle {
+    in property <bool> running;
+    property <int> step;
+    property <float> secs: root.step * RainyWindowTokens.rain-step-s;
+    clip: true;
+
+    Timer {
+        interval: RainyWindowTokens.rain-step;
+        running: root.running;
+        triggered => {
+            root.step += 1;
+        }
+    }
+
+    if root.running: RainLayer {
+        source: @image-url("../../screens/rainy-window/rain-far.png");
+        width: root.width + RainyWindowTokens.rain-tile;
+        height: root.height + RainyWindowTokens.rain-tile;
+        fall: root.secs * RainyWindowTokens.rain-far-n;
+    }
+
+    if root.running: RainLayer {
+        source: @image-url("../../screens/rainy-window/rain-near.png");
+        width: root.width + RainyWindowTokens.rain-tile;
+        height: root.height + RainyWindowTokens.rain-tile;
+        fall: root.secs * RainyWindowTokens.rain-near-n;
+    }
+}
+
+// Vibing cat: our logo's cat, its head nodding in pixel sunglasses, in
+// front of the logo's warm screen. Only the head's place moves.
+export component Cat inherits Rectangle {
+    property <length> tall: root.height * MovingTokens.cat-tall;
+    property <length> wide: root.tall * MovingTokens.cat-aspect;
+    property <length> nod: MovingState.nod * MovingTokens.cat-nod * root.tall;
+    accessible-role: none;
+
+    // The warm screen it watches.
+    Rectangle {
+        x: root.width * 0.5;
+        y: root.height * 0.14;
+        width: root.width * 0.44;
+        height: root.height * 0.6;
+        border-radius: self.height * 0.06;
+        background: MovingTokens.cat-screen;
+    }
+
+    cat := Rectangle {
+        x: root.width * 0.72 - self.width / 2;
+        y: root.height - self.height;
+        width: root.wide;
+        height: root.tall;
+        Image {
+            y: root.nod;
+            width: parent.width;
+            height: parent.height;
+            source: @image-url("cat-head.svg");
+            accessible-role: none;
+        }
+
+        Image {
+            x: parent.width * MovingTokens.glasses-x;
+            y: root.nod + parent.height * MovingTokens.glasses-y;
+            width: parent.width * MovingTokens.glasses-w;
+            height: self.width / MovingTokens.glasses-aspect;
+            source: @image-url("cat-glasses.svg");
+            accessible-role: none;
+        }
+
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: @image-url("cat-body.svg");
+            accessible-role: none;
+        }
+    }
+}
+
+export component MovingLayer inherits Rectangle {
+    property <bool> awake: true;
+    // Not under the screensaver either.
+    property <bool> moves: MovingState.shown && root.awake && !ScreensaverState.active && !Tokens.lite && !Tokens.reduce-motion;
+    property <bool> painted: MovingState.kind == "dream" || MovingState.kind == "canyon";
+    property <int> wake: MovingState.wake;
+    accessible-role: none;
+    clip: true;
+
+    changed wake => {
+        root.awake = true;
+        idle.restart();
+    }
+
+    idle := Timer {
+        interval: MovingTokens.idle;
+        running: MovingState.kind != "picture" && root.awake;
+        triggered => {
+            root.awake = false;
+        }
+    }
+
+    Timer {
+        interval: MovingTokens.frame;
+        running: (root.painted || MovingState.kind == "cat") && root.moves;
+        triggered => {
+            MovingState.tick(animation-tick());
+        }
+    }
+
+    if root.painted && root.moves: Rectangle {
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: MovingState.frame;
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            background: Tokens.color-background.with-alpha(MovingTokens.veil);
+        }
+    }
+
+    Rain {
+        running: MovingState.kind == "rain" && root.moves;
+    }
+
+    if MovingState.kind == "cat" && root.moves: Cat { }
+}

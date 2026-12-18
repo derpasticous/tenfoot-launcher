@@ -58,6 +58,7 @@ pub fn shell_slots(shell: &str) -> Option<&'static ShellSlots> {
         "crossbar" => Some(&crate::screens::crossbar::SLOTS),
         "nebula" => Some(&crate::screens::nebula::SLOTS),
         "blue-bar" => Some(&crate::screens::blue_bar::SLOTS),
+        "estuary" => Some(&crate::screens::estuary::SLOTS),
         "rainy-window" => Some(&crate::screens::rainy_window::SLOTS),
         _ => None,
     }

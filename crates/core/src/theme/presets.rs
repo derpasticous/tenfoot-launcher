@@ -6,7 +6,7 @@
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
 //! Split, Pop Sticker, Rainy Window, Split Horizon (both versions, one
-//! palette, so they share their sets), Discover Rail, Crossbar and Nebula
+//! palette, so they share their sets), Discover Rail, Crossbar, Nebula and Estuary
 //! keep their own colours as the default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
@@ -37,6 +37,7 @@ const DISCOVER_RAIL: &[&str] = &["discover-rail"];
 const CROSSBAR: &[&str] = &["crossbar"];
 const NEBULA: &[&str] = &["nebula"];
 const BLUE_BAR: &[&str] = &["blue-bar"];
+const ESTUARY: &[&str] = &["estuary"];
 
 const PRESETS: &[Preset] = &[
     // ----- Living Room and One row (navy and warm gold) -----
@@ -910,6 +911,67 @@ const PRESETS: &[Preset] = &[
             "#ffffff",
         ],
     },
+    // ----- Estuary (its own colour themes: charcoal, green) -----
+    Preset {
+        id: "estuary-charcoal",
+        name: "Charcoal",
+        shells: ESTUARY,
+        colors: [
+            "#474747",
+            "#101010",
+            "#1a1a1a",
+            "#f0f0f0",
+            "#bdbdbd",
+            "#c0c0c0",
+            "#000000",
+            "#c0c0c0",
+            "#282828",
+            "#000000cc",
+            "#fecaca",
+            "#4d4d4d",
+            "#f0f0f0",
+        ],
+    },
+    Preset {
+        id: "estuary-green",
+        name: "Green",
+        shells: ESTUARY,
+        colors: [
+            "#0e5232",
+            "#101010",
+            "#1a2320",
+            "#f0f0f0",
+            "#bdbdbd",
+            "#24ca7a",
+            "#000000",
+            "#24ca7a",
+            "#09321e",
+            "#000000cc",
+            "#fecaca",
+            "#0f5835",
+            "#f0f0f0",
+        ],
+    },
+    Preset {
+        id: "high-contrast",
+        name: "High contrast",
+        shells: ESTUARY,
+        colors: [
+            "#000000",
+            "#111111",
+            "#1a1a1a",
+            "#ffffff",
+            "#e5e5e5",
+            "#5fd4ff",
+            "#000000",
+            "#5fd4ff",
+            "#000000",
+            "#000000cc",
+            "#ffb4b4",
+            "#004b66",
+            "#ffffff",
+        ],
+    },
 ];
 
 /// The ready-made sets for a home screen, in the order Themes shows them.
@@ -1004,8 +1066,8 @@ mod tests {
         // Every built-in home screen, so a new screen without sets fails here.
         let all = shells();
         assert!(
-            all.len() >= 13,
-            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, crossbar, nebula, blue bar"
+            all.len() >= 14,
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, crossbar, nebula, blue bar, estuary"
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();

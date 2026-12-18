@@ -26,6 +26,7 @@ import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
 import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { NebulaTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { NebulaTokens }
 
@@ -471,6 +472,11 @@ export component NebulaScreen inherits Rectangle {
         accessible-role: none;
     }
 
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
+    }
+
     // The tiles come first in the tree, so Home lands on the first one. A
     // tile slid to the left goes under the menu.
     for t[i] in NebulaState.tiles: place := Glide {
@@ -509,7 +515,7 @@ export component NebulaScreen inherits Rectangle {
                 font-size: NebulaTokens.sub-size;
             }
             if root.under-widget != "network": Words {
-                text: root.under-widget == "date" ? HomeData.date-short : root.under-widget == "clock" ? HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "") : HomeData.temperature + NebulaState.weather-unit + ", " + NebulaState.weather-words;
+                text: root.under-widget == "date" ? HomeData.date-short : root.under-widget == "clock" ? HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "") : HomeData.temperature + ", " + NebulaState.weather-words;
                 font-size: NebulaTokens.sub-size;
                 color: Tokens.color-text-muted;
             }
@@ -529,7 +535,7 @@ export component NebulaScreen inherits Rectangle {
             spacing: NebulaTokens.head-gap;
             if root.side-widget == "weather": Block {
                 icon: HomeData.now-icon;
-                value: HomeData.temperature + NebulaState.weather-unit;
+                value: HomeData.temperature;
                 sub: NebulaState.weather-words;
                 spoken: NebulaState.weather-label + ": " + HomeData.temperature + ", " + NebulaState.weather-words;
                 most: root.side-room - NebulaTokens.head-gap - Tokens.hairline;

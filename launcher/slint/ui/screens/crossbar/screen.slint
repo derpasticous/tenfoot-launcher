@@ -22,6 +22,7 @@ import { MonogramFace, AppPicture, Pictures } from "../../core/placeholder/place
 import { PlaceholderTokens } from "../../core/placeholder/tokens.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { CrossbarTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { CrossbarTokens }
 
@@ -545,6 +546,11 @@ export component CrossbarScreen inherits Rectangle {
         source: CrossbarState.backdrop;
         image-fit: fill;
         accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     if CrossbarState.waves != "off": Image {

@@ -115,3 +115,15 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
   0.1.3 stay MIT/Apache for those copies. All dependencies were checked as GPL-3.0 compatible (MIT, Apache,
   BSD, ISC, Zlib, Unicode, NCSA, CDLA-Permissive-2.0; fonts are OFL, shipped alongside). New code reused
   from MIT projects (e.g. Sofa) keeps its MIT notice.
+- **Blue Bar keeps its own motion (owner, 18 December 2026).** The Kodi-style Blue Bar menu moves in
+  300 ms, slower than rule 5's 150 ms focus move; the owner is fine with it ("the Kodi ones are fine").
+  It stays as designed; any later Kodi-style home screen (Estuary) may do the same. Crossbar's 280 ms
+  moves and 61 % growth stay too (owner, 18 December: "all yes"), with its column turn put on one
+  timing (`docs/reviews/2026-12-18-choreograph.md` #3).
+- **Review fixes approved (owner, 18 December 2026).** The skill reviews in `docs/reviews/2026-12-18-*.md`
+  (better-interface, better-writing, better-typography, better-colors, better-ui, better-layout,
+  improve-animations, remove-animations, find-animation-opportunities, apple-design, emil-design-eng,
+  choreograph) are approved to fix in full, including the contrast fixes inside the owner's Blue Bar and
+  Estuary designs (rule 8 wins over the original look there). Estuary moves on Kodi's own curve. From now
+  on, a review's fixes are shown to the owner before any is applied. Body text goes up from 23 px at 1080p
+  toward Apple TV's 29 px (owner: "whatever is going to fix it"), as its own batch with pictures.

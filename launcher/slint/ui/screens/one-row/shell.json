@@ -26,6 +26,18 @@
       "name": "Visualizer",
       "hint": "The moving picture for music. Off takes its button away.",
       "choices": [["bars", "Bars"], ["canyon", "Canyon"], ["dream", "Dream"], ["lights", "Lights"], ["rings", "Rings"], ["off", "Off"]]
+    },
+    {
+      "id": "background",
+      "name": "Background",
+      "hint": "What moves behind the apps. It stops while an app is open and after five minutes without a key.",
+      "choices": [["picture", "Picture"], ["rain", "Rain"], ["dream", "Dream"], ["canyon", "Canyon"], ["cat", "Vibing cat"]]
+    },
+    {
+      "id": "screensaver",
+      "name": "Screensaver",
+      "hint": "Tenfoot's logo bouncing on black after some minutes on the home screen without a key. The next key only ends it.",
+      "choices": [["off", "Off"], ["logo-2", "Bouncing logo, after 2 minutes"], ["logo-5", "Bouncing logo, after 5 minutes"], ["logo-10", "Bouncing logo, after 10 minutes"]]
     }
   ]
 }

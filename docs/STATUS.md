@@ -4,6 +4,8 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Screensaver (built 18 December, needs device test).** `ui/core/screensaver/screensaver.slint` over the whole window; the minutes count in Slint and restart on every key (`wake`), only on the home screen with no app in front; `App::action` swallows the key that ends it, and its own touch area swallows the click. Only the card's place moves; with movement off it jumps once a second. The moving background rests under it.
+- **Moving background (built 18 December, needs device test).** `ui/core/moving/layer.slint` sits over each home screen's own picture; `src/app/moving.rs` says what moves and draws Dream or Canyon from the visualizer's scene. The rain is Rainy Window's layers, shared. The vibing cat is the logo's cat cut at the neck (`cat-head.svg`, `cat-body.svg`) in 8-bit glasses (`cat-glasses.svg`) before the logo's yellow screen; only the head's place moves, down on each beat the daemon hears, a slow nod alone. Only on the home screen with no app in front, never in Lite mode or with movement off, asleep after five minutes without a key; the daemon listens only while a visualizer moves. `tests/moving.rs` checks it and runs the owner's stress test (300 rounds of fast keys, switching, apps and the visualizer opened and closed). The CPU cost of a visualizer behind Home on the Wyse is not measured yet (plan amendment: measured first, else "for stronger PCs").
 - **Dream in the visualizer (built 18 December).** `screens/visualiser/dream.rs`, the 16 December version (no flicker
   over the whole test song), painted only while shown, as Canyon. In every home screen's list, after Canyon. Tested here
   (its own tests, `tests/music.rs`, a picture); timings on this PC 15 ms a picture, Lite 4.5 ms. **Needs device test:**
@@ -78,6 +80,13 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   to the accent too, each part no lighter than it was in blue. New sets: Emerald, Ruby, Violet, Amber (with Soft blue,
   Silver, High contrast); a colour mixed by hand works the same way. The name at the top left is the white cat alone.
   Needs device test: how long the first drawing in a new colour takes on a slow PC.
+- **Estuary home screen (Kodi's Estuary 1:1, the owner, 18 December; built 18 December; needs device
+  test).** From Estuary's own XML and art (CC BY-SA 4.0, credited in `themes/default/LICENSES.md`): the
+  dark side menu of rows with Estuary's icons, power/settings/search above it, the chosen row's apps as
+  square cards with Estuary's blue frame and 12 % growth (Kodi motion, as for Blue Bar), the clock top
+  right, Tenfoot's logo for Kodi's. One change from the original: the focused menu bar is a darker blue
+  (`selected`) so its white words reach 7:1; the bright blue stays on frames and icons. Tests:
+  `launcher/slint/tests/estuary.rs`.
 - **Blue Bar home screen (Confluence 1:1, the owner, 15 December; built 15 December).** A shell,
   `blue-bar` (`ui/screens/blue-bar`, `src/screens/blue_bar`), from the 2016 skin's own layout numbers
   (1 unit = 1.5 px at 1080p): positions, sizes, text sizes, colours, key order and times. Every picture is

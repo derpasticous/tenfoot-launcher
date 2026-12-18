@@ -23,6 +23,7 @@ const SKY: &str = "#84d2f6";
 /// gets the plain one.
 const LOOKS: &[(&str, SystemLook)] = &[
     (crate::screens::blue_bar::ID, SystemLook::Glass),
+    (crate::screens::estuary::ID, SystemLook::Glass),
     ("living-room", SystemLook::LivingRoom),
     ("one-row", SystemLook::LivingRoom),
     ("lavender", SystemLook::Lavender),
@@ -139,7 +140,12 @@ mod tests {
     fn every_home_screen_has_its_own_look() {
         for shell in shells() {
             assert_ne!(system_look(&shell.id), SystemLook::Plain, "{}", shell.id);
-            assert_eq!(system_look(&shell.id) == SystemLook::Glass, shell.id == "blue-bar", "{}", shell.id);
+            assert_eq!(
+                system_look(&shell.id) == SystemLook::Glass,
+                matches!(shell.id.as_str(), "blue-bar" | "estuary"),
+                "{}",
+                shell.id
+            );
         }
         assert_eq!(system_look("someone-elses-pack"), SystemLook::Plain);
     }

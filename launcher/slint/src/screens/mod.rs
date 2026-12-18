@@ -12,6 +12,7 @@ pub mod blue_bar;
 pub mod buttons;
 pub mod crossbar;
 pub mod discover_rail;
+pub mod estuary;
 pub mod files;
 pub mod games;
 pub mod guide;
@@ -75,6 +76,7 @@ pub const REGISTRY: &[ScreenDef] = &[
     ScreenDef { id: "crossbar", home: true, views: HOME_WITH_CARD, make: crossbar::make },
     ScreenDef { id: "nebula", home: true, views: HOME_WITH_CARD, make: nebula::make },
     ScreenDef { id: "blue-bar", home: true, views: HOME_WITH_CARD, make: blue_bar::make },
+    ScreenDef { id: "estuary", home: true, views: HOME_WITH_CARD, make: estuary::make },
     ScreenDef { id: "settings", home: false, views: settings::VIEWS, make: settings::make },
     ScreenDef { id: "icons", home: false, views: icons::VIEWS, make: icons::make },
     ScreenDef { id: "themes", home: false, views: themes::VIEWS, make: themes::make },

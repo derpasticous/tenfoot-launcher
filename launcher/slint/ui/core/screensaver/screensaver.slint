@@ -1,0 +1,142 @@
+// The screensaver (plan amendment "A screensaver", owner 17 December 2026):
+// the Tenfoot logo on a flat card, on black, gliding at a slant and taking
+// the next flat color at every wall, as DVD players did (our own logo and
+// colors). Chosen with each home screen's setting "Screensaver"; it starts
+// after that many minutes on the home screen without a key, never while an
+// app is in front, and the next key or mouse move ends it and does nothing
+// else (src/app/mod.rs `action`). Only the card's place moves.
+
+import { Tokens } from "../../tokens.slint";
+import { ScreensaverTokens } from "tokens.slint";
+
+export { ScreensaverTokens }
+
+export global ScreensaverState {
+    // Minutes without a key before it starts; 0: never.
+    in property <int> minutes;
+    // On the home screen with no app in front (src/app/moving.rs).
+    in property <bool> allowed;
+    // Bumped on every key and mouse move: it ends, the minutes start over.
+    in property <int> wake;
+    // It shows now (read by src/app: that key ends it and does nothing else).
+    in-out property <bool> active;
+}
+
+export component Screensaver inherits Rectangle {
+    property <int> wake: ScreensaverState.wake;
+    property <bool> allowed: ScreensaverState.allowed;
+    property <bool> on: ScreensaverState.active;
+    property <bool> armed: ScreensaverState.minutes > 0 && ScreensaverState.allowed && !ScreensaverState.active;
+    // The card.
+    property <length> card-w: root.width * ScreensaverTokens.card-share;
+    property <length> card-h: root.card-w / ScreensaverTokens.card-aspect;
+    property <length> room-x: root.width - root.card-w;
+    property <length> room-y: root.height - root.card-h;
+    property <length> speed: root.width / ScreensaverTokens.across-s;
+    property <length> at-x: 0;
+    property <length> at-y: 0;
+    property <float> dx: 1;
+    property <float> dy: 1;
+    property <int> hue: 0;
+    visible: ScreensaverState.active;
+    background: ScreensaverTokens.night;
+    accessible-role: none;
+
+    function end() {
+        ScreensaverState.active = false;
+    }
+
+    function step(seconds: float) {
+        let go = root.speed * seconds;
+        root.at-x += root.dx * go;
+        root.at-y += root.dy * go;
+        if root.at-x <= 0 || root.at-x >= root.room-x {
+            root.dx = root.at-x <= 0 ? 1 : -1;
+            root.at-x = clamp(root.at-x, 0, root.room-x);
+            root.hue = mod(root.hue + 1, ScreensaverTokens.colors.length);
+        }
+        if root.at-y <= 0 || root.at-y >= root.room-y {
+            root.dy = root.at-y <= 0 ? 1 : -1;
+            root.at-y = clamp(root.at-y, 0, root.room-y);
+            root.hue = mod(root.hue + 1, ScreensaverTokens.colors.length);
+        }
+    }
+
+    changed wake => {
+        ScreensaverState.active = false;
+        idle.restart();
+    }
+    changed on => {
+        if root.on {
+            // Away from the corners, going down and right.
+            root.at-x = root.room-x * 0.3;
+            root.at-y = root.room-y * 0.2;
+            root.dx = 1;
+            root.dy = 1;
+        }
+    }
+    changed allowed => {
+        if !root.allowed {
+            ScreensaverState.active = false;
+        }
+    }
+
+    idle := Timer {
+        interval: max(1, ScreensaverState.minutes) * ScreensaverTokens.minute;
+        running: root.armed;
+        triggered => {
+            ScreensaverState.active = true;
+        }
+    }
+
+    Timer {
+        interval: Tokens.reduce-motion ? ScreensaverTokens.still-step : ScreensaverTokens.step;
+        running: ScreensaverState.active;
+        triggered => {
+            root.step(self.interval / ScreensaverTokens.second);
+        }
+    }
+
+    // The mouse ends it and does nothing else: no click reaches the screen.
+    TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                root.end();
+            }
+        }
+        changed mouse-x => {
+            root.end();
+        }
+        changed mouse-y => {
+            root.end();
+        }
+    }
+
+    Rectangle {
+        x: root.at-x;
+        y: root.at-y;
+        width: root.card-w;
+        height: root.card-h;
+        border-radius: ScreensaverTokens.card-radius;
+        background: ScreensaverTokens.colors[root.hue];
+        HorizontalLayout {
+            padding: parent.height * 0.14;
+            spacing: parent.height * 0.08;
+            alignment: center;
+            Image {
+                width: self.height * 380 / 370;
+                source: @image-url("../moving/cat.svg");
+                accessible-role: none;
+            }
+
+            Text {
+                text: "tenfoot";
+                vertical-alignment: center;
+                font-size: parent.height * 0.38;
+                font-weight: 800;
+                color: ScreensaverTokens.ink;
+                accessible-role: none;
+            }
+        }
+    }
+}

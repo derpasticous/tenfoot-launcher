@@ -36,8 +36,8 @@ read it before saying what is left.
    own XML; its bars, panels and buttons redrawn to match, because the licence for its pictures is
    unclear. Only the background and the logo are our own. A first trace from a screenshot is in
    `tenfoot-design/kodi-confluence/`; the XML wins over it. **Estuary:** the dark side menu with
-   rows beside it; its art may ship under CC BY-SA 4.0 with credit (**still to build, 1:1**; the owner,
-   17 December). Both show your apps, not a film library, and both keep their own Kodi highlight instead
+   rows beside it; its art ships under CC BY-SA 4.0 with credit (**built 18 December as Estuary; needs device
+   test**; left: a side-by-side check with real Estuary on the TV). Both show your apps, not a film library, and both keep their own Kodi highlight instead
    of Tenfoot's focus style. No Kodi name or logo; its sounds may ship with credit (GPL, the owner, 15 December).
 3. **UI sounds for every theme** (owner, 14 December): off by default, a choice of sound packs and a
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
@@ -76,8 +76,36 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Fit/fill choice for your own background picture.
 - "Find a picture online" for tile pictures (idea).
 - Live wallpapers: the fireplace (the rain is built on Rainy Window, 14 December; needs the Wyse measurement).
-- A visualizer (Dream, Canyon) as any home screen's background, optional (owner, 17 December).
-- A screensaver setting, first one: the Tenfoot logo bouncing like the DVD logo (owner, 17 December).
+- Settings opened over the open visualizer (the admin combination) leaves it listening underneath until it closes (found by the moving-background stress test, 18 December).
+- More screensavers (the first, the bouncing logo, is built 18 December; it stays off by default, the owner
+  sees it as a video joke for now). Owner's ideas, 18 December: a calm video from Pexels with a clock over it;
+  each visualizer (Dream, Canyon, Lights, Bars, Rings) as a screensaver, with the clock over it.
+  Later the same day: a clock over a photo, video or GIF; a photo with a soft, low equalizer along the
+  bottom (not full screen like Dream and Canyon). Proposed order: clock + photo, photo + soft equalizer,
+  clock + visualizer first; video and GIF later (video needs mpv behind the UI, Slint has no GIF playback).
+- Crossbar folders you can go into (owner, 18 December, from a PS3 music screenshot): OK on a folder slides
+  the column icons out to the left, the folder's picture takes the icon's place with a small arrow, and its
+  items list down the middle; the focused one is large with its art, artist, title and length, the others
+  are dim text with small art. Back returns. Needs the music library (songs with their art) behind it.
+- Era visualizers (owner, 18 December, from three videos of the PS3's music visualizers), each our own drawing:
+  Earth (a planet turning slowly in the dark, going to a thin lit crescent, the sun flaring with the bass;
+  NASA's Blue Marble pictures are public domain), Sky (soft clouds that drift and change colour: violet,
+  pink, gold, sunset red), and Shards (equalizer columns built from loose triangles on a plain paper colour,
+  with drifting dots). Then a neon one in the spirit of the first Xbox (glowing green lines and rings on
+  black, no Microsoft shapes). All drawn small on the processor and scaled up, like Dream and Canyon.
+- Port visualizers from spookyjbp/air-ps3-visualizer (owner likes it, 18 December; MIT, so they may come
+  in with its notice kept in THIRD_PARTY_NOTICES): Spectrum (bars with a reflection, close to the PS3-style
+  equalizer draft), Ribbons (crossbar waves), Halo, Scope, Nebula, and the full-screen Feedback, Tunnel,
+  Kaleidoscope and Plasma, plus its six colour themes. Plain C drawing on the processor (src/ui/), so a
+  Rust port fits our scene code; measure the full-screen ones on the Wyse. Leave out its font data file.
+- A PS3-style equalizer view (owner, 18 December): glossy bars standing on a glass floor with their
+  reflection under them, the album art on the left with its own reflection, title, artist and progress
+  below. Rough draft sent 18 December. The owner then sent two designs of their own (18 December):
+  "Glass floor" (one HTML file: steel-blue stage, cover on the left with its mirror, title over frosted bars
+  with falling peak caps, a pool of light under the bars, glow colour taken from the cover, Solid or Segments
+  bars) and "XMB Music Visualizer" (a zip: the same idea with XMB waves and Classic, LED and Crystal bars).
+  The owner likes Glass floor's floor and the zip's reflection; build Glass floor faithfully with that
+  reflection.
 - Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
   as a widget in a slot.
 - A "now playing" toast (owner: "not now").

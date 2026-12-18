@@ -14,6 +14,7 @@ impl App {
             let Some(message) = next else { break };
             self.daemon(message);
         }
+        self.refresh_moving();
     }
 
     /// One daemon message. Nothing runs when nothing changes (plan §6.4,
@@ -189,7 +190,12 @@ impl App {
                 }
             }
             // 30 a second, and nothing on the screen is added or taken away.
-            DaemonMessage::Visualiser { .. } => look_again = false,
+            DaemonMessage::Visualiser { reply } => {
+                if let launcher_core::protocol::VisualiserReply::Levels { levels } = reply {
+                    self.moving_heard(launcher_core::levels::Levels::from(levels));
+                }
+                look_again = false;
+            }
             DaemonMessage::Radio { reply: launcher_core::protocol::RadioReply::State { station, playing } } => {
                 self.shared.station = station.clone().filter(|_| *playing);
             }

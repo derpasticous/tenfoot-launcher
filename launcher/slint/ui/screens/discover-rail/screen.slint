@@ -29,6 +29,7 @@ import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
 import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { DiscoverRailTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { DiscoverRailTokens }
 
@@ -636,6 +637,11 @@ export component DiscoverRailScreen inherits Rectangle {
         colorize: Tokens.color-accent.mix(Tokens.color-background, DiscoverRailTokens.ambient-mix);
         opacity: DiscoverRailTokens.ambient-alpha;
         accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // The chosen row's cards come first in the tree, so Home lands on the

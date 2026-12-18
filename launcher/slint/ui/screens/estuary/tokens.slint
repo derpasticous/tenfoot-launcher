@@ -1,0 +1,136 @@
+// Estuary tokens: Kodi's Estuary skin (addons/skin.estuary in
+// github.com/xbmc/xbmc: xml/Home.xml, Includes.xml, Includes_Home.xml,
+// View_54_InfoWall.xml, colors/defaults.xml, Font.xml), 1:1 at 1920 x 1080.
+// Sizes in rem: 1 rem = 20 px at 1920 px, so Estuary's pixel numbers are
+// divided by 20. Colours are the skin's (skin.json), from colors/defaults.xml.
+
+import { Tokens } from "../../tokens.slint";
+
+export global EstuaryTokens {
+    // Font.xml: Noto Sans for words, Roboto Thin for the clock.
+    out property <string> font: "Noto Sans";
+    out property <string> font-clock: "Roboto";
+    out property <int> weight-regular: 400;
+    out property <int> weight-clock: 100;
+    property <float> ts: Tokens.text-scale;
+
+    // The menu panel (ContentPanel, width 522 at left -40: 482 px showing),
+    // lists/panel.png #101010 at 230/255 under EDFFFFFF, with
+    // overlays/shadow.png (border 21) around it.
+    out property <length> panel-w: 24.1 * Tokens.rem;
+    out property <color> panel: #101010;
+    out property <float> panel-alpha: 0.84;
+    out property <length> shadow: 1 * Tokens.rem;
+    out property <image> shadow-image: @image-url("shadow.png", nine-slice(21));
+
+    // The side menu (fixedlist 9000): from 240 px, 462 px wide, 95 px items;
+    // the icon 95 px at -3, the name at 104 px in font37.
+    out property <length> menu-top: 12 * Tokens.rem;
+    out property <length> menu-w: 23.1 * Tokens.rem;
+    out property <length> item-h: 4.75 * Tokens.rem * max(1, root.ts);
+    out property <length> item-icon: 4.75 * Tokens.rem;
+    out property <length> item-icon-x: -0.15 * Tokens.rem;
+    out property <length> item-text-x: 5.2 * Tokens.rem;
+    out property <length> item-size: 1.85 * Tokens.rem * root.ts;
+    // An item at rest: its icon at 44/FF white.
+    out property <float> icon-rest: 0.27;
+    // The focused item: lists/focus.png (#d4d4d4) under button_focus, and a
+    // black 51/FF square under its icon.
+    out property <color> focus-bar: #0f85a5;
+    // The dark square behind the focused menu icon: black at 20 %.
+    out property <color> icon-back: #00000033;
+
+    // The buttons over the menu (grouplist 700): 480 px wide from -8 px, 100
+    // px down, 110 px tall, three 120 px buttons spread out; each a 40 px
+    // icon, grey at rest, on buttons/roundbutton-fo.png under button_focus.
+    out property <length> buttons-x: -0.4 * Tokens.rem;
+    out property <length> buttons-y: 5 * Tokens.rem;
+    out property <length> buttons-w: 24 * Tokens.rem;
+    out property <length> buttons-h: 5.5 * Tokens.rem;
+    out property <length> button: 6 * Tokens.rem;
+    out property <length> button-icon: 2 * Tokens.rem;
+    out property <color> grey: #a0a0a0;
+    out property <color> button-focus: #12a0c7;
+
+    // The top bar: frame/InfoBar.png, 130 px tall across; the logo at 94 x
+    // 30 px, 192 x 56 px; the clock at the right in font_clock (70 px) on a
+    // 110 px line.
+    out property <length> bar-h: 6.5 * Tokens.rem;
+    out property <length> logo-x: 4.7 * Tokens.rem;
+    out property <length> logo-y: 1.5 * Tokens.rem;
+    out property <length> logo-h: 2.8 * Tokens.rem;
+    out property <length> logo-gap: 0.6 * Tokens.rem;
+    // The logo's word is part of the logo: it keeps its size.
+    out property <length> logo-size: 2.2 * Tokens.rem;
+    out property <length> clock-size: 3.5 * Tokens.rem;
+    out property <length> clock-line: 5.5 * Tokens.rem;
+    out property <length> clock-right: 4 * Tokens.rem;
+    out property <length> date-size: 1.25 * Tokens.rem * root.ts;
+
+    // The widgets (group 2000 at 462 px): the header at 55 px across and 80
+    // px down on a 90 px line in font13 (30 px); the posters from 120 px
+    // down, 310 px apart, each at 70 px: 316 x 386 with a 20 px shadow
+    // border, so the card is 276 x 346; its picture 276 x 276 and its name
+    // (font12, 25 px) in the 80 px from 289 px, centred.
+    out property <length> page-x: 23.1 * Tokens.rem;
+    out property <length> header-x: 2.75 * Tokens.rem;
+    out property <length> header-y: 4 * Tokens.rem;
+    out property <length> header-h: 4.5 * Tokens.rem;
+    out property <length> header-size: 1.5 * Tokens.rem * root.ts;
+    out property <length> cards-y: 7 * Tokens.rem;
+    out property <length> card-x: 4.5 * Tokens.rem;
+    out property <length> pitch: 15.5 * Tokens.rem;
+    // The next row's shelf starts this much over the end of the cards
+    // (Estuary's widget rows: 620 px apart less 160).
+    out property <length> shelf-overlap: 1.3 * Tokens.rem;
+    // The shelves show from here down: the end of the row above stays hidden.
+    out property <length> shelves-top: 3 * Tokens.rem;
+    out property <length> card-w: 13.8 * Tokens.rem;
+    out property <length> card-h: 17.3 * Tokens.rem;
+    out property <length> name-y: 13.45 * Tokens.rem;
+    out property <length> name-h: 4 * Tokens.rem;
+    out property <length> name-pad: 0.4 * Tokens.rem;
+    out property <length> name-size: 1.25 * Tokens.rem * root.ts;
+    // dialogs/dialog-bg-nobo.png: #101010 at 204/255.
+    out property <float> card-alpha: 0.8;
+    // An app's own picture or its monogram in the picture's square.
+    out property <length> picture: 9 * Tokens.rem;
+    out property <length> picture-radius: 0.5 * Tokens.rem;
+    out property <float> monogram-scale: 0.42;
+    // Focused: a 4 px button_focus frame (colors/grey.png #d4d4d4 under it)
+    // and 12 % larger in 200 ms (sine), round 240 x 120 px of the item.
+    out property <length> frame: 0.2 * Tokens.rem;
+    out property <color> frame-color: #0f85a5;
+    out property <float> grow: 0.12;
+    out property <float> grow-at-x: 220 / 276;
+    out property <float> grow-at-y: 100 / 346;
+    out property <duration> grow-time: Tokens.reduce-motion ? Tokens.motion-none : 200ms;
+    // Text shadow (text_shadow #22000000), 1 px down.
+    out property <color> text-shadow: #00000022;
+    // The lists scroll in 500 ms (cubic, out), as Estuary's do.
+    out property <duration> scroll-time: Tokens.reduce-motion ? Tokens.motion-none : 500ms;
+    out property <easing> scroll-ease: cubic-bezier(0.33, 1, 0.68, 1);
+    out property <easing> grow-ease: cubic-bezier(0.37, 0, 0.63, 1);
+
+    out property <image> shade: @image-url("shade.png");
+    out property <image> pattern: @image-url("pattern.png");
+    out property <float> pattern-alpha: 0.2;
+    out property <image> top-bar: @image-url("top-bar.png");
+    out property <image> round-focus: @image-url("round-focus.png");
+    out property <image> power: @image-url("button-power.png");
+    out property <image> settings: @image-url("button-settings.png");
+    out property <image> search: @image-url("button-search.png");
+    out property <image> logo: @image-url("../blue-bar/logo.svg");
+    // A row's icon by its name (src/screens/discover_rail `rail_icon`):
+    // apps, a compass, a clock, a TV, film, headphones, a game controller,
+    // as Estuary's side-menu icons.
+    out property <[image]> icons: [
+        @image-url("menu-addons.png"),
+        @image-url("menu-programs.png"),
+        @image-url("menu-favourites.png"),
+        @image-url("menu-tv.png"),
+        @image-url("menu-movies.png"),
+        @image-url("menu-music.png"),
+        @image-url("menu-games.png"),
+    ];
+}

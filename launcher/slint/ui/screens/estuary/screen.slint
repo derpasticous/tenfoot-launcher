@@ -1,0 +1,499 @@
+// Estuary: Kodi's Estuary home screen, 1:1 (the owner, 18 December 2026),
+// from its own files (addons/skin.estuary of github.com/xbmc/xbmc). Its art
+// is CC BY-SA 4.0 and is credited in themes/default/LICENSES.md; Kodi's name
+// and logo are not used.
+//
+// The dark side menu on the left is the person's rows, each with Estuary's
+// icon for it; the power, settings and search buttons sit above it. The
+// chosen row's apps are Estuary's square cards beside it, under the row's
+// name. The top bar carries Tenfoot's logo on the left and the clock on the
+// right, over Estuary's lit background in the skin's colour.
+//
+// Estuary marks the focus its own way (`own-mark`): the menu entry on a
+// blue bar, a button on a blue disc, a card in a blue frame, 12 % larger.
+//
+// Focus ids: "tile-<row>-<n>" (the chosen row's apps), "estuary-row-<row>"
+// (the menu), "estuary-power", "estuary-settings", "estuary-search".
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, TileData } from "../../core/data.slint";
+import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { EstuaryTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
+
+export { EstuaryTokens }
+
+// One entry of the side menu: a row of apps.
+export struct EstuaryEntry {
+    fid: string,
+    title: string,
+    // Its icon (EstuaryTokens.icons).
+    icon: int,
+}
+
+// One app of the chosen row.
+export struct EstuaryTile {
+    fid: string,
+    // What a screen reader says.
+    label: string,
+    data: TileData,
+}
+
+// One row's shelf of cards, under its name.
+export struct EstuaryShelf {
+    title: string,
+    tiles: [EstuaryTile],
+    // The card the row's focus was last on: kept in view.
+    col: int,
+}
+
+export global EstuaryState {
+    in property <[EstuaryEntry]> menu;
+    // The row at the top of the shelves.
+    in property <int> chosen;
+    in property <[EstuaryShelf]> shelves;
+    // The focused card; -1 while the focus is elsewhere.
+    in property <int> active: 0;
+    // Whether the focus is in the side menu or on its buttons (the menu's
+    // blue bar shows only then, as in Estuary).
+    in property <bool> in-menu;
+    // The widget top right ("" = none).
+    in property <string> slot-clock: "clock";
+}
+
+// Words with Estuary's faint shadow, one pixel down.
+component Shadowed inherits Rectangle {
+    in property <string> text;
+    in property <length> size;
+    in property <TextHorizontalAlignment> align: left;
+    in property <int> lines: 1;
+    Text {
+        y: Tokens.hairline;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        font-family: EstuaryTokens.font;
+        font-size: root.size;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        wrap: root.lines > 1 ? word-wrap : no-wrap;
+        overflow: elide;
+        color: EstuaryTokens.text-shadow;
+        accessible-role: none;
+    }
+
+    Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        max-lines: root.lines;
+        wrap: root.lines > 1 ? word-wrap : no-wrap;
+        full-text-elsewhere: true;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        font-family: EstuaryTokens.font;
+        font-size: root.size;
+        font-weight: EstuaryTokens.weight-regular;
+        color: Tokens.color-text;
+    }
+}
+
+// A side-menu entry: Estuary's icon, its name; focused, a blue bar.
+component Entry inherits Focusable {
+    in property <string> title;
+    in property <image> icon;
+    // The cards are this row's.
+    in property <bool> chosen;
+    own-mark: true;
+    radius: 0;
+
+    Rectangle {
+        if root.has-focus: Rectangle {
+            background: Tokens.color-selected;
+        }
+        // Focused, the icon is blue on a dark square; chosen, it is white;
+        // otherwise faint.
+        if root.has-focus: Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: EstuaryTokens.item-icon;
+            height: EstuaryTokens.item-icon;
+            background: EstuaryTokens.icon-back;
+        }
+        Image {
+            x: EstuaryTokens.item-icon-x;
+            y: (parent.height - self.height) / 2;
+            width: EstuaryTokens.item-icon;
+            height: EstuaryTokens.item-icon;
+            source: root.icon;
+            colorize: root.has-focus ? Tokens.color-accent : root.chosen ? Tokens.color-text : Tokens.color-text.with-alpha(EstuaryTokens.icon-rest);
+            accessible-role: none;
+        }
+
+        Shadowed {
+            x: EstuaryTokens.item-text-x;
+            width: parent.width - self.x;
+            height: parent.height;
+            text: root.title;
+            size: EstuaryTokens.item-size;
+        }
+    }
+}
+
+// A round button above the menu: a grey icon; focused, white on a blue disc.
+component RoundButton inherits Focusable {
+    in property <image> icon;
+    own-mark: true;
+    radius: self.width / 2;
+    width: EstuaryTokens.button;
+    height: EstuaryTokens.button;
+    Rectangle {
+        if root.has-focus: Image {
+            source: EstuaryTokens.round-focus;
+            colorize: Tokens.color-selected;
+            accessible-role: none;
+        }
+        Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: EstuaryTokens.button-icon;
+            height: EstuaryTokens.button-icon;
+            source: root.icon;
+            image-fit: contain;
+            colorize: root.has-focus ? Tokens.color-text : EstuaryTokens.grey;
+            accessible-role: none;
+        }
+    }
+}
+
+// An app's picture in the card's square.
+component Picture inherits Rectangle {
+    in property <TileData> data;
+    property <length> size: EstuaryTokens.picture;
+    clip: true;
+    background: root.data.kind == 2 && root.data.fill.alpha > 0 ? root.data.fill : root.data.kind == 0 ? transparent : Tokens.color-surface-strong;
+
+    if root.data.kind == 0: MonogramFace {
+        data: root.data;
+        radius: 0;
+        letters-size: root.height * EstuaryTokens.monogram-scale;
+    }
+    if root.data.kind == 1 && Placeholder.is-add(root.data): PlusGlyph {
+        size: root.size * 0.6;
+        ink: Tokens.color-text;
+    }
+    if root.data.kind == 1 && !Placeholder.is-add(root.data): Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size * 0.6;
+        height: self.width;
+        source: root.data.icon;
+        colorize: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.data.kind == 2: AppPicture {
+        property <bool> needs-plate: root.data.bare && root.data.plate != LivingRoomTokens.icon-plate;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size;
+        height: root.size;
+        data: root.data;
+        plate: self.needs-plate;
+        inset: 0;
+        radius: EstuaryTokens.picture-radius;
+    }
+}
+
+// One app's card. Focused, it is framed in blue and grows 12 % around a
+// point in its upper half, as Estuary's do (only x and y move: the software
+// renderer has no scaling).
+component Card inherits Focusable {
+    in property <EstuaryTile> tile;
+    in property <length> rest-w;
+    in property <length> rest-h;
+    property <length> grow-l: root.rest-w * EstuaryTokens.grow * EstuaryTokens.grow-at-x;
+    property <length> grow-t: root.rest-h * EstuaryTokens.grow * EstuaryTokens.grow-at-y;
+    property <length> grow-r: root.rest-w * EstuaryTokens.grow * (1 - EstuaryTokens.grow-at-x);
+    property <length> grow-b: root.rest-h * EstuaryTokens.grow * (1 - EstuaryTokens.grow-at-y);
+    fid: root.tile.fid;
+    label: root.tile.label;
+    own-mark: true;
+    radius: 0;
+    // Only x and y are animated; the size follows them, as Crossbar's does.
+    x: root.has-focus ? -root.grow-l : 0;
+    y: root.has-focus ? -root.grow-t : 0;
+    width: root.rest-w + (root.grow-l > 0 ? -self.x / root.grow-l : 0) * (root.grow-l + root.grow-r);
+    height: root.rest-h + (root.grow-t > 0 ? -self.y / root.grow-t : 0) * (root.grow-t + root.grow-b);
+    animate x, y {
+        duration: EstuaryTokens.grow-time;
+        easing: EstuaryTokens.grow-ease;
+    }
+
+    Rectangle {
+        // The shadow round the card, a prepared picture.
+        Image {
+            x: -EstuaryTokens.shadow;
+            y: -EstuaryTokens.shadow;
+            width: parent.width + 2 * EstuaryTokens.shadow;
+            height: parent.height + 2 * EstuaryTokens.shadow;
+            source: EstuaryTokens.shadow-image;
+            accessible-role: none;
+        }
+        if root.has-focus: Rectangle {
+            x: -EstuaryTokens.frame;
+            y: -EstuaryTokens.frame;
+            width: parent.width + 2 * EstuaryTokens.frame;
+            height: parent.height + 2 * EstuaryTokens.frame;
+            background: Tokens.color-accent;
+        }
+        Rectangle {
+            background: root.has-focus ? EstuaryTokens.panel : EstuaryTokens.panel.with-alpha(EstuaryTokens.card-alpha);
+        }
+        Picture {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.width;
+            data: root.tile.data;
+        }
+
+        // The name just under the picture, in the room left below it.
+        Shadowed {
+            x: EstuaryTokens.name-pad;
+            y: parent.width - (EstuaryTokens.card-w - EstuaryTokens.name-y);
+            width: parent.width - 2 * EstuaryTokens.name-pad;
+            height: parent.height - self.y;
+            text: root.tile.data.name;
+            size: EstuaryTokens.name-size;
+            align: center;
+            lines: 2;
+        }
+    }
+}
+
+export component EstuaryScreen inherits Rectangle {
+    // ----- The shelves: each row's cards under its name, the chosen row at
+    // the top and the next ones below (Estuary's widget list, its rows
+    // overlapping by 160 px) -----
+    property <length> x0: EstuaryTokens.page-x + EstuaryTokens.card-x;
+    property <length> view-w: root.width - root.x0 - EstuaryTokens.card-x;
+    property <length> card-h: max(EstuaryTokens.card-h, root.card-w + EstuaryTokens.name-h * Tokens.text-scale);
+    property <length> card-w: EstuaryTokens.card-w;
+    property <length> pitch: EstuaryTokens.pitch;
+    property <length> shelf-pitch: EstuaryTokens.cards-y + root.card-h - EstuaryTokens.shelf-overlap;
+
+    background: Tokens.color-background;
+    clip: true;
+
+    // ----- The background: Estuary's light on the skin's colour, and its
+    // faint pattern -----
+    Rectangle {
+        background: Tokens.color-background;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: EstuaryTokens.shade;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: EstuaryTokens.pattern;
+        image-fit: fill;
+        colorize: Tokens.color-accent;
+        opacity: EstuaryTokens.pattern-alpha;
+        accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
+    }
+
+    // The cards come first in the tree, so Home lands on the first one. A
+    // shelf slides only as far as its focused card needs.
+    // The rows above the chosen one are cut off at the top, as in Estuary.
+    Rectangle {
+    x: 0;
+    y: EstuaryTokens.shelves-top;
+    width: root.width;
+    height: root.height - self.y;
+    clip: true;
+    Glide {
+        to-x: 0;
+        to-y: -EstuaryTokens.shelves-top - EstuaryState.chosen * root.shelf-pitch;
+        duration: EstuaryTokens.scroll-time;
+        width: root.width;
+        height: EstuaryState.shelves.length * root.shelf-pitch;
+        for shelf[r] in EstuaryState.shelves: Rectangle {
+            property <length> most: max(0, shelf.tiles.length * root.pitch - (root.pitch - root.card-w) - root.view-w);
+            property <length> slide: clamp(shelf.col * root.pitch + root.card-w - root.view-w, 0, self.most);
+            x: 0;
+            y: r * root.shelf-pitch;
+            width: root.width;
+            height: root.shelf-pitch;
+            for t[i] in shelf.tiles: Glide {
+                to-x: root.x0 - parent.slide + i * root.pitch;
+                to-y: EstuaryTokens.cards-y;
+                duration: EstuaryTokens.scroll-time;
+                width: root.card-w;
+                height: root.card-h;
+                Card {
+                    tile: t;
+                    rest-w: root.card-w;
+                    rest-h: root.card-h;
+                }
+            }
+
+            // The row's name over its cards; larger text grows upwards,
+            // clear of them.
+            Shadowed {
+                x: EstuaryTokens.page-x + EstuaryTokens.header-x;
+                y: EstuaryTokens.header-y - max(0, EstuaryTokens.header-size - EstuaryTokens.header-size / Tokens.text-scale);
+                width: root.width - self.x - EstuaryTokens.header-x;
+                height: EstuaryTokens.header-h;
+                text: shelf.title;
+                size: EstuaryTokens.header-size;
+            }
+        }
+    }
+    }
+
+    // ----- The top bar: the logo, the clock -----
+    Image {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: EstuaryTokens.bar-h;
+        source: EstuaryTokens.top-bar;
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    // ----- The side menu on its dark panel -----
+    Image {
+        x: root.panel-w - EstuaryTokens.shadow;
+        y: 0;
+        width: 2 * EstuaryTokens.shadow;
+        height: parent.height;
+        source: EstuaryTokens.shadow-image;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    property <length> panel-w: max(EstuaryTokens.panel-w, EstuaryTokens.item-text-x + names.preferred-width + EstuaryTokens.item-text-x / 4);
+    Rectangle {
+        x: 0;
+        width: root.panel-w;
+        background: EstuaryTokens.panel.with-alpha(EstuaryTokens.panel-alpha);
+    }
+
+    HorizontalLayout {
+        x: EstuaryTokens.logo-x;
+        y: EstuaryTokens.logo-y;
+        height: EstuaryTokens.logo-h;
+        spacing: EstuaryTokens.logo-gap;
+        Image {
+            width: EstuaryTokens.logo-h;
+            source: EstuaryTokens.logo;
+            image-fit: contain;
+            accessible-role: none;
+        }
+        Text {
+            text: "Tenfoot";
+            font-family: EstuaryTokens.font;
+            font-size: EstuaryTokens.logo-size;
+            vertical-alignment: center;
+            color: Tokens.color-text;
+        }
+    }
+
+    if EstuaryState.slot-clock == "clock": Text {
+        x: root.width - EstuaryTokens.clock-right - self.width;
+        y: 0;
+        width: self.preferred-width;
+        height: EstuaryTokens.clock-line;
+        text: HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "");
+        font-family: EstuaryTokens.font-clock;
+        font-weight: EstuaryTokens.weight-clock;
+        font-size: EstuaryTokens.clock-size;
+        vertical-alignment: center;
+        color: Tokens.color-text;
+    }
+    if EstuaryState.slot-clock == "date": Text {
+        x: root.width - EstuaryTokens.clock-right - self.width;
+        y: 0;
+        width: self.preferred-width;
+        height: EstuaryTokens.clock-line;
+        text: HomeData.date-short;
+        font-family: EstuaryTokens.font-clock;
+        font-weight: EstuaryTokens.weight-clock;
+        font-size: EstuaryTokens.clock-size;
+        vertical-alignment: center;
+        color: Tokens.color-text;
+    }
+
+    // Power, settings and search, spread across the menu's width.
+    property <length> button-gap: (EstuaryTokens.buttons-w - 3 * EstuaryTokens.button) / 2;
+    for b[i] in [
+        { fid: "estuary-power", label: "Power", icon: EstuaryTokens.power },
+        { fid: "estuary-settings", label: "Settings", icon: EstuaryTokens.settings },
+        { fid: "estuary-search", label: "Search", icon: EstuaryTokens.search },
+    ]: RoundButton {
+        x: EstuaryTokens.buttons-x + i * (EstuaryTokens.button + root.button-gap);
+        y: EstuaryTokens.buttons-y + (EstuaryTokens.buttons-h - self.height) / 2;
+        fid: b.fid;
+        label: b.label;
+        icon: b.icon;
+    }
+
+    // The menu; longer than its room, it slides so the focused entry is the
+    // eighth at most (Estuary's `movement`).
+    property <length> list-top: EstuaryTokens.menu-top;
+    property <length> list-h: root.height - root.list-top;
+    property <int> entries: EstuaryState.menu.length;
+    property <int> room: max(1, floor(root.list-h / EstuaryTokens.item-h));
+    property <length> list-slide: clamp((EstuaryState.chosen - root.room + 1) * EstuaryTokens.item-h, 0, max(0, root.entries * EstuaryTokens.item-h - root.list-h));
+    Rectangle {
+        x: 0;
+        y: root.list-top;
+        width: root.panel-w;
+        height: root.list-h;
+        clip: true;
+        Glide {
+            to-x: 0;
+            to-y: -root.list-slide;
+            duration: EstuaryTokens.scroll-time;
+            width: parent.width;
+            height: root.entries * EstuaryTokens.item-h;
+            for e[i] in EstuaryState.menu: Entry {
+                x: 0;
+                y: i * EstuaryTokens.item-h;
+                width: EstuaryTokens.menu-w + max(0, root.panel-w - EstuaryTokens.panel-w);
+                height: EstuaryTokens.item-h;
+                fid: e.fid;
+                label: e.title;
+                title: e.title;
+                icon: EstuaryTokens.icons[mod(e.icon, EstuaryTokens.icons.length)];
+                chosen: i == EstuaryState.chosen;
+            }
+        }
+    }
+
+    // How wide the longest name is.
+    names := VerticalLayout {
+        visible: false;
+        width: 0;
+        height: 0;
+        for e in EstuaryState.menu: Text {
+            text: e.title;
+            font-family: EstuaryTokens.font;
+            font-size: EstuaryTokens.item-size;
+            accessible-role: none;
+        }
+    }
+}

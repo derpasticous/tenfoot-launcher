@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Estuary",
+  "shell": "estuary",
+  "colors": {
+    "background": "#084658",
+    "surface": "#101010",
+    "surfaceStrong": "#1a2123",
+    "text": "#f0f0f0",
+    "textMuted": "#bdbdbd",
+    "accent": "#4fc3f7",
+    "onAccent": "#000000",
+    "focus": "#4fc3f7",
+    "focusInner": "#042831",
+    "scrim": "#000000cc",
+    "warning": "#fecaca",
+    "selected": "#095469",
+    "onSelected": "#f0f0f0"
+  },
+  "fonts": { "body": "Atkinson Hyperlegible Next", "display": "Lexend" },
+  "textScale": 1,
+  "radii": { "tile": 0, "card": 0, "dock": 0 },
+  "wallpaper": { "ref": "none", "accent": "manual" },
+  "sounds": { "enabled": false },
+  "motion": { "focusMs": 150, "screenMs": 200, "focusScale": 1, "shadows": true },
+  "shellTokens": {}
+}

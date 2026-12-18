@@ -51,6 +51,7 @@ const LOCK: &str = "lock";
 mod daemon;
 mod glass;
 mod keyboard;
+mod moving;
 mod picker;
 mod voice;
 
@@ -149,6 +150,8 @@ pub struct App {
     /// The daemon's last `nowPlaying` as it came (before its position was
     /// anchored): a repeat of it changes nothing (review #13).
     now_playing_said: Option<launcher_core::protocol::NowPlaying>,
+    /// What moves behind the home screen (moving.rs).
+    moving: moving::Moving,
     /// How often the screens' data was rebuilt and the screen looked at
     /// again (`work_counts`, for the tests of "nothing runs when nothing
     /// changes").
@@ -286,6 +289,7 @@ impl App {
             sample_rows: data::SampleRowsState::default(),
             inbox,
             now_playing_said: None,
+            moving: moving::Moving::default(),
             rebuilds: 0,
             looks: 0,
             next_id: first_request_id(started_millis()),
@@ -427,7 +431,7 @@ impl App {
     /// Puts a screen on top in Slint. A new screen starts without its own
     /// notice: its `init` (which runs each time it is created) sets
     /// `Nav.notice-in-screen` again if it draws notices itself.
-    fn show_screen(&self, id: &str) {
+    fn show_screen(&mut self, id: &str) {
         // The system screens draw in their look (look.rs), the home
         // shells in their skin (visual redesign D1).
         self.ui.global::<Tokens>().set_system(screens::find(id).is_none_or(|d| !d.home));
@@ -436,6 +440,7 @@ impl App {
             nav.set_notice_in_screen(false);
             nav.set_screen(id.into());
         }
+        self.refresh_moving();
     }
 
     fn home_id(&self) -> &'static str {
@@ -657,6 +662,10 @@ impl App {
 
     /// One action from a key, the daemon or the mouse.
     pub fn action(&mut self, action: Action) {
+        // The screensaver: the key only ends it.
+        if self.wake_moving() {
+            return;
+        }
         // "Opening ..." covers the screen, or a screen listens for raw
         // presses: only Home acts (it cancels the start, or ends the capture).
         if (self.opening() || self.captured.is_some()) && action != Action::Home {

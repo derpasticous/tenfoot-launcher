@@ -27,6 +27,7 @@ import { HomeData, TileData } from "../../core/data.slint";
 import { Placeholder, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { SplitHorizonTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { SplitHorizonTokens }
 
@@ -307,6 +308,11 @@ export component SplitHorizonScreen inherits Rectangle {
     }
     changed view-w => {
         fit();
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // The apps come first in the tree, so Home lands on the first one.

@@ -97,11 +97,24 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `screens/blue-bar/logo.svg` | Tenfoot's icon in white | Tenfoot's own (`assets/logo`) |
 | `fonts/roboto-400.ttf`, `fonts/roboto-700.ttf` | Roboto Regular and Bold | Copyright 2011 Google Inc. Apache License 2.0, text in `fonts/APACHE-roboto.txt`. Modified: cut to Latin, Greek and Cyrillic characters with fontTools |
 
+## The Estuary home screen (`launcher/slint/ui/screens/estuary/`, `launcher/slint/ui/fonts/`)
+
+Estuary is Kodi's default skin. Its art is by Team Kodi (https://kodi.tv), from `addons/skin.estuary` of https://github.com/xbmc/xbmc, taken 18 December 2026, under the Creative Commons Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/). The changed files below are passed on under the same licence. Tenfoot is not made or endorsed by Team Kodi; Kodi's name and logo are not used.
+
+| File | What | Origin and licence |
+|---|---|---|
+| `screens/estuary/menu-*.png` | The side menu's icons | Estuary's `media/icons/sidemenu/` (addons, programs, favourites, tv, movies, music, games). CC BY-SA 4.0, unchanged |
+| `screens/estuary/button-power.png`, `button-settings.png`, `button-search.png` | The buttons above the menu | Estuary's `media/icons/power.png`, `settings.png`, `search.png`. CC BY-SA 4.0, unchanged |
+| `screens/estuary/round-focus.png`, `shadow.png`, `top-bar.png` | A focused button's disc, the shadow round panels and cards, the top bar's shade | Estuary's `media/buttons/roundbutton-fo.png`, `media/overlays/shadow.png`, `media/frame/InfoBar.png`. CC BY-SA 4.0, unchanged |
+| `screens/estuary/shade.png`, `pattern.png` | The background's light and its faint pattern, laid over the skin's colour | Estuary's `extras/backgrounds/primary.jpg` (as a dark see-through layer, made smaller) and `pattern1.png` (as a see-through layer). CC BY-SA 4.0, changed by a script on 18 December 2026 |
+| `fonts/noto-sans-400.ttf` | Noto Sans Regular, Estuary's words | Copyright 2015 Google Inc. SIL Open Font License 1.1, text in `fonts/OFL-noto-sans.txt`. Modified: cut to Latin, Greek and Cyrillic characters with fontTools |
+| `fonts/roboto-100.ttf` | Roboto Thin, Estuary's clock | Copyright 2011 Google Inc. Apache License 2.0, text in `fonts/APACHE-roboto.txt`. Modified: cut to Latin, Greek and Cyrillic characters with fontTools |
+
 ## Interface sounds (`launcher/slint/sounds/`)
 
 | File | What | Origin and licence |
 |---|---|---|
-| `classic/move.wav`, `classic/ok.wav`, `classic/back.wav`, `classic/notice.wav` | Blue Bar's sounds: move, OK, Back and a notice | By Team Kodi (https://kodi.tv), from `addons/resource.uisounds.kodi` of https://github.com/xbmc/xbmc, where they are `cursor`, `click`, `back` and `notify`. GPL-2.0-or-later, passed on here under GPL-3.0-or-later (`LICENSE`). Renamed, and set to an equal loudness on 16 December 2026. Tenfoot is not made or endorsed by Team Kodi |
+| `classic/move.wav`, `classic/ok.wav`, `classic/back.wav`, `classic/notice.wav` | Blue Bar's and Estuary's sounds: move, OK, Back and a notice | By Team Kodi (https://kodi.tv), from `addons/resource.uisounds.kodi` of https://github.com/xbmc/xbmc, where they are `cursor`, `click`, `back` and `notify`. GPL-2.0-or-later, passed on here under GPL-3.0-or-later (`LICENSE`). Renamed, and set to an equal loudness on 16 December 2026. Tenfoot is not made or endorsed by Team Kodi |
 | `warm/`, `soft/`, `remote/`, `glass/`, `drops/`, `pop/` (four files each) | The other home screens' sounds | "Interface Sounds (1.0)" by Kenney (www.kenney.nl), CC0 1.0, taken 16 December 2026 from https://opengameart.org/content/interface-sounds. Mixed to mono, shortened and made quieter; which file is which: `launcher/slint/sounds/README.md` |
 
 ## The Discover Rail home screen (`launcher/slint/ui/screens/discover-rail/`, `launcher/slint/ui/fonts/`)

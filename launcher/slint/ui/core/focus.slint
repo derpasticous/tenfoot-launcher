@@ -164,8 +164,9 @@ export component Focusable {
         }
     }
 
-    // The default style lays a soft gray over the focused item (no movement).
-    if has-focus && Tokens.focus-brighten > 0: Rectangle {
+    // The default style lays a soft gray over the focused item (no movement);
+    // a screen with its own mark keeps only that.
+    if has-focus && root.ringed && Tokens.focus-brighten > 0: Rectangle {
         border-radius: root.radius;
         background: Tokens.color-text.with-alpha(Tokens.focus-brighten);
     }

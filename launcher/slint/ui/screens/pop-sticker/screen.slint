@@ -25,6 +25,7 @@ import { HomeData, TileData } from "../../core/data.slint";
 import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { PopStickerTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { PopStickerTokens }
 
@@ -636,6 +637,11 @@ export component PopStickerScreen inherits Rectangle {
         vertical-tiling: repeat;
         colorize: Tokens.color-background == PopStickerTokens.paper ? PopStickerTokens.dot : Tokens.color-background.darker(PopStickerTokens.dot-darker);
         accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // The apps come first in the tree, so Home lands on the first one.

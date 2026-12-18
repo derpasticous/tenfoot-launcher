@@ -56,7 +56,7 @@ pub const CLIP_SCALES: [f64; 3] = [0.75, 1.5, 2.0];
 pub const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
 
 /// The one screen without a ring in the default focus style.
-const NO_RING: [&str; 2] = ["blue-bar", "crossbar"];
+const NO_RING: [&str; 3] = ["blue-bar", "crossbar", "estuary"];
 
 /// WCAG 2.2 Focus Appearance in every focus style, every view, full and
 /// Lite, on a sample of items per view; then the Living Room's first row

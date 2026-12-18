@@ -26,6 +26,7 @@ import { Focus, Focusable, Glide } from "../../core/focus.slint";
 import { Label } from "../../core/widgets.slint";
 import { HomeData, NowPlaying, RowData, TileData } from "../../core/data.slint";
 import { SplitTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { SplitTokens }
 
@@ -507,6 +508,11 @@ export component SplitScreen inherits Rectangle {
             source: SplitState.backdrop;
             image-fit: cover;
             accessible-role: none;
+        }
+
+        MovingLayer {
+            width: parent.width;
+            height: parent.height;
         }
 
         Rectangle {

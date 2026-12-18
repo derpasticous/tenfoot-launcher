@@ -31,6 +31,7 @@ import { HomeData, Nav, NowPlaying, RowData } from "../../core/data.slint";
 import { ScrollFadeLeft, ScrollFadeRight } from "../../core/controls.slint";
 import { NoArt } from "../../core/now-playing/card.slint";
 import { LavenderTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { LavenderTokens }
 
@@ -625,6 +626,11 @@ export component LavenderScreen inherits Rectangle {
             height: parent.height * LavenderTokens.photo-fade-bottom;
             background: @linear-gradient(180deg, Tokens.color-background.with-alpha(0) 0%, Tokens.color-background 100%);
         }
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // The rows come first in the tree, so Home lands on the first app.

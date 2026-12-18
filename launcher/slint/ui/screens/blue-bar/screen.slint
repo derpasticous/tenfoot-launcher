@@ -27,6 +27,7 @@ import { Label } from "../../core/widgets.slint";
 import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
 import { Placeholder, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { BlueBarTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 export { BlueBarTokens }
 
 // A word on the bar. The list goes round, so a short list shows its words
@@ -532,6 +533,11 @@ export component BlueBarScreen inherits Rectangle {
         source: BlueBarState.own-backdrop ? BlueBarState.backdrop : BlueBarTokens.backdrop;
         image-fit: cover;
         accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // ----- The bar -----

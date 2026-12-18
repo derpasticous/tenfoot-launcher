@@ -24,6 +24,7 @@ import { PackStyle, PartStyle } from "../../core/pack.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { LineText, ChipFace, Widget, TileSlot } from "../living-room/screen.slint";
 import { OneRowTokens } from "tokens.slint";
+import { MovingLayer } from "../../core/moving/layer.slint";
 
 export { OneRowTokens }
 
@@ -187,6 +188,11 @@ export component OneRowScreen inherits Rectangle {
         source: Tokens.wallpaper;
         image-fit: cover;
     }
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
+    }
+
     // The Living Room's two scrims, in the skin's scrim colour.
     Rectangle {
         background: @linear-gradient(180deg, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-top * Tokens.scrim-strength) 0%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-mid * Tokens.scrim-strength) 32%, Tokens.scrim-color.with-alpha(0) 48%, Tokens.scrim-color.with-alpha(LivingRoomTokens.scrim-bottom * Tokens.scrim-strength) 100%);

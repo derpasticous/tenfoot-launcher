@@ -36,7 +36,7 @@ use tenfoot_ui::HomeData;
 use tenfoot_ui::app::AppRc;
 use tenfoot_ui::data::{config_rows, sample_rows};
 
-const SHELLS: [&str; 13] = [
+const SHELLS: [&str; 14] = [
     "living-room",
     "one-row",
     "lavender",
@@ -50,6 +50,7 @@ const SHELLS: [&str; 13] = [
     "crossbar",
     "nebula",
     "blue-bar",
+    "estuary",
 ];
 
 /// (screen, view, picture name) over the default home with the README's rows.

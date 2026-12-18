@@ -238,14 +238,14 @@ fn the_list_explains_the_section_and_keeps_the_rest() {
 }
 
 #[test]
-fn only_this_home_screen_changes_the_look() {
+fn only_the_kodi_home_screens_change_the_look() {
     common::init();
     let app = &common::app();
     let look = |app: &AppRc| app.borrow().ui().global::<Tokens>().get_system_look();
     for home in tenfoot_ui::screens::REGISTRY.iter().filter(|d| d.home).map(|d| d.id) {
         common::set_under(home);
         show(app, "settings", "general", 1.0);
-        let glass = home == SHELL;
+        let glass = home == SHELL || home == "estuary";
         assert_eq!(look(app) == SystemLook::Glass, glass, "{home}");
         assert_eq!(ids(app).contains("settings-back"), !glass, "{home}");
         assert!(app.borrow().items().iter().all(|i| i.place.is_some() == glass), "{home}");

@@ -23,6 +23,8 @@ import "fonts/inter-400.ttf";
 import "fonts/inter-700.ttf";
 import "fonts/roboto-400.ttf";
 import "fonts/roboto-700.ttf";
+import "fonts/roboto-100.ttf";
+import "fonts/noto-sans-400.ttf";
 import "fonts/instrument-sans-400.ttf";
 import "fonts/instrument-sans-500.ttf";
 import "fonts/mulish-700.ttf";
@@ -43,6 +45,7 @@ import { PackStyle } from "core/pack.slint";
 import { PointerHome, Notice, Opening } from "core/overlays.slint";
 import { Keyboard, KeyData, OnScreenKeyboard, TypingBar } from "core/keyboard.slint";
 import { LookBackdrop } from "core/look/backdrop.slint";
+import { Screensaver } from "core/screensaver/screensaver.slint";
 import { FilePicker, PickerRow as FilePickerRow, PickerState, PickerTokens } from "core/picker/picker.slint";
 import { BrowserData, BrowserEntry } from "core/browser.slint";
 import { SideItem } from "core/glass/parts.slint";
@@ -58,6 +61,7 @@ import { SplitHorizonScreen } from "screens/split-horizon/screen.slint";
 import { DiscoverRailScreen } from "screens/discover-rail/screen.slint";
 import { CrossbarScreen } from "screens/crossbar/screen.slint";
 import { NebulaScreen } from "screens/nebula/screen.slint";
+import { EstuaryScreen } from "screens/estuary/screen.slint";
 import { BlueBarScreen } from "screens/blue-bar/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
 import { IconsScreen } from "screens/icons/screen.slint";
@@ -90,6 +94,7 @@ export { DiscoverRailState, DiscoverRailTokens, DiscoverEntry, DiscoverCard } fr
 export { Pictures } from "core/placeholder/placeholder.slint";
 export { CrossbarState, CrossbarTokens, CrossbarColumn, CrossbarEntry } from "screens/crossbar/screen.slint";
 export { NebulaState, NebulaTokens, NebulaEntry, NebulaTile } from "screens/nebula/screen.slint";
+export { EstuaryState, EstuaryEntry, EstuaryTile, EstuaryShelf } from "screens/estuary/screen.slint";
 export { BlueBarState, BlueBarTokens, BlueBarWord, BlueBarCard, BlueBarButton } from "screens/blue-bar/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState, ComputerState } from "screens/settings/screen.slint";
 export { IconsState, IconsTokens } from "screens/icons/screen.slint";
@@ -104,6 +109,8 @@ export { GamesState, GameCard, GameChoice } from "screens/games/screen.slint";
 export { MusicState, MusicRow } from "screens/music/screen.slint";
 export { PlayerState } from "screens/player/screen.slint";
 export { VisualiserState } from "screens/visualiser/screen.slint";
+export { MovingState } from "core/moving/layer.slint";
+export { ScreensaverState } from "core/screensaver/screensaver.slint";
 export { VisualLight, VisualScene } from "core/visualiser/picture.slint";
 export { LockState, LockTokens } from "screens/lock/screen.slint";
 
@@ -220,6 +227,10 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
         }
+        if Nav.screen == "estuary": EstuaryScreen {
+            width: parent.width;
+            height: parent.height;
+        }
         if Nav.screen == "settings": SettingsScreen {
             width: parent.width;
             height: parent.height;
@@ -313,6 +324,12 @@ export component AppWindow inherits Window {
 
         PointerHome {
             area-height: parent.height;
+        }
+
+        // Over everything: the next key or mouse move only ends it.
+        Screensaver {
+            width: parent.width;
+            height: parent.height;
         }
     }
 }

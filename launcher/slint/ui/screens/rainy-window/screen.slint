@@ -26,6 +26,7 @@ import { HomeData, TileData } from "../../core/data.slint";
 import { Placeholder, MonogramFace, PlusGlyph, AppPicture } from "../../core/placeholder/placeholder.slint";
 import { LivingRoomTokens } from "../living-room/tokens.slint";
 import { RainyWindowTokens } from "tokens.slint";
+import { MovingLayer, RainLayer } from "../../core/moving/layer.slint";
 
 export { RainyWindowTokens }
 
@@ -245,18 +246,6 @@ component LineSlot inherits Rectangle {
     }
 }
 
-// One layer of rain: the prepared streaks repeated over the screen, moved
-// down and along their slant by `fall` (only x and y change).
-component RainLayer inherits Image {
-    in property <float> fall;
-    property <float> tile: RainyWindowTokens.rain-tile-n;
-    x: -mod(root.fall * RainyWindowTokens.rain-slant, root.tile) * RainyWindowTokens.rain-px;
-    y: (mod(root.fall, root.tile) - root.tile) * RainyWindowTokens.rain-px;
-    horizontal-tiling: repeat;
-    vertical-tiling: repeat;
-    accessible-role: none;
-}
-
 export component RainyWindowScreen inherits Rectangle {
     property <length> safe-x: RainyWindowTokens.safe-x;
     // Clock and weather only once there is something to show.
@@ -349,6 +338,11 @@ export component RainyWindowScreen inherits Rectangle {
         source: RainyWindowState.backdrop;
         image-fit: fill;
         accessible-role: none;
+    }
+
+    MovingLayer {
+        width: parent.width;
+        height: parent.height;
     }
 
     // The windows that flicker (only their opacity moves).
