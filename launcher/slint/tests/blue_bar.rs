@@ -235,11 +235,11 @@ fn the_focus_is_blue_without_a_ring_unless_a_ring_is_chosen() {
         for id in [word(4), sub(1), SEARCH.into(), STAR.into(), word(0), "tile-0-1".into(), word(4)] {
             assert!(common::focus(app, &id), "{id}");
             let (rings, own) = (count("FocusRing::ring"), count("Focusable::own"));
-            let want = if style == tenfoot_ui::FocusStyle::Accent { (0, 1) } else { (1, 0) };
+            let want = if style == tenfoot_ui::FocusStyle::Lift { (0, 1) } else { (1, 0) };
             assert_eq!((rings, own), want, "{name}: {id}");
         }
     }
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
 }
 
 /// The item at `id` is where the original has it.
@@ -516,7 +516,7 @@ fn blue_bar_pictures() {
         demo(app);
         save(app, &out, &format!("blue-bar-DEMO-style-{name}"));
     }
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     on_blue_bar(app, 1.0, false);
     act(app, Action::Left);
     act(app, Action::Left);
@@ -708,7 +708,7 @@ fn blue_bar_with_icons() {
     let app = &rig.app;
     let art = launcher_core::config::ConfigPaths::new(&rig.root).now_playing_dir().join("art-1.jpg");
     on_blue_bar(app, 1.0, false);
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     settings(app, false);
     plays(app, Some(protocol::NowPlaying { art: Some(art.display().to_string()), ..song() }));
     demo(app);
@@ -767,7 +767,7 @@ fn blue_bar_film() {
         ..song()
     };
     on_blue_bar(app, 1.0, false);
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     settings(app, true);
     app.borrow_mut().receive(DaemonMessage::Running { app_ids: vec!["spotify".into()], background: vec![] });
     plays(app, Some(now));

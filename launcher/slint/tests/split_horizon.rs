@@ -249,7 +249,7 @@ fn split_horizon_pictures() {
             assert!(common::focus(app, "tile-0-1"));
             save(app, &out, &format!("{shell}-DEMO-focus-{style_name}"));
         }
-        common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+        common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     }
 
     // Many apps: the row slides.

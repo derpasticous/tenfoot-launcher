@@ -60,7 +60,7 @@ pub fn one_focus(app: &AppRc, name: &str, when: &str, failures: &mut Vec<String>
     // A screen that marks the focus its own way (Focusable `own-mark`, the
     // default focus style only) has that one mark and no ring.
     let own = ElementHandle::find_by_element_id(a.ui(), "Focusable::own").count();
-    let marked = rings.is_empty() && own == 1 && t.get_focus_style() == FocusStyle::Accent;
+    let marked = rings.is_empty() && own == 1 && t.get_focus_style() == FocusStyle::Lift;
     if rings.len() != 1 && !marked {
         failures.push(format!("{name}: {} focus rings {when} (one expected)", rings.len()));
         return;

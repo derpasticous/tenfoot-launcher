@@ -407,7 +407,7 @@ fn discover_rail_pictures() {
         assert!(common::focus(app, "tile-0-1"));
         save(app, &out, &format!("discover-rail-DEMO-focus-{style_name}"));
     }
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     on_discover_rail(app, 1.0, false);
     owners_page(app);
     assert!(common::focus(app, SETTINGS));

@@ -138,7 +138,7 @@ fn the_core_ring_shows_whatever_the_pack_does(failures: &mut Vec<String>) {
             common::settle();
             ring_check(&app, &format!("{name}, focus style {style}"), failures);
         }
-        common::set_focus_style(&app, FocusStyle::Accent);
+        common::set_focus_style(&app, FocusStyle::Lift);
         done(app);
     }
 }

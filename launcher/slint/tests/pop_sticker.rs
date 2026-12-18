@@ -267,7 +267,7 @@ fn pop_sticker_pictures() {
         assert!(common::focus(&app, "tile-0-1"));
         save(&app, &out, &format!("pop-sticker-DEMO-focus-{style_name}"));
     }
-    common::set_focus_style(&app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(&app, tenfoot_ui::FocusStyle::Lift);
 
     // Many apps: the row slides.
     app.borrow_mut().set_rows_for_test(owner_rows(&dir, 3));

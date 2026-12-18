@@ -47,8 +47,11 @@ screen, before the Rust/Slint rebuild. Where this file and the code disagree, th
 
 - Text is white on an ink-navy surface (`#0a0f24cc` over the wallpaper). Muted text is `#d6dcf0`.
 - Accents: a sun yellow for weather suns, a pale blue for rain, a green dot for "Still open". The
-  focus ring is a medium ring in the skin's accent colour (the owner's choice C), drawn by the core;
-  the thick yellow outline is the "Strong focus outline" option (`--focus-style bold`).
+  focused item gets a soft gray fill (the text colour at 19 %) and a thin edge in the text colour, drawn
+  by the core (the owner's pick, 17 December 2026, as on Roku, Steam Big Picture and PS5). A home screen
+  that marks the focus its own way keeps its mark (Blue Bar as in Kodi, the glass looks, Crossbar's glow).
+  The thick yellow outline is the "Strong focus outline" option (`--focus-style bold`); the accent-coloured
+  ring of before stays as `--focus-style c`.
 - Two scrims (one in the top-left corner, one top to bottom) keep the clock legible on any picture.
 - **Measured:** every text is at least 7:1, both on Dusk and on a pure white photo (lowest 8.0:1).
 

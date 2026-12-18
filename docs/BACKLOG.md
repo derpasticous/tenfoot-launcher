@@ -81,8 +81,12 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
   as a widget in a slot.
 - A "now playing" toast (owner: "not now").
-- A "Strong focus outline" setting (exists only as `--focus-style bold`); DESIGN.md still describes the
-  old thick yellow ring.
+- A "Strong focus outline" setting in Settings (exists only as `--focus-style bold`). The default is now
+  the soft gray fill with a thin white edge (17 December); still to do: the small growth of the focused
+  item (6 % cap) and its shadow, as in the owner's mockup.
+- **A focus style picker in Settings** (owner, 17 December: "for later"): the four styles that exist (soft gray,
+  strong outline, accent ring, thin ring); this is also the "Strong focus outline" setting. Later, colour and
+  opacity of the highlight in the colour editor, limited so it stays at least 3:1 on every tile colour.
 - Dates are English only (each look keeps its own format, as chosen).
 
 **Browsers and websites**

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use launcher_core::protocol::{self, Action, DaemonMessage, UiMessage};
 use slint::{ComponentHandle, Model};
 use tenfoot_ui::app::{AppRc, Options};
-use tenfoot_ui::{HomeData, NebulaState, NowPlaying};
+use tenfoot_ui::{HomeData, NebulaState, NowPlaying, Tokens};
 
 const SHELL: &str = "nebula";
 const SETTINGS: &str = "nebula-settings";
@@ -295,7 +295,12 @@ fn the_page_is_the_owners_at_1080p() {
     near("the sixth tile's right edge", x + w, 1848.0, 1.0);
     // The focused tile with its frame: 5 % larger, 358 to 596, 787 to 1013.
     let (x, y, w, h) = rect_of(app, "tile-0-0");
-    let frame = 9.0;
+    // The frame is the core's ring, as wide as the focus style makes it.
+    let frame = {
+        let a = app.borrow();
+        let t = a.ui().global::<Tokens>();
+        t.get_focus_gap() + t.get_focus_width()
+    };
     near("the focused tile's left edge", x - frame, 358.3, 1.5);
     near("its right edge", x + w + frame, 596.3, 1.5);
     near("its top", y - frame, 786.6, 1.5);
@@ -425,7 +430,7 @@ fn nebula_pictures() {
         assert!(common::focus(app, "tile-0-1"));
         save(app, &out, &format!("DEMO-focus-{style_name}"));
     }
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
     on_nebula(app, 1.0, false);
     assert!(common::focus(app, SETTINGS));
     act(app, Action::Ok);

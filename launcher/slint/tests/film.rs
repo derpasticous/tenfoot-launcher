@@ -310,8 +310,9 @@ impl Film {
             "style" => {
                 let style = match arg(0) {
                     "soft" => tenfoot_ui::FocusStyle::Soft,
-                    "lift" => tenfoot_ui::FocusStyle::Lift,
-                    _ => tenfoot_ui::FocusStyle::Accent,
+                    "accent" => tenfoot_ui::FocusStyle::Accent,
+                    "bold" => tenfoot_ui::FocusStyle::Bold,
+                    _ => tenfoot_ui::FocusStyle::Lift,
                 };
                 self.app.borrow().ui().global::<tenfoot_ui::Tokens>().set_focus_style(style);
             }

@@ -89,10 +89,10 @@ export component Focusable {
     in property <length> radius: Tokens.radius-card;
     // The screen marks the focused item itself, as clearly (a home screen
     // rebuilt 1:1 from one that had no ring: Blue Bar). Only in the default
-    // focus style: Bold, Soft and Lift are a person's own choice and always
-    // draw their ring.
+    // focus style (Tokens.focus-default): the others are a person's own
+    // choice and always draw their ring.
     in property <bool> own-mark;
-    property <bool> ringed: !root.own-mark || Tokens.focus-style != FocusStyle.accent;
+    property <bool> ringed: !root.own-mark || !Tokens.focus-default;
     // A shell may ask for a thicker ring, never a thinner one (the bold
     // style only: the subtler styles keep one width everywhere).
     in property <length> ring-width: Tokens.focus-ring-width;
@@ -164,7 +164,7 @@ export component Focusable {
         }
     }
 
-    // The lift style brightens the focused item a little (no movement).
+    // The default style lays a soft gray over the focused item (no movement).
     if has-focus && Tokens.focus-brighten > 0: Rectangle {
         border-radius: root.radius;
         background: Tokens.color-text.with-alpha(Tokens.focus-brighten);

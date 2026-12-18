@@ -241,7 +241,7 @@ fn rainy_window_pictures() {
         assert!(common::focus(app, "tile-0-1"));
         save(app, &out, &format!("rainy-window-DEMO-focus-{style_name}"));
     }
-    common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+    common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
 
     // The rain on: a frame of it.
     on_rainy_window(app, 1.0, false);

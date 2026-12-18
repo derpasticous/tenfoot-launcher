@@ -243,7 +243,9 @@ component Tile inherits Focusable {
             screen-h: root.screen-h;
             radius: root.radius + self.out;
             line: !root.on;
-            tint: root.on ? Tokens.color-accent.with-alpha(NebulaTokens.focus-tint) : Tokens.color-background.with-alpha(NebulaTokens.glass);
+            // The default focus lays its own soft gray over the glass: no tint
+            // under it, so the words keep 7:1.
+            tint: root.on && !Tokens.focus-default ? Tokens.color-accent.with-alpha(NebulaTokens.focus-tint) : Tokens.color-background.with-alpha(NebulaTokens.glass);
         }
 
         VerticalLayout {

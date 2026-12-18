@@ -216,17 +216,8 @@ component Entry inherits Focusable {
             }
         }
 
-        // A line around it: quiet beside the glow, full in Lite mode and on an
-        // item a mouse is on (the glow alone is under 3:1).
-        if root.marked: Rectangle {
-            x: -CrossbarTokens.mark-gap;
-            y: (parent.height - self.height) / 2;
-            width: root.width + 2 * CrossbarTokens.mark-gap;
-            height: max(root.box-h, words.preferred-height) + 2 * CrossbarTokens.mark-gap;
-            border-radius: CrossbarTokens.radius + CrossbarTokens.mark-gap;
-            border-width: CrossbarTokens.mark;
-            border-color: CrossbarTokens.glows && root.on ? Tokens.color-focus.with-alpha(CrossbarTokens.mark-quiet) : Tokens.color-focus;
-        }
+        // No frame (owner, 17 December 2026: as on the console it is after,
+        // the chosen item is only larger, brighter and lit from behind).
 
         words := VerticalLayout {
             x: root.box-w + root.gap;

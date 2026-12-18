@@ -626,8 +626,11 @@ every TV without a USB stick.
   fails the 3:1 rule on dark skins, the edge fixes that. It matches what Roku, Steam Big Picture and PS5
   do (thin white outline on tiles, lighter gray on menu rows; screenshots gathered 17 December). It applies
   on every screen and in the music and video players. The thick yellow ring stays as "Strong focus outline".
-  **Not on the Kodi-style homes** (owner, 17 December: "a different experience altogether"): Blue Bar keeps
-  Confluence's own highlight, and Estuary, when built 1:1, keeps Estuary's.
+  **Not on the homes that copy another experience** (owner, 17 December: "a different experience
+  altogether"): Blue Bar keeps Confluence's own highlight, Estuary (when built 1:1) keeps Estuary's, and
+  Crossbar's main menu has no frame at all, as on the console it is after: the chosen item is larger,
+  brighter and lit from behind. The same goes for any later console- or Kodi-style home. The other focus
+  styles (the strong outline) still draw their ring there.
 
 ## Tenfoot as an ordinary Linux program (owner, 7 December 2026)
 

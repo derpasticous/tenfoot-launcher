@@ -23,7 +23,7 @@ import { LookStyle, Looks, SystemLook } from "core/look/tokens.slint";
 //   lift:   a thin rim hugging the item, the item brightened
 //   accent: a medium ring in the skin's accent (the text colour if that is
 //           under 3:1 on the background)
-export enum FocusStyle { accent, bold, soft, lift }
+export enum FocusStyle { lift, accent, bold, soft }
 
 // How the system screens look (Settings and all it opens): the home screen in
 // use chooses it (src/look.rs `system_look`); ui/core/look has the list.
@@ -225,7 +225,11 @@ export global Tokens {
     // ----- Focus style (owner, 7 December 2026: a subtler focus; prototypes) -----
     // Every style keeps WCAG 2.2 Focus Appearance: at least 3:1 against the
     // unfocused pixels over at least a 2 px perimeter (tests/contract.rs).
-    in property <FocusStyle> focus-style: FocusStyle.accent;
+    in property <FocusStyle> focus-style: FocusStyle.lift;
+    // The default style (owner, 17 December 2026: a soft gray fill with a thin
+    // white edge): a screen that marks the focus itself keeps its own mark in
+    // it; the other styles are a person's own choice and always draw theirs.
+    out property <bool> focus-default: focus-style == FocusStyle.lift;
     // The accent ring's colour: the skin's accent, or the text colour where
     // the accent is under 3:1 on the background or a surface (src/skin.rs).
     // On a system screen, the system palette's accent (the same rule there).
@@ -234,7 +238,7 @@ export global Tokens {
     out property <length> focus-soft-width: max(3px, 0.15 * rem);
     out property <length> focus-soft-gap: 0.2 * rem;
     out property <length> focus-lift-width: max(3px, 0.15 * rem);
-    out property <float> focus-lift-brighten: 0.12;
+    out property <float> focus-lift-brighten: 0.19;
     // Redesign §3.3: the ring strong enough to read at 3 m (was max(4px, 0.2rem)).
     out property <length> focus-accent-width: max(6px, 0.3 * rem);
     out property <length> focus-accent-gap: 0.15 * rem;

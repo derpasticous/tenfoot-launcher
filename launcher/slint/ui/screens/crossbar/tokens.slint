@@ -62,13 +62,9 @@ export global CrossbarTokens {
     out property <float> glow-x: 0.22;
     out property <float> glow-y: 0.4;
     out property <float> breath: 0.6;
-    // Without the glow (Lite, "no shadows") the chosen item has a line.
-    out property <bool> own-mark: Tokens.focus-style == FocusStyle.accent;
+    // In the default focus style the chosen item has no frame (the owner).
+    out property <bool> own-mark: Tokens.focus-default;
     out property <bool> glows: Tokens.shadow-opacity-focused > 0;
-    out property <length> mark: max(2 * Tokens.hairline, 0.3 * root.u);
-    out property <length> mark-gap: 0.5 * root.u;
-    // How strong the line is beside the glow: still over 3:1 on every colour.
-    out property <float> mark-quiet: 0.7;
 
     // Moves: the design's 280 ms, from the focus move's time.
     out property <duration> move: 1.87 * Tokens.motion-focus;

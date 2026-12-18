@@ -91,9 +91,9 @@ pub fn display(lite: bool, text_scale: f64) -> Display {
 
 /// Every focus style, the default first, with the names the flag takes.
 pub const FOCUS_STYLES: [(&str, tenfoot_ui::FocusStyle); 4] = [
+    ("b-lift", tenfoot_ui::FocusStyle::Lift),
     ("bold", tenfoot_ui::FocusStyle::Bold),
     ("a-soft", tenfoot_ui::FocusStyle::Soft),
-    ("b-lift", tenfoot_ui::FocusStyle::Lift),
     ("c-accent", tenfoot_ui::FocusStyle::Accent),
 ];
 

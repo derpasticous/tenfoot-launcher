@@ -56,7 +56,7 @@ pub const CLIP_SCALES: [f64; 3] = [0.75, 1.5, 2.0];
 pub const MAY_ANIMATE: [&str; 5] = ["x", "y", "opacity", "transform-scale-x", "transform-scale-y"];
 
 /// The one screen without a ring in the default focus style.
-const NO_RING: &str = "blue-bar";
+const NO_RING: [&str; 2] = ["blue-bar", "crossbar"];
 
 /// WCAG 2.2 Focus Appearance in every focus style, every view, full and
 /// Lite, on a sample of items per view; then the Living Room's first row
@@ -68,8 +68,10 @@ pub fn focus_appearance(app: &AppRc, styles: &[&str], failures: &mut Vec<String>
             for (screen, view) in common::views() {
                 // The owner asked for Blue Bar 1:1 (15 December 2026): as in
                 // the original the chosen item turns blue and has no ring in
-                // the default style. Its rings are measured in the others.
-                if screen == NO_RING && style == FocusStyle::Accent {
+                // the default style. Crossbar's main menu has none either (the
+                // owner, 17 December 2026): the chosen item is larger and lit.
+                // Their rings are measured in the other styles.
+                if NO_RING.contains(&screen) && style == FocusStyle::Lift {
                     continue;
                 }
                 let name = format!("{} ({mode}, focus {style_name})", common::label(screen, view));

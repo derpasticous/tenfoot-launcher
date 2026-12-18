@@ -361,7 +361,7 @@ fn the_focus_is_plain_to_see() {
                     }
                 }
             }
-            common::set_focus_style(app, tenfoot_ui::FocusStyle::Accent);
+            common::set_focus_style(app, tenfoot_ui::FocusStyle::Lift);
         }
         in_colours(app, None);
     }
