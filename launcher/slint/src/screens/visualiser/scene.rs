@@ -16,6 +16,7 @@ use launcher_core::levels::{self, BANDS, Levels};
 use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use super::canyon::{Canyon, Sound};
+use super::dream::Dream;
 use crate::{VisualLight, VisualScene};
 
 /// How fast the picture follows new levels (they come 30 times a second, the
@@ -100,17 +101,27 @@ fn calm(seconds: f32) -> Levels {
     Levels { bands, bass: 0.2 + 0.15 * wave(0.0, 8.0), mid: 0.25, high: 0.15 + 0.1 * wave(0.3, 11.0), beat: 0.0 }
 }
 
+/// The pictures painted in Rust, a whole picture each frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Painted {
+    #[default]
+    None,
+    Canyon,
+    Dream,
+}
+
 pub struct Scene {
     lite: bool,
     /// Made-up music while no levels come (`--sample`), instead of the calm.
     pub sample: bool,
     /// How fast the pictures move: 1 is the usual.
     pub speed: f32,
-    /// Canyon is the picture shown: only then is it painted.
-    pub canyon_shown: bool,
+    /// The painted picture shown, if any: only it is painted.
+    pub painted: Painted,
     /// The screen, in pixels.
     pub size: (u32, u32),
     canyon: RefCell<Canyon>,
+    dream: RefCell<Dream>,
     /// Seconds since the picture opened.
     clock: f32,
     /// How far the circles have drifted: faster with the music.
@@ -140,9 +151,10 @@ impl Scene {
             lite,
             sample,
             speed: 1.0,
-            canyon_shown: false,
+            painted: Painted::None,
             size: (0, 0),
             canyon: RefCell::default(),
+            dream: RefCell::new(Dream::on_screen()),
             clock: 0.0,
             drift: 0.0,
             heard: Levels::default(),
@@ -197,7 +209,12 @@ impl Scene {
         follow(&mut self.now.beat, self.heard.beat);
         self.drift += self.speed * dt * (0.55 + 0.9 * self.now.mid + 1.4 * self.now.beat);
         let sound = Sound { bands: self.now.bands, bass: self.now.bass, beat: self.now.beat };
-        self.canyon.get_mut().advance(dt, self.speed, &sound);
+        // Only the picture shown moves on: the other costs nothing.
+        match self.painted {
+            Painted::Canyon => self.canyon.get_mut().advance(dt, self.speed, &sound),
+            Painted::Dream => self.dream.get_mut().advance(dt, self.speed, &sound),
+            Painted::None => {}
+        }
         for i in 0..BANDS {
             if self.now.bands[i] >= self.caps[i] {
                 (self.caps[i], self.cap_since[i], self.cap_speed[i]) = (self.now.bands[i], 0.0, 0.0);
@@ -224,21 +241,30 @@ impl Scene {
         }
     }
 
-    /// Canyon's colors: all in turn, or always the same.
+    /// The painted picture's colors: all in turn, or always the same.
     pub fn set_colors(&mut self, fixed: Option<usize>) {
-        self.canyon.get_mut().fixed = fixed;
+        match self.painted {
+            Painted::Canyon => self.canyon.get_mut().fixed = fixed,
+            Painted::Dream => self.dream.get_mut().fixed = fixed,
+            Painted::None => {}
+        }
     }
 
     fn land(&self) -> Image {
         let (w, h) = self.size;
-        if !self.canyon_shown || w == 0 || h == 0 {
+        if self.painted == Painted::None || w == 0 || h == 0 {
             return Image::default();
         }
         let most = if self.lite { MOST_LITE } else { MOST };
         let fit = (most.0 as f32 / w as f32).min(most.1 as f32 / h as f32).min(1.0);
         let (w, h) = ((w as f32 * fit).round().max(16.0) as u32, (h as f32 * fit).round().max(16.0) as u32);
         let mut out = SharedPixelBuffer::<Rgb8Pixel>::new(w, h);
-        self.canyon.borrow_mut().picture(w as usize, h as usize, self.lite, out.make_mut_bytes());
+        let bytes = out.make_mut_bytes();
+        match self.painted {
+            Painted::Canyon => self.canyon.borrow_mut().picture(w as usize, h as usize, self.lite, bytes),
+            Painted::Dream => self.dream.borrow_mut().picture(w as usize, h as usize, self.lite, bytes),
+            Painted::None => {}
+        }
         Image::from_rgb8(out)
     }
 
@@ -437,7 +463,7 @@ mod tests {
     fn canyon_is_made_by_the_music_and_only_while_shown() {
         let open = |levels: Levels, seconds: f32| {
             let mut s = Scene::new(false, false);
-            (s.size, s.canyon_shown) = ((320, 180), true);
+            (s.size, s.painted) = ((320, 180), Painted::Canyon);
             for _ in 0..(seconds * 30.0) as usize {
                 s.hear(levels);
                 s.advance(1.0 / 30.0);
@@ -455,7 +481,7 @@ mod tests {
         };
         assert!(glow(&loud) > 2 * glow(&silent), "{} {}", glow(&loud), glow(&silent));
         let mut hidden = loud;
-        hidden.canyon_shown = false;
+        hidden.painted = Painted::None;
         assert!(hidden.land().to_rgb8().is_none(), "nothing is painted for the others");
     }
 
@@ -465,7 +491,7 @@ mod tests {
             [((640, 480), false), ((3440, 1440), false), ((1080, 1920), false), ((3840, 2160), true), ((20, 20), false)]
         {
             let mut s = Scene::new(lite, true);
-            (s.size, s.canyon_shown, s.speed) = (size, true, 3.0);
+            (s.size, s.painted, s.speed) = (size, Painted::Canyon, 3.0);
             s.settle_land();
             run(&mut s, 2.0);
             let p = s.land().to_rgb8().expect("a picture");

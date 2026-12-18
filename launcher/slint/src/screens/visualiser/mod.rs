@@ -18,6 +18,7 @@
 //! the name of a style, which is not kept.
 
 mod canyon;
+mod dream;
 pub mod scene;
 
 use std::cell::RefCell;
@@ -33,7 +34,7 @@ use super::{Ctx, Screen, Shared, now_playing};
 use crate::{NowPlaying, Tokens, VisualiserState};
 use scene::Scene;
 
-pub const VIEWS: &[&str] = &["", "bars", "rings", "canyon"];
+pub const VIEWS: &[&str] = &["", "bars", "rings", "canyon", "dream"];
 /// The one item: pause and play.
 pub const PLAY: &str = "visualiser-play";
 pub const ID: &str = "visualiser";
@@ -41,16 +42,36 @@ pub const ID: &str = "visualiser";
 pub const OPTION: &str = "visualiser";
 const OFF: &str = "off";
 /// The styles and their names, in the order Down goes through them.
-pub const STYLES: [(&str, &str); 4] =
-    [("canyon", "Canyon"), ("lights", "Lights"), ("bars", "Bars"), ("rings", "Rings")];
+pub const STYLES: [(&str, &str); 5] =
+    [("canyon", "Canyon"), ("dream", "Dream"), ("lights", "Lights"), ("bars", "Bars"), ("rings", "Rings")];
 const CANYON: &str = "canyon";
+const DREAM: &str = "dream";
 /// How fast the picture moves; Left and Right go through them.
 const SPEEDS: [(f32, &str); 7] =
     [(0.25, "¼×"), (0.5, "½×"), (1.0, "1×"), (1.5, "1½×"), (2.0, "2×"), (3.0, "3×"), (5.0, "5×")];
 const USUAL: usize = 2;
-/// Canyon's colors; Menu goes through them.
+/// Canyon's colors and Dream's; Menu goes through them.
 const COLORS: [&str; canyon::MOODS + 1] =
     ["Colors change", "Lava", "Ice", "Gold", "Dunes", "Violet", "Jade", "Meadow", "Ocean"];
+const DREAM_COLORS: [&str; dream::MOODS + 1] = ["Colors change", "Aurora", "Ember", "Orchid", "Lagoon", "Candy"];
+
+/// The colors the style has, if it has any to choose.
+fn colors_of(style: &str) -> &'static [&'static str] {
+    match style {
+        CANYON => &COLORS,
+        DREAM => &DREAM_COLORS,
+        _ => &[],
+    }
+}
+
+/// The style painted in Rust, if it is one.
+fn painted(style: &str) -> scene::Painted {
+    match style {
+        CANYON => scene::Painted::Canyon,
+        DREAM => scene::Painted::Dream,
+        _ => scene::Painted::None,
+    }
+}
 
 /// The cover as drawn: its side in pixels, and the tokens' size of it in rem.
 const COVER: u32 = 480;
@@ -113,6 +134,10 @@ impl Visualiser {
 
     fn set_style(&mut self, ctx: &Ctx, style: &str) {
         let (id, name) = STYLES.iter().find(|(id, _)| *id == style).unwrap_or(&STYLES[0]);
+        if self.style != *id {
+            // Each picture has its own colors: a new one starts with them all.
+            self.colors = 0;
+        }
         self.style = (*id).to_string();
         let state = ctx.ui.global::<VisualiserState>();
         state.set_style((*id).into());
@@ -125,11 +150,12 @@ impl Visualiser {
         let state = ctx.ui.global::<VisualiserState>();
         let (speed, name) = SPEEDS[(USUAL as i32 + self.speed) as usize];
         state.set_speed_name(name.into());
-        state.set_colors_name(if self.style == CANYON { COLORS[self.colors].into() } else { "".into() });
+        let colors = colors_of(&self.style);
+        state.set_colors_name(colors.get(self.colors).copied().unwrap_or_default().into());
         if let Some(scene) = &self.scene {
             let mut scene = scene.borrow_mut();
             scene.speed = speed;
-            scene.canyon_shown = self.style == CANYON;
+            scene.painted = painted(&self.style);
             scene.set_colors(self.colors.checked_sub(1));
             state.set_scene(scene.show());
         }
@@ -319,8 +345,9 @@ impl Screen for Visualiser {
     }
 
     fn menu(&mut self, ctx: &mut Ctx, _focused: &str) {
-        if self.style == CANYON {
-            self.colors = (self.colors + 1) % COLORS.len();
+        let colors = colors_of(&self.style).len();
+        if colors > 0 {
+            self.colors = (self.colors + 1) % colors;
             self.show_choices(ctx);
         }
         Self::stir(ctx);
@@ -431,9 +458,11 @@ mod tests {
     #[test]
     fn styles_go_round() {
         assert_eq!(turned("lights", 1), "bars");
+        assert_eq!(turned("canyon", 1), "dream");
+        assert_eq!(turned("dream", 1), "lights");
         assert_eq!(turned("canyon", -1), "rings");
         assert_eq!(turned("rings", 1), "canyon");
-        assert_eq!(turned("nonsense", 1), "lights");
+        assert_eq!(turned("nonsense", 1), "dream");
     }
 
     #[test]

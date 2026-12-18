@@ -4,6 +4,15 @@
 
 Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
 
+- **Dream in the visualizer (built 18 December).** `screens/visualiser/dream.rs`, the 16 December version (no flicker
+  over the whole test song), painted only while shown, as Canyon. In every home screen's list, after Canyon. Tested here
+  (its own tests, `tests/music.rs`, a picture); timings on this PC 15 ms a picture, Lite 4.5 ms. **Needs device test:**
+  how smooth it is on a slow PC, and in Lite mode.
+- **Video controls (the owner's mockup, built 18 December).** mpv draws them from
+  `crates/launcherd/assets/video-controls.lua` (written beside the caches, like the keys file, and started with
+  `--osc=no`). Checked on this PC: a frame drawn to a picture, and the remote's keys pressed through mpv's own command
+  pipe (move, OK, Back hides, OK pauses while hidden, a pause shows them, Back ends). Default dark colours: the theme's
+  are not passed yet. **Needs device test:** the remote on the TV, and how smooth the drawing is on a slow PC.
 - **Music player over the whole screen (the owner's mockup, built 17 December).** `screens/player`: opened from
   Music, Player. Shows the buttons what plays allows (previous, play, next; the heart only for a radio station;
   the visualizer); shuffle, repeat, the queue and a sleep timer are not built (the hidden player has no queue).

@@ -137,7 +137,7 @@ fn the_visualizer_opens_from_what_plays_and_keeps_the_style() {
         assert_eq!(focused(&app), PLAY);
         seen.push(state(&app, |s| s.get_style_name()).to_string());
     }
-    assert_eq!(seen, ["Bars", "Rings", "Canyon", "Lights", "Canyon"]);
+    assert_eq!(seen, ["Bars", "Rings", "Canyon", "Dream", "Canyon"]);
     act(&app, Action::Back);
     app.borrow_mut().open("visualiser", "");
     answered(&app);
@@ -158,6 +158,14 @@ fn the_visualizer_opens_from_what_plays_and_keeps_the_style() {
     act(&app, Action::Menu);
     assert_eq!(colors(), "Lava");
     assert!(state(&app, |s| s.get_scene().land.size().width) > 0, "it is painted");
+    // Dream: painted too, with its own colors, starting with them all.
+    act(&app, Action::Down);
+    assert_eq!(state(&app, |s| s.get_style()), "dream");
+    assert_eq!(colors(), "Colors change");
+    act(&app, Action::Menu);
+    assert_eq!(colors(), "Aurora");
+    common::settle();
+    assert!(state(&app, |s| s.get_scene().land.size().width) > 0, "Dream is painted");
     act(&app, Action::Back);
     home(&app, "one-row", "now-playing");
     app.borrow_mut().open("visualiser", "");
@@ -417,7 +425,7 @@ fn music_pictures() {
         act(&app, Action::Home);
     }
     if only.is_empty() || only == "blue" {
-        for style in ["lights", "bars", "rings"] {
+        for style in ["lights", "bars", "rings", "canyon", "dream"] {
             visualiser(&app, style, "blue");
         }
     }

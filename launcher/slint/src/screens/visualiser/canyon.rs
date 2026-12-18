@@ -165,7 +165,7 @@ fn wave_place(v: f64) -> f32 {
     v.rem_euclid(200.0 * std::f64::consts::PI) as f32
 }
 
-fn smooth(t: f32) -> f32 {
+pub(super) fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -488,7 +488,7 @@ impl Canyon {
     }
 
     /// `from` made soft into `to`: a running mean, across and down, twice.
-    fn blur(from: &[Rgb], to: &mut Vec<Rgb>, pass: &mut Vec<Rgb>, w: usize, h: usize, reach: usize) {
+    pub(super) fn blur(from: &[Rgb], to: &mut Vec<Rgb>, pass: &mut Vec<Rgb>, w: usize, h: usize, reach: usize) {
         to.clear();
         to.extend_from_slice(from);
         pass.resize(w * h, [0.0; 3]);
@@ -585,7 +585,7 @@ fn enlarge(small: &[[i32; 3]], sw: usize, sh: usize, out: &mut [u8], w: usize, h
 }
 
 /// How many threads paint: never all of a PC's, at most four.
-fn helpers() -> usize {
+pub(super) fn helpers() -> usize {
     static COUNT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *COUNT.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| n.get().saturating_sub(1)).clamp(1, 4))
 }

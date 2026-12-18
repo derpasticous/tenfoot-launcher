@@ -78,6 +78,17 @@ GO_BACK quit
 STOP quit
 ";
 
+/// Tenfoot's controls over a video, drawn by mpv (`assets/video-controls.lua`).
+/// The remote's keys are in it too; [`VIDEO_KEYS`] stays as the fallback.
+pub const VIDEO_CONTROLS: &str = include_str!("../assets/video-controls.lua");
+
+/// The folder a video plays from, for "Playing from". mpv reads `,` as the
+/// end of an option, so it is left out.
+fn folder_name(video: &LocalMedia) -> String {
+    let folder = video.path().parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+    folder.unwrap_or_default().replace(',', " ")
+}
+
 /// Where mpv is looked for.
 pub type FindMpv = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
 
@@ -117,13 +128,25 @@ impl Player {
     }
 
     /// mpv's arguments for a video, which the daemon starts as an app.
-    /// `keys`: a file with [`VIDEO_KEYS`].
-    pub fn video_arguments(&self, video: &LocalMedia, keys: Option<&Path>, lite: bool) -> Vec<String> {
+    /// `keys`: a file with [`VIDEO_KEYS`]; `controls`: a file with
+    /// [`VIDEO_CONTROLS`], which then draws Tenfoot's controls in place of mpv's.
+    pub fn video_arguments(
+        &self,
+        video: &LocalMedia,
+        keys: Option<&Path>,
+        controls: Option<&Path>,
+        lite: bool,
+    ) -> Vec<String> {
         let mut args: Vec<String> = VIDEO_FLAGS.iter().map(|f| f.to_string()).collect();
         if lite {
             args.extend(LITE_VIDEO_FLAGS.iter().map(|f| f.to_string()));
         }
         args.extend(keys.map(|k| format!("--input-conf={}", k.display())));
+        if let Some(script) = controls {
+            args.push("--osc=no".into());
+            args.push(format!("--script={}", script.display()));
+            args.push(format!("--script-opts=tenfoot-folder={}", folder_name(video)));
+        }
         finish(args, self.silent, video.path().to_string_lossy().into_owned())
     }
 
@@ -259,16 +282,25 @@ mod tests {
         let media = LocalMedia::check(&film.to_string_lossy()).unwrap();
         let player = Player::new(Arc::new(NoHiddenProcess), Arc::new(|| None), true);
         let keys = root.join("keys.conf");
-        for args in [player.video_arguments(&media, Some(&keys), false), song_arguments(&media, true)] {
+        for args in [player.video_arguments(&media, Some(&keys), None, false), song_arguments(&media, true)] {
             let end = args.iter().position(|a| a == "--").unwrap();
             assert_eq!(args[end + 1..], [film.to_string_lossy()]);
             for flag in ["--no-config", "--ytdl=no", "--load-scripts=no", "--access-references=no", "--ao=null"] {
                 assert!(args[..end].iter().any(|a| a == flag), "{flag}");
             }
         }
-        let plain = player.video_arguments(&media, None, false);
+        let plain = player.video_arguments(&media, None, None, false);
         assert!(plain.contains(&"--fullscreen".to_string()) && !plain.contains(&"--profile=fast".to_string()));
-        assert!(player.video_arguments(&media, None, true).contains(&"--profile=fast".to_string()));
+        assert!(player.video_arguments(&media, None, None, true).contains(&"--profile=fast".to_string()));
+        // Tenfoot's controls: mpv's own bar is off, the folder is named.
+        let script = root.join("controls.lua");
+        let with = player.video_arguments(&media, Some(&keys), Some(&script), false);
+        let end = with.iter().position(|a| a == "--").unwrap();
+        assert!(with[..end].contains(&"--osc=no".to_string()));
+        assert!(with[..end].contains(&format!("--script={}", script.display())));
+        let folder = root.file_name().unwrap().to_string_lossy();
+        assert!(with[..end].contains(&format!("--script-opts=tenfoot-folder={folder}")));
+        assert!(!plain.contains(&"--osc=no".to_string()), "no script, mpv's own bar stays");
         std::fs::remove_dir_all(&root).ok();
     }
 

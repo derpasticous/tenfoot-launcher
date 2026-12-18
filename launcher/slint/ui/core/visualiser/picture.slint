@@ -274,7 +274,7 @@ component Rings inherits Rectangle {
 }
 
 export component VisualiserPicture inherits Rectangle {
-    // "canyon", "lights", "bars" or "rings".
+    // "canyon", "dream", "lights", "bars" or "rings".
     in property <string> style;
     in property <VisualScene> scene;
     in property <VisualColors> colors: VisualTokens.colors;
@@ -285,7 +285,8 @@ export component VisualiserPicture inherits Rectangle {
     clip: true;
     background: root.colors.night;
     accessible-role: none;
-    if root.style == "canyon": Image {
+    // Canyon and Dream are painted in Rust (scene.rs), one picture a frame.
+    if root.style == "canyon" || root.style == "dream": Image {
         width: root.width;
         height: root.height;
         source: root.scene.land;

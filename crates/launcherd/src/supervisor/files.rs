@@ -222,8 +222,9 @@ impl<D: Desktop> Daemon<D> {
         if *self.session.state() != State::Home {
             return self.files_failed(path, "Another app is still open or starting.".into());
         }
-        let keys = self.video_keys();
-        let args = self.services.player.video_arguments(media, keys.as_deref(), self.config.lite);
+        let keys = self.video_file("video-keys.conf", crate::player::VIDEO_KEYS);
+        let controls = self.video_file("video-controls.lua", crate::player::VIDEO_CONTROLS);
+        let args = self.services.player.video_arguments(media, keys.as_deref(), controls.as_deref(), self.config.lite);
         self.files.video = Some(AppEntry {
             schema: 1,
             id: VIDEO_APP.into(),
@@ -241,14 +242,15 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// The remote's keys for a video, written beside the caches.
-    fn video_keys(&mut self) -> Option<PathBuf> {
-        let file = self.opts.paths.pictures_cache_dir().with_file_name("video-keys.conf");
+    /// A file mpv reads for a video (the remote's keys, Tenfoot's controls),
+    /// written beside the caches.
+    fn video_file(&mut self, name: &str, text: &str) -> Option<PathBuf> {
+        let file = self.opts.paths.pictures_cache_dir().with_file_name(name);
         let written = file.parent().map_or(Ok(()), std::fs::create_dir_all);
-        match written.and_then(|()| std::fs::write(&file, crate::player::VIDEO_KEYS)) {
+        match written.and_then(|()| std::fs::write(&file, text)) {
             Ok(()) => Some(file),
             Err(e) => {
-                self.log(format!("files: the video keys were not written ({e}); mpv's own keys are used"));
+                self.log(format!("files: {name} was not written ({e}); mpv's own is used"));
                 None
             }
         }
