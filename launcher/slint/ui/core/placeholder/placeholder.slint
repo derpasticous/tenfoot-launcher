@@ -104,13 +104,25 @@ export component PlusGlyph inherits Path {
 // 2026): a small one (Netflix offers only 64 px) sits at its own size in the
 // middle, and the room around it takes the plate, or the picture's own
 // background colour, so it still reads as one icon.
+export global Pictures {
+    // A picture made smaller, each pixel the mean of those it covers: the
+    // software renderer only leaves pixels out, which makes edges jagged
+    // (src/core/pictures.rs; kept, so asking again costs nothing). The part
+    // at x, y, w by h pixels large, drawn `to-w` by `to-h`; 0 wide: all of it.
+    pure callback sized(/* picture */ image, /* x */ int, /* y */ int, /* w */ int, /* h */ int, /* to-w */ int, /* to-h */ int) -> image;
+}
+
 export component AppPicture inherits Rectangle {
     in property <TileData> data;
     in property <bool> plate;
     in property <length> inset;
     in property <length> radius;
+    // The size it comes to rest at, where it grows and shrinks: one copy is
+    // made for that, not one for every step.
+    in property <length> rest: min(root.width, root.height);
+    property <int> pixels: round(min(root.rest - 2 * root.inset, root.own) / PlaceholderTokens.picture-pixel);
     // The picture's size on screen at one of its pixels per screen pixel.
-    property <length> own: (root.data.clip-side > 0 ? root.data.clip-side : max(picture.source.width, picture.source.height)) * PlaceholderTokens.picture-pixel;
+    property <length> own: (root.data.clip-side > 0 ? root.data.clip-side : max(root.data.icon.width, root.data.icon.height)) * PlaceholderTokens.picture-pixel;
     property <length> room: min(root.width, root.height) - 2 * root.inset;
     property <length> side: min(root.room, root.own);
     border-radius: root.radius;
@@ -121,11 +133,7 @@ export component AppPicture inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: root.side;
         height: root.side;
-        source: root.data.icon;
-        source-clip-x: root.data.clip-side > 0 ? root.data.clip-x : 0;
-        source-clip-y: root.data.clip-side > 0 ? root.data.clip-y : 0;
-        source-clip-width: root.data.clip-side > 0 ? root.data.clip-side : self.source.width;
-        source-clip-height: root.data.clip-side > 0 ? root.data.clip-side : self.source.height;
+        source: Pictures.sized(root.data.icon, root.data.clip-x, root.data.clip-y, root.data.clip-side, root.data.clip-side, root.pixels, root.pixels);
         image-fit: contain;
         accessible-role: none;
     }

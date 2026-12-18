@@ -38,8 +38,9 @@ export component LookBackdrop inherits Rectangle {
     if root.look == SystemLook.rainy-window: Picture {
         source: @image-url("../../screens/rainy-window/backdrop.jpg");
     }
-    if root.look == SystemLook.cinematic-dusk: Picture {
-        source: @image-url("../../screens/cinematic-dusk/backdrop.jpg");
+    // Its gradient, without the waves.
+    if root.look == SystemLook.crossbar: Rectangle {
+        background: @linear-gradient(166deg, root.page.brighter(0.14) 0%, root.page 50%, root.page.darker(0.6) 100%);
     }
     if root.look == SystemLook.nebula: Picture {
         source: @image-url("../../screens/nebula/aurora-blur.jpg");

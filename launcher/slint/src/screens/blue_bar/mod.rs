@@ -176,7 +176,7 @@ enum Job {
 /// The rows on the bar: as the other home screens show them, and the person's
 /// empty rows too, each with one card that adds an app to it (a new row is
 /// there at once, with a way to fill it).
-fn bar_rows(rows: &[Row]) -> Vec<Row> {
+pub(crate) fn bar_rows(rows: &[Row]) -> Vec<Row> {
     let shown = shown_rows(rows);
     let empty = |r: &Row| r.tiles.is_empty() && r.id != crate::data::RECENT_ROW;
     if rows.len() < 2 || !rows.iter().any(empty) {

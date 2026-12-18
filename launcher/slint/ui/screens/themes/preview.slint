@@ -16,7 +16,7 @@ import { PopStickerTokens } from "../pop-sticker/tokens.slint";
 import { RainyWindowTokens } from "../rainy-window/tokens.slint";
 import { SplitHorizonTokens } from "../split-horizon/tokens.slint";
 import { DiscoverRailTokens } from "../discover-rail/tokens.slint";
-import { CinematicDuskTokens } from "../cinematic-dusk/tokens.slint";
+import { CrossbarTokens } from "../crossbar/tokens.slint";
 import { NebulaTokens } from "../nebula/tokens.slint";
 import { BlueBarTokens } from "../blue-bar/tokens.slint";
 import { Poster } from "../blue-bar/screen.slint";
@@ -25,7 +25,7 @@ import { Poster } from "../blue-bar/screen.slint";
 export struct PreviewLook {
     // A shell id: "living-room", "one-row", "lavender", "guide", "split",
     // "pop-sticker", "rainy-window", "split-horizon", "horizon-minimal",
-    // "discover-rail", "cinematic-dusk", "nebula" or "blue-bar"
+    // "discover-rail", "crossbar", "nebula" or "blue-bar"
     // (or a shell pack's).
     shell: string,
     // The skin's name (a shell with no miniature shows it on its wallpaper).
@@ -1262,93 +1262,94 @@ component MiniDiscoverRail inherits Rectangle {
     }
 }
 
-// Cinematic Dusk (ui/screens/cinematic-dusk, the owner's design): the painted
-// lake, the clock, the heading, and the rows as four painted cards, the
-// first taller in its amber frame.
-component MiniCinematicDusk inherits Rectangle {
+// Crossbar (ui/screens/crossbar, the owner's design): the rows as icons
+// across, the first row's apps down through it, over the waves.
+component MiniCrossbar inherits Rectangle {
     in property <PreviewLook> look;
     in property <length> r;
     in property <[RowData]> rows;
     in property <float> user-scale: Tokens.user-text-scale;
-    property <float> ts: user-scale;
-    property <length> gap: 2.26 * r;
-    property <length> card-w: (root.width - 10.4 * r - 3 * root.gap) / 4;
-    property <length> card-h: root.card-w * CinematicDuskTokens.focus-share;
-    background: look.background;
+    property <length> u: 0.567 * r;
+    property <length> axis: root.width * CrossbarTokens.axis-x;
+    property <length> icons-y: 2.2 * r + root.height * CrossbarTokens.axis-y;
+    background: @linear-gradient(166deg, look.background.brighter(0.14) 0%, look.background 50%, look.background.darker(0.6) 100%);
     clip: true;
 
-    Image {
+    for k in 5: Path {
+        y: root.height * 0.5 + k * 0.7 * r;
         width: parent.width;
-        height: parent.height;
-        source: CinematicDuskTokens.backdrop;
-        image-fit: cover;
+        height: root.height * 0.2;
+        viewbox-width: 100;
+        viewbox-height: 20;
+        commands: "M 0 16 C 20 24 32 0 55 3 S 85 18 100 9";
+        stroke: root.look.text.with-alpha(0.22);
+        stroke-width: max(Tokens.hairline, 0.08 * r);
         accessible-role: none;
     }
 
-    Rectangle {
-        background: @linear-gradient(180deg, root.look.scrim.with-alpha(CinematicDuskTokens.shade-top) 0%, root.look.scrim.with-alpha(0) CinematicDuskTokens.shade-top-to * 100%);
-    }
-
-    Text {
-        x: 5.2 * r;
-        y: 2.6 * r;
-        text: HomeData.time;
-        font-family: CinematicDuskTokens.font;
-        font-size: 3 * r * root.ts;
-        font-weight: CinematicDuskTokens.weight-regular;
-        color: root.look.text;
+    for icon[i] in [7, 5, 0, 6, 3]: Image {
+        property <bool> on: i == 2;
+        x: root.axis + (i - 2) * 15 * root.u - self.width / 2;
+        y: root.icons-y - self.height / 2;
+        width: (self.on ? 9.6 : 8) * root.u;
+        height: self.width;
+        source: CrossbarTokens.icons[icon];
+        colorize: root.look.text;
+        opacity: self.on ? 1 : i < 2 ? CrossbarTokens.icon-before : CrossbarTokens.icon-after;
         accessible-role: none;
     }
 
-    Text {
-        x: 5.2 * r;
-        y: 14 * r;
-        text: "TONIGHT";
-        font-family: CinematicDuskTokens.font;
-        font-size: 4.7 * r;
-        font-weight: CinematicDuskTokens.weight-bold;
-        letter-spacing: CinematicDuskTokens.title-tracking * self.font-size;
-        color: root.look.text;
-        accessible-role: none;
-    }
+    if root.rows.length > 0: Rectangle {
+        for t[i] in root.rows[0].tiles: Rectangle {
+            property <bool> on: i == 0;
+            property <length> size: (self.on ? 10.7 : 6.6) * root.u;
+            visible: i < 5;
+            x: root.axis - self.size / 2;
+            y: root.icons-y + (self.on ? 10 * root.u : 22.2 * root.u + (i - 1) * 8.3 * root.u);
+            width: self.size;
+            height: self.size;
+            border-radius: 0.45 * root.u;
+            background: t.face;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: t.icon;
+                image-fit: contain;
+                colorize: t.kind == 1 ? root.look.text : transparent;
+                accessible-role: none;
+            }
 
-    for row[i] in root.rows: Rectangle {
-        property <bool> on: i == 0;
-        visible: i < 4;
-        x: 5.2 * r + i * (root.card-w + root.gap);
-        y: 33.6 * r - self.height / 2;
-        width: root.card-w;
-        height: self.on ? root.card-h : root.card-h * CinematicDuskTokens.rest-share / CinematicDuskTokens.focus-share;
-        border-radius: 0.9 * r;
-        border-width: max(Tokens.hairline, 0.4 * r);
-        border-color: self.on ? root.look.accent : root.look.surface-strong.mix(root.look.text, 1 - CinematicDuskTokens.frame-lift);
-        background: root.look.surface;
-        clip: true;
-        Image {
-            width: parent.width;
-            height: parent.height;
-            source: CinematicDuskTokens.art[mod(i, CinematicDuskTokens.art.length)];
-            image-fit: cover;
-            accessible-role: none;
+            if t.kind == 0: Text {
+                text: t.letters;
+                font-size: parent.size * 0.45;
+                font-weight: CrossbarTokens.weight-medium;
+                color: t.fg;
+                accessible-role: none;
+            }
         }
-
-        Rectangle {
-            background: @linear-gradient(180deg, root.look.scrim.with-alpha(0) CinematicDuskTokens.name-shade-from * 100%, root.look.scrim.with-alpha(CinematicDuskTokens.name-shade) 100%);
-        }
-
-        Text {
-            x: 1 * r;
-            y: parent.height - self.height - 1.4 * r;
-            width: parent.width - 2 * r;
-            text: row.title;
-            horizontal-alignment: center;
-            overflow: elide;
-            font-family: CinematicDuskTokens.font;
-            font-size: 2 * r * root.ts;
-            font-weight: CinematicDuskTokens.weight-semibold;
+        for t[i] in root.rows[0].tiles: Text {
+            visible: i < 5;
+            x: root.axis + (i == 0 ? 12.3 : 7.6) * root.u;
+            y: root.icons-y + (i == 0 ? 15.4 * root.u : 25.5 * root.u + (i - 1) * 8.3 * root.u) - self.height / 2;
+            text: t.name;
+            font-family: CrossbarTokens.font;
+            font-size: (i == 0 ? 3.3 : 2.05) * root.u * root.user-scale;
+            font-weight: CrossbarTokens.weight-medium;
             color: root.look.text;
             accessible-role: none;
         }
+    }
+
+    Text {
+        x: parent.width - self.width - 3.7 * r;
+        y: 2.6 * r;
+        text: HomeData.time;
+        font-family: CrossbarTokens.font;
+        font-size: 2.24 * root.u * root.user-scale;
+        font-weight: CrossbarTokens.weight-medium;
+        color: root.look.text;
+        accessible-role: none;
     }
 }
 
@@ -1571,7 +1572,7 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: root.rows;
     }
-    if look.shell == "cinematic-dusk": MiniCinematicDusk {
+    if look.shell == "crossbar": MiniCrossbar {
         width: parent.width;
         height: parent.height;
         look: root.look;
@@ -1595,7 +1596,7 @@ export component MiniHome inherits Rectangle {
         user-scale: root.user-scale;
         rows: PreviewIcons.toned ? PreviewIcons.rows : root.rows;
     }
-    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "cinematic-dusk" && look.shell != "nebula" && look.shell != "blue-bar": MiniFallback {
+    if look.shell != "living-room" && look.shell != "lavender" && look.shell != "one-row" && look.shell != "guide" && look.shell != "split" && look.shell != "pop-sticker" && look.shell != "rainy-window" && look.shell != "split-horizon" && look.shell != "horizon-minimal" && look.shell != "discover-rail" && look.shell != "crossbar" && look.shell != "nebula" && look.shell != "blue-bar": MiniFallback {
         width: parent.width;
         height: parent.height;
         look: root.look;

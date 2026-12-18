@@ -99,8 +99,8 @@ pub(crate) fn description(shell: &str) -> &'static str {
         "discover-rail" => {
             "Your rows in a rail on the left, the chosen row as big cards of drawn shapes, the next one under it, on deep teal."
         }
-        "cinematic-dusk" => {
-            "A painted lake at dusk with your rows as four big painted cards, the one you are on in a glowing amber frame."
+        "crossbar" => {
+            "Your rows as icons across the screen and their apps running down through them, over slow waves of light."
         }
         "nebula" => {
             "Northern lights over the whole screen, your rows in a glass menu on the left, the chosen row as glass tiles along the bottom."

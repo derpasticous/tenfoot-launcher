@@ -9,7 +9,10 @@ use launcher_core::protocol::Action;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
+    /// Up and Down.
     Move,
+    /// Left and Right: the same sound in most packs.
+    Side,
     Ok,
     Back,
     Notice,
@@ -19,7 +22,8 @@ impl Sound {
     /// The sound of a press, if it has one (Home has none).
     pub fn of(action: Action) -> Option<Self> {
         match action {
-            Action::Up | Action::Down | Action::Left | Action::Right => Some(Self::Move),
+            Action::Up | Action::Down => Some(Self::Move),
+            Action::Left | Action::Right => Some(Self::Side),
             Action::Ok => Some(Self::Ok),
             Action::Back => Some(Self::Back),
             _ => None,
@@ -31,6 +35,7 @@ impl Sound {
 #[derive(Debug)]
 pub struct Pack {
     move_: &'static [u8],
+    side: &'static [u8],
     ok: &'static [u8],
     back: &'static [u8],
     notice: &'static [u8],
@@ -40,6 +45,7 @@ impl Pack {
     pub fn wav(&self, sound: Sound) -> &'static [u8] {
         match sound {
             Sound::Move => self.move_,
+            Sound::Side => self.side,
             Sound::Ok => self.ok,
             Sound::Back => self.back,
             Sound::Notice => self.notice,
@@ -50,8 +56,12 @@ impl Pack {
 /// One pack's four files, by its folder in `sounds/`.
 macro_rules! pack {
     ($folder:literal) => {
+        pack!($folder, "move")
+    };
+    ($folder:literal, $side:literal) => {
         Pack {
             move_: include_bytes!(concat!("../sounds/", $folder, "/move.wav")),
+            side: include_bytes!(concat!("../sounds/", $folder, "/", $side, ".wav")),
             ok: include_bytes!(concat!("../sounds/", $folder, "/ok.wav")),
             back: include_bytes!(concat!("../sounds/", $folder, "/back.wav")),
             notice: include_bytes!(concat!("../sounds/", $folder, "/notice.wav")),
@@ -69,6 +79,8 @@ static REMOTE: Pack = pack!("remote");
 static GLASS: Pack = pack!("glass");
 static DROPS: Pack = pack!("drops");
 static POP: Pack = pack!("pop");
+/// The owner's: the short tones of their Crossbar design.
+static TONES: Pack = pack!("crossbar", "side");
 
 /// The pack of a home screen; the screens opened from it use it too. A shell
 /// pack has none: it is silent.
@@ -76,7 +88,8 @@ pub fn pack_of(home: &str) -> Option<&'static Pack> {
     Some(match home {
         "blue-bar" => &CLASSIC,
         "living-room" | "one-row" => &WARM,
-        "lavender" | "cinematic-dusk" => &SOFT,
+        "lavender" => &SOFT,
+        "crossbar" => &TONES,
         "guide" => &REMOTE,
         "split" | "split-horizon" | "horizon-minimal" | "discover-rail" | "nebula" => &GLASS,
         "rainy-window" => &DROPS,
@@ -142,7 +155,7 @@ mod tests {
     fn every_home_screen_has_short_wavs() {
         for home in crate::screens::REGISTRY.iter().filter(|d| d.home && d.id != "pack") {
             let pack = pack_of(home.id).unwrap_or_else(|| panic!("{} has sounds", home.id));
-            for sound in [Sound::Move, Sound::Ok, Sound::Back, Sound::Notice] {
+            for sound in [Sound::Move, Sound::Side, Sound::Ok, Sound::Back, Sound::Notice] {
                 let wav = pack.wav(sound);
                 assert_eq!((&wav[..4], &wav[8..12]), (&b"RIFF"[..], &b"WAVE"[..]), "{} {sound:?}", home.id);
                 assert!(wav.len() < 64 * 1024, "{} {sound:?} is small", home.id);
@@ -152,7 +165,8 @@ mod tests {
 
     #[test]
     fn presses_with_a_sound() {
-        assert_eq!(Sound::of(Action::Left), Some(Sound::Move));
+        assert_eq!(Sound::of(Action::Up), Some(Sound::Move));
+        assert_eq!(Sound::of(Action::Left), Some(Sound::Side));
         assert_eq!(Sound::of(Action::Ok), Some(Sound::Ok));
         assert_eq!(Sound::of(Action::Back), Some(Sound::Back));
         assert_eq!(Sound::of(Action::Home), None);

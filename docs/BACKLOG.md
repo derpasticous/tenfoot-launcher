@@ -18,7 +18,7 @@ read it before saying what is left.
    app tile in the app's own colour with the screen glowing in that colour, and five font pairings,
    are in `tenfoot-design/round-3-13dec/whats-on-the-box/`). The game
    library page becomes the Play page every theme opens, not a theme.
-   **Owner, 16 December:** Cinematic Dusk (**built 16 December**, needs device test) and Nebula (**built 16 December**, needs device test) are good to go (Dusk first); Ambient Cinema is out. Guide
+   **Owner, 16 December:** Cinematic Dusk (replaced the same day by the owner's Crossbar, **built 16 December**, needs device test) and Nebula (**built 16 December**, needs device test) are good to go (Dusk first); Ambient Cinema is out. Guide
    "looks weird": it goes back to the owner's own design (`owner-images/12.webp`) or channel numbers, the
    owner picks. Discover Rail has too much blank space in and above its cards. Split Horizon and Minimal look
    like the same thing: make them one with a switch for the pictures (proposed). New: the **Media Center**
@@ -36,8 +36,9 @@ read it before saying what is left.
    own XML; its bars, panels and buttons redrawn to match, because the licence for its pictures is
    unclear. Only the background and the logo are our own. A first trace from a screenshot is in
    `tenfoot-design/kodi-confluence/`; the XML wins over it. **Estuary:** the dark side menu with
-   rows beside it; its art may ship under CC BY-SA 4.0 with credit. Both show your apps, not a film
-   library. No Kodi name or logo; its sounds may ship with credit (GPL, the owner, 15 December).
+   rows beside it; its art may ship under CC BY-SA 4.0 with credit (**still to build, 1:1**; the owner,
+   17 December). Both show your apps, not a film library, and both keep their own Kodi highlight instead
+   of Tenfoot's focus style. No Kodi name or logo; its sounds may ship with credit (GPL, the owner, 15 December).
 3. **UI sounds for every theme** (owner, 14 December): off by default, a choice of sound packs and a
    volume in Settings; move, OK, Back, Home and error. Sounds are CC0 (Kenney) or made for Tenfoot.
    **Built 15 December for Blue Bar** (Kodi's sounds, one switch). Left: a volume. The other homes have placeholder sets (Kenney, CC0)
@@ -52,7 +53,7 @@ read it before saying what is left.
 driver help for any PC's maker; the starting-up wording; the README pictures; LibreWolf and Waterfox
 recognised as browsers (needs device test); the Pop Sticker home screen (needs device test); the support link (a Ko-fi QR code and one line on Settings, above the licence buttons; the licence note, which sat under the last button where a remote could never scroll, moved up with it); the
 Rainy Window home screen with its rain setting (14 December, needs device test); the Split Horizon
-home screens, Standard and Minimal (14 December, needs device test); the Discover Rail home screen (14 December, needs device test); the Cinematic Dusk and Nebula home screens (16 December, needs device test); the Ko-fi Sponsor button and README section; big icons stay sharp (Spotify's gzipped manifest and YouTube Music's browser check fixed; a small icon such as Netflix's 64 px one is cached at its own size and drawn at a size it holds on its own background, 14 December, needs device test); a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
+home screens, Standard and Minimal (14 December, needs device test); the Discover Rail home screen (14 December, needs device test); the Crossbar and Nebula home screens (16 December, needs device test); the Ko-fi Sponsor button and README section; big icons stay sharp (Spotify's gzipped manifest and YouTube Music's browser check fixed; a small icon such as Netflix's 64 px one is cached at its own size and drawn at a size it holds on its own background, 14 December, needs device test); a glyph on nothing (Spotify) on its plate on Settings, Tiles. Checked and not needed:
 the Slint libraries in the release build (the focus core uses them); STATUS's stale Open list.*
 
 **Apps running in the background**
@@ -75,6 +76,8 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 - Fit/fill choice for your own background picture.
 - "Find a picture online" for tile pictures (idea).
 - Live wallpapers: the fireplace (the rain is built on Rainy Window, 14 December; needs the Wyse measurement).
+- A visualizer (Dream, Canyon) as any home screen's background, optional (owner, 17 December).
+- A screensaver setting, first one: the Tenfoot logo bouncing like the DVD logo (owner, 17 December).
 - Now playing: switch each source on or off in Settings; an "open app" button on the card; now playing
   as a widget in a slot.
 - A "now playing" toast (owner: "not now").
@@ -85,6 +88,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 **Browsers and websites**
 - YouTube on older graphics chips: an Automatic H.264 choice and Settings > Video (after spike 0.4).
 - **Video check for older PCs** (owner, 16 December): finds wrong colors, missing formats and the highest smooth quality in Setup or from
+- Web page pictures inside Tenfoot (owner, 16 December, a loose idea): a hidden browser draws a page and Tenfoot shows that picture, as a tile or widget. See plan-amendments.
   Settings > Video, with a text to copy for bug reports. Goes with the video player; rules in `docs/plan-amendments.md`.
 - Netflix-type services preferring Edge (waits on the Wyse check).
 - Edge signing new profiles in and opening extension tabs (mostly avoided: Edge is last in Auto).
@@ -126,6 +130,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
   only. First version opens and picks; it never deletes, moves or renames. Later: network folders (NAS).
 
 **Other ideas the owner or lead raised (never scheduled)**
+- **Visualizers (owner, 16 December), in this order:** Canyon is built (hold OK to launch forward and the reaction strength are not). Then Dream (fractal flames that move with the music, the owner's idea from Electric Sheep; the drawing works, not in Tenfoot yet), one visualizer choice in Settings with moving previews, Planet, Ribbons, Warp, Liquid chrome, Deep sea, a hidden MLG mode. The remote sets the speed. Details in `docs/plan-amendments.md`.
 - Music: the person's own songs (the list and the folder choice). The visualizer as a small home-screen widget. HDMI-CEC, photo slideshow when idle, on-screen volume bar, go home
   and close apps after a long idle time at night (CEC answers "not built yet").
 - A Disconnect button on the Network screen (the daemon supports it).

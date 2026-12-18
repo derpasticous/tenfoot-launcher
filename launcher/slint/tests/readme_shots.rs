@@ -47,7 +47,7 @@ const SHELLS: [&str; 13] = [
     "split-horizon",
     "horizon-minimal",
     "discover-rail",
-    "cinematic-dusk",
+    "crossbar",
     "nebula",
     "blue-bar",
 ];

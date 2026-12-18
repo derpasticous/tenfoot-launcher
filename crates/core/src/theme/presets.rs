@@ -6,7 +6,7 @@
 //!
 //! Living Room and One row share a palette, so they share their sets. Guide
 //! Split, Pop Sticker, Rainy Window, Split Horizon (both versions, one
-//! palette, so they share their sets), Discover Rail, Cinematic Dusk and Nebula
+//! palette, so they share their sets), Discover Rail, Crossbar and Nebula
 //! keep their own colours as the default; their sets are options.
 
 use crate::skin::{AccentMode, ColorRoles, HexColor, SkinV1};
@@ -34,7 +34,7 @@ const POP_STICKER: &[&str] = &["pop-sticker"];
 const RAINY_WINDOW: &[&str] = &["rainy-window"];
 const SPLIT_HORIZON: &[&str] = &["split-horizon", "horizon-minimal"];
 const DISCOVER_RAIL: &[&str] = &["discover-rail"];
-const CINEMATIC_DUSK: &[&str] = &["cinematic-dusk"];
+const CROSSBAR: &[&str] = &["crossbar"];
 const NEBULA: &[&str] = &["nebula"];
 const BLUE_BAR: &[&str] = &["blue-bar"];
 
@@ -527,51 +527,171 @@ const PRESETS: &[Preset] = &[
             "#ffffff",
         ],
     },
-    // ----- Cinematic Dusk (amber on a lake at dusk) -----
+    // ----- Crossbar (the owner's nine colors; Garnet is its own) -----
     Preset {
-        id: "rose-evening",
-        name: "Rose evening",
-        shells: CINEMATIC_DUSK,
+        id: "ember",
+        name: "Ember",
+        shells: CROSSBAR,
         colors: [
-            "#1a1322",
-            "#2a1d36",
-            "#3a2748",
-            "#fdf8fb",
-            "#dccbdc",
-            "#ff9fb8",
-            "#3a0f1e",
-            "#ffdfe6",
-            "#1a1322",
-            "#0d0812cc",
-            "#fecaca",
-            "#ff9fb8",
-            "#3a0f1e",
+            "#6c2a16",
+            "#742d18",
+            "#7a2f19",
+            "#ffffff",
+            "#f6e1da",
+            "#fbcabb",
+            "#33140a",
+            "#ffffff",
+            "#2a1509",
+            "#130b06cc",
+            "#ffe08a",
+            "#fbcabb",
+            "#33140a",
         ],
     },
     Preset {
-        id: "moonlit",
-        name: "Moonlit",
-        shells: CINEMATIC_DUSK,
+        id: "gold",
+        name: "Gold",
+        shells: CROSSBAR,
         colors: [
-            "#0a1420",
-            "#12222f",
-            "#1c3345",
-            "#f7fbfd",
-            "#c2d3de",
-            "#9fdcff",
-            "#06202e",
-            "#e2f5ff",
-            "#0a1420",
-            "#050b12cc",
-            "#fecaca",
-            "#9fdcff",
-            "#06202e",
+            "#523b14",
+            "#583f15",
+            "#5d4317",
+            "#ffffff",
+            "#f6ecda",
+            "#fae3bd",
+            "#31230c",
+            "#ffffff",
+            "#29220a",
+            "#131007cc",
+            "#ffe08a",
+            "#fae3bd",
+            "#31230c",
+        ],
+    },
+    Preset {
+        id: "moss",
+        name: "Moss",
+        shells: CROSSBAR,
+        colors: [
+            "#2e3e20",
+            "#314222",
+            "#344624",
+            "#ffffff",
+            "#e8efe1",
+            "#daf0c7",
+            "#1e2815",
+            "#ffffff",
+            "#172211",
+            "#0c1009cc",
+            "#ffe08a",
+            "#daf0c7",
+            "#1e2815",
+        ],
+    },
+    Preset {
+        id: "lagoon",
+        name: "Lagoon",
+        shells: CROSSBAR,
+        colors: [
+            "#153f3e",
+            "#164342",
+            "#184746",
+            "#ffffff",
+            "#ddf4f3",
+            "#c1f6f4",
+            "#0f2e2d",
+            "#ffffff",
+            "#0d2426",
+            "#081112cc",
+            "#ffe08a",
+            "#c1f6f4",
+            "#0f2e2d",
+        ],
+    },
+    Preset {
+        id: "ocean",
+        name: "Ocean",
+        shells: CROSSBAR,
+        colors: [
+            "#173c5c",
+            "#194062",
+            "#1a4468",
+            "#ffffff",
+            "#dae9f6",
+            "#bdddfa",
+            "#0c2031",
+            "#ffffff",
+            "#0a1629",
+            "#070c13cc",
+            "#ffe08a",
+            "#bdddfa",
+            "#0c2031",
+        ],
+    },
+    Preset {
+        id: "slate",
+        name: "Slate",
+        shells: CROSSBAR,
+        colors: [
+            "#323b46",
+            "#353f4b",
+            "#38434f",
+            "#ffffff",
+            "#e4e8ec",
+            "#cdd9ea",
+            "#1a1e23",
+            "#ffffff",
+            "#15181e",
+            "#0b0c0ecc",
+            "#ffe08a",
+            "#cdd9ea",
+            "#1a1e23",
+        ],
+    },
+    Preset {
+        id: "rose",
+        name: "Rose",
+        shells: CROSSBAR,
+        colors: [
+            "#662c45",
+            "#6d2f4a",
+            "#73324e",
+            "#ffffff",
+            "#f1dfe7",
+            "#f3c4d8",
+            "#2b121d",
+            "#ffffff",
+            "#240f15",
+            "#11090bcc",
+            "#ffe08a",
+            "#f3c4d8",
+            "#2b121d",
+        ],
+    },
+    Preset {
+        id: "graphite",
+        name: "Graphite",
+        shells: CROSSBAR,
+        colors: [
+            "#303236",
+            "#33363a",
+            "#36383d",
+            "#ffffff",
+            "#e7e8e9",
+            "#d1d8e6",
+            "#1d1e20",
+            "#ffffff",
+            "#18191b",
+            "#0c0c0dcc",
+            "#ffe08a",
+            "#d1d8e6",
+            "#1d1e20",
         ],
     },
     Preset {
         id: "high-contrast",
         name: "High contrast",
-        shells: CINEMATIC_DUSK,
+        shells: CROSSBAR,
         colors: [
             "#000000",
             "#111111",
@@ -798,7 +918,7 @@ pub fn presets(shell: &str) -> Vec<&'static Preset> {
 }
 
 impl Preset {
-    fn roles(&self) -> ColorRoles {
+    pub fn roles(&self) -> ColorRoles {
         let c = |i: usize| HexColor::parse(self.colors[i]).expect("a ready-made color");
         ColorRoles {
             background: c(0),
@@ -885,7 +1005,7 @@ mod tests {
         let all = shells();
         assert!(
             all.len() >= 13,
-            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, cinematic dusk, nebula, blue bar"
+            "living room, one row, lavender, guide, split, pop sticker, rainy window, split horizon (two), discover rail, crossbar, nebula, blue bar"
         );
         for shell in all.iter().map(|s| s.id.as_str()) {
             let ids: Vec<&str> = presets(shell).iter().map(|p| p.id).collect();

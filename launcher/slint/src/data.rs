@@ -519,6 +519,7 @@ fn tile_data(ui: &AppWindow, t: &Tile) -> TileData {
         clip_y: visible.map_or(0, |v| v.y as i32),
         clip_side: visible.map_or(0, |v| v.side as i32),
         bare: visible.is_some_and(|v| v.bare),
+        solid: visible.is_some_and(|v| v.solid),
         plate: visible.filter(|v| v.bare).map_or(Color::default(), |v| {
             let lr = ui.global::<crate::LivingRoomTokens>();
             icon_plate(

@@ -115,16 +115,15 @@ The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-
 | `fonts/instrument-sans-400.ttf`, `fonts/instrument-sans-500.ttf` | Instrument Sans at weights 400 and 500, Discover Rail's words and rail | Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans). SIL Open Font License 1.1, text in `fonts/OFL-instrument-sans.txt`. Static instances of the google/fonts variable font (`ofl/instrumentsans`), instanced at weight 400 and 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 | `fonts/spline-sans-mono-500.ttf` | Spline Sans Mono at weight 500, the key names on Discover Rail's hints | Copyright 2022 The Spline Sans Mono Project Authors (https://github.com/SorkinType/SplineSansMono). SIL Open Font License 1.1, text in `fonts/OFL-spline-sans-mono.txt`. Static instance of the google/fonts variable font (`ofl/splinesansmono`), instanced at weight 500 and cut to the same Latin characters as the bundled Lexend files with fontTools (`instancer`, `subset`, no hinting), named with the plain family name. Modified (instanced and subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 
-## The Cinematic Dusk home screen (`launcher/slint/ui/screens/cinematic-dusk/`)
+## The Crossbar home screen (`launcher/slint/ui/screens/crossbar/`)
 
 | File | What | Origin and licence |
 |---|---|---|
-| `screens/cinematic-dusk/backdrop.jpg` | A lake between dark hills after sunset | Made for this project on the owner's PC with the Z-Image Turbo image model (Apache-2.0), from a written description; picked by the owner |
-| `screens/cinematic-dusk/card-*.jpg` | The four paintings on the cards (outdoor movie night, violet hills, sailing boat, winding road) | Made for this project on the owner's PC with the Z-Image Turbo image model (Apache-2.0), from a written description; picked by the owner |
-| `screens/cinematic-dusk/focus-glow.png`, `card-shadow.png` | The focused card's glow and the others' shadow, drawn once so nothing blurs at run time | Drawn for this project by a script |
-| `screens/cinematic-dusk/arrow-*.svg` | The arrows on the key hints | Drawn for this project |
+| `screens/crossbar/icon-*.svg` | The line icons of the columns and their items | From the design the project's owner made for Tenfoot, shipped with the project under its licence |
+| `screens/crossbar/glow.png`, `screens/crossbar/disc.png` | The soft light behind the chosen item and the disc of what plays | Drawn for this project by a script after the owner's design |
+| `fonts/mplus-1p-400.ttf`, `fonts/mplus-1p-500.ttf` | M PLUS 1p at weights 400 and 500, Crossbar's only face (the owner's design is drawn in it) | Copyright 2016 The M+ Project Authors. SIL Open Font License 1.1, text in `fonts/OFL-mplus-1p.txt`. The google/fonts files (`ofl/mplus1p`) cut to the same Latin characters as the bundled Lexend files with fontTools (`subset`, no hinting). Modified (subset) as the OFL allows; the font keeps its name, which has no Reserved Font Name |
 
-The letters are Plus Jakarta Sans, bundled for other home screens (above).
+The gradient and the waves behind it are drawn by the program. Its sounds: `launcher/slint/sounds/README.md`.
 
 ## The Nebula home screen (`launcher/slint/ui/screens/nebula/`, `launcher/slint/ui/fonts/`)
 

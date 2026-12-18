@@ -1,0 +1,144 @@
+// Crossbar tokens: the owner's Crossbar design (16 December 2026), measured
+// on its page. Its unit `u` is 11.34 px at 1920 x 1080; here it follows the
+// rem. The colours are the skin's (skin.json): the background is made from
+// `background` in Rust (src/screens/crossbar/paint.rs), the words are `text`.
+// Only what no skin role covers lives here.
+
+import { Tokens, FocusStyle } from "../../tokens.slint";
+
+export global CrossbarTokens {
+    // The design's face, bundled (ui/fonts, OFL).
+    out property <string> font: "M PLUS 1p";
+    out property <int> weight-regular: 400;
+    out property <int> weight-medium: 500;
+    property <float> ts: Tokens.text-scale;
+    out property <length> u: 0.567 * Tokens.rem;
+
+    // The page's edges, and where the two lists cross.
+    out property <length> edge-x: 3.7 * Tokens.rem;
+    out property <length> edge-y: 2.2 * Tokens.rem;
+    out property <float> axis-x: 0.2;
+    out property <float> axis-y: 0.28;
+
+    // The icons across: 8 u, 15 u apart; the chosen one a fifth larger.
+    out property <length> icon: 8 * root.u;
+    out property <length> icon-pitch: 15 * root.u;
+    out property <float> icon-grow: 1.2;
+    out property <float> icon-before: 0.4;
+    out property <float> icon-after: 0.62;
+    out property <length> title-size: max(Tokens.font-size-label-floor, 2.64 * root.u * root.ts);
+    out property <length> title-gap: 0.6 * root.u;
+
+    // The list down: the chosen item full size at 10 u under the icons, the
+    // others smaller; those above the icons stand over them.
+    out property <length> art-w: 19 * root.u;
+    out property <length> art-h: 10.7 * root.u;
+    out property <length> list-top: 10 * root.u;
+    out property <length> above: 5.8 * root.u;
+    out property <float> small: 0.62;
+    out property <length> item-gap: 1.7 * root.u;
+    out property <length> first-gap: 1.5 * root.u;
+    out property <length> words-gap: 2.8 * root.u;
+    out property <length> name-size: max(Tokens.font-size-label-floor, 3.3 * root.u * root.ts);
+    out property <length> name-small: max(Tokens.font-size-label-floor, 2.05 * root.u * root.ts);
+    out property <length> note-size: max(Tokens.font-size-label-floor, 2 * root.u * root.ts);
+    out property <length> note-gap: 0.4 * root.u;
+    out property <float> line: 1.5;
+    // How strong the pictures and the words of the others are. The words
+    // are stronger than the design's (0.82 and 0.5): they stay readable.
+    out property <float> art-below: 0.82;
+    out property <float> art-above: 0.5;
+    out property <float> words-rest: 0.92;
+    out property <float> words-note: 0.94;
+    out property <length> list-edge: 5 * root.u;
+    out property <length> list-edge-top: 3.4 * root.u;
+
+    // An item's picture.
+    out property <length> radius: 0.45 * root.u;
+    out property <float> edge-alpha: 0.24;
+    out property <float> symbol-share: 0.72;
+    out property <float> monogram-scale: 0.46;
+    out property <length> plate-pad: 0.7 * root.u;
+    out property <float> glow-x: 0.22;
+    out property <float> glow-y: 0.4;
+    out property <float> breath: 0.6;
+    // Without the glow (Lite, "no shadows") the chosen item has a line.
+    out property <bool> own-mark: Tokens.focus-style == FocusStyle.accent;
+    out property <bool> glows: Tokens.shadow-opacity-focused > 0;
+    out property <length> mark: max(2 * Tokens.hairline, 0.3 * root.u);
+    out property <length> mark-gap: 0.5 * root.u;
+    // How strong the line is beside the glow: still over 3:1 on every colour.
+    out property <float> mark-quiet: 0.7;
+
+    // Moves: the design's 280 ms, from the focus move's time.
+    out property <duration> move: 1.87 * Tokens.motion-focus;
+    out property <duration> turn: 1.6 * Tokens.motion-focus;
+    out property <length> turn-by: 5 * root.u;
+
+    // The top right: the weather, the date and the clock in one frame.
+    out property <length> top-size: max(Tokens.font-size-label-floor, 2 * root.u * root.ts);
+    out property <length> clock-size: max(Tokens.font-size-label-floor, 2.24 * root.u * root.ts);
+    out property <length> pill-x: 2 * root.u;
+    out property <length> pill-y: 1 * root.u;
+    out property <length> pill-gap: 1.7 * root.u;
+    out property <length> pill-radius: 1.1 * root.u;
+    out property <float> pill-fill: 0.08;
+    out property <float> pill-line: 0.24;
+    out property <length> sky: 2.7 * root.u * max(1, root.ts);
+
+    // What plays: its words at the right, and the disc.
+    out property <length> card-gap: 1.8 * root.u;
+    out property <length> card-w: 52 * root.u;
+    out property <length> small-size: max(Tokens.font-size-label-floor, 1.6 * root.u * root.ts);
+    out property <length> song-size: max(Tokens.font-size-label-floor, 2.5 * root.u * root.ts);
+    out property <length> disc: 9.5 * root.u;
+    out property <length> disc-gap: 2.4 * root.u;
+    out property <float> disc-cover: 0.58;
+    out property <float> disc-hole: 0.12;
+    out property <length> bar-w: 13 * root.u;
+    out property <length> bar-h: 2 * Tokens.hairline;
+    out property <length> bar-dot: 0.8 * root.u;
+    out property <float> bar-rest: 0.3;
+    out property <length> card-pad: 0.8 * root.u;
+    out property <duration> second: 1s;
+    out property <int> second-ms: 1000;
+
+    // The keys at the bottom right.
+    out property <length> hint-size: max(Tokens.font-size-label-floor, 1.7 * root.u * root.ts);
+    out property <length> hint-gap: 0.8 * root.u;
+    out property <length> hints-gap: 2.2 * root.u;
+    out property <length> key-x: 0.9 * root.u;
+    out property <length> key-y: 0.35 * root.u;
+    out property <length> key-radius: 0.7 * root.u;
+    out property <float> key-fill: 0.15;
+    out property <float> key-line: 0.32;
+
+    // The waves: 20 pictures a second (they move 11 px a second), asleep
+    // after five minutes without a key.
+    out property <duration> frame: 50ms;
+    out property <duration> sleep: 300s;
+
+    out property <image> glow: @image-url("glow.png");
+    out property <image> silver: @image-url("disc.png");
+    // By the number src/screens/crossbar gives (its `icon` constants).
+    out property <[image]> icons: [
+        @image-url("icon-apps.svg"),
+        @image-url("icon-compass.svg"),
+        @image-url("icon-clock.svg"),
+        @image-url("icon-video.svg"),
+        @image-url("icon-film.svg"),
+        @image-url("icon-music.svg"),
+        @image-url("icon-games.svg"),
+        @image-url("icon-settings.svg"),
+        @image-url("icon-photos.svg"),
+        @image-url("icon-theme.svg"),
+        @image-url("icon-add.svg"),
+        @image-url("icon-edit.svg"),
+        @image-url("icon-widgets.svg"),
+        @image-url("icon-network.svg"),
+        @image-url("icon-viz.svg"),
+        @image-url("icon-radio.svg"),
+        @image-url("icon-heart.svg"),
+        @image-url("icon-file.svg"),
+    ];
+}

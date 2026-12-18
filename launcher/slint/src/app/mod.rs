@@ -349,7 +349,10 @@ impl App {
         let w = with.clone();
         focus.on_home(move || w(&|app| app.action(Action::Home)));
         let w = with.clone();
+        crate::core::pictures::wire(&ui);
         screens::visualiser::wire(&ui, move |action| w(&|app| app.action(action)));
+        let w = with.clone();
+        screens::crossbar::wire(&ui, move |action| w(&|app| app.action(action)));
         let input = ui.global::<CoreInput>();
         let w = with.clone();
         input.on_pointer_moved(move || w(&|app| app.pointer_moved()));

@@ -32,6 +32,8 @@ import "fonts/plus-jakarta-sans-600.ttf";
 import "fonts/plus-jakarta-sans-700.ttf";
 import "fonts/space-grotesk-700.ttf";
 import "fonts/spline-sans-mono-500.ttf";
+import "fonts/mplus-1p-400.ttf";
+import "fonts/mplus-1p-500.ttf";
 
 import { Tokens, FocusStyle, SystemLook } from "tokens.slint";
 import { Choices, GlassNav, GlassTokens } from "core/controls.slint";
@@ -54,7 +56,7 @@ import { PopStickerScreen } from "screens/pop-sticker/screen.slint";
 import { RainyWindowScreen } from "screens/rainy-window/screen.slint";
 import { SplitHorizonScreen } from "screens/split-horizon/screen.slint";
 import { DiscoverRailScreen } from "screens/discover-rail/screen.slint";
-import { CinematicDuskScreen } from "screens/cinematic-dusk/screen.slint";
+import { CrossbarScreen } from "screens/crossbar/screen.slint";
 import { NebulaScreen } from "screens/nebula/screen.slint";
 import { BlueBarScreen } from "screens/blue-bar/screen.slint";
 import { SettingsScreen } from "screens/settings/screen.slint";
@@ -84,7 +86,8 @@ export { PopStickerState, PopStickerTokens } from "screens/pop-sticker/screen.sl
 export { RainyWindowState, RainyWindowTokens } from "screens/rainy-window/screen.slint";
 export { SplitHorizonState, SplitHorizonTokens } from "screens/split-horizon/screen.slint";
 export { DiscoverRailState, DiscoverRailTokens, DiscoverEntry, DiscoverCard } from "screens/discover-rail/screen.slint";
-export { CinematicDuskState, CinematicDuskTokens, DuskCard } from "screens/cinematic-dusk/screen.slint";
+export { Pictures } from "core/placeholder/placeholder.slint";
+export { CrossbarState, CrossbarTokens, CrossbarColumn, CrossbarEntry } from "screens/crossbar/screen.slint";
 export { NebulaState, NebulaTokens, NebulaEntry, NebulaTile } from "screens/nebula/screen.slint";
 export { BlueBarState, BlueBarTokens, BlueBarWord, BlueBarCard, BlueBarButton } from "screens/blue-bar/screen.slint";
 export { SettingsState, SettingsTokens, VoiceSettings, UpdatesState, ComputerState } from "screens/settings/screen.slint";
@@ -207,7 +210,7 @@ export component AppWindow inherits Window {
             width: parent.width;
             height: parent.height;
         }
-        if Nav.screen == "cinematic-dusk": CinematicDuskScreen {
+        if Nav.screen == "crossbar": CrossbarScreen {
             width: parent.width;
             height: parent.height;
         }

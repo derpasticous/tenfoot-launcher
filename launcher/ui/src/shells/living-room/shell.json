@@ -38,7 +38,7 @@
       "id": "visualiser",
       "name": "Visualizer",
       "hint": "The moving picture for music. Off takes its button away.",
-      "choices": [["lights", "Lights"], ["bars", "Bars"], ["rings", "Rings"], ["off", "Off"]]
+      "choices": [["lights", "Lights"], ["canyon", "Canyon"], ["bars", "Bars"], ["rings", "Rings"], ["off", "Off"]]
     }
   ]
 }

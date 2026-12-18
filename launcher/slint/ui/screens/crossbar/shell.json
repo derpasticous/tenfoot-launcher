@@ -1,0 +1,19 @@
+{
+  "id": "crossbar",
+  "name": "Crossbar",
+  "tokens": [],
+  "options": [
+    {
+      "id": "waves",
+      "name": "Waves",
+      "hint": "The ribbons of light behind your rows. They stand still in Lite mode, and after five minutes without a key.",
+      "choices": [["moving", "Moving"], ["still", "Still"], ["off", "Off"]]
+    },
+    {
+      "id": "visualiser",
+      "name": "Visualizer",
+      "hint": "The moving picture for music. Off takes its button away.",
+      "choices": [["canyon", "Canyon"], ["lights", "Lights"], ["bars", "Bars"], ["rings", "Rings"], ["off", "Off"]]
+    }
+  ]
+}

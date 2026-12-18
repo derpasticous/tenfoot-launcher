@@ -12,6 +12,11 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
   `tests/update.rs`, `tests/tile_menu.rs`; all with a fake desktop. **Needs device test:** with real apps, that sound
   and the now-playing card go on while the window is minimised (a web page may pause itself when it is hidden), that
   the window comes back in front and full screen, and the memory two kept apps take.
+- **Canyon, a fourth visualizer (the owner, 16 December).** `src/screens/visualiser/canyon.rs` paints a land made by the sound on up to four
+  threads, at most 1280 x 720 (640 x 360 in Lite mode), only while shown. Up and Down change the picture, Left and Right the speed (also of
+  Lights), Menu Canyon's world. Crossbar opens with it. **Needs device test:** its speed on a weak PC.
+- **App icons are made smaller with their true mean color** (`src/core/pictures.rs`, `Pictures.sized`): the software renderer picks single
+  pixels, which made them jagged.
 - **Music and the visualizer (the owner, 16 December).** The Music screen (`src/screens/music`): now playing, radio,
   favorites (Menu on a station), my music (made-up songs offline; "Choose a music folder" opens nothing yet). Opened from
   Settings and, on Blue Bar, from the buttons under a row called Music. The visualizer (`src/screens/visualiser`) opens
@@ -83,27 +88,27 @@ Not merged into `main` until the gate passes (Wyse test, Slint licence answer, s
 - **Memory test steadier (15 December).** `tests/memory.rs` failed once on four small steps of the
   "screens" loop; 40 loops alone stood still for most of them (33 KB in all), so a cache, not a leak. It now
   measures twice as long before it calls a leak.
-- **Cinematic Dusk home screen (owner's design, `stitch-later/06-cinematic-dusk-TARGET.png`; built
-  16 December).** A shell, `cinematic-dusk` (`ui/screens/cinematic-dusk`): the painted lake at dusk, the
-  clock and the weather in words at the top left, Settings at the top right, TONIGHT with a line under
-  it, four painted cards across (the focused one 278 px tall in a glowing amber frame, the others 219
-  px in slate), the keys along the bottom; Plus Jakarta Sans. **The cards are the rows**; the four
-  paintings start again after the fourth. OK opens a row: its apps come as the same cards in the same
-  place with their own pictures, the heading becomes the row's name, Back returns to the row's card.
-  The line under the heading says what plays, or how many apps the row has. Up goes to Settings, Down
-  back; Menu on a row or an app opens its menu; Home lands on the first row. More cards slide; with
-  large text, on narrow and on short screens fewer cards fit across and the block moves up. Slots:
-  "clock" and "line" (weather). Three color sets (Rose evening, Moonlit, High contrast), its own
-  settings look, the `soft` sounds, the visualizer's Lights, a Themes miniature. The lake and the four
-  paintings were made on the owner's PC with Z-Image Turbo (Apache-2.0) and picked by the owner; the sky
-  behind the heading is darkened so the line under it keeps 7:1. **Differences from the design:** "Pick up where you left off" gives way to what is true;
-  a light shade at the top and bottom and behind each name, so words keep 7:1; the frame is the core's
-  ring (6 px, with a 2 px light line outside) and keeps its full width all round; Lite leaves out
-  the glow and the shadows; an app's card carries its picture (the design has no such page); the weather's
-  picture is Tenfoot's own; BACK joins the keys while a row is open. Tests: `cinematic_dusk` (the remote,
-  the design's places at 1080p, five screen sizes, contrast on the painting, the shell contract's checks;
-  `--ignored` draws the pictures), Themes sets, looks. **Needs device test:** everything on the Wyse,
-  above all the time to draw the full-screen picture and the glow on the software renderer.
+- **Crossbar home screen (owner's design, `crossbar-launcher.html`, 16 December; built the same day, in place
+  of Cinematic Dusk).** A shell, `crossbar` (`ui/screens/crossbar`): the rows are icons across, the chosen
+  one's items run down through it, the chosen item large with a line under its name; items passed stand
+  above the icons. Behind it two ribbons of fine lines drift over a gradient made from the background color,
+  lighter by day than by night (`src/screens/crossbar/paint.rs`). M PLUS 1p. The columns: Settings, Files,
+  Music, the person's rows, Games (installed games with their covers, 30 at most, then "All games"); a row
+  for music or games takes those at its end instead. Each row ends in "Edit this row". Left and Right
+  change the column, Up and Down go along it, each column remembers its item; Up from the first goes to
+  what plays (a turning disc with the cover at the top right; OK opens the visualizer). Slots: "first"
+  (weather), "second" (date), "third" (clock). Options: Waves moving, still or off; they stand still in
+  Lite, without movement, and after five minutes without a key. Nine color sets (Garnet first) and High contrast, its
+  own settings look, its own sounds made from the design's tones (Left and Right sound different from Up and
+  Down), a Themes miniature. **Differences from the design:** no people and friends columns (Tenfoot has
+  neither); no little bars on what plays (they would need the PC's sound read all the time); no web
+  address under an app; the color does not change with the month; the upper left is darker, and several
+  colors are, so words keep 7:1; names above the icons are brighter for the same reason; the options are
+  Tenfoot's own menus; the note about sample entries is left out. Tests: `crossbar` (the remote, every Settings
+  item, menus, games, what plays, five screen sizes, the design's places at 1080p, the shell contract's
+  checks; `--ignored` draws the pictures), and in `paint.rs` the contrast of every color. **Needs device
+  test:** everything on the Wyse, above all the waves: half the screen is painted 20 times a second on the
+  software renderer.
 - **Nebula home screen (owner's design, `round-3-13dec/nebula`; built 16 December).** A shell, `nebula`
   (`ui/screens/nebula`): northern lights over the whole screen; a glass menu on the left (300 px) with the
   rows, each with a symbol by its name, and Settings at its foot; the clock in Alata over the date, a

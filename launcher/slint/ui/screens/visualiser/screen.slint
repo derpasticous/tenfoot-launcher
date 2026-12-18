@@ -6,7 +6,8 @@
 // It is drawn in the theme of the home screen it was opened from: its colors
 // (VisualTokens), its font and its corners.
 //
-// Keys: Left and Right change the style, OK pauses and plays, Back leaves.
+// Keys: Up and Down change the style, Left and Right its speed, Menu the
+// colors of Canyon, OK pauses and plays, Back leaves.
 // Focus id: "visualiser-play", the one item.
 
 import { MotionTokens, Tokens } from "../../tokens.slint";
@@ -16,9 +17,12 @@ import { HomeData, NowPlaying } from "../../core/data.slint";
 import { VisualiserPicture, VisualScene, VisualTokens } from "../../core/visualiser/picture.slint";
 
 export global VisualiserState {
-    // "lights", "bars" or "rings", and its name.
+    // "canyon", "lights", "bars" or "rings", and its name.
     in property <string> style: "lights";
     in property <string> style-name;
+    in property <string> speed-name;
+    // Canyon's colors; empty for the others.
+    in property <string> colors-name;
     in property <VisualScene> scene;
     in property <string> title;
     in property <string> artist;
@@ -47,7 +51,8 @@ export global VisualiserState {
 }
 
 component Chevron inherits Rectangle {
-    in property <bool> right;
+    // Down; else up.
+    in property <bool> down;
     width: 2 * VisualTokens.chevron;
     height: 2 * VisualTokens.chevron;
     Path {
@@ -55,7 +60,7 @@ component Chevron inherits Rectangle {
         height: VisualTokens.chevron;
         viewbox-width: 24;
         viewbox-height: 24;
-        commands: root.right ? "M 8 3 L 17 12 L 8 21" : "M 16 3 L 7 12 L 16 21";
+        commands: root.down ? "M 3 8 L 12 17 L 21 8" : "M 3 16 L 12 7 L 21 16";
         stroke: VisualTokens.text;
         stroke-width: VisualTokens.chevron * 0.12;
         stroke-line-cap: round;
@@ -65,7 +70,7 @@ component Chevron inherits Rectangle {
 
     TouchArea {
         clicked => {
-            VisualiserState.turn(root.right ? 1 : -1);
+            VisualiserState.turn(root.down ? 1 : -1);
         }
     }
 }
@@ -213,7 +218,7 @@ component SongLine inherits Rectangle {
                 horizontal-stretch: 0;
                 Text {
                     min-width: 5 * VisualTokens.chevron;
-                    text: VisualiserState.style-name;
+                    text: VisualiserState.style-name + (VisualiserState.colors-name != "" && !root.small-window ? " · " + VisualiserState.colors-name : "") + " · " + VisualiserState.speed-name;
                     font-family: root.font;
                     font-size: VisualTokens.line;
                     color: VisualTokens.text;
@@ -226,7 +231,7 @@ component SongLine inherits Rectangle {
                 alignment: center;
                 horizontal-stretch: 0;
                 Chevron {
-                    right: true;
+                    down: true;
                 }
             }
         }
@@ -283,8 +288,8 @@ export component VisualiserScreen inherits Rectangle {
         x: song.key-at.x - root.absolute-position.x;
         y: song.key-at.y - root.absolute-position.y;
         fid: "visualiser-play";
-        label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name;
-        description: "Left and Right change the picture.";
+        label: (!VisualiserState.can-play ? "Nothing plays" : (VisualiserState.playing ? "Pause. " : "Play. ") + VisualiserState.spoken) + ". Picture: " + VisualiserState.style-name + ", speed " + VisualiserState.speed-name + (VisualiserState.colors-name != "" ? ", " + VisualiserState.colors-name : "");
+        description: "Up and Down change the picture, Left and Right its speed.";
         own-mark: !root.line;
         radius: VisualTokens.key / 2;
         width: VisualTokens.key;

@@ -11,7 +11,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 
 | Feature | Code | Test |
 |---|---|---|
-| Home screens (themes, skins): Living Room, One row, Lavender, Guide, Split, Split Horizon, Split Horizon Minimal, Discover Rail, Cinematic Dusk, Nebula, Rainy Window, Pop Sticker, Blue Bar (Kodi style) | `launcher/slint/src/screens/mod.rs`, `launcher/slint/ui/screens` | `launcher/slint/tests/behaviour.rs` |
+| Home screens (themes, skins): Living Room, One row, Lavender, Guide, Split, Split Horizon, Split Horizon Minimal, Discover Rail, Crossbar, Nebula, Rainy Window, Pop Sticker, Blue Bar (Kodi style) | `launcher/slint/src/screens/mod.rs`, `launcher/slint/ui/screens` | `launcher/slint/tests/behaviour.rs` |
 | Color editor, ready-made color sets, theme codes, theme packs | `launcher/slint/src/screens/themes`, `crates/core/src/theme` | `launcher/slint/tests/themes_presets.rs` |
 | Own picture as the background | `launcher/slint/src/screens/themes` | `launcher/slint/tests/themes_picture.rs` |
 | Icons in the theme's color (Blue Bar) | `crates/core/src/icons/tint.rs` | `launcher/slint/tests/blue_bar.rs` |
@@ -21,7 +21,7 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Now playing card with play, pause, next, previous, seek, stop | `launcher/slint/src/screens/now_playing.rs`, `crates/launcherd/src/media.rs` | `launcher/slint/tests/blue_bar.rs` |
 | Internet radio, the daemon's half: search, favourites, play and stop through a hidden mpv, one sound at a time | `crates/launcherd/src/radio.rs`, `crates/launcherd/src/supervisor/radio.rs`, `crates/launcherd/src/player.rs` | `crates/launcherd/tests/radio.rs` |
 | Music screen: now playing, radio (popular, kinds, search), favorites, my music (a list another part fills) | `launcher/slint/src/screens/music/mod.rs`, `launcher/slint/ui/screens/music/` | `launcher/slint/tests/music.rs` |
-| Visualizer: music as a full-screen picture (Lights, Bars, Rings), each home screen its own style or off | `launcher/slint/src/screens/visualiser/`, `launcher/slint/ui/core/visualiser/`, `launcher/slint/ui/screens/visualiser/`, `scripts/make_visualiser_art.py` | `launcher/slint/tests/music.rs` |
+| Visualizer: music as a full-screen picture (Canyon, Lights, Bars, Rings) with its speed on the remote, each home screen its own style or off | `launcher/slint/src/screens/visualiser/`, `launcher/slint/ui/core/visualiser/`, `launcher/slint/ui/screens/visualiser/`, `scripts/make_visualiser_art.py` | `launcher/slint/tests/music.rs` |
 | Sound levels for it: 32 bands, bass, middle, highs and beats; the daemon listens to what the PC plays | `crates/core/src/levels.rs`, `crates/launcherd/src/visualiser.rs`, `crates/launcherd/src/supervisor/visualiser.rs` | `crates/launcherd/tests/visualiser.rs` |
 | Files: folders, drives and USB sticks; a video full screen in mpv, a song in the background, a picture on the whole screen with Left and Right. Opens only, changes nothing | `launcher/slint/src/screens/files`, `launcher/slint/src/core/browser.rs`, `crates/core/src/files.rs`, `crates/launcherd/src/supervisor/files.rs` | `launcher/slint/tests/files_screen.rs`, `crates/launcherd/tests/files.rs` |
 | Games: a wall of the covers of the games on this PC (Steam), last played first; OK plays, Menu closes or takes one off, Choose games says which show. Home keeps a game open | `launcher/slint/src/screens/games`, `crates/core/src/games`, `crates/launcherd/src/supervisor/games.rs` | `launcher/slint/tests/games_screen.rs`, `crates/launcherd/tests/games.rs` |

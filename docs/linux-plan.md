@@ -107,6 +107,26 @@ entry (the `.deb`'s URL, size and SHA-256). On Linux it downloads and checks the
 installs it with `pkexec apt install ./tenfoot.deb` (a password prompt), or, once trusted, through a small
 root helper installed with the package. Rollback keeps the previous `.deb` in the cache folder.
 
+### Where each program comes from, so it keeps updating (owner, 17 December 2026; a list, nothing checked yet)
+
+Rule: take everything from a source that updates itself through `apt upgrade` or `flatpak update`, never a
+downloaded file that goes stale. Prefer Debian's own packages (slower, but they don't break); use a vendor's repository only
+where Debian has no package or only an old one. No Debian testing or unstable sources: they break things.
+
+| Program | Source | Why |
+|---|---|---|
+| mpv, ffmpeg, VA-API drivers (`mesa-va-drivers`, `intel-media-va-driver`) | Debian main | The player engine. Debian's version is older but stable and gets security fixes. |
+| Firefox ESR | Debian main | Always there; the fallback browser. |
+| Brave | Brave's apt repository (`brave-browser`) | Recommended browser; not in Debian. |
+| Google Chrome | Google's apt repository (`google-chrome-stable`) | Optional; the package adds its own repository. |
+| Steam | Debian `contrib` and `non-free` (`steam-installer`, needs `dpkg --add-architecture i386`) | Steam updates itself after that. |
+| Firmware (Wi-Fi, graphics) | Debian `non-free-firmware` | On by default since Debian 12. |
+| Fast-moving apps (Jellyfin Media Player, Moonlight, RetroArch, Stremio, Kodi if used) | Flathub | Debian's copies are old; Flatpak updates them without touching the system. They are launched, not controlled closely, so the sandbox doesn't matter. |
+| Security fixes | `unattended-upgrades` | Installs Debian's security updates by itself. |
+| Tenfoot | Its own signed `.deb` through the updater (above) | |
+
+To check before building: each repository's current address and key, and that Debian 13 still has `steam-installer`.
+
 ## 7. Testing
 
 - **Builds:** WSL Ubuntu on this PC compiles and runs the tests that use fakes. A Debian 13 container gives

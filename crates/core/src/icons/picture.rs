@@ -222,6 +222,9 @@ pub struct VisibleBox {
     /// A glyph on nothing (every corner transparent): the tile puts it on a
     /// plate. A picture with its own background is kept whole (`side` 0).
     pub bare: bool,
+    /// A bare glyph that is a full shape of its own (a rounded square, a
+    /// disc): it needs no plate where the tile has no face behind it.
+    pub solid: bool,
     /// The glyph's darker and lighter colours (its visible pixels at a tenth
     /// and nine tenths of the way up in lightness, weighted by alpha), so the
     /// tile can give it a plate both stand out on: a mean of a black and
@@ -251,10 +254,12 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
     let seen = |x: u32, y: u32| picture.get_pixel(x, y).0[3] >= VISIBLE_ALPHA;
     let bare = !(seen(0, 0) || seen(w - 1, 0) || seen(0, h - 1) || seen(w - 1, h - 1));
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    let mut opaque = 0_u64;
     // Per lightness step: the colours summed and the weight (alpha).
     let mut bins = vec![([0u64; 3], 0u64); 256];
     for (x, y, p) in picture.enumerate_pixels() {
         let a = u64::from(p.0[3]);
+        opaque += u64::from(p.0[3] >= SOLID_ALPHA);
         if p.0[3] >= VISIBLE_ALPHA {
             x0 = x0.min(x);
             y0 = y0.min(y);
@@ -274,7 +279,7 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
     let inks = [1, 9].map(|tenths| ink_at(&bins, tenths));
     if !bare {
         // Its own background: drawn whole, whatever its shape.
-        return Some(VisibleBox { x: 0, y: 0, side: 0, bare: false, inks, fill: edge_fill(picture) });
+        return Some(VisibleBox { x: 0, y: 0, side: 0, bare: false, solid: true, inks, fill: edge_fill(picture) });
     }
     // A square around the glyph's middle, at least a quarter of the picture,
     // moved to stay inside the picture.
@@ -284,7 +289,9 @@ pub fn visible_box(picture: &RgbaImage) -> Option<VisibleBox> {
         let mid = (lo + hi).div_ceil(2);
         mid.saturating_sub(side / 2).min(limit - side)
     };
-    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true, inks, fill: None })
+    // A disc fills 79 % of its square.
+    let solid = opaque * 4 >= u64::from(side) * u64::from(side) * 3;
+    Some(VisibleBox { x: fit(x0, x1, w), y: fit(y0, y1, h), side, bare: true, solid, inks, fill: None })
 }
 
 /// Alpha at or above which a corner counts as solid.
@@ -492,8 +499,11 @@ pub(crate) mod tests {
         let small = visible_box(&glyph(512, 192, 192, 128)).unwrap();
         let full = visible_box(&glyph(512, 16, 16, 480)).unwrap();
         let red = [200, 30, 30];
-        assert_eq!(small, VisibleBox { x: 192, y: 192, side: 128, bare: true, inks: [red, red], fill: None });
-        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true, inks: [red, red], fill: None });
+        assert_eq!(
+            small,
+            VisibleBox { x: 192, y: 192, side: 128, bare: true, solid: true, inks: [red, red], fill: None }
+        );
+        assert_eq!(full, VisibleBox { x: 16, y: 16, side: 480, bare: true, solid: true, inks: [red, red], fill: None });
     }
 
     #[test]
@@ -508,7 +518,7 @@ pub(crate) mod tests {
         }
         assert_eq!(
             visible_box(&pic),
-            Some(VisibleBox { x: 28, y: 0, side: 200, bare: true, inks: [[0, 0, 0]; 2], fill: None })
+            Some(VisibleBox { x: 28, y: 0, side: 200, bare: true, solid: false, inks: [[0, 0, 0]; 2], fill: None })
         );
     }
 

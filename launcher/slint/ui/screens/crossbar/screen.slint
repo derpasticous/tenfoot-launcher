@@ -1,0 +1,682 @@
+// Crossbar: the owner's Crossbar design (16 December 2026). The rows are
+// icons across the screen, the chosen one always in the same place; its apps
+// run down through it, the chosen one large under the icons, those before it
+// over them. Slow waves of light lie behind.
+//
+// Rust (src/screens/crossbar) holds the columns and paints the background and
+// the waves (paint.rs); this file places them.
+//
+// Widgets in slots (src/core/widgets.rs): "first", "second" and "third" in
+// the frame at the top right.
+//
+// Focus ids: "tile-<row>-<n>" (apps), "crossbar-<column>-<n>" (everything
+// else in a column), "now-playing-visualiser" or "now-playing-play-pause"
+// (what plays) and "crossbar-network" (when it is placed in a slot). The
+// icons take no focus: Left and Right turn them, a click too.
+
+import { MotionTokens, Tokens } from "../../tokens.slint";
+import { Focusable, Glide } from "../../core/focus.slint";
+import { Label } from "../../core/widgets.slint";
+import { HomeData, NowPlaying, TileData } from "../../core/data.slint";
+import { MonogramFace, AppPicture, Pictures } from "../../core/placeholder/placeholder.slint";
+import { PlaceholderTokens } from "../../core/placeholder/tokens.slint";
+import { LivingRoomTokens } from "../living-room/tokens.slint";
+import { CrossbarTokens } from "tokens.slint";
+
+export { CrossbarTokens }
+
+export struct CrossbarColumn {
+    title: string,
+    icon: int,
+}
+
+export struct CrossbarEntry {
+    fid: string,
+    name: string,
+    // The line under the chosen one's name.
+    note: string,
+    // What a screen reader says.
+    label: string,
+    // CrossbarTokens.icons, or -1: an app's own picture, or a game's cover.
+    icon: int,
+    data: TileData,
+    has-cover: bool,
+    cover: image,
+}
+
+export global CrossbarState {
+    in property <[CrossbarColumn]> columns;
+    in property <int> column;
+    in property <[CrossbarEntry]> entries;
+    // The item in the large place.
+    in property <int> active;
+    // Bumped when another column shows, and which side it came from.
+    in property <int> turns;
+    in property <int> way: 1;
+    in property <string> slot-first: "weather";
+    in property <string> slot-second: "date";
+    in property <string> slot-third: "clock";
+    in property <string> weather-words;
+    in property <string> weather-label: "Weather";
+    // Painted in Rust.
+    in property <image> backdrop;
+    in property <image> wave;
+    // Where the waves' picture lies, as shares of the height.
+    in property <float> wave-top;
+    in property <float> wave-tall;
+    // The round cover on the disc, turning.
+    in property <image> cover;
+    in property <bool> has-cover;
+    // 0 to 1, for the glow.
+    in property <float> breath: 1;
+    // "moving", "still" or "off".
+    in property <string> waves: "moving";
+    // Bumped on every key: the waves wake.
+    in property <int> wake;
+    // The page has this many pixels now: paint it.
+    callback paint(int, int);
+    callback tick(duration);
+    // A click on an icon.
+    callback jump(int);
+}
+
+component Words inherits Text {
+    font-family: CrossbarTokens.font;
+    font-weight: CrossbarTokens.weight-regular;
+    color: Tokens.color-text;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+// An item's picture, `size` high.
+component Art inherits Rectangle {
+    in property <CrossbarEntry> entry;
+    in property <length> size;
+    // The size it comes to rest at.
+    in property <length> rest: root.size;
+    property <int> kind: root.entry.icon >= 0 ? -1 : root.entry.has-cover ? 3 : root.entry.data.kind;
+
+    if root.kind == -1: Image {
+        width: root.size * CrossbarTokens.symbol-share;
+        height: self.width;
+        source: CrossbarTokens.icons[root.entry.icon];
+        colorize: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.kind == 0: MonogramFace {
+        width: root.size;
+        height: root.size;
+        data: root.entry.data;
+        radius: CrossbarTokens.radius;
+        letters-size: root.size * CrossbarTokens.monogram-scale;
+    }
+    if root.kind == 1: Image {
+        width: root.size * CrossbarTokens.symbol-share;
+        height: self.width;
+        source: root.entry.data.icon;
+        colorize: Tokens.color-text;
+        accessible-role: none;
+    }
+    if root.kind == 2: AppPicture {
+        property <bool> needs-plate: root.entry.data.bare && !root.entry.data.solid && root.entry.data.plate != LivingRoomTokens.icon-plate;
+        width: root.size;
+        height: root.size;
+        data: root.entry.data;
+        rest: root.rest;
+        plate: self.needs-plate;
+        inset: self.needs-plate ? CrossbarTokens.plate-pad : 0;
+        radius: CrossbarTokens.radius;
+    }
+    if root.kind == 3: Rectangle {
+        width: min(parent.width, root.size * root.entry.cover.width / max(1, root.entry.cover.height));
+        height: root.size;
+        border-radius: CrossbarTokens.radius;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: Pictures.sized(root.entry.cover, 0, 0, 0, 0, round(root.rest * root.entry.cover.width / max(1, root.entry.cover.height) / PlaceholderTokens.picture-pixel), round(root.rest / PlaceholderTokens.picture-pixel));
+            image-fit: cover;
+            accessible-role: none;
+        }
+
+        Rectangle {
+            border-radius: CrossbarTokens.radius;
+            border-width: Tokens.hairline;
+            border-color: Tokens.color-text.with-alpha(CrossbarTokens.edge-alpha);
+        }
+    }
+}
+
+component Entry inherits Focusable {
+    in property <CrossbarEntry> entry;
+    // In the large place.
+    in property <bool> on;
+    in property <bool> above;
+    in property <length> most;
+    property <float> scale: root.on ? 1 : CrossbarTokens.small;
+    property <length> box-w: CrossbarTokens.art-w * root.scale;
+    property <length> box-h: CrossbarTokens.art-h * root.scale;
+    property <length> gap: CrossbarTokens.words-gap * root.scale;
+    property <bool> marked: root.has-focus && CrossbarTokens.own-mark;
+    fid: root.entry.fid;
+    label: root.entry.label;
+    description: root.entry.note;
+    own-mark: true;
+    radius: CrossbarTokens.radius;
+    width: root.box-w + root.gap + min(root.most - root.box-w - root.gap, max(name.preferred-width, root.on ? said.preferred-width : 0)) + Tokens.focus-gap;
+
+    Rectangle {
+        // Never drawn: how wide the line under the name is.
+        said := Text {
+            visible: false;
+            text: root.entry.note;
+            font-family: CrossbarTokens.font;
+            font-size: CrossbarTokens.note-size;
+            font-weight: CrossbarTokens.weight-regular;
+            accessible-role: none;
+        }
+
+        // The glow behind the picture (a prepared picture).
+        Image {
+            x: root.box-w / 2 - self.width / 2;
+            y: (parent.height - self.height) / 2;
+            width: CrossbarTokens.art-w * root.scale * (1 + 2 * CrossbarTokens.glow-x);
+            height: CrossbarTokens.art-h * root.scale * (1 + 2 * CrossbarTokens.glow-y);
+            visible: root.marked && CrossbarTokens.glows;
+            source: CrossbarTokens.glow;
+            image-fit: fill;
+            colorize: Tokens.color-focus;
+            opacity: 1 - CrossbarTokens.breath * (1 - CrossbarState.breath);
+            accessible-role: none;
+        }
+
+        // The place the picture has at its largest, around the same middle.
+        Rectangle {
+            x: (root.box-w - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: CrossbarTokens.art-w;
+            height: CrossbarTokens.art-h;
+
+            Art {
+                // It grows and shrinks with the move, its size following its
+                // edge; not in Lite mode.
+                x: (parent.width - root.box-w) / 2;
+                animate x {
+                    duration: Tokens.lite ? Tokens.motion-none : CrossbarTokens.move;
+                    easing: MotionTokens.ease;
+                }
+                y: (parent.height - self.height) / 2;
+                width: parent.width - 2 * self.x;
+                height: self.width * (CrossbarTokens.art-h / CrossbarTokens.art-w);
+                size: self.height;
+                rest: CrossbarTokens.art-h * root.scale;
+                entry: root.entry;
+                opacity: root.on || root.has-focus ? 1 : root.above ? CrossbarTokens.art-above : CrossbarTokens.art-below;
+            }
+        }
+
+        // A line around it: quiet beside the glow, full in Lite mode and on an
+        // item a mouse is on (the glow alone is under 3:1).
+        if root.marked: Rectangle {
+            x: -CrossbarTokens.mark-gap;
+            y: (parent.height - self.height) / 2;
+            width: root.width + 2 * CrossbarTokens.mark-gap;
+            height: max(root.box-h, words.preferred-height) + 2 * CrossbarTokens.mark-gap;
+            border-radius: CrossbarTokens.radius + CrossbarTokens.mark-gap;
+            border-width: CrossbarTokens.mark;
+            border-color: CrossbarTokens.glows && root.on ? Tokens.color-focus.with-alpha(CrossbarTokens.mark-quiet) : Tokens.color-focus;
+        }
+
+        words := VerticalLayout {
+            x: root.box-w + root.gap;
+            y: (parent.height - self.height) / 2;
+            width: root.width - self.x;
+            height: self.preferred-height;
+            name := Label {
+                text: root.entry.name;
+                wrap: no-wrap;
+                max-lines: 1;
+                full-text-elsewhere: true;
+                font-family: CrossbarTokens.font;
+                font-size: root.on ? CrossbarTokens.name-size : CrossbarTokens.name-small;
+                font-weight: CrossbarTokens.weight-medium;
+                color: Tokens.color-text;
+                opacity: root.on || root.has-focus ? 1 : CrossbarTokens.words-rest;
+            }
+
+            if root.on && root.entry.note != "": Label {
+                text: root.entry.note;
+                wrap: no-wrap;
+                max-lines: 1;
+                full-text-elsewhere: true;
+                font-family: CrossbarTokens.font;
+                font-size: CrossbarTokens.note-size;
+                font-weight: CrossbarTokens.weight-regular;
+                color: Tokens.color-text;
+                opacity: CrossbarTokens.words-note;
+            }
+        }
+    }
+}
+
+// The chosen column's items. Made anew for each column: it comes in from the
+// side it is on.
+component List inherits Rectangle {
+    in property <length> axis;
+    in property <length> icons-y;
+    in property <length> title-bottom;
+    // What plays, at the top right: the items over the icons end before it.
+    in property <length> card-left;
+    in property <length> card-bottom;
+    property <bool> here;
+    property <int> a: CrossbarState.active;
+    property <length> big-h: max(CrossbarTokens.art-h, (CrossbarTokens.name-size + CrossbarTokens.note-size) * CrossbarTokens.line);
+    property <length> small-h: max(CrossbarTokens.art-h * CrossbarTokens.small, CrossbarTokens.name-small * CrossbarTokens.line);
+    property <length> step: root.small-h + CrossbarTokens.item-gap;
+    property <length> top: max(root.icons-y + CrossbarTokens.list-top, root.title-bottom + CrossbarTokens.note-gap);
+    property <length> lowest: root.height - CrossbarTokens.edge-y - CrossbarTokens.list-edge;
+    property <length> highest: CrossbarTokens.edge-y + CrossbarTokens.list-edge-top;
+    pure function top-of(i: int) -> length {
+        i == root.a ? root.top : i > root.a ? root.top + root.big-h + CrossbarTokens.first-gap + (i - root.a - 1) * root.step : root.icons-y - CrossbarTokens.above - (root.a - i - 1) * root.step - root.small-h
+    }
+    init => {
+        root.here = true;
+    }
+
+    for e[i] in CrossbarState.entries: Glide {
+        property <bool> on: i == root.a;
+        property <length> left: root.axis - CrossbarTokens.art-w * (self.on ? 1 : CrossbarTokens.small) / 2;
+        duration: CrossbarTokens.move;
+        to-x: self.left;
+        to-y: root.top-of(i);
+        width: entry.width;
+        height: self.on ? root.big-h : root.small-h;
+        entry := Entry {
+            // (Not on the Glide: its marker has to stay its first child.)
+            visible: parent.on || (parent.to-y >= root.highest && parent.to-y + parent.height <= root.lowest);
+            // The turn: the items come in from the side.
+            x: root.here ? 0 : CrossbarState.way * CrossbarTokens.turn-by;
+            opacity: root.here ? 1 : 0;
+            animate x, opacity {
+                duration: CrossbarTokens.turn;
+                easing: MotionTokens.ease;
+            }
+            height: parent.height;
+            entry: e;
+            on: parent.on;
+            above: i < root.a;
+            most: (i < root.a && parent.to-y < root.card-bottom ? root.card-left : root.width) - CrossbarTokens.edge-x - parent.left;
+        }
+    }
+}
+
+component NetworkWords inherits Focusable {
+    fid: "crossbar-network";
+    label: HomeData.network-label;
+    radius: CrossbarTokens.radius;
+    Words {
+        text: HomeData.network-text != "" ? HomeData.network-text : HomeData.network-word;
+        font-size: CrossbarTokens.top-size;
+        color: HomeData.network-warning ? Tokens.color-warning : Tokens.color-text;
+    }
+}
+
+// One widget in the frame at the top right.
+component TopSlot inherits HorizontalLayout {
+    in property <string> widget;
+    spacing: CrossbarTokens.hint-gap;
+    if root.widget == "weather": VerticalLayout {
+        alignment: center;
+        Image {
+            width: CrossbarTokens.sky;
+            height: self.width;
+            source: HomeData.now-icon;
+            accessible-role: none;
+        }
+    }
+    if root.widget == "weather": Words {
+        text: HomeData.temperature;
+        font-size: CrossbarTokens.top-size;
+        font-weight: CrossbarTokens.weight-medium;
+        accessible-role: text;
+        accessible-label: CrossbarState.weather-label + ": " + HomeData.temperature + ", " + CrossbarState.weather-words;
+    }
+    if root.widget == "date": Words {
+        text: HomeData.date-short;
+        font-size: CrossbarTokens.top-size;
+        accessible-role: text;
+    }
+    if root.widget == "clock": Words {
+        text: HomeData.time + (HomeData.period != "" ? " " + HomeData.period : "");
+        font-size: CrossbarTokens.clock-size;
+        font-weight: CrossbarTokens.weight-medium;
+        accessible-role: text;
+    }
+    if root.widget == "network": NetworkWords { }
+}
+
+// What plays: its words, its place in the song, and the disc.
+component PlayingCard inherits Focusable {
+    in property <length> room;
+    property <length> words-w: min(root.room - CrossbarTokens.disc - CrossbarTokens.disc-gap - 2 * CrossbarTokens.card-pad, max(max(song.preferred-width, artist.preferred-width), 2 * CrossbarTokens.bar-w));
+    pure function minutes(seconds: float) -> string {
+        floor(seconds / 60) + (floor(mod(seconds, 60)) < 10 ? ":0" : ":") + floor(mod(seconds, 60))
+    }
+    fid: NowPlaying.visualiser ? "now-playing-visualiser" : "now-playing-play-pause";
+    label: (NowPlaying.playing ? "Playing: " : "Paused: ") + NowPlaying.spoken;
+    description: NowPlaying.visualiser ? "Opens the visualizer" : "";
+    radius: CrossbarTokens.pill-radius;
+    width: root.words-w + CrossbarTokens.disc-gap + CrossbarTokens.disc + 2 * CrossbarTokens.card-pad;
+    height: max(CrossbarTokens.disc, words.preferred-height) + 2 * CrossbarTokens.card-pad;
+    Rectangle {
+        words := VerticalLayout {
+            x: CrossbarTokens.card-pad;
+            y: (parent.height - self.height) / 2;
+            width: root.words-w;
+            height: self.preferred-height;
+            Words {
+                text: NowPlaying.playing ? "Now playing" : "Paused";
+                horizontal-alignment: right;
+                font-size: CrossbarTokens.small-size;
+            }
+
+            song := Words {
+                text: NowPlaying.title != "" ? NowPlaying.title : NowPlaying.source;
+                horizontal-alignment: right;
+                overflow: elide;
+                font-size: CrossbarTokens.song-size;
+                font-weight: CrossbarTokens.weight-medium;
+            }
+
+            artist := Words {
+                visible: NowPlaying.artist != "";
+                text: NowPlaying.artist;
+                horizontal-alignment: right;
+                overflow: elide;
+                font-size: CrossbarTokens.small-size;
+            }
+
+            if NowPlaying.progress >= 0: HorizontalLayout {
+                alignment: end;
+                spacing: CrossbarTokens.hint-gap;
+                Words {
+                    text: root.minutes(NowPlaying.progress * NowPlaying.duration-ms / CrossbarTokens.second-ms);
+                    font-size: CrossbarTokens.small-size;
+                }
+
+                Rectangle {
+                    width: CrossbarTokens.bar-w;
+                    Rectangle {
+                        height: CrossbarTokens.bar-h;
+                        background: Tokens.color-text.with-alpha(CrossbarTokens.bar-rest);
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * NowPlaying.progress;
+                            background: Tokens.color-text;
+                        }
+                    }
+
+                    Rectangle {
+                        x: parent.width * NowPlaying.progress - self.width / 2;
+                        width: CrossbarTokens.bar-dot;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Tokens.color-text;
+                    }
+                }
+
+                Words {
+                    text: root.minutes(NowPlaying.duration-ms / CrossbarTokens.second-ms);
+                    font-size: CrossbarTokens.small-size;
+                }
+            }
+        }
+
+        Rectangle {
+            x: parent.width - self.width - CrossbarTokens.card-pad;
+            y: (parent.height - self.height) / 2;
+            width: CrossbarTokens.disc;
+            height: self.width;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: CrossbarTokens.silver;
+                accessible-role: none;
+            }
+
+            if CrossbarState.has-cover: Image {
+                width: parent.width * CrossbarTokens.disc-cover;
+                height: self.width;
+                source: CrossbarState.cover;
+                accessible-role: none;
+            }
+            Rectangle {
+                width: parent.width * CrossbarTokens.disc-hole;
+                height: self.width;
+                border-radius: self.width / 2;
+                border-width: CrossbarTokens.bar-h;
+                border-color: Tokens.color-text;
+                background: Tokens.color-background;
+            }
+        }
+    }
+}
+
+component KeyHint inherits HorizontalLayout {
+    in property <string> key;
+    in property <string> does;
+    spacing: CrossbarTokens.hint-gap;
+    Rectangle {
+        border-radius: CrossbarTokens.key-radius;
+        background: Tokens.color-text.with-alpha(CrossbarTokens.key-fill);
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-text.with-alpha(CrossbarTokens.key-line);
+        HorizontalLayout {
+            padding-left: CrossbarTokens.key-x;
+            padding-right: CrossbarTokens.key-x;
+            padding-top: CrossbarTokens.key-y;
+            padding-bottom: CrossbarTokens.key-y;
+            Words {
+                text: root.key;
+                font-size: CrossbarTokens.hint-size;
+                font-weight: CrossbarTokens.weight-medium;
+            }
+        }
+    }
+
+    Words {
+        text: root.does;
+        font-size: CrossbarTokens.hint-size;
+    }
+}
+
+export component CrossbarScreen inherits Rectangle {
+    property <length> axis: max(CrossbarTokens.edge-x + CrossbarTokens.art-w / 2 + 2 * CrossbarTokens.u, root.width * CrossbarTokens.axis-x);
+    property <length> icons-y: CrossbarTokens.edge-y + root.height * CrossbarTokens.axis-y;
+    property <string> first: CrossbarState.slot-first == "weather" && !HomeData.has-weather ? "" : CrossbarState.slot-first;
+    property <string> second: CrossbarState.slot-second == "weather" && !HomeData.has-weather ? "" : CrossbarState.slot-second;
+    property <string> third: CrossbarState.slot-third == "weather" && !HomeData.has-weather ? "" : CrossbarState.slot-third;
+    property <bool> awake: true;
+    property <bool> waving: CrossbarState.waves == "moving" && root.awake && !Tokens.lite && !Tokens.reduce-motion;
+    property <int> px-w: root.width / PlaceholderTokens.picture-pixel;
+    property <int> px-h: root.height / PlaceholderTokens.picture-pixel;
+    property <int> wake: CrossbarState.wake;
+    property <length> card-x: NowPlaying.shown ? card.x : root.width;
+    property <length> card-y: NowPlaying.shown ? card.y + card.height : 0;
+    background: Tokens.color-background;
+    clip: true;
+
+    function paint() {
+        CrossbarState.paint(root.px-w, root.px-h);
+    }
+    init => {
+        paint();
+    }
+    changed px-w => {
+        paint();
+    }
+    changed px-h => {
+        paint();
+    }
+    changed wake => {
+        root.awake = true;
+        idle.restart();
+    }
+
+    Timer {
+        interval: CrossbarTokens.frame;
+        running: root.waving;
+        triggered => {
+            CrossbarState.tick(animation-tick());
+        }
+    }
+
+    idle := Timer {
+        interval: CrossbarTokens.sleep;
+        running: root.awake;
+        triggered => {
+            root.awake = false;
+        }
+    }
+
+    Timer {
+        interval: CrossbarTokens.second;
+        running: NowPlaying.shown && NowPlaying.playing && NowPlaying.progress >= 0;
+        triggered => {
+            NowPlaying.since-ms += CrossbarTokens.second-ms;
+        }
+    }
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: CrossbarState.backdrop;
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    if CrossbarState.waves != "off": Image {
+        x: 0;
+        y: parent.height * CrossbarState.wave-top;
+        width: parent.width;
+        height: parent.height * CrossbarState.wave-tall;
+        source: CrossbarState.wave;
+        image-fit: fill;
+        accessible-role: none;
+    }
+
+    // The items come first in the tree, so Home lands on one.
+    if mod(CrossbarState.turns, 2) == 0: List {
+        width: root.width;
+        height: root.height;
+        axis: root.axis;
+        icons-y: root.icons-y;
+        title-bottom: title.y + title.height;
+        card-left: root.card-x;
+        card-bottom: root.card-y;
+    }
+    if mod(CrossbarState.turns, 2) == 1: List {
+        width: root.width;
+        height: root.height;
+        axis: root.axis;
+        icons-y: root.icons-y;
+        title-bottom: title.y + title.height;
+        card-left: root.card-x;
+        card-bottom: root.card-y;
+    }
+
+    for c[i] in CrossbarState.columns: Rectangle {
+        property <bool> on: i == CrossbarState.column;
+        property <length> middle: root.axis + (i - CrossbarState.column) * CrossbarTokens.icon-pitch;
+        x: self.middle - self.width / 2;
+        y: root.icons-y - self.height / 2;
+        width: CrossbarTokens.icon * CrossbarTokens.icon-grow;
+        height: self.width;
+        visible: self.middle > -CrossbarTokens.icon-pitch && self.middle < root.width + CrossbarTokens.icon-pitch;
+        opacity: self.on ? 1 : i < CrossbarState.column ? CrossbarTokens.icon-before : CrossbarTokens.icon-after;
+        animate x, opacity {
+            duration: CrossbarTokens.move;
+            easing: MotionTokens.ease;
+        }
+        Image {
+            width: CrossbarTokens.icon * (parent.on ? CrossbarTokens.icon-grow : 1);
+            height: self.width;
+            source: CrossbarTokens.icons[c.icon];
+            colorize: Tokens.color-text;
+            accessible-role: none;
+        }
+
+        TouchArea {
+            clicked => {
+                CrossbarState.jump(i);
+            }
+        }
+    }
+
+    title := Words {
+        x: root.axis - self.width / 2;
+        y: root.icons-y + CrossbarTokens.icon * CrossbarTokens.icon-grow / 2 + CrossbarTokens.title-gap;
+        width: min(self.preferred-width, 2 * root.axis - 2 * CrossbarTokens.radius);
+        height: self.preferred-height;
+        text: CrossbarState.columns[CrossbarState.column].title;
+        overflow: elide;
+        horizontal-alignment: center;
+        font-size: CrossbarTokens.title-size;
+        font-weight: CrossbarTokens.weight-medium;
+        accessible-role: text;
+    }
+
+    pill := Rectangle {
+        x: parent.width - self.width - CrossbarTokens.edge-x;
+        y: CrossbarTokens.edge-y;
+        width: slots.preferred-width;
+        height: slots.preferred-height;
+        visible: root.first != "" || root.second != "" || root.third != "";
+        border-radius: CrossbarTokens.pill-radius;
+        background: Tokens.color-text.with-alpha(CrossbarTokens.pill-fill);
+        border-width: Tokens.hairline;
+        border-color: Tokens.color-text.with-alpha(CrossbarTokens.pill-line);
+        slots := HorizontalLayout {
+            padding-left: CrossbarTokens.pill-x;
+            padding-right: CrossbarTokens.pill-x;
+            padding-top: CrossbarTokens.pill-y;
+            padding-bottom: CrossbarTokens.pill-y;
+            spacing: CrossbarTokens.pill-gap;
+            if root.first != "": TopSlot {
+                widget: root.first;
+            }
+            if root.second != "": TopSlot {
+                widget: root.second;
+            }
+            if root.third != "": TopSlot {
+                widget: root.third;
+            }
+        }
+    }
+
+    card := PlayingCard {
+        x: parent.width - self.width - CrossbarTokens.edge-x + CrossbarTokens.card-pad;
+        y: pill.y + pill.height + CrossbarTokens.card-gap - CrossbarTokens.card-pad;
+        visible: NowPlaying.shown;
+        room: min(CrossbarTokens.card-w, root.width - root.axis - CrossbarTokens.icon - CrossbarTokens.edge-x);
+    }
+
+    hints := HorizontalLayout {
+        x: parent.width - self.width - CrossbarTokens.edge-x;
+        y: parent.height - self.height - CrossbarTokens.edge-y;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        visible: self.preferred-width <= root.width - 2 * CrossbarTokens.edge-x;
+        spacing: CrossbarTokens.hints-gap;
+        KeyHint {
+            key: "OK";
+            does: "Open";
+        }
+
+        KeyHint {
+            key: "Menu";
+            does: "Options";
+        }
+    }
+}

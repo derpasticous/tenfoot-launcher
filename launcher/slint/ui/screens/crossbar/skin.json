@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "name": "Crossbar",
+  "shell": "crossbar",
+  "colors": {
+    "background": "#621824",
+    "surface": "#661a27",
+    "surfaceStrong": "#6a1a27",
+    "text": "#ffffff",
+    "textMuted": "#f6dadf",
+    "accent": "#fabdc7",
+    "onAccent": "#310c12",
+    "focus": "#ffffff",
+    "focusInner": "#290a0b",
+    "scrim": "#130707cc",
+    "warning": "#ffe08a",
+    "selected": "#fabdc7",
+    "onSelected": "#310c12"
+  },
+  "fonts": {
+    "body": "Atkinson Hyperlegible Next",
+    "display": "Lexend"
+  },
+  "textScale": 1,
+  "radii": {
+    "tile": 0.3,
+    "card": 0.6,
+    "dock": 0.6
+  },
+  "wallpaper": {
+    "ref": "none",
+    "accent": "manual"
+  },
+  "sounds": {
+    "enabled": false
+  },
+  "motion": {
+    "focusMs": 150,
+    "screenMs": 200,
+    "focusScale": 1,
+    "shadows": true
+  },
+  "shellTokens": {}
+}

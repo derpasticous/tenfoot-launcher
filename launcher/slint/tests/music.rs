@@ -132,16 +132,32 @@ fn the_visualizer_opens_from_what_plays_and_keeps_the_style() {
     app.borrow_mut().open("visualiser", "");
     answered(&app);
     let mut seen = Vec::new();
-    for action in [Action::Right, Action::Right, Action::Right, Action::Left] {
+    for action in [Action::Down, Action::Down, Action::Down, Action::Down, Action::Up] {
         act(&app, action);
         assert_eq!(focused(&app), PLAY);
         seen.push(state(&app, |s| s.get_style_name()).to_string());
     }
-    assert_eq!(seen, ["Bars", "Rings", "Lights", "Rings"]);
+    assert_eq!(seen, ["Bars", "Rings", "Canyon", "Lights", "Canyon"]);
     act(&app, Action::Back);
     app.borrow_mut().open("visualiser", "");
     answered(&app);
-    assert_eq!(state(&app, |s| s.get_style()), "rings", "kept");
+    assert_eq!(state(&app, |s| s.get_style()), "canyon", "kept");
+    // Canyon: Left and Right its speed, with an end on both sides; Menu its colors.
+    let speed = || state(&app, |s| s.get_speed_name()).to_string();
+    let colors = || state(&app, |s| s.get_colors_name()).to_string();
+    assert_eq!((speed().as_str(), colors().as_str()), ("1×", "Colors change"));
+    act(&app, Action::Right);
+    assert_eq!(speed(), "1½×");
+    for (key, end) in [(Action::Right, "5×"), (Action::Left, "¼×")] {
+        for _ in 0..9 {
+            act(&app, key);
+        }
+        assert_eq!(speed(), end);
+        assert_eq!(state(&app, |s| s.get_style()), "canyon", "the picture stays");
+    }
+    act(&app, Action::Menu);
+    assert_eq!(colors(), "Lava");
+    assert!(state(&app, |s| s.get_scene().land.size().width) > 0, "it is painted");
     act(&app, Action::Back);
     home(&app, "one-row", "now-playing");
     app.borrow_mut().open("visualiser", "");

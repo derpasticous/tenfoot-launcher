@@ -620,6 +620,14 @@ every TV without a USB stick.
   ring stays as an accessibility option ("Strong focus outline"). This overrides PRODUCT.md's "the thick
   yellow focus outline stays in the default shell"; that line and DESIGN.md are updated once the owner
   picks a style from the prototypes.
+- **Picked (owner, 17 December 2026): a soft gray fill with a thin white edge.** The focused item gets a
+  lighter, translucent fill of the text colour, a thin edge in the text colour, a small growth (within the
+  6 % cap) and its shadow image; text stays the text colour. Bright white fill was "too bright"; gray alone
+  fails the 3:1 rule on dark skins, the edge fixes that. It matches what Roku, Steam Big Picture and PS5
+  do (thin white outline on tiles, lighter gray on menu rows; screenshots gathered 17 December). It applies
+  on every screen and in the music and video players. The thick yellow ring stays as "Strong focus outline".
+  **Not on the Kodi-style homes** (owner, 17 December: "a different experience altogether"): Blue Bar keeps
+  Confluence's own highlight, and Estuary, when built 1:1, keeps Estuary's.
 
 ## Tenfoot as an ordinary Linux program (owner, 7 December 2026)
 
@@ -956,6 +964,22 @@ The owner wants moving wallpapers later, for example rain falling on the "Rainy 
   Home closes apps today); (2) the **now-playing card** on home (built; Settings → "Show what's
   playing") with title, artwork and play/pause; (3) the **fireplace** wallpaper. Together: an ambient
   home that plays music. Build (1) first: it is the missing piece.
+- **A visualizer as the home background (owner, 17 December 2026).** Any home screen can use a music
+  visualizer (Dream, Canyon, later ones) as its background, chosen in Settings next to the picture. Same
+  rules as above: optional, off by default, off in Lite mode, the theme's picture when nothing plays,
+  paused while an app is in front and after a few minutes without input; measured on the Wyse first.
+  Depends on Dream being in the app and Canyon being as smooth as Dream.
+  A stress test comes with it (owner): keys pressed fast, the background switched on and off, apps and the
+  visualizer opened and closed quickly; no crash, no frozen or torn picture, no picture left running behind an app.
+- **A screensaver (owner, 17 December 2026).** Settings → Screensaver: Off (the default), or a bouncing logo:
+  the Tenfoot logo on a flat rectangle, on black, bouncing at a slant and changing to the next flat color on
+  every wall, as DVD players did (about one screen width in six seconds). Our own logo and colors only, never
+  the DVD logo. It starts after some minutes on Home without a key, any key ends it and does nothing else, and
+  it never starts while an app is in front. More screensavers can come later in updates.
+- **One moving-background layer (owner, 17 December 2026).** Behind every home screen: Picture (the default),
+  Rain (Rainy Window), a visualizer, or a meme live wallpaper. One code path and the same rules and stress test
+  for all of them. The first meme wallpaper: **Vibing cat**, our cat logo in Deal With It glasses bobbing its
+  head to what plays (the visualizer's beat), a slow bob when nothing plays. Our own flat art only.
 
 ## Sharing themes from GitHub and editing them by hand (owner, 8 December 2026)
 
@@ -1846,3 +1870,34 @@ This replaces "system screens keep one fixed look" (visual redesign D1) for the 
   the picture of the chosen file under them, the path at the bottom. Kodi's two-pane file manager copies, moves and deletes: not now.
 - The other home screens get it in their own settings look.
 - Videos play full screen in mpv, the player already chosen; Home closes them like any app.
+
+## More visualizers, with the speed on the remote (owner, 16 December 2026)
+
+- **Canyon is the star:** the feel of the owner's favorite console visualizer. Soft, out-of-focus glowing mountains that the music raises, a camera
+  that banks and rises, colors that drift from one mood to the next. Own code and math; no art or code of others.
+- **Then:** Planet, Ribbons, Warp, Liquid chrome, Deep sea, and a hidden MLG mode.
+- **Keys:** Left and Right slower and faster, Up and Down the next visualizer, OK pause or play, Menu the colors and how strongly it
+  reacts, hold OK to freeze and then launch forward.
+- projectM as an optional extra later. Each must run on weak PCs: drawn small and scaled up, which suits the soft look.
+- **Canyon built the same day** (`src/screens/visualiser/canyon.rs`): each row of land is one moment of the sound, born at the horizon;
+  eight worlds with open land, valleys, or streaked sand. Owner: "If it's too much for old computers they don't have to use it too."
+  Lite mode paints it smaller.
+- **Dream, first called Flames (the owner, about Electric Sheep; the owner chose the name):** our own drawing of fractal flames, from the published method, moving with the music. Not their
+  sheep: those made by its algorithm are licensed for non-commercial use. No server, votes or downloads.
+- **Canyon and Dream stay two separate visualizers, each with its own name and its own worlds or colors, and neither belongs to a theme**
+  (the owner): every visualizer is in the list on every home screen. A home screen only decides which one opens first.
+- **Choosing one in Settings, with a moving preview of each** (the owner; not built): one choice for every home screen. "Match the theme" is
+  the first and the default (Crossbar then opens Canyon); then each visualizer by name; then Off. The small now playing card stays its own thing.
+
+## Web page pictures inside Tenfoot (owner, 16 December 2026; an idea, not decided)
+
+The owner asked what could be done by showing the picture of an invisible browser instead of hiding it, and how
+that compares with opening Helium.
+
+- Playwright is the driver, not a browser: it can drive Helium. Measured here with Helium 159 headless, an empty
+  profile: 435 MB for a blank page, 1.2 GB with one site, 1.5 GB with three.
+- Could fit: a tile or widget with a small picture of a page, refreshed now and then, the browser closed in between.
+- Does not fit as a way to watch: the page is drawn, packed as pictures and drawn again, so it costs more than
+  the browser's own window; sound, protected video and the remote would each need work. Rule 2 stays: sites open
+  in a real browser with one profile folder per app.
+- Not checked: whether ad blocking works headless, and the cost on a low-spec PC.

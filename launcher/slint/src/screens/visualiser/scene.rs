@@ -7,12 +7,15 @@
 //!   of its own, large ones with the bass, small ones with the highs.
 //! - Bars: the levels, with caps that hold, then fall.
 //! - Rings: the levels around a circle, and a wave that runs out on each beat.
+//! - Canyon: a land made by the music; painted in canyon.rs, only while shown.
 
+use std::cell::RefCell;
 use std::f32::consts::TAU;
 
 use launcher_core::levels::{self, BANDS, Levels};
-use slint::{Model, ModelRc, VecModel};
+use slint::{Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
+use super::canyon::{Canyon, Sound};
 use crate::{VisualLight, VisualScene};
 
 /// How fast the picture follows new levels (they come 30 times a second, the
@@ -35,6 +38,12 @@ const SPOKES: usize = 2 * BANDS;
 const RING_BOX: f32 = 1000.0;
 const RING_FROM: f32 = 218.0;
 const RING_LENGTH: f32 = 250.0;
+
+/// Canyon is never painted larger than this; a larger screen stretches it.
+const MOST: (u32, u32) = (1280, 720);
+const MOST_LITE: (u32, u32) = (640, 360);
+/// The land has been there this long when the picture opens.
+const BEFORE: f32 = 6.0;
 
 /// One circle of light.
 #[derive(Clone, Copy, Debug)]
@@ -95,6 +104,13 @@ pub struct Scene {
     lite: bool,
     /// Made-up music while no levels come (`--sample`), instead of the calm.
     pub sample: bool,
+    /// How fast the pictures move: 1 is the usual.
+    pub speed: f32,
+    /// Canyon is the picture shown: only then is it painted.
+    pub canyon_shown: bool,
+    /// The screen, in pixels.
+    pub size: (u32, u32),
+    canyon: RefCell<Canyon>,
     /// Seconds since the picture opened.
     clock: f32,
     /// How far the circles have drifted: faster with the music.
@@ -123,6 +139,10 @@ impl Scene {
         Scene {
             lite,
             sample,
+            speed: 1.0,
+            canyon_shown: false,
+            size: (0, 0),
+            canyon: RefCell::default(),
             clock: 0.0,
             drift: 0.0,
             heard: Levels::default(),
@@ -175,7 +195,9 @@ impl Scene {
         follow(&mut self.now.mid, self.heard.mid);
         follow(&mut self.now.high, self.heard.high);
         follow(&mut self.now.beat, self.heard.beat);
-        self.drift += dt * (0.55 + 0.9 * self.now.mid + 1.4 * self.now.beat);
+        self.drift += self.speed * dt * (0.55 + 0.9 * self.now.mid + 1.4 * self.now.beat);
+        let sound = Sound { bands: self.now.bands, bass: self.now.bass, beat: self.now.beat };
+        self.canyon.get_mut().advance(dt, self.speed, &sound);
         for i in 0..BANDS {
             if self.now.bands[i] >= self.caps[i] {
                 (self.caps[i], self.cap_since[i], self.cap_speed[i]) = (self.now.bands[i], 0.0, 0.0);
@@ -191,6 +213,33 @@ impl Scene {
             *age += dt;
         }
         self.waves.retain(|age| *age < WAVE);
+    }
+
+    /// Lets the land come to be, so that Canyon does not open on an empty one.
+    pub fn settle_land(&mut self) {
+        let canyon = self.canyon.get_mut();
+        for i in 0..(BEFORE * 30.0) as usize {
+            let l = calm(i as f32 / 30.0);
+            canyon.advance(1.0 / 30.0, 1.0, &Sound { bands: l.bands.map(|b| 2.2 * b), bass: l.bass, beat: 0.0 });
+        }
+    }
+
+    /// Canyon's colors: all in turn, or always the same.
+    pub fn set_colors(&mut self, fixed: Option<usize>) {
+        self.canyon.get_mut().fixed = fixed;
+    }
+
+    fn land(&self) -> Image {
+        let (w, h) = self.size;
+        if !self.canyon_shown || w == 0 || h == 0 {
+            return Image::default();
+        }
+        let most = if self.lite { MOST_LITE } else { MOST };
+        let fit = (most.0 as f32 / w as f32).min(most.1 as f32 / h as f32).min(1.0);
+        let (w, h) = ((w as f32 * fit).round().max(16.0) as u32, (h as f32 * fit).round().max(16.0) as u32);
+        let mut out = SharedPixelBuffer::<Rgb8Pixel>::new(w, h);
+        self.canyon.borrow_mut().picture(w as usize, h as usize, self.lite, out.make_mut_bytes());
+        Image::from_rgb8(out)
     }
 
     /// One good moment, for a picture that stays still.
@@ -243,6 +292,7 @@ impl Scene {
             mid: self.now.mid,
             high: self.now.high,
             beat: self.now.beat,
+            land: self.land(),
         }
     }
 
@@ -377,6 +427,53 @@ mod tests {
         assert_eq!(picture(), picture());
         let still = Scene::still();
         assert!(still.now.bands.iter().any(|b| *b > 0.4), "a still picture has something to see");
+    }
+
+    fn land_of(s: &Scene) -> Vec<u8> {
+        s.land().to_rgb8().expect("a picture").as_bytes().to_vec()
+    }
+
+    #[test]
+    fn canyon_is_made_by_the_music_and_only_while_shown() {
+        let open = |levels: Levels, seconds: f32| {
+            let mut s = Scene::new(false, false);
+            (s.size, s.canyon_shown) = ((320, 180), true);
+            for _ in 0..(seconds * 30.0) as usize {
+                s.hear(levels);
+                s.advance(1.0 / 30.0);
+            }
+            s
+        };
+        let mut song = full(0.15, 0.0);
+        song.bands[..5].fill(1.0);
+        let (loud, silent) = (open(song, 2.0), open(Levels::default(), 2.0));
+        assert_eq!(land_of(&loud), land_of(&open(song, 2.0)), "the same music, the same picture");
+        // A mountain stands over the horizon in the middle, not in silence.
+        let glow = |s: &Scene| -> u32 {
+            let p = land_of(s);
+            (18..50).map(|y| u32::from(p[(y * 320 + 160) * 3])).sum()
+        };
+        assert!(glow(&loud) > 2 * glow(&silent), "{} {}", glow(&loud), glow(&silent));
+        let mut hidden = loud;
+        hidden.canyon_shown = false;
+        assert!(hidden.land().to_rgb8().is_none(), "nothing is painted for the others");
+    }
+
+    #[test]
+    fn canyon_fits_every_screen_and_speed() {
+        for (size, lite) in
+            [((640, 480), false), ((3440, 1440), false), ((1080, 1920), false), ((3840, 2160), true), ((20, 20), false)]
+        {
+            let mut s = Scene::new(lite, true);
+            (s.size, s.canyon_shown, s.speed) = (size, true, 3.0);
+            s.settle_land();
+            run(&mut s, 2.0);
+            let p = s.land().to_rgb8().expect("a picture");
+            assert!(p.width() <= 1280 && p.height() <= 720, "{size:?}");
+            let apart = (p.width() as f32 / p.height() as f32) / (size.0 as f32 / size.1 as f32);
+            assert!((0.97..1.03).contains(&apart), "{size:?}: not stretched, {apart}");
+            assert!(p.as_bytes().iter().any(|v| *v > 90), "{size:?}: something to see");
+        }
     }
 
     #[test]

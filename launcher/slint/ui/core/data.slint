@@ -18,6 +18,9 @@ export struct TileData {
     clip-y: int,
     clip-side: int,
     bare: bool,
+    // Whether a glyph on nothing is a full shape of its own (a rounded square,
+    // a disc), which needs no plate where nothing is behind it.
+    solid: bool,
     // The plate behind a bare glyph: faint, light or dark, so the glyph
     // stands out from the tile (data.rs icon_plate).
     plate: color,

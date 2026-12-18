@@ -16,7 +16,7 @@
 //           lit from their edges (ui/core/glass)
 //   the rest: the plain layout in that home screen's own colours, font,
 //           shapes and background (`own-look`)
-export enum SystemLook { plain, glass, living-room, lavender, guide, split, pop-sticker, rainy-window, horizon, horizon-minimal, discover-rail, cinematic-dusk, nebula }
+export enum SystemLook { plain, glass, living-room, lavender, guide, split, pop-sticker, rainy-window, horizon, horizon-minimal, discover-rail, crossbar, nebula }
 
 export struct LookStyle {
     // The font pair; "" = the skin's own.
@@ -92,10 +92,10 @@ export global Looks {
         body: "Instrument Sans", display: "Mulish", regular: 400, strong: 500, title: 700, grow: 1.04,
         flat: false, line: 0.13, outline: 0, shadow: 0, rail: 0.9, rail-darker: 0.15, veil: 1,
     };
-    // The painted lake at dusk, far back; slate rows, the amber frame.
-    out property <LookStyle> cinematic-dusk: {
-        body: "Plus Jakarta Sans", display: "Plus Jakarta Sans", regular: 400, strong: 600, title: 700, grow: 1,
-        flat: false, line: 0.18, outline: 0, shadow: 0, rail: 0.5, rail-darker: 0.3, veil: 0.8,
+    // The crossbar's own colour, light above and dark below; plain lines.
+    out property <LookStyle> crossbar: {
+        body: "M PLUS 1p", display: "M PLUS 1p", regular: 400, strong: 500, title: 500, grow: 1,
+        flat: true, line: 0.2, outline: 0, shadow: 0, rail: 0.4, rail-darker: 0.4, veil: 1,
     };
     // The northern lights, blurred and far back; glass rows, the cyan tint.
     out property <LookStyle> nebula: {
@@ -113,7 +113,7 @@ export global Looks {
             : look == SystemLook.horizon ? root.horizon
             : look == SystemLook.horizon-minimal ? root.horizon-minimal
             : look == SystemLook.discover-rail ? root.discover-rail
-            : look == SystemLook.cinematic-dusk ? root.cinematic-dusk
+            : look == SystemLook.crossbar ? root.crossbar
             : look == SystemLook.nebula ? root.nebula
             : root.plain
     }

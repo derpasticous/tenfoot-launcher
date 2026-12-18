@@ -44,7 +44,7 @@ const VIEWS: [(&str, &str); 14] = [
     ("split-horizon", ""),
     ("horizon-minimal", ""),
     ("discover-rail", ""),
-    ("cinematic-dusk", ""),
+    ("crossbar", ""),
     ("nebula", ""),
     ("blue-bar", ""),
     ("settings", ""),

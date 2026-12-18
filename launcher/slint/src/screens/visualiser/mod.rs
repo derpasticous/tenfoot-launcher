@@ -17,6 +17,7 @@
 //! Views: "" (the style of the home screen) and, for the tests and pictures,
 //! the name of a style, which is not kept.
 
+mod canyon;
 pub mod scene;
 
 use std::cell::RefCell;
@@ -32,15 +33,24 @@ use super::{Ctx, Screen, Shared, now_playing};
 use crate::{NowPlaying, Tokens, VisualiserState};
 use scene::Scene;
 
-pub const VIEWS: &[&str] = &["", "bars", "rings"];
+pub const VIEWS: &[&str] = &["", "bars", "rings", "canyon"];
 /// The one item: pause and play.
 pub const PLAY: &str = "visualiser-play";
 pub const ID: &str = "visualiser";
 /// The shell setting that keeps the style (shell.json `options`).
 pub const OPTION: &str = "visualiser";
 const OFF: &str = "off";
-/// The styles and their names, in the order Right goes through them.
-pub const STYLES: [(&str, &str); 3] = [("lights", "Lights"), ("bars", "Bars"), ("rings", "Rings")];
+/// The styles and their names, in the order Down goes through them.
+pub const STYLES: [(&str, &str); 4] =
+    [("canyon", "Canyon"), ("lights", "Lights"), ("bars", "Bars"), ("rings", "Rings")];
+const CANYON: &str = "canyon";
+/// How fast the picture moves; Left and Right go through them.
+const SPEEDS: [(f32, &str); 7] =
+    [(0.25, "¼×"), (0.5, "½×"), (1.0, "1×"), (1.5, "1½×"), (2.0, "2×"), (3.0, "3×"), (5.0, "5×")];
+const USUAL: usize = 2;
+/// Canyon's colors; Menu goes through them.
+const COLORS: [&str; canyon::MOODS + 1] =
+    ["Colors change", "Lava", "Ice", "Gold", "Dunes", "Violet", "Jade", "Meadow", "Ocean"];
 
 /// The cover as drawn: its side in pixels, and the tokens' size of it in rem.
 const COVER: u32 = 480;
@@ -77,6 +87,10 @@ enum Source {
 #[derive(Default)]
 struct Visualiser {
     style: String,
+    /// Steps from the usual speed.
+    speed: i32,
+    /// Place in `COLORS`.
+    colors: usize,
     /// The style differs from the one that is kept.
     changed: bool,
     /// The picture now; `None` while the screen is closed.
@@ -103,6 +117,22 @@ impl Visualiser {
         let state = ctx.ui.global::<VisualiserState>();
         state.set_style((*id).into());
         state.set_style_name((*name).into());
+        self.show_choices(ctx);
+    }
+
+    /// The style, the speed and the colors, to the picture and the line.
+    fn show_choices(&self, ctx: &Ctx) {
+        let state = ctx.ui.global::<VisualiserState>();
+        let (speed, name) = SPEEDS[(USUAL as i32 + self.speed) as usize];
+        state.set_speed_name(name.into());
+        state.set_colors_name(if self.style == CANYON { COLORS[self.colors].into() } else { "".into() });
+        if let Some(scene) = &self.scene {
+            let mut scene = scene.borrow_mut();
+            scene.speed = speed;
+            scene.canyon_shown = self.style == CANYON;
+            scene.set_colors(self.colors.checked_sub(1));
+            state.set_scene(scene.show());
+        }
     }
 
     /// The person's choice, kept for this home screen (its other settings
@@ -186,9 +216,11 @@ impl Visualiser {
     fn turn(&mut self, ctx: &Ctx, by: i32) {
         self.set_style(ctx, turned(&self.style, by));
         self.changed = true;
-        if let Some(scene) = &self.scene {
-            ctx.ui.global::<VisualiserState>().set_scene(scene.borrow().show());
-        }
+    }
+
+    fn faster(&mut self, ctx: &Ctx, by: i32) {
+        self.speed = (self.speed + by).clamp(-(USUAL as i32), (SPEEDS.len() - 1 - USUAL) as i32);
+        self.show_choices(ctx);
     }
 
     /// Starts the picture: its clock is the animation clock, so a film that
@@ -196,16 +228,17 @@ impl Visualiser {
     fn start(&mut self, ctx: &mut Ctx) {
         let state = ctx.ui.global::<VisualiserState>();
         let display = ctx.shared.display;
-        let scene = if display.reduce_motion {
+        let mut scene = if display.reduce_motion {
             Scene::still()
         } else {
             let mut scene = Scene::new(display.lite, ctx.shared.offline);
             // Opens with a picture, not with darkness.
+            scene.settle_land();
             scene.advance(1.0 / 60.0);
             scene
         };
         state.set_moves(!display.reduce_motion);
-        state.set_scene(scene.show());
+        scene.size = pixels_of(ctx.ui);
         let scene = Rc::new(RefCell::new(scene));
         let (weak, drawn, last) = (ctx.ui.as_weak(), scene.clone(), RefCell::new(None::<i64>));
         state.on_tick(move |now| {
@@ -214,9 +247,11 @@ impl Visualiser {
             let seconds = (now - before.unwrap_or(now)).max(0) as f32 / 1000.0;
             let mut scene = drawn.borrow_mut();
             scene.advance(seconds);
+            scene.size = pixels_of(&ui);
             ui.global::<VisualiserState>().set_scene(scene.show());
         });
         self.scene = Some(scene);
+        self.show_choices(ctx);
         if !display.reduce_motion {
             ctx.send(UiMessage::Visualiser(VisualiserRequest::Listen { on: true }));
         }
@@ -256,8 +291,10 @@ impl Screen for Visualiser {
 
     fn arrow(&mut self, ctx: &mut Ctx, from: &str, action: Action) -> Option<String> {
         match action {
-            Action::Left => self.turn(ctx, -1),
-            Action::Right => self.turn(ctx, 1),
+            Action::Up => self.turn(ctx, -1),
+            Action::Down => self.turn(ctx, 1),
+            Action::Left => self.faster(ctx, -1),
+            Action::Right => self.faster(ctx, 1),
             _ => {}
         }
         Self::stir(ctx);
@@ -282,6 +319,10 @@ impl Screen for Visualiser {
     }
 
     fn menu(&mut self, ctx: &mut Ctx, _focused: &str) {
+        if self.style == CANYON {
+            self.colors = (self.colors + 1) % COLORS.len();
+            self.show_choices(ctx);
+        }
         Self::stir(ctx);
     }
 
@@ -309,6 +350,12 @@ impl Screen for Visualiser {
             _ => {}
         }
     }
+}
+
+/// The window in pixels.
+fn pixels_of(ui: &crate::AppWindow) -> (u32, u32) {
+    let size = ui.window().size();
+    (size.width, size.height)
 }
 
 /// A picture's pixels, its middle cut to a square; `None` when it has none
@@ -374,7 +421,7 @@ pub fn set_frame_ms(ui: &crate::AppWindow, ms: i32) {
 
 /// The mouse on the style's arrows acts as the keys do.
 pub fn wire(ui: &crate::AppWindow, act: impl Fn(Action) + 'static) {
-    ui.global::<VisualiserState>().on_turn(move |by| act(if by < 0 { Action::Left } else { Action::Right }));
+    ui.global::<VisualiserState>().on_turn(move |by| act(if by < 0 { Action::Up } else { Action::Down }));
 }
 
 #[cfg(test)]
@@ -384,9 +431,9 @@ mod tests {
     #[test]
     fn styles_go_round() {
         assert_eq!(turned("lights", 1), "bars");
-        assert_eq!(turned("lights", -1), "rings");
-        assert_eq!(turned("rings", 1), "lights");
-        assert_eq!(turned("nonsense", 1), "bars");
+        assert_eq!(turned("canyon", -1), "rings");
+        assert_eq!(turned("rings", 1), "canyon");
+        assert_eq!(turned("nonsense", 1), "lights");
     }
 
     #[test]
