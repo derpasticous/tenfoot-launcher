@@ -9,7 +9,6 @@ requests for later phases. Read both before changing anything. `docs/MAP.md` sho
 
 **Before researching, proposing or calling anything new, run `python scripts/recall.py <words>`** and read what it
 finds: the documents, commits and past chats of this project. Add to the existing section; don't start another.
-`docs/SKILLS.md` lists every skill, plugin and tool and how to reinstall it; add a line for each new one.
 `docs/FEATURES.md` lists what already exists: never build a second one, and give every new feature its line.
 
 ## Current phase: Phase 1, alongside the Phase 0 trials
