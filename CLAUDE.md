@@ -1,94 +1,86 @@
-# TV launcher: agent instructions
+# Tenfoot: contributor instructions
 
 A 10-foot launcher for any Windows PC under a TV (Linux later) that is easy to use and good to look at,
 for anyone. The test target is a low-spec Dell Wyse 5020 (AMD GX-415GA, Radeon HD 8330E, 6 GB, small flash
 drive): every feature must run well there, but nothing may assume it is the only device (no
-Wyse-only paths, sizes or names in the product). The plan is `TV-launcher-build-plan.md` (kept by the owner); `docs/decisions.md` records
-where the kickoff prompt and the owner's answers changed it, and `docs/plan-amendments.md` records
-requests for later phases. Read both before changing anything. `docs/MAP.md` shows what is wired to what.
+Wyse-only paths, sizes or names in the product). `docs/decisions.md` records the maintainer's decisions and
+`docs/plan-amendments.md` the requests for later; read both before changing anything. `docs/MAP.md` shows
+what is wired to what.
 
 **Before researching, proposing or calling anything new, run `python scripts/recall.py <words>`** and read what it
-finds: the documents, commits and past chats of this project. Add to the existing section; don't start another.
+finds: the documents, commits and past discussions of this project. Add to the existing section; don't start another.
 `docs/FEATURES.md` lists what already exists: never build a second one, and give every new feature its line.
 
-## Current phase: Phase 1, alongside the Phase 0 trials
+## Where things stand
 
-- The owner runs the Phase 0 spikes on the Wyse while Phase 1 is built (`docs/handoff/phase1-handoff.md`,
-  which wins over the plan). Phase 0 = the spikes in `spikes/` (0.1–0.12) with their run and cleanup steps.
-- Phase 1 is built in waves of parallel agents (handoff §3). The shared interfaces are **frozen** in
-  `docs/contracts.md`: an agent that needs a change reports it; only the lead edits contracts between
-  waves. Each agent edits only the folders it was given.
-- Anything a trial may overturn (browser, YouTube H.264 method, window/focus strategy, Windows edition)
-  stays behind an interface until the owner's results settle it. Mark untested behaviour
-  "needs device test" in `docs/STATUS.md`.
-- The owner's build plan is not in the repository; a local copy for agents is in `.plan/` (gitignored).
+- The product is the Slint UI (`launcher/slint`, `tenfoot.exe`) and the daemon (`crates/launcherd`).
+  `launcher/ui` (React/Tauri) and `spikes/` are kept as reference only.
+- What is left to build is in `docs/BACKLOG.md`; what is built is in `docs/FEATURES.md`; behaviour not yet
+  run on a TV PC is marked "needs device test" in `docs/STATUS.md`.
+- The shared interfaces in `docs/contracts.md` change only through the maintainer.
+- Anything a device test may overturn (browser, YouTube H.264 method, window/focus strategy, Windows
+  edition) stays behind an interface until the results settle it.
 - **Target platform: Windows** (Tiny10 now, maybe Windows 10 IoT Enterprise LTSC later). Keep each
   `platform` module so Linux can slot in later, but do not write Linux versions now.
 - Every program checks what it needs at startup and prints `MISSING: <what>  How to fix: <how>`. Tiny10 may
   lack WebView2, Edge, the Store, Media Foundation, XInput and services. A missing Edge is never a
   failure: Brave or Chrome stand in.
-- Builds happen on the Windows laptop (`npm run dist`), never on the Wyse. Keep it small: the Wyse has a
-  small flash drive.
+- Builds happen on a build PC (`npm run dist`), never on the test machine. Keep it small: the test
+  machine has a small flash drive.
 
-## Rules (plan §9.7, as amended)
+## Rules
 
 1. Two programs, one rule: only the daemon (`launcherd`) touches other programs' windows and processes.
-2. Streaming sites run in real browsers with one profile folder per app, never in the launcher's own webview.
-3. No component library and no utility-first CSS framework. React, TypeScript and plain CSS with variables
-   from the theme tokens.
-4. Every colour, size and duration comes from the tokens (`theme/tokens.css`). `scripts/check_tokens.py`
-   fails the check otherwise.
-5. Movement follows the eight rules of plan §6.4 (only transform and opacity move; 150 ms focus moves;
-   at most 6 % growth; no blur; shadows are images; one background; nothing runs when nothing changes;
-   movement can be switched off). Lite mode is tested on every screen.
-6. Nothing is claimed to work until it has been run on the Dell Wyse 5020 with the family's remote and
-   controller. Results from this laptop are a baseline only.
-7. No feature beyond the current phase, even if it looks small. Record requests in
-   `docs/plan-amendments.md` instead.
+2. Streaming sites run in real browsers with one profile folder per app, never in the launcher's own view.
+3. The UI is Slint with no component library; the reference UI is React and plain CSS.
+4. Every colour, size, duration and easing comes from a `tokens.slint` file (or `tokens.css` in the
+   reference UI). `scripts/check_tokens.py` fails the check otherwise.
+5. Movement: only position, opacity and scale move; focus moves take 150 ms; at most 6 % growth; no blur;
+   shadows are images; one background; nothing runs when nothing changes; movement can be switched off.
+   Lite mode is tested on every screen. Per-screen exceptions are in `docs/decisions.md`.
+6. Nothing is claimed to work until it has run on the test machine with a real TV remote and controller.
+   Results from a build PC are a baseline only.
+7. Build only what `docs/BACKLOG.md` lists or the maintainer asks for. Record new requests in
+   `docs/plan-amendments.md` and the backlog.
 8. Accessibility is blocking, not polish: focus visibility, text size and contrast must pass on every
    screen (text at least 7:1 on the background, labels at least 4.5:1, a focus ring visible on every tile
    colour, large text readable from across the room).
 9. Unsafe Rust only in Windows platform modules, each block with a `SAFETY` comment.
-10. Input works the same on every screen and shell (remote, gamepad, mouse, touch; one item always
-   focused): it lives in `launcher/ui/src/core/`, and `npm run shots` runs the shell contract test.
+10. Input works the same on every screen and home screen (remote, gamepad, mouse, touch; one item always
+    focused): it lives in `launcher/slint/src/core/` and `launcher/slint/ui/core/`, and the contract tests
+    (`launcher/slint/tests/contract_*.rs`) check it on every screen.
 
-## Safety on the build laptop (owner, after two crashes on 6 December 2026)
+## Safety on a shared work PC
 
-The laptop is the owner's work PC. Nothing an agent runs may freeze it, crash it or disturb its windows.
+On a PC that is also used for other work, nothing may freeze it, crash it or disturb its windows.
+Per-PC exceptions live in `CLAUDE.local.md`.
 
-- **No GPU stress tests or renderer comparisons here.** Don't run OpenGL, Skia/GPU or Vulkan render
-  benchmarks. Slint and other native UIs run on the software renderer only. GPU measurements belong on the
-  Wyse or another test machine. (A hard freeze followed an OpenGL benchmark while a build ran.)
-- **One heavy job at a time.** Never run builds, `npm run check`, benchmarks or several app instances in
-  parallel, across agents too. Wait for one to finish before starting the next.
+- **No GPU stress tests or renderer comparisons.** Slint runs on the software renderer on build PCs;
+  GPU measurements belong on the test machine. (A hard freeze once followed an OpenGL benchmark during a build.)
+- **One heavy job at a time** (builds, `npm run check`, benchmarks, several app instances) unless
+  `CLAUDE.local.md` says the PC allows more.
 - **No synthetic input to the desktop:** no SendInput, keybd_event, SendKeys or similar. The key goes to
-  whatever window is in front (a Windows Terminal crashed on one). Drive programs from inside themselves
-  or in headless browsers.
-- **The daemon runs here only with `TV_LAUNCHER_LAPTOP_TEST=1` and `TV_LAUNCHER_WINDOWED=1`**, and with a
-  temporary `TV_LAUNCHER_CONFIG`.
+  whatever window is in front. Drive programs from inside themselves or in headless browsers.
+- **The daemon runs on a build PC only with `TV_LAUNCHER_LAPTOP_TEST=1` and `TV_LAUNCHER_WINDOWED=1`**, and
+  with a temporary `TV_LAUNCHER_CONFIG`.
 - **Never install, change, roll back or switch drivers, display settings, power plans, the shell,
   autolaunch or registry settings.** Read-only queries are fine.
 - **Save results to a file after every measurement,** and commit often, so a crash loses little.
 
 ## Checks
 
-- `npm run check` runs everything below and must pass before any commit:
-  `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace`,
-  `oxlint --deny-warnings`, the TypeScript type check, `scripts/check_tokens.py`, `scripts/check_map.py`, and a syntax check of
-  every PowerShell script with Windows PowerShell 5.1.
-- **After every UI change run `npm run shots`** (Playwright picture check) and look at the screenshots in
-  `shots/`. It fails on page errors and on any break of the shell contract test
-  (`scripts/shell-contract.mjs`): unreachable items, lost focus, a missing focus ring, Home not working,
-  clipped large text, Lite mode animating more than transform and opacity, mouse rules.
+- `npm run check` must pass before any commit. It runs `cargo fmt --check`, the UI builds,
+  `cargo clippy --workspace --all-targets -D warnings`, `cargo deny check` (licences, advisories, sources),
+  the Rust tests (`scripts/rust-tests.mjs`), Oxlint, the TypeScript type checks, `scripts/check_tokens.py`,
+  `scripts/check_map.py`, and a syntax check of every PowerShell script with Windows PowerShell 5.1.
+- **After every UI change** look at the pictures the Slint tests write to `shots/slint/`, and run
+  `npm run shots:compare` to see every screen that changed since the last accepted set
+  (`npm run shots:accept` after checking them).
+- After a dependency change, run `npm run notices` (third-party notices shipped in `licenses\`).
 - There is no CI for now.
-
-## Order of work
-
-Design, motion, accessibility and code-quality reviews follow the order in `CLAUDE.local.md` when it is
-present. Accessibility findings on focus, text size and contrast block a screen (rule 8).
 
 ## Repository
 
-- Repository: `https://github.com/tenfoot-tv/tenfoot` (public: Tenfoot is open source and for anyone; no personal details in the repository). The owner asked for a
-  push after every wave; otherwise commit only when asked.
-- Never commit `.claude/settings.local.json`, `dist/`, `shots/`, `target/` or `node_modules/`.
+- Repository: `https://github.com/tenfoot-tv/tenfoot` (public: Tenfoot is open source and for anyone; no
+  personal details in the repository). Commit only when the maintainer asks; push after each finished batch.
+- Never commit `.claude/`, `CLAUDE.local.md`, `dist/`, `shots/`, `target/` or `node_modules/`.

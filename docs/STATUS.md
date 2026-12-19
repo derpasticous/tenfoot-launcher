@@ -1,8 +1,8 @@
-# Status: what has been done and what is left (6 December 2026)
+# Status: what has been done and what is left
 
-## Slint rebuild (branch `slint-rebuild`, owner's gaming PC; `docs/handoff/slint-rebuild.md`)
+## Slint build (`launcher/slint`; `docs/handoff/slint-rebuild.md`)
 
-Not merged into `main` until the gate passes (Wyse test, Slint licence answer, screen readers).
+The Slint UI is the product and is merged into `main`. Still open before a release: the test-machine run, the screen-reader checks.
 
 - **Screensaver (built 18 December, needs device test).** `ui/core/screensaver/screensaver.slint` over the whole window; the minutes count in Slint and restart on every key (`wake`), only on the home screen with no app in front; `App::action` swallows the key that ends it, and its own touch area swallows the click. Only the card's place moves; with movement off it jumps once a second. The moving background rests under it.
 - **Moving background (built 18 December, needs device test).** `ui/core/moving/layer.slint` sits over each home screen's own picture; `src/app/moving.rs` says what moves and draws Dream or Canyon from the visualizer's scene. The rain is Rainy Window's layers, shared. The vibing cat is the logo's cat cut at the neck (`cat-head.svg`, `cat-body.svg`) in 8-bit glasses (`cat-glasses.svg`) before the logo's yellow screen; only the head's place moves, down on each beat the daemon hears, a slow nod alone. Only on the home screen with no app in front, never in Lite mode or with movement off, asleep after five minutes without a key; the daemon listens only while a visualizer moves. `tests/moving.rs` checks it and runs the owner's stress test (300 rounds of fast keys, switching, apps and the visualizer opened and closed). The CPU cost of a visualizer behind Home on the Wyse is not measured yet (plan amendment: measured first, else "for stronger PCs").
