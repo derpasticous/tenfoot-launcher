@@ -1784,7 +1784,7 @@ pub struct CtlResponse {
     pub update: Option<UpdateStatus>,
 }
 
-/// What `launcherctl status` prints and the verification skill reads.
+/// What `launcherctl status` prints and the verification tool reads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DaemonStatus {

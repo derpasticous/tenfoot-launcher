@@ -36,7 +36,7 @@ pub fn run_status(args: &[String]) -> Result<(), String> {
     no_more(args, 0)?;
     let response = ask_ok(&CtlRequest::Status)?;
     let status = response.status.ok_or("the launcher sent no status")?;
-    // The verification skill reads this JSON.
+    // The verification tool reads this JSON.
     println!("{}", serde_json::to_string_pretty(&status).map_err(|e| e.to_string())?);
     Ok(())
 }

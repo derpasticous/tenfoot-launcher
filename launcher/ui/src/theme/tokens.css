@@ -6,7 +6,7 @@
  * active SkinV1 (docs/contracts.md §2) on top as inline variables. Shells may
  * add structural sizes in shells/<id>/theme/tokens.css, namespaced
  * --shell-<id>-*. The theme agent owns this file from Wave 2; the default
- * look is decided by /impeccable init at the start of Wave 2.
+ * look is decided by the design direction at the start of Wave 2.
  */
 
 /* The bundled faces are declared in fonts.css. */

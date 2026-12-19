@@ -172,7 +172,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 **Housekeeping**
 - Retire the old React/Tauri build (`launcher/ui`, `launcher/src-tauri`); the Living Room's shell and
   skin files are still read from `launcher/ui`.
-- A verification skill for the daemon's state (CLAUDE.md skills list).
+- A verification tool for the daemon's state.
 - Remove the locked helper worktrees.
 
 ## Waiting on the owner

@@ -82,36 +82,10 @@ The laptop is the owner's work PC. Nothing an agent runs may freeze it, crash it
   clipped large text, Lite mode animating more than transform and opacity, mouse rules.
 - There is no CI for now.
 
-## Skills: order of work (plan §6.6)
+## Order of work
 
-1. Phase 0 spikes, without any design skill.
-2. `/impeccable init` on the project at the start of Phase 1 (writes the design direction), then the
-   default theme's token values.
-3. Build the home screen with Impeccable, then run its `critique`.
-4. Run `better-interface` on the home screen and give its ranked list to Impeccable.
-5. Build the focus movement with Emil Kowalski's `animate` skill, then run `review-animations`.
-6. For every feature after that: build, lint (Oxlint, Clippy), run `deslop`, extend the verification skill.
-7. At the end of each phase: `thermo-nuclear-code-quality-review` with all tests passing, and Impeccable's
-   `audit` over all screens.
-
-Ownership (plan §6.3, plus the kickoff's addition): Impeccable owns the visual system (`better-ui`,
-`better-typography`, `better-colors` only report); Emil Kowalski's animation skill owns movement
-(`better-motion` and Impeccable's `critique` report); `better-interface` owns consistency and wording
-(Impeccable's `audit` reports); **`better-accessibility` reviews every screen, and its focus, text-size and
-contrast findings block the screen**. Oxlint and `deslop` own TypeScript quality, Clippy and rustfmt own
-Rust; the thermo-nuclear review reports on both. The design direction written by `init` settles
-disagreements. `heydamir/unslop` only for a screen that still looks generic. `create-verification-skill`
-once, when the daemon reports its state (Phase 1).
-
-Added for the Rust/Slint build (owner, 7 December 2026; sources in `.claude/skills/SOURCES.md`):
-- `slint` (Slint's own skill, installed per machine) for every `.slint` change.
-- `rust-best-practices` for Rust code; Clippy still has the last word.
-- `systematic-debugging` before any bug fix: root cause first.
-- `verification-before-completion` before claiming anything works (it complements rule 6; it doesn't replace
-  the Wyse test).
-- `test-driven-development` for bug fixes: a failing regression test first.
-- `property-based-testing` (Trail of Bits, installed per machine) for proptest suites.
-- `desktop-a11y-testing-coach` (on request) for planning the Narrator/NVDA checks of the screen-reader gate.
+Design, motion, accessibility and code-quality reviews follow the order in `CLAUDE.local.md` when it is
+present. Accessibility findings on focus, text size and contrast block a screen (rule 8).
 
 ## Repository
 

@@ -305,7 +305,7 @@ wizard).
 slint-rebuild:* `update {action}` (as above; `CtlResponse.update` carries the `UpdateStatus`),
 `autolaunch`, `shellMode`, *Wave 2b:* `cec {action: status / on / standby}`) → `CtlResponse {ok, message?,
 status?: DaemonStatus}`. `DaemonStatus` (state, foreground, running, background, uiFailures, safeTheme,
-autolaunch, shellMode, and *added on slint-rebuild, owner's request:* network) is what the verification skill reads.
+autolaunch, shellMode, and *added on slint-rebuild, owner's request:* network) is what the verification tool reads.
 
 ## 5. Browsers: `crates/core/src/browsers.rs`
 

@@ -926,7 +926,7 @@ Device test for 0.1.5 in plain words: `docs/testing/0.1.5-checklist.md`.
     sampling now shows the screen again when an earlier sample lit another row.
   - Needs device test: frame times of the blade, word and fly-out glides and of the tinted spotlight
     on the Wyse (software renderer); the orb and glow pictures on the TV; all three with the family's
-    remote, at 1.5x and 2x from across the room; `better-accessibility` and Impeccable `critique`
+    remote, at 1.5x and 2x from across the room; accessibility and design-critique
     passes on the screenshots (not run yet).
 - **Lavender, the owner's home design (8 December 2026; `src/screens/lavender/`, `ui/screens/lavender/`):**
   - A selectable home screen, not the default (Living Room stays the default). Picked in Themes (with
@@ -1691,7 +1691,7 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
 - `npm run check` (8 checks) and `npm run shots` (picture check) pass on the laptop.
 - Spike 0.1 has the plan's grid and the wallpaper-and-rows layout, plus four themes (Calm, Console 2001,
   Desktop 2001, Sunset).
-- Skills installed and `CLAUDE.md` written (rules, phase scope, skill order).
+- Review tools set up and `CLAUDE.md` written (rules, phase scope, review order).
 - Plans recorded for later phases in `plan-amendments.md`: background apps, more app types, remote help,
   and the full themes-and-shells brief (Living Room default shell, five later shells, theme codes and
   packs, now playing, first-run setup) with the Phase 1 design that makes it fit.
@@ -1761,13 +1761,13 @@ Each one writes its results to a file, so the same scripts run on the Wyse. Deta
   appeared, for a per-user install elsewhere). Xbox has neither and still says "Install first".
 - **Fixed (12 December 2026):** Now Playing named Helium by the install code in its app ID
   (`Helium.QNM4J…`); a per-user Chromium ID now gives the browser's name (`now_playing.rs`).
-- Review the skill `create-verification-skill`: the installer's security scan gave it a medium-risk
+- Review the verification tool: the installer's security scan gave it a medium-risk
   warning (one issue) before it is used in Phase 1.
-- Impeccable sends anonymous usage data by default; `npx impeccable telemetry off` stops it.
+- The design tool sends anonymous usage data by default; turn its telemetry off.
 
 ## After Phase 0 (not started; see `plan-amendments.md`)
 
-- **Phase 1:** `/impeccable init`; the shell and skin system with the "Living Room" shell (one row, floating
+- **Phase 1:** the design direction; the shell and skin system with the "Living Room" shell (one row, floating
   dock, real app icons, big clock, 5-day weather, wallpapers with automatic accent) and a second shell
   ("Big & Clear" recommended); one-screen setup and theme picker; website, program, Store app and shortcut
   tiles; the daemon with the watchdog, input, settings and `launcherctl`.

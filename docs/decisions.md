@@ -76,9 +76,9 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
 - **Unsafe code** is denied in the workspace; only the Windows platform modules allow it, each block with
   a `SAFETY` comment.
 - **The spikes' accessibility** (kickoff: blocking for elderly users) is built in rather than reviewed
-  with skills, because plan §6.6 runs Phase 0 without design skills: text contrast at least 7:1 on the
+  separately, because plan §6.6 runs Phase 0 without design reviews: text contrast at least 7:1 on the
   background, tile labels at least 4.5:1, a two-tone focus ring, the focused name repeated in large text.
-  `better-accessibility` reviews every screen from Phase 1.
+  The accessibility review covers every screen from Phase 1.
 
 ## Phase 1 Wave 1 (lead, 6 December 2026)
 
@@ -119,11 +119,10 @@ answers (6 December 2026) win over both. Each entry says what changed and why.
   300 ms, slower than rule 5's 150 ms focus move; the owner is fine with it ("the Kodi ones are fine").
   It stays as designed; any later Kodi-style home screen (Estuary) may do the same. Crossbar's 280 ms
   moves and 61 % growth stay too (owner, 18 December: "all yes"), with its column turn put on one
-  timing (`docs/reviews/2026-12-18-choreograph.md` #3).
-- **Review fixes approved (owner, 18 December 2026).** The skill reviews in `docs/reviews/2026-12-18-*.md`
-  (better-interface, better-writing, better-typography, better-colors, better-ui, better-layout,
-  improve-animations, remove-animations, find-animation-opportunities, apple-design, emil-design-eng,
-  choreograph) are approved to fix in full, including the contrast fixes inside the owner's Blue Bar and
+  timing (`docs/reviews/2026-12-18-review-motion-groups.md` #3).
+- **Review fixes approved (owner, 18 December 2026).** The reviews in `docs/reviews/2026-12-18-*.md`
+  (overall, writing, type, colours, surfaces, layout, motion, motion removals, motion additions,
+  motion feel, polish and motion groups) are approved to fix in full, including the contrast fixes inside the owner's Blue Bar and
   Estuary designs (rule 8 wins over the original look there). Estuary moves on Kodi's own curve. From now
   on, a review's fixes are shown to the owner before any is applied. Body text goes up from 23 px at 1080p
   toward Apple TV's 29 px (owner: "whatever is going to fix it"), as its own batch with pictures.

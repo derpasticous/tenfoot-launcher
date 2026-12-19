@@ -69,21 +69,21 @@ Use subagents with **git worktrees**, one branch per agent. Each agent gets `CLA
 The two daemon agents both touch `platform/windows*`. Split it into separate files (`windows/fullscreen.rs`, `windows/session.rs`) in Wave 1 so they never edit the same file.
 
 **Wave 3: audit (in parallel, report only; nobody edits):**
-- `better-accessibility` on every screen. The screen is read from across a room, so focus visibility, text size and contrast are blocking issues.
-- Impeccable `critique` and `audit` against the design direction
-- `better-interface`
-- Emil's animation review against the §6.4 performance rules (Lite mode on the Wyse's GPU)
-- `deslop` on each branch's code
-- the thermo-nuclear review across the codebase
+- An accessibility review of every screen. The screen is read from across a room, so focus visibility, text size and contrast are blocking issues.
+- A design critique and audit against the design direction
+- An interface consistency and wording review
+- An animation review against the §6.4 performance rules (Lite mode on the Wyse's GPU)
+- A code clean-up pass on each branch's code
+- a code-quality review across the codebase
 
 Then **one** agent applies the fixes in priority order, and the audits run again until no blocking issues remain.
 
 **Wave 4: verification and delivery (one agent):**
-- use `create-verification-skill` to make the project's verification skill drive the acceptance tests (§8.6) through `launcherctl`
+- make the project's verification tool drive the acceptance tests (§8.6) through `launcherctl`
 - `npm run dist` for the Wyse, an updated runbook for the new features, an updated status doc, and a push
 
 ## 4. Quality rules
-- Skill ownership per plan §6.3, plus `better-accessibility` as a required reviewer. Impeccable `init` runs once at the start of Wave 2 and becomes the design direction, using the design reference and the inspiration images as input.
+- Review ownership per plan §6.3, plus the accessibility review as a required reviewer. The design direction is written once at the start of Wave 2 and becomes the design direction, using the design reference and the inspiration images as input.
 - "No slop": no generic gradient-wash tiles, no default-looking cards, real icons, and copy anyone understands (short, plain, no jargon).
 - Every shell passes Lite mode, works with the remote alone, and is measured with the frame-time meter from spike 0.1.
 - Original designs only: no copied logos, wallpapers, sounds or fonts from Microsoft or anyone else (see the brief).

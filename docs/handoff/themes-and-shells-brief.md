@@ -43,4 +43,4 @@ All of these are original designs that evoke an era. No trademarked logos, names
 
 ## 7. Performance and checks
 - Every shell and skin passes the §6.4 rules: in Lite mode only movement and fades are animated, with no live blur, and the orb, glass and glow effects degrade to static images. Measure each shell on the Wyse with the trial 0.1 frame-time meter before calling it done.
-- Every shell gets `better-accessibility` and Impeccable `critique` passes, plus Playwright screenshots in full and Lite mode.
+- Every shell gets accessibility and design-critique passes, plus Playwright screenshots in full and Lite mode.

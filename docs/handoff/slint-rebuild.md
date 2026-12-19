@@ -77,9 +77,9 @@ Give each agent its own folder. Only the lead edits shared files between waves.
 2. **Screens (parallel):** Living Room + Big & Clear; Settings + Icons; Themes; Setup wizard (split across
    two agents if needed).
 3. **Review:**
-   - `better-accessibility`, plus the screenshot comparison against the React screens for every screen;
+   - the accessibility review, plus the screenshot comparison against the React screens for every screen;
    - Lite mode on every screen;
-   - `deslop`, Clippy, `cargo fmt`, and the thermo-nuclear review.
+   - a code clean-up pass, Clippy, `cargo fmt`, and the code-quality review.
 4. **Wire-up:** `npm run dist` / `scripts/build-dist.ps1` and `installer/` ship the Slint `tenfoot.exe`
    with no WebView2. Update the installer and the setup wizard's system check accordingly. Then
    `docs/STATUS.md`.

@@ -137,7 +137,7 @@ stock Android TV launcher. Targets, measured on the Wyse by spike 0.1 and then o
 
 The daemon and launcherctl are plain Rust. The screens are Tauri 2 (Rust) showing a React page in the
 system web view, as the build plan chose (§2, §5.1): no browser engine is shipped, theme packs and
-shells are CSS, and the design skills work on web front ends. The cost is the web view's memory floor.
+shells are CSS, and the design tools work on web front ends. The cost is the web view's memory floor.
 **Decision (owner, 6 December 2026):** the Windows build keeps Tauri + React; no restructuring. Spike 0.1
 measures the home screen on the Wyse against the lightness budget. If it is over, the quick fixes come
 first: Lite mode, WebView2's low memory target while the launcher is hidden
@@ -493,7 +493,7 @@ Glow and orb effects become static images in Lite mode.
 - Every shell and skin passes the §6.4 rules. In Lite mode only movement and fades are animated, with no
   live blur; the orb, glass and glow effects become static images.
 - Each shell is measured on the Wyse with spike 0.1's frame-time meter before it counts as done.
-- Every shell gets `better-accessibility` and Impeccable `critique` passes, plus Playwright screenshots in
+- Every shell gets accessibility and design-critique passes, plus Playwright screenshots in
   full and Lite mode.
 
 ### Phase 1 design: what makes this fit without a rewrite
@@ -705,8 +705,8 @@ wins, one item focused). Moved forward from Phase 2 into the Slint rebuild:
   Kodi logos, names, fonts, sounds or wallpapers (no Bliss photo, no Tahoma or Xbox fonts). Bundled open
   fonts and original art only.
 - **Each shell is tested like the others:** the contract test, behaviour tests (launch, return, Home,
-  notices, still open), the random-input and fast-navigation tests, 1.5× text, Lite mode, and Impeccable's
-  `critique` plus `better-accessibility` on its screenshots.
+  notices, still open), the random-input and fast-navigation tests, 1.5× text, Lite mode, and a design
+  critique plus an accessibility review on its screenshots.
 
 ## Custom style import and export (owner, 7 December 2026)
 
@@ -1497,7 +1497,7 @@ questions are in [`docs/linux-plan.md`](linux-plan.md). No Linux code until the 
 
 ## Design audit, questions for the owner (12 December 2026)
 
-The phase-end design audit (Impeccable, screenshots and source) found these, which need the owner's call.
+The phase-end design audit (screenshots and source) found these, which need the owner's call.
 The rest of its list was fixed the same night (see `docs/STATUS.md`).
 
 1. **Two text-size controls multiply each other.** General has "Smaller/Bigger" (`user-text-scale`), Look

@@ -153,7 +153,7 @@ with the screen, focus, text size, Lite and the daemon's state. Other cases:
   **Needs device test:** Tiny10 on the Wyse, which may have fewer fonts.
   The original finding, for the record:
   **Worst-case names are cut off on most screens** (`tests/worst_case.rs`, 8 December 2026; a
-  design decision for the visual system, which Impeccable owns). The suite puts every awkward name
+  design decision for the visual system, which the design review owns). The suite puts every awkward name
   on the screens at once and runs the contract's clipped-text check (full and Lite, 1× and 2×).
   No apps: every screen passes. With the awkward names, 30 checks (a screen in one mode at one
   text size) report cut-off text; with 200 apps another 30, and 8 more in the no-network run, all on

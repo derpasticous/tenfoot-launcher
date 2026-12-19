@@ -43,7 +43,7 @@ The launcher's one set of faces, shared by every shell and screen (declared in
   zero is plain (Atkinson's zero is slashed, which makes a clock read "6:ØØ").
 
 The WOFF2 subsets are the unmodified files Google Fonts serves (latin and latin-ext), fetched with
-`impeccable font-fetch`.
+a font download tool.
 
 ## The Lavender home screen (`launcher/slint/ui/screens/lavender/`, `launcher/slint/ui/fonts/`)
 
