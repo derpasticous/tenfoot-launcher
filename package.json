@@ -15,7 +15,10 @@
     "shots": "node scripts/shots.mjs",
     "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-dist.ps1",
     "tauri": "tauri",
-    "push": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/push-to-github.ps1"
+    "push": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/push-to-github.ps1",
+    "notices": "cargo about generate --workspace --fail --locked -c about.toml resources/licenses/about.hbs -o resources/licenses/THIRD-PARTY-NOTICES.html",
+    "shots:compare": "python -I scripts/compare_shots.py",
+    "shots:accept": "python -I scripts/compare_shots.py --accept"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

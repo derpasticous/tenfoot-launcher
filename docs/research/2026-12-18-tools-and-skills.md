@@ -195,3 +195,18 @@ and the crates.io API), project docs and `scripts/recall.py`. Nothing was instal
 3. Slint MCP dev build for agents to check changes in the running app.
 4. nextest with a test group capping the UI suites, if the low-memory failure comes back.
 5. Axe.Windows on the next a11y pass; image diff for the shot tests when the screens settle.
+
+## Adopted (owner's OK, 18 December 2026)
+
+- **cargo-deny** 0.22.3: `deny.toml`, a step of `npm run check`. First run: every licence fits; two serde_json
+  advisories (RUSTSEC-2026-0649, -0650) fixed by updating to 1.0.157; chrono's "unmaintained" notice is ignored
+  with a reason until the jiff move on the backlog.
+- **cargo-about** 0.9.3 (installed with `--features cli`): `about.toml` and `resources/licenses/about.hbs`;
+  `npm run notices` writes `resources/licenses/THIRD-PARTY-NOTICES.html`, which `build-dist.ps1` copies into
+  `licenses\`. Rerun after any dependency change.
+- **Slint plugin** 1.19.1 (user scope) with **slint-lsp** 1.19.1: `.slint` diagnostics, the docs server and the
+  headless preview.
+- **Screenshot compare**: `scripts/compare_shots.py` with Pillow (no new download), `npm run shots:compare` and
+  `npm run shots:accept`; the good set lives in `shots/baseline` (not committed).
+- **cargo-nextest** 0.9.154 is installed but not wired in: `scripts/rust-tests.mjs` already runs each test
+  program as its own process at half the cores; switch only if the low-memory failure comes back.

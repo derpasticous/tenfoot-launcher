@@ -59,6 +59,7 @@ the Slint libraries in the release build (the focus core uses them); STATUS's st
 **Apps running in the background**
 - *Built 16 December: keep an app open when I go Home, with a limit of two and Close in the tile menu
   (`keepOpen`, needs device test).*
+- Replace chrono (unmaintained, RUSTSEC-2026-0543; 18 places in `launcher/slint/src`) with jiff, then drop its ignore in `deny.toml`.
 - Start hidden at sign-in (VacuumTube) and a quiet night-time restart so it can update.
 - Close the least recently used background app when memory runs low (the limit counts apps only).
 - Close an app from inside it (long press of Home, or Back+Start held).

@@ -65,3 +65,11 @@ test. What is not built is in `docs/BACKLOG.md`.
 | Start at sign-in; TV-only mode; go to the desktop | `crates/launcherd/src/session.rs`, `crates/launcherd/src/supervisor/desktop.rs` | `crates/launcherd/tests/run_loop.rs` |
 | Updates and What's new | `crates/launcherd/src/update`, `crates/core/src/changelog.rs` | `crates/launcherd/tests/update.rs` |
 | Text size, Lite mode, focus ring, contrast, screen reader names | `docs/testing.md` | `launcher/slint/tests/contract_text.rs` |
+
+## Build and release
+
+| Feature | Code | Test |
+|---|---|---|
+| Third-party notices for the Rust libraries, shipped in `licenses\` | `about.toml`, `resources/licenses/about.hbs`, `scripts/build-dist.ps1` | `npm run notices` (fails on an unknown licence) |
+| Dependency check: licences, security advisories, sources | `deny.toml` | `cargo deny check` in `npm run check` |
+| Screenshot compare against the last good set | `scripts/compare_shots.py` | `npm run shots:compare` |

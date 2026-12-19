@@ -144,6 +144,8 @@ Copy-Item (Join-Path $root 'themes\default\LICENSES.md') (Join-Path $stage 'them
 # The fonts are built into tenfoot.exe; their licences ship next to it.
 New-Item -ItemType Directory -Path (Join-Path $stage 'licenses') | Out-Null
 Copy-Item (Join-Path $root 'launcher\slint\ui\fonts\OFL-*.txt') (Join-Path $stage 'licenses')
+# The Rust libraries' notices (npm run notices regenerates them after a dependency change).
+Copy-Item (Join-Path $root 'resources\licenses\THIRD-PARTY-NOTICES.html') (Join-Path $stage 'licenses')
 
 if ($TestMedia -and -not $TenfootOnly) {
     $ffmpeg = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue
